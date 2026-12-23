@@ -5,91 +5,16 @@
 // draws the list and the editor.
 
 import { useEffect, useMemo, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { checklistTemplateItems$, checklistTemplates$ } from '../../data/stores';
 import { useRows } from '../../data/use-rows';
-import { useStoreLoaded } from '../../data/use-store-loaded';
 import { dialog } from '../../dialog-store';
 import { useModules } from '../../modules-store';
-import { reportError } from '../../report';
 import { compareCreatedAt } from '../../sort';
 import type { ChecklistTemplate, ChecklistTemplateItem, ChecklistType } from '../../types';
 import type { TemplateDraftItem } from './checklist-parts';
-import { STARTER_TEMPLATES, buildTemplate, buildTemplateItem, centsToDollars, deterministicId, dollarsToCents, typeDescription, typeMeta } from './checklists';
-
-/**
- * Write any missing starter templates as seeded rows (idempotent by template_key).
- * Kept out of the exports: only useStarterTemplates knows which ones were deleted,
- * so a screen that wrote them itself would bring those back.
- */
-function seedStarterTemplates(opts: {
-  existing: readonly Pick<ChecklistTemplate, 'template_key'>[];
-  groupId: string;
-  createdBy?: string | null;
-  writeTemplate: (t: ChecklistTemplate) => void;
-  writeTemplateItem: (i: ChecklistTemplateItem) => void;
-}): void {
-  const existingKeys = new Set(
-    opts.existing.map((t) => t.template_key).filter((k): k is string => !!k),
-  );
-  for (const starter of STARTER_TEMPLATES) {
-    if (existingKeys.has(starter.key)) continue;
-    // Deterministic id keyed by (group, template_key): if two clients seed the
-    // same starter concurrently/offline, both mint the SAME id and upsert-on-id
-    // merges them into one row instead of duplicating.
-    const tpl = buildTemplate({
-      id: deterministicId(`checklist_template:${opts.groupId}:${starter.key}`),
-      groupId: opts.groupId,
-      title: starter.title,
-      defaultType: starter.default_type,
-      defaultCadenceDays: starter.default_cadence_days ?? null,
-      templateKey: starter.key,
-      createdBy: opts.createdBy ?? null,
-    });
-    opts.writeTemplate(tpl);
-    starter.items.forEach((it, idx) =>
-      opts.writeTemplateItem(
-        buildTemplateItem({
-          id: deterministicId(`checklist_template_item:${opts.groupId}:${starter.key}:${idx}`),
-          templateId: tpl.id,
-          groupId: opts.groupId,
-          label: it.label,
-          order: idx,
-          defaultCostCents: it.default_cost_cents ?? null,
-        }),
-      ),
-    );
-  }
-}
-
-/**
- * Gives a household the starter templates it never had. It asks the server
- * which ones it had, deleted ones too, and waits for the device's own rows:
- * a starter has a fixed id and a store write is an upsert, so writing one that
- * exists would bring a deleted starter back or undo an edited one. With no
- * answer (offline) nothing is written; the next visit asks again.
- */
-export function useStarterTemplates(groupId: string | null | undefined, userId: string | null | undefined, getClient: () => SupabaseClient): void {
-  const templates$ = checklistTemplates$(groupId);
-  const templateItems$ = checklistTemplateItems$(groupId);
-  const { writeRow: writeTemplate } = useStoreHelpers(templates$, userId);
-  const { writeRow: writeTemplateItem } = useStoreHelpers(templateItems$, userId);
-  const loaded = useStoreLoaded(templates$, templateItems$);
-  useEffect(() => {
-    if (!groupId || !loaded) return;
-    let stale = false;
-    void (async () => {
-      const { data, error } = await getClient().from('checklist_templates').select('template_key').eq('group_id', groupId).not('template_key', 'is', null);
-      if (error) reportError('Reading the starter templates failed:', error);
-      if (stale || error) return;
-      seedStarterTemplates({ existing: (data ?? []) as Pick<ChecklistTemplate, 'template_key'>[], groupId, createdBy: userId, writeTemplate, writeTemplateItem });
-    })();
-    return () => {
-      stale = true;
-    };
-  }, [groupId, userId, loaded, getClient, writeTemplate, writeTemplateItem]);
-}
+import { useStarterTemplates } from './starter-templates';
+import { buildTemplate, buildTemplateItem, centsToDollars, dollarsToCents, typeDescription, typeMeta } from './checklists';
 
 /** What the editor hands back. */
 export interface TemplateDraft {
@@ -101,12 +26,12 @@ export interface TemplateDraft {
 
 const NO_ITEMS: ChecklistTemplateItem[] = [];
 
-export function useChecklistTemplates(groupId: string | null | undefined, userId: string | null | undefined, getClient: () => SupabaseClient) {
+export function useChecklistTemplates(groupId: string | null | undefined, userId: string | null | undefined) {
   const templates$ = checklistTemplates$(groupId);
   const templateItems$ = checklistTemplateItems$(groupId);
   useReconnectSync(templates$);
   useReconnectSync(templateItems$);
-  useStarterTemplates(groupId, userId, getClient);
+  useStarterTemplates(groupId, userId);
 
   const templateRows = useRows(templates$);
   const templates = useMemo(() => [...templateRows].sort((a, b) => compareCreatedAt(a.created_at, b.created_at)), [templateRows]);
@@ -151,13 +76,17 @@ export function useChecklistTemplates(groupId: string | null | undefined, userId
     close();
   };
 
-  /** Asks, then deletes the template on show and its items. */
-  const remove = async () => {
+  /** Deletes the template on show and its items. */
+  const deleteNow = () => {
     if (!editing) return;
-    if (!(await dialog.confirm({ title: `Delete "${editing.title}"?`, message: "This can't be undone.", destructive: true }))) return;
     for (const it of itemsOf(editing.id)) templateItem.softDeleteRow(it.id);
     template.softDeleteRow(editing.id);
     close();
+  };
+  const remove = async () => {
+    if (!editing) return;
+    if (!(await dialog.confirm({ title: `Delete "${editing.title}"?`, message: "This can't be undone.", destructive: true }))) return;
+    deleteNow();
   };
 
   return {
@@ -174,7 +103,7 @@ export function useChecklistTemplates(groupId: string | null | undefined, userId
     /** The editor's props while it is open, with a key that starts it clean for each template. */
     editor: open && {
       key: open.id ?? 'new',
-      props: { template: editing, items: itemsOf(open.id), onClose: close, onSave: save, onDelete: editing ? () => void remove() : undefined },
+      props: { template: editing, items: itemsOf(open.id), onClose: close, onSave: save, onDelete: editing ? () => void remove() : undefined, deleteNow: editing ? deleteNow : undefined },
     },
   };
 }
@@ -185,8 +114,10 @@ export interface TemplateEditorProps {
   items: ChecklistTemplateItem[];
   onClose: () => void;
   onSave: (draft: TemplateDraft) => void;
-  /** E4: delete sits alone at the end of the editor (existing templates only). */
+  /** E4: delete sits alone at the end of the editor (existing templates only). It asks first. */
   onDelete?: () => void;
+  /** The same with no question, for a sheet that asks by itself (the web's). */
+  deleteNow?: () => void;
 }
 
 /** The editor's fields. It mounts when it opens, so they start from the template. */

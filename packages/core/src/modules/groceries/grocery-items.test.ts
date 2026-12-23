@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { applyGroceryDisposition } from './grocery-items';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyGroceryDisposition, groceryStatusPatch, groceryStatusRestore, isInStock } from './grocery-items';
+import { isBoughtToday } from './grocery-sessions';
 import type { GroceryItem } from '../../types';
 
 function item(overrides: Partial<GroceryItem> = {}): GroceryItem {
@@ -70,5 +71,48 @@ describe('applyGroceryDisposition', () => {
     const patch = applyGroceryDisposition(item(), 'have');
     expect(patch.recipe_note).toBeNull();
     expect(patch.recipe_source_id).toBeNull();
+  });
+});
+
+describe('groceryStatusPatch', () => {
+  // 9 am in Melbourne is still yesterday in UTC.
+  const NOW = new Date('2026-12-22T22:00:00.000Z');
+  const zone = process.env.TZ;
+  beforeAll(() => { process.env.TZ = 'Australia/Melbourne'; });
+  afterAll(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
+
+  it("stamps the person's own day when an item is got in the morning", () => {
+    expect(groceryStatusPatch('bought', { now: NOW })).toMatchObject({ status: 'bought', last_purchased_at: '2026-12-23' });
+  });
+
+  it('the server passes the day, since its clock is on UTC', () => {
+    expect(groceryStatusPatch('bought', { now: NOW, today: '2026-12-22', priceCents: 300 })).toMatchObject({ last_purchased_at: '2026-12-22', last_price: 300 });
+  });
+
+  it.each(['have', 'needed'] as const)('%s takes the item out of the day\'s shop', (status) => {
+    const patch = groceryStatusPatch(status, { now: NOW });
+    expect(patch.last_purchased_at).toBeNull();
+    expect('last_price' in patch).toBe(false);
+  });
+
+  it('`since` puts a status back on the day it was set', () => {
+    expect(groceryStatusPatch('bought', { now: NOW, since: '2026-12-20' })).toMatchObject({ last_purchased_at: '2026-12-20', status_changed_at: '2026-12-20T12:00:00.000Z' });
+    expect(groceryStatusPatch('have', { now: NOW, since: '2026-12-01T03:00:00.000Z' })).toMatchObject({ last_purchased_at: null, status_changed_at: '2026-12-01T03:00:00.000Z' });
+    expect('last_price' in groceryStatusPatch('bought', { now: NOW, since: '2026-12-20' })).toBe(false);
+  });
+
+  it('Undo puts every field a status change wrote back', () => {
+    const before = item({ status: 'bought', last_purchased_at: '2026-12-22', last_price: 250, status_changed_at: '2026-12-22T01:00:00.000Z' });
+    const after = { ...before, ...groceryStatusPatch('have', { now: NOW }) } as GroceryItem;
+    expect({ ...after, ...groceryStatusRestore(before) }).toEqual(before);
+  });
+
+  it('isInStock: at home or just got, never needed or unknown', () => {
+    expect((['have', 'bought', 'needed'] as const).map((status) => isInStock({ status }))).toEqual([true, true, false]);
+    expect(isInStock(null)).toBe(false);
+  });
+
+  it('what is got now counts as bought today', () => {
+    expect(isBoughtToday({ ...item(), ...groceryStatusPatch('bought') } as GroceryItem)).toBe(true);
   });
 });

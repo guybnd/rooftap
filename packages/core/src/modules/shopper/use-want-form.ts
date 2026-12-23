@@ -8,8 +8,9 @@ import { envRandomUUID } from '../../data/store-environment';
 import { shopperWants$ } from '../../data/stores/shopper-stores';
 import { useItemForm } from '../../hooks/use-item-form';
 import type { MemberProfiles } from '../../household-people';
+import { parsePriceInput } from '../../money-format';
 import { keptFromLabel } from '../occasions/occasions';
-import { SHOPPER_WANT_STATUSES, buildShopperWant, parsePriceInput, type ShopperWant, type ShopperWantStatus } from './shopper';
+import { SHOPPER_WANT_STATUSES, buildShopperWant, type ShopperWant, type ShopperWantStatus } from './shopper';
 import { WANT_STATUS_LABEL, wantPriceText } from './shopper-parts';
 
 export function useWantForm({

@@ -4,6 +4,7 @@ import {
   addDaysISO,
   toISODate,
   assigneesOf,
+  eventDays,
   isAssignedTo,
   isTaskOverdue,
   CATEGORY_META,
@@ -24,8 +25,8 @@ import {
   occasionTitle,
 } from "@homeup/core";
 import { householdCostMonth } from "@/lib/cost-month-server";
-import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
-import { zonedInstant } from "../event-times";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
+import { eventsTouching } from "../event-times";
 import { basic, compact, names, ok, toolRegistrar, who, type HouseholdTool, type HouseholdToolContext, type Row } from "../tool-kit";
 import { type ToolData } from "../tool-data";
 import { binData } from "./bins-tools";
@@ -76,12 +77,16 @@ export function agendaTools(ctx: HouseholdToolContext): HouseholdTool[] {
       }
       if (enabled.has("calendar")) {
         const events = await db.rows<GroupEvent>("events", (q) =>
-          q
-            // The person's days: from their midnight today to the midnight after the last day.
-            .gte("starts_at", zonedInstant(today, "00:00", timeZone).toISOString())
-            .lt("starts_at", zonedInstant(addDaysISO(last, 1), "00:00", timeZone).toISOString()),
+          eventsTouching(q, today, last),
         );
-        out.events = events.sort((a, b) => compareStrings(a.starts_at, b.starts_at)).map((e) => eventRow(e, timeZone));
+        // The person's days, events under way since an earlier one included.
+        out.events = events
+          .filter((e) => {
+            const days = eventDays(e, timeZone);
+            return days.last >= today && days.first <= last;
+          })
+          .sort((a, b) => compareStrings(a.starts_at, b.starts_at))
+          .map((e) => eventRow(e, timeZone));
       }
       if (cost) {
         out.bills = billsDue(cost.items, cost.links, cost.today, span - 1).map((b) => ({
@@ -128,7 +133,7 @@ export async function agendaExtras(
             night_of: addDaysISO(c.date, -1),
             collection: c.date,
             bins: binNamesPhrase(c.streams),
-            ...(state.collection?.date === c.date && state.out ? { out: true } : {}),
+            ...(state.goesOut?.date === c.date && state.out ? { out: true } : {}),
             ...(c.notes.length ? { notes: c.notes } : {}),
           }));
         })

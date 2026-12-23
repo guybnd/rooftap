@@ -84,6 +84,7 @@ The `csv-bank` connector works with any bank that exports a CSV statement. The a
 - `guessCsvMapping` finds the date, description and amount columns. It reads the header names when the file has a header, and the values when it does not. It accepts one signed amount column, or a debit and a credit column. It also finds a balance column.
 - `guessDateOrder` reads dates day first, unless a value such as `12/31/2026` shows that the month comes first.
 - `csvTransactionIds` gives each payment an id from its date, amount and description. Two identical payments on the same day get different ids. When a person imports an overlapping statement, the server finds the same ids and does not add the payments again.
+- `matchCsvTransactions` finds the payments that are already stored. When you change which column is the payee's or how dates are read, raise `CSV_READING` and send what the old way read as `earlier`. Then an import updates the stored payments and does not add copies.
 
 The person checks what the app found, names the account and says whether it is joint. Then the app sends the payments to `POST /api/bank-import`. `GET` lists the person's imported accounts, `PUT` changes the sharing choice, and `DELETE ?account=<id>` removes one account and its payments. A statement without a balance column gives an account with `has_balance` set to false, and Costs leaves it out of the balance totals.
 

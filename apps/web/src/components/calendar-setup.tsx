@@ -1,9 +1,17 @@
 "use client";
 import { api } from "@/lib/api-client";
-import { authGateway } from "@homeup/core";
+import {
+  authGateway,
+  DEFAULT_TIME_ZONE,
+  FOLLOW_DEVICE,
+  timeZoneChoice,
+  timeZoneChoicePatch,
+  timeZoneOptions,
+  useModules,
+} from "@homeup/core";
 import { GOOGLE_CALENDAR_SCOPES } from "@homeup/core";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { CalendarClock, Unlink } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +30,6 @@ import { useDataCache } from "@/lib/data-cache";
 import { useSaveSettings } from "@/lib/use-save-settings";
 import { TimePicker } from "@/components/time-picker";
 import type { GoogleCalendarSuggestMode, GoogleCalendarEventVisibility } from '@homeup/core';
-import { MACHINE_LOCALE } from "@homeup/core";
 
 /**
  * FLUX-157: opt-in Google Calendar connection. Separate OAuth flow from the
@@ -93,14 +100,13 @@ const COMMON_TIMEZONES = [
 ];
 
 export function CalendarSetup() {
-  const { userSettings } = useDataCache();
+  const { userSettings, refresh } = useDataCache();
+  const modules = useModules();
   const [status, setStatus] = useState<Status>({ state: "checking" });
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
   const [keywordsInput, setKeywordsInput] = useState("");
   const [pastDaysInput, setPastDaysInput] = useState("7");
   const [futureDaysInput, setFutureDaysInput] = useState("30");
-  const [timezoneInput, setTimezoneInput] = useState("Australia/Sydney");
-  const [timezoneError, setTimezoneError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,11 +137,6 @@ export function CalendarSetup() {
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
-
-  useEffect(() => {
-    setTimezoneInput(userSettings?.timezone ?? "Australia/Sydney");
-    setTimezoneError(null);
-  }, [userSettings]);
 
   const connect = useCallback(async () => {
     setError(null);
@@ -279,18 +280,18 @@ export function CalendarSetup() {
     [patchUserSettings]
   );
 
-  const commitTimezone = () => {
-    const value = timezoneInput.trim();
-    if (!value) return;
-    try {
-      new Intl.DateTimeFormat(MACHINE_LOCALE, { timeZone: value });
-    } catch {
-      setTimezoneError(`"${value}" is not a valid timezone.`);
-      return;
-    }
-    setTimezoneError(null);
-    patchUserSettings({ timezone: value });
-  };
+  const keepsZoneChoice = modules.server("settings.time-zone-choice");
+  const zoneChoice = timeZoneChoice(userSettings ?? null, keepsZoneChoice);
+  const savedZone = userSettings?.timezone ?? DEFAULT_TIME_ZONE;
+  const zoneOptions = useMemo(
+    () => [
+      ...(keepsZoneChoice
+        ? [{ value: FOLLOW_DEVICE, primary: zoneChoice === FOLLOW_DEVICE ? `Follow this device (${savedZone})` : "Follow this device" }]
+        : []),
+      ...timeZoneOptions([savedZone, ...COMMON_TIMEZONES]).map((zone) => ({ value: zone, primary: zone, searchText: zone.replaceAll("_", " ") })),
+    ],
+    [keepsZoneChoice, zoneChoice, savedZone]
+  );
 
   const todoScheduleValue =
     userSettings?.calendar_todo_mode === "timed_block"
@@ -358,22 +359,15 @@ export function CalendarSetup() {
                 </div>
               )}
             </FieldRow>
-            <FieldRow label="Timezone" htmlFor="calendar-timezone" error={timezoneError}>
-              <Input
-                id="calendar-timezone"
-                type="text"
-                list="calendar-timezone-options"
-                value={timezoneInput}
-                onChange={(e) => setTimezoneInput(e.target.value)}
-                onBlur={commitTimezone}
-                onKeyDown={commitOnEnter(commitTimezone)}
-                className="h-9"
+            <FieldRow label="Timezone">
+              <SearchablePicker
+                options={zoneOptions}
+                value={zoneChoice}
+                onChange={(choice) => patchUserSettings(timeZoneChoicePatch(choice, userSettings ?? null, keepsZoneChoice))}
+                searchPlaceholder="Search timezones"
+                emptyText="No matching timezone"
+                ariaLabel="Timezone"
               />
-              <datalist id="calendar-timezone-options">
-                {COMMON_TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz} />
-                ))}
-              </datalist>
             </FieldRow>
           </FormSection>
 

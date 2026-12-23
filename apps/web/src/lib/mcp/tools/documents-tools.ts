@@ -15,6 +15,7 @@ import {
   documentReminderChange,
   folderBreadcrumb,
   folderPathProblem,
+  localDateTime,
   normalizeTags,
   planFolderPath,
   reminderKey,
@@ -28,6 +29,7 @@ import {
   type Document,
   type DocumentFolder,
 } from "@homeup/core";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { documentUploadRefusal, readDocumentFile, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
 import { makeFolderPath } from "@/lib/household-folders";
 import { finishUpload, startUpload } from "@/lib/uploads/pending-uploads";
@@ -119,11 +121,12 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       },
     },
     async ({ query, doc_type, expiring_within_days, limit }) => {
-      const [docs, folders, today] = await Promise.all([
+      const [docs, folders, timeZone] = await Promise.all([
         db.rows<Document>("documents"),
         db.rows<DocumentFolder>("document_folders"),
-        personToday(admin, userId),
+        personTimeZone(admin, userId),
       ]);
+      const today = todayIn(timeZone);
       const path = (id: string | null) =>
         folderBreadcrumb(folders, id)
           .map((f) => f.name)
@@ -151,7 +154,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
             tags: d.tags,
             folder: path(d.folder_id) || null,
             just_me: d.private || null,
-            added: d.created_at.slice(0, 10),
+            added: localDateTime(d.created_at, timeZone).date,
             link: d.folder_id ? `/documents?folder=${d.folder_id}` : "/documents",
           }),
         ),

@@ -257,7 +257,7 @@ function AisleRow({
         placeholder="Unit"
         aria-label={`Default unit for ${meta.label}`}
         maxLength={12}
-        className="h-9 w-20 rounded-lg border border-input bg-background/60 px-2 text-center text-sm placeholder:text-muted-foreground/60 focus:border-ring focus:outline-none"
+        className="h-9 w-20 rounded-lg border border-input bg-background/60 px-2 text-center text-sm placeholder:text-muted-foreground focus:border-ring focus:outline-none"
       />
     </li>
   );

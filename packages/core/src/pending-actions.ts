@@ -20,10 +20,11 @@
 //   its delayed re-filter and disappears immediately next time the list
 //   re-renders from the committed data, matching "commit rather than
 //   silently revert".
-// - Delete-undo pills coalesce (createUndoBatchTracker): rapid deletes
-//   within the window collapse into one pill with a running count; each
-//   new delete restarts the *shared* batch timer (one pill, one window,
-//   not N stacked pills).
+// - Undo pills coalesce (createUndoPill): rapid deletes collapse into one
+//   pill with a running count, not N stacked pills. The batch lives exactly
+//   as long as its pill is on screen: the toast says when it has closed.
+//   There is no second timer here to run out first, because a toast can stay
+//   up longer than its duration (the web one waits while the pointer is on it).
 
 export type Unsubscribe = () => void;
 
@@ -94,75 +95,137 @@ export function createPendingActionTracker(): PendingActionTracker {
   };
 }
 
-export interface UndoBatchTracker<T> {
-  /** Adds `item` to the current batch and (re)starts the shared expiry timer. */
-  add(item: T): void;
-  /** Current batch size. */
-  count(): number;
-  /** Current batch members, insertion order. */
-  items(): readonly T[];
-  /**
-   * Cancels the shared timer and clears the batch, returning the items that
-   * were pending (empty array if none) — the caller restores them.
-   */
-  restoreAll(): T[];
-  subscribe(listener: () => void): Unsubscribe;
+export interface PendingWrite {
+  /** Holds `write` until `flush`. A second one replaces the first. */
+  hold(write: () => void): void;
+  /** Runs the held write, once. Nothing when there is none. */
+  flush(): void;
+  /** Drops the held write. */
+  cancel(): void;
 }
 
 /**
- * A single shared-timer batch coalescer for the delete-undo pill: N deletes
- * within the window become one pill with a count, not N stacked pills.
- * `onExpire` fires once, with every batch member, when the window lapses
- * without an undo — by then the deletes are already committed, so this is
- * typically a no-op hook for callers that don't need it.
+ * The write behind a row's leaving animation. The row already looks done, so
+ * the write may wait for the animation but must never be lost with it: the
+ * row flushes it when the animation ends and also when it unmounts early
+ * (someone leaves the page half a second after a tick).
  */
-export function createUndoBatchTracker<T>(
-  onExpire: (items: T[]) => void,
-  delayMs: number = DEFAULT_PENDING_DELAY_MS,
-): UndoBatchTracker<T> {
+export function createPendingWrite(): PendingWrite {
+  let held: (() => void) | null = null;
+  return {
+    hold: (write) => {
+      held = write;
+    },
+    flush: () => {
+      const write = held;
+      held = null;
+      write?.();
+    },
+    cancel: () => {
+      held = null;
+    },
+  };
+}
+
+/**
+ * Shows a presenter's pill, in place of the one it already shows. The apps
+ * bind this to their toast. `onClosed` must fire once the pill is gone for
+ * good, however it went, and not when a newer one from the same presenter
+ * takes its place.
+ */
+export type ShowUndoPill = (label: string, pill: { durationMs: number; onUndo: () => void; onClosed: () => void }) => void;
+
+export interface UndoPillOptions<T> {
+  /** Label for the batch size; `latest` is the last item added (to name it when `count` is 1). */
+  message: (count: number, latest: T) => string;
+  /** Called once per item when Undo is tapped. */
+  restore?: (item: T) => void;
+  /** Called once with the whole batch instead, for a caller whose restores must not run one by one. */
+  restoreAll?: (items: T[]) => void;
+  /** Called once with the batch when the pill closes without an Undo. */
+  onExpire?: (items: T[]) => void;
+  /** Items with the same key are one row changed twice: they count once and `merge` joins them. */
+  keyOf?: (item: T) => string;
+  merge?: (first: T, later: T) => T;
+  durationMs?: number;
+}
+
+export interface UndoPill<T> {
+  /** Adds `item` to the batch and shows the one pill for it. */
+  addAndShow(item: T): void;
+  /** Adds every item (an "Add all", say) and shows the pill once. */
+  addAllAndShow(items: T[]): void;
+}
+
+/** One coalescing Undo pill: what it can put back is what it was shown for, for as long as it is on screen. */
+export function createUndoPill<T>(show: ShowUndoPill, options: UndoPillOptions<T>): UndoPill<T> {
   let batch: T[] = [];
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const listeners = new Set<() => void>();
-
-  function emit(): void {
-    listeners.forEach((listener) => listener());
-  }
-
-  function clearTimer(): void {
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    timer = undefined;
-  }
+  const take = () => {
+    const items = batch;
+    batch = [];
+    return items;
+  };
 
   function add(item: T): void {
-    batch = [...batch, item];
-    clearTimer();
-    timer = setTimeout(() => {
-      const expired = batch;
-      batch = [];
-      timer = undefined;
-      onExpire(expired);
-      emit();
-    }, delayMs);
-    emit();
+    const key = options.keyOf?.(item);
+    const i = key === undefined ? -1 : batch.findIndex((b) => options.keyOf!(b) === key);
+    batch = i === -1 ? [...batch, item] : batch.map((b, n) => (n === i ? (options.merge?.(b, item) ?? b) : b));
   }
 
-  function restoreAll(): T[] {
-    const restored = batch;
-    batch = [];
-    clearTimer();
-    if (restored.length > 0) emit();
-    return restored;
+  function addAllAndShow(items: T[]): void {
+    if (items.length === 0) return;
+    items.forEach(add);
+    show(options.message(batch.length, items[items.length - 1]), {
+      durationMs: options.durationMs ?? DEFAULT_PENDING_DELAY_MS,
+      onUndo: () => {
+        const restored = take();
+        if (restored.length === 0) return;
+        if (options.restoreAll) options.restoreAll(restored);
+        else restored.forEach((item) => options.restore?.(item));
+      },
+      onClosed: () => {
+        const expired = take();
+        if (expired.length > 0) options.onExpire?.(expired);
+      },
+    });
   }
 
+  return { addAndShow: (item) => addAllAndShow([item]), addAllAndShow };
+}
+
+export interface UndoPatchOptions<Row> {
+  /** Pill label for the batch size; `latest` is the last row patched (to name it when `count` is 1). */
+  message: (count: number, latest: Row) => string;
+  /** The screen's row writer (useStoreHelpers' `patchRow`, which is stable, so callers can memoize on it). */
+  apply: (id: string, patch: Partial<Row>) => void;
+  durationMs?: number;
+}
+
+/**
+ * The shared single-tap undo: patches one or more rows now and shows a pill
+ * that writes each row's previous values back. A row patched twice while the
+ * pill is up goes back to how it was before the first.
+ */
+export function createUndoPatchPill<Row extends { id: string }>(show: ShowUndoPill, options: UndoPatchOptions<Row>) {
+  const pill = createUndoPill<{ row: Row; revert: Partial<Row> }>(show, {
+    message: (count, latest) => options.message(count, latest.row),
+    restore: ({ row, revert }) => options.apply(row.id, revert),
+    keyOf: ({ row }) => row.id,
+    merge: (first, later) => ({ row: later.row, revert: { ...later.revert, ...first.revert } }),
+    durationMs: options.durationMs,
+  });
   return {
-    add,
-    count: () => batch.length,
-    items: () => batch,
-    restoreAll,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+    /** Patches every row in `rows` and shows (or grows) the Undo pill. */
+    run(rows: Row | Row[], patch: Partial<Row> | ((row: Row) => Partial<Row>)) {
+      const list = Array.isArray(rows) ? rows : [rows];
+      pill.addAllAndShow(
+        list.map((row) => {
+          const p = typeof patch === 'function' ? patch(row) : patch;
+          const record = { row, revert: revertPatch(row, p) };
+          options.apply(row.id, p);
+          return record;
+        }),
+      );
     },
   };
 }

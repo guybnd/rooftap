@@ -7,6 +7,9 @@ import {
   parsedEventFromIcs,
   parsedEventLocation,
 } from './event-import';
+import { eventDays } from '../../event-days';
+import { eventEndText, withEventStart } from './event-duration';
+import { eventFromForm, initialEventForm, type EventForm } from './event-form';
 import { parseIcs } from './ics-parser';
 
 describe('normalizeParsedEvent', () => {
@@ -66,7 +69,7 @@ describe('mergeParsedEventNotes', () => {
 describe('parsedEventFromIcs', () => {
   it('reads a timed event', () => {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Gig\r\nDTSTART:20261026T193000\r\nDTEND:20261026T230000\r\nLOCATION:Forum\\, Melbourne\r\nEND:VEVENT\r\nEND:VCALENDAR';
-    expect(parsedEventFromIcs(parseIcs(ics)!, ics)).toEqual({
+    expect(parsedEventFromIcs(parseIcs(ics)!)).toEqual({
       title: 'Gig',
       start_date: '2026-10-26',
       start_time: '19:30',
@@ -78,7 +81,32 @@ describe('parsedEventFromIcs', () => {
 
   it('reads an all-day event without times', () => {
     const ics = 'BEGIN:VEVENT\nSUMMARY:Festival\nDTSTART;VALUE=DATE:20261108\nDTEND;VALUE=DATE:20261109\nEND:VEVENT';
-    expect(parsedEventFromIcs(parseIcs(ics)!, ics)).toEqual({ title: 'Festival', start_date: '2026-11-08' });
+    expect(parsedEventFromIcs(parseIcs(ics)!)).toEqual({ title: 'Festival', start_date: '2026-11-08' });
+  });
+
+  const read = (...lines: string[]) => parsedEventFromIcs(parseIcs(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'SUMMARY:Gig', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))!);
+
+  it("keeps the event's own notes when it has an alarm", () => {
+    const alarm = ['BEGIN:VALARM', 'ACTION:DISPLAY', 'SUMMARY:Alarm', 'DESCRIPTION:This is an event reminder', 'TRIGGER:-PT30M', 'END:VALARM'];
+    const gig = { title: 'Gig', notes: 'Row F seat 12', start_time: '19:30', address: 'Forum' };
+    expect(read('DTSTART:20261026T193000', 'DESCRIPTION:Row F seat 12', ...alarm, 'LOCATION:Forum')).toMatchObject(gig);
+    expect(read(...alarm, 'LOCATION:Forum', 'DTSTART:20261026T193000', 'DESCRIPTION:Row F seat 12')).toMatchObject(gig);
+  });
+
+  it('reads the time of a start that names its type', () => {
+    expect(read('DTSTART;VALUE=DATE-TIME:20261026T193000', 'DTEND;VALUE=DATE-TIME:20261026T230000')).toMatchObject({ start_time: '19:30', end_time: '23:00' });
+  });
+
+  it('keeps every day of an all-day event over several days, through the form to the saved event', () => {
+    const details = read('DTSTART;VALUE=DATE:20261230', 'DTEND;VALUE=DATE:20270102');
+    expect(details).toEqual({ title: 'Gig', start_date: '2026-12-30', end_date: '2027-01-01' });
+    const form = applyParsedEvent(initialEventForm(null, { defaultDate: '2026-12-23', hasHome: false }), details);
+    expect(eventEndText(form)).toBe('All day, until Fri 1');
+    const saved = (f: EventForm) => eventFromForm(f, { event: null, groupId: 'g', newId: 'e', showBudget: false, travelMinutes: null })!.event;
+    expect(eventDays(saved(form))).toEqual({ first: '2026-12-30', last: '2027-01-01' });
+    expect(eventDays(saved(withEventStart(form, '2027-01-04', '09:00')))).toEqual({ first: '2027-01-04', last: '2027-01-06' });
+    // A start past the end leaves one day.
+    expect(eventDays(saved({ ...form, start_date: '2027-01-04' })).last).toBe('2027-01-04');
   });
 });
 

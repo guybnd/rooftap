@@ -5,7 +5,7 @@ import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { deleteCostDocument, gateFileUrl, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
@@ -167,7 +167,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
             }}
           />
         </label>
-        {!isOnline && <OfflineHint />}
+        <OfflineNote about="control" />
       </div>
 
       {error && <p className="text-xs text-destructive">{error}</p>}

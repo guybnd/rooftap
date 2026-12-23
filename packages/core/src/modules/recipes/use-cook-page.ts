@@ -4,7 +4,7 @@
 // running cook's, or this page's own while running cooks are off) and Stop.
 // Each app keeps its keys, swipes, voice and how the screen stays awake.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { recipeIngredients$, recipes$ } from '../../data/stores';
 import { useReconnectSync } from '../../data/create-group-store';
 import { pageReady } from '../../data/page-ready';
@@ -14,7 +14,7 @@ import { feel } from '../../feel';
 import { meterSegments } from '../../feed';
 import { undoToast } from '../../undo-toast';
 import { stepIngredients } from './steps';
-import { useCooks } from './use-cooks';
+import { useCooks, useOpenCook } from './use-cooks';
 import { useRecipeRow, useRecipeStepList } from './use-recipe-book';
 
 export function useCookPage(groupId: string | null | undefined, currentUserId: string | null | undefined, recipeId: string) {
@@ -28,18 +28,11 @@ export function useCookPage(groupId: string | null | undefined, currentUserId: s
   const steps = useRecipeStepList(recipe);
 
   const cooks = useCooks(groupId, currentUserId);
-  const cook = cooks.cookForRecipe(recipeId);
+  // Opening cook mode starts the cook (or picks up the one running).
+  const cook = useOpenCook(cooks, recipeId, !!recipe);
   const [ownStep, setOwnStep] = useState(0);
   const lastStep = Math.max(0, steps.length - 1);
   const step = cook ? cook.step : Math.min(ownStep, lastStep);
-
-  // Opening cook mode starts the cook (or picks up the one running).
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current || !cooks.enabled || !recipe || cook) return;
-    started.current = true;
-    cooks.start(recipeId);
-  }, [cooks, recipe, cook, recipeId]);
 
   const { setStep } = cooks;
   const cookId = cook?.session.id;

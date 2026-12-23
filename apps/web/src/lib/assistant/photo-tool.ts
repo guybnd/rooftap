@@ -3,6 +3,7 @@ import { FILE_PHOTO_TOOL, toolGate, type TrustLevel } from "@homeup/core";
 import type { AssistantTool } from "./tools";
 import { photoBytes } from "./photos";
 import { isHouseholdFile } from "@/lib/files/moved";
+import { outcomeUnknown } from "@/lib/unknown-outcome";
 import { documentUploadRefusal, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
 
 // The Assistant's way to keep a chat photo: it files a copy in Documents
@@ -90,7 +91,7 @@ export function photoTool(admin: SupabaseClient, userId: string, groupId: string
       });
       if (error) {
         await removeStoredDocumentFile(admin, storagePath, where).catch(() => undefined);
-        return fail("Could not save it in Documents.");
+        return outcomeUnknown(error) ? { ...fail("Could not save it in Documents."), unsure: true } : fail("Could not save it in Documents.");
       }
       return { content: [{ type: "text", text: JSON.stringify({ ok: true, document: { id, title, doc_type: docType }, link: "/documents" }) }] };
     },

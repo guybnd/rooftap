@@ -3,7 +3,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { useGrocerySearch } from './use-grocery-search';
+import { useGrocerySearch, useGrocerySearchCard } from './use-grocery-search';
 import { useGroceryAux } from './use-grocery-aux';
 import { useSuggestDismiss } from './use-suggest-dismiss';
 import type { GroceryCustomAisle, GroceryItem } from '../../types';
@@ -71,6 +71,14 @@ describe('useGrocerySearch', () => {
       vi.advanceTimersByTime(350);
     });
     expect(result.current.searchedItems.map((i) => i.id).sort()).toEqual(['cheese', 'milk']);
+  });
+
+  it('finds name typos at once for the results card, with nothing for a blank query', () => {
+    const { result, rerender } = renderHook(({ q }) => useGrocerySearch(items, q, []), { initialProps: { q: '' } });
+    expect(result.current.nameHits).toEqual([]);
+    rerender({ q: 'chese' });
+    // No timers advanced: the card never waits on the list's debounce.
+    expect(result.current.nameHits.map((i) => i.id)).toEqual(['cheese']);
   });
 });
 
@@ -199,5 +207,30 @@ describe('useSuggestDismiss', () => {
     );
     expect(() => act(() => result.current.dismiss(item(), 'not_now'))).not.toThrow();
     expect(result.current.dismissAction).toBe('not_now');
+  });
+});
+
+describe('useGrocerySearchCard', () => {
+  const items = [item({ id: 'milk', status: 'have' }), item({ id: 'bread', name: 'Bread', aisle: 'bakery' })];
+
+  it('shows the card and keeps the whole list under it', () => {
+    const { result } = renderHook(() => useGrocerySearchCard({ items, library: [], search: 'mil', customAisles: [], off: false }));
+    expect(result.current.show).toBe(true);
+    expect(result.current.listSearching).toBe(false);
+    expect(result.current.listItems).toBe(items);
+  });
+
+  it('leaves the search to the list when off (Select, reorder) or for a bare aisle name', () => {
+    const off = renderHook(() => useGrocerySearchCard({ items, library: [], search: 'mil', customAisles: [], off: true }));
+    expect(off.result.current.show).toBe(false);
+    expect(off.result.current.listSearching).toBe(true);
+    const aisle = renderHook(() => useGrocerySearchCard({ items, library: [], search: 'dairy', customAisles: [], off: false }));
+    expect(aisle.result.current.show).toBe(false);
+  });
+
+  it('offers Add on an empty list (a new household typing its first item)', () => {
+    const { result } = renderHook(() => useGrocerySearchCard({ items: [], library: [], search: 'milk', customAisles: [], off: false }));
+    expect(result.current.show).toBe(true);
+    expect(result.current.results.addName).toBe('milk');
   });
 });

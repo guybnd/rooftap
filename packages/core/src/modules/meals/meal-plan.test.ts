@@ -22,9 +22,11 @@ import {
   planMealNight,
   shadowedMealEntries,
   tonightLine,
+  missingIngredientItem,
   weekShopping,
   type MealPlanEntry,
 } from './meal-plan';
+import { groceryAisleFor } from '../groceries/item-library';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
 
 function recipe(id: string, title: string, minutes: [number | null, number | null] = [null, null]): Recipe {
@@ -246,6 +248,44 @@ describe('weekShopping', () => {
   });
 });
 
+describe('weekShopping amounts', () => {
+  const amount = (recipeId: string, name: string, quantity: number | null, unit: string | null) => ({ ...ing(recipeId, name), quantity, unit });
+  const week = (lines: [string, RecipeIngredient[]][], nights: string[]) =>
+    weekShopping({
+      entries: nights.map((id, n) => entry(`2026-10-${27 + n}`, { recipe_id: id })),
+      fromDate: '2026-10-27',
+      recipesById,
+      ingredientsByRecipe: new Map(lines),
+      groceryItems: [],
+    }).missing;
+
+  it('two dishes that use the same thing ask for both amounts, under one name', () => {
+    const [eggs, ...rest] = week([['curry', [amount('curry', 'egg', 2, null)]], ['pizza', [amount('pizza', 'eggs', 3, null)]]], ['curry', 'pizza']);
+    expect(rest).toEqual([]);
+    expect(eggs).toMatchObject({ quantity: 5, unit: null });
+  });
+
+  it('adds units that convert, and a dish planned twice twice', () => {
+    const [flour] = week([['curry', [amount('curry', 'flour', 500, 'g')]], ['pizza', [amount('pizza', 'flour', 1, 'kg')]]], ['curry', 'pizza', 'pizza']);
+    // One line per recipe and night: 500 g, and 1 kg on two nights.
+    expect(flour).toMatchObject({ quantity: 2.5, unit: 'kg' });
+  });
+
+  it('amounts that do not add up stay in the note, each with its dish', () => {
+    const [milk] = week([['curry', [amount('curry', 'milk', 2, 'cup')]], ['pizza', [amount('pizza', 'milk', 200, 'g')]]], ['curry', 'pizza']);
+    expect(milk.quantity).toBeNull();
+    expect(milk.note).toContain('2 cup for');
+    expect(milk.note).toContain('200 g for');
+  });
+
+  it('the row it adds carries the amount, the note and the aisle quick add would pick', () => {
+    const [eggs] = week([['curry', [amount('curry', 'egg', 2, null)]]], ['curry']);
+    const row = missingIngredientItem({ ...eggs, recipeId: 'curry' }, { groupId: 'g', createdBy: null });
+    expect(row).toMatchObject({ quantity: 2, status: 'needed', recipe_source_id: 'curry', aisle: groceryAisleFor('egg') });
+    expect(row.aisle).not.toBe('other');
+  });
+});
+
 describe('calendar hints', () => {
   const agenda = [
     { title: 'Viewing', date: '2026-10-29', time: '18:30' },
@@ -270,14 +310,23 @@ describe('calendar hints', () => {
         { title: 'Viewing', starts_at: local, is_all_day: false },
         { title: 'Away', starts_at: '2026-10-30T00:00:00Z', is_all_day: true },
         { title: 'Gone', starts_at: local, is_all_day: false, deleted: true },
-      ]),
+        { title: 'Next week', starts_at: '2026-11-05T00:00:00Z', is_all_day: true },
+      ], '2026-10-26', '2026-11-01'),
     ).toEqual([
       { title: 'Viewing', date: '2026-10-29', time: '18:30' },
       { title: 'Away', date: '2026-10-30', time: null },
     ]);
-    expect(agendaFromEvents([{ title: 'Viewing', starts_at: '2026-10-29T07:30:00Z', is_all_day: false }], 'Australia/Sydney')).toEqual([
+    expect(agendaFromEvents([{ title: 'Viewing', starts_at: '2026-10-29T07:30:00Z', is_all_day: false }], '2026-10-26', '2026-11-01', 'Australia/Sydney')).toEqual([
       { title: 'Viewing', date: '2026-10-29', time: '18:30' },
     ]);
+  });
+
+  it('puts an all-day event on its own date in any zone, and a trip on every night it covers', () => {
+    // Saved by a Melbourne phone: local midnight, 13:00 UTC the day before.
+    const xmas = { title: 'Christmas', starts_at: '2026-12-24T13:00:00Z', is_all_day: true };
+    expect(agendaFromEvents([xmas], '2026-12-21', '2026-12-27', 'Australia/Melbourne')).toEqual([{ title: 'Christmas', date: '2026-12-25', time: null }]);
+    const trip = { title: 'Trip', starts_at: '2026-12-19T00:00:00Z', ends_at: '2026-12-23T00:00:00Z', is_all_day: true };
+    expect(agendaFromEvents([trip], '2026-12-21', '2026-12-27', 'America/New_York').map((a) => a.date)).toEqual(['2026-12-21', '2026-12-22']);
   });
 });
 

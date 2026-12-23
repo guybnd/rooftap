@@ -1,8 +1,9 @@
 // Signing out of a shared browser or phone, and arriving on one (HOUP-1086).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DATA_SNAPSHOT_KEY, resetCachePersonForTests, setCachePerson } from './cache-person';
-import { LEAVE_LIMIT_MS, arriveOnDevice, configureDevicePerson, leaveDevice, pushIsOn, sessionStarted, takePushBack } from './device-person';
+import { DATA_SNAPSHOT_KEY, cachePerson, resetCachePersonForTests, setCachePerson } from './cache-person';
+import { LEAVE_LIMIT_MS, arriveOnDevice, configureDevicePerson, hasLeftDevice, leaveDevice, pushIsOn, sessionStarted, takePushBack } from './device-person';
 import { configureStoreEnvironment } from './store-environment';
+import { configureLocalPrefs, readLocalPref, writeLocalPref } from '../local-prefs';
 
 const device = new Map<string, string>();
 const pushOff = vi.fn<(other: boolean) => Promise<boolean>>();
@@ -19,6 +20,7 @@ beforeEach(() => {
   resetCachePersonForTests();
   configureStoreEnvironment({ keyValue: { getItem: (k: string) => device.get(k) ?? null, setItem: (k: string, v: string) => void device.set(k, v) } } as never);
   configureDevicePerson({ pushOff, clearAnswers });
+  configureLocalPrefs({ getItem: (k) => device.get(k) ?? null, setItem: (k, v) => void device.set(k, v), removeItem: (k) => void device.delete(k), keys: () => [...device.keys()] });
 });
 
 describe('leaveDevice', () => {
@@ -63,6 +65,57 @@ describe('leaveDevice', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// A household fetch started before the sign-out answers during or after it.
+describe('someone who has left', () => {
+  it('is not brought back by a late answer or a refreshed token, only by a new sign-in', async () => {
+    await arriveOnDevice('ann');
+    writeLocalPref('care.mode', 'calendar');
+    let pushEnded = (_had: boolean) => {};
+    pushOff.mockReturnValueOnce(new Promise((resolve) => (pushEnded = resolve)));
+    const leaving = leaveDevice();
+    expect(hasLeftDevice('ann')).toBe(true);
+    // The session still works for a moment: its events are about the old one.
+    sessionStarted('ann', 'SIGNED_IN');
+    await arriveOnDevice('ann');
+    expect(hasLeftDevice('ann')).toBe(true);
+    pushEnded(true);
+    await leaving;
+    sessionStarted('ann', 'TOKEN_REFRESHED');
+    expect(await arriveOnDevice('ann')).toBe(false);
+    expect(device.get('rooftap.device-person')).toBe('');
+    expect(readLocalPref('care.mode')).toBeNull();
+
+    sessionStarted('ann', 'SIGNED_IN');
+    expect(hasLeftDevice('ann')).toBe(false);
+    await arriveOnDevice('ann');
+    expect(device.get('rooftap.device-person')).toBe('ann');
+    expect(readLocalPref('care.mode')).toBe('calendar');
+  });
+
+  it('stays gone while the next person is here', async () => {
+    await arriveOnDevice('ann');
+    await leaveDevice();
+    sessionStarted('ben', 'SIGNED_IN');
+    await arriveOnDevice('ben');
+    await arriveOnDevice('ann');
+    expect(hasLeftDevice('ann')).toBe(true);
+    expect(hasLeftDevice('ben')).toBe(false);
+    expect(cachePerson()).toBe('ben');
+    expect(device.get('rooftap.device-person')).toBe('ben');
+  });
+
+  it('does not come back when they leave while their arrival still cleans up', async () => {
+    snapshot('ann');
+    let pushEnded = (_had: boolean) => {};
+    pushOff.mockReturnValueOnce(new Promise((resolve) => (pushEnded = resolve)));
+    const arriving = arriveOnDevice('ben');
+    await leaveDevice();
+    pushEnded(true);
+    expect(await arriving).toBe(false);
+    expect(device.get('rooftap.device-person')).toBe('');
   });
 });
 
@@ -128,5 +181,40 @@ describe('arriveOnDevice', () => {
     expect(await arriveOnDevice('ben')).toBe(true);
     restart();
     expect(await arriveOnDevice('ben')).toBe(false);
+  });
+});
+
+describe("each person's own choices on the device", () => {
+  it('are gone for the next person after a sign-out, also one that could not finish, and back on return', async () => {
+    await arriveOnDevice('ann');
+    writeLocalPref('sections.hidden', '["costs","recipes"]');
+    writeLocalPref('care.mode', 'calendar');
+    pushOff.mockRejectedValueOnce(new Error('offline'));
+    await leaveDevice();
+    restart();
+    await arriveOnDevice('kim');
+    expect(readLocalPref('sections.hidden')).toBeNull();
+    expect(readLocalPref('care.mode')).toBeNull();
+    await leaveDevice();
+    restart();
+    await arriveOnDevice('ann');
+    expect(readLocalPref('care.mode')).toBe('calendar');
+  });
+
+  it('are swapped the moment another session starts, before a page reads them', async () => {
+    await arriveOnDevice('ann');
+    writeLocalPref('care.mode', 'calendar');
+    sessionStarted('kim');
+    expect(readLocalPref('care.mode')).toBeNull();
+  });
+
+  it('stay put on a device that has just updated, for the person using it', async () => {
+    device.set('homeup-care-mode', 'calendar');
+    snapshot('ann');
+    await arriveOnDevice('ann');
+    expect(readLocalPref('care.mode')).toBe('calendar');
+    restart();
+    await arriveOnDevice('kim');
+    expect(readLocalPref('care.mode')).toBeNull();
   });
 });

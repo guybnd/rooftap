@@ -53,9 +53,17 @@ const red = stream({ id: 'r', name: 'Red' });
 const nameOf = (id: string | null) => (id === 'u2' ? 'Sam' : 'Member');
 
 describe('binsLede', () => {
-  const collection: BinCollection = { date: WED, streams: [red], moved: [], notes: [] };
-  const night = (over: Partial<BinNightState> = {}): BinNightState => ({ collection, nightOf: '2026-10-27', tonight: false, out: false, turn: null, ...over });
+  const collection: BinCollection = { date: WED, dueDate: WED, streams: [red], moved: [], notes: [] };
+  const night = (over: Partial<BinNightState> = {}): BinNightState => ({ collection, goesOut: collection, nightOf: '2026-10-27', tonight: false, out: false, turn: null, ...over });
   const caption = (id: string | null) => binTurnCaption(id, 'u1', nameOf);
+
+  it("names today's bins and tonight's when bins are collected two days in a row", () => {
+    const tomorrow: BinCollection = { ...collection, date: '2026-10-29', dueDate: '2026-10-29', streams: [stream({ id: 'y', name: 'Yellow' })] };
+    expect(binsLede(night({ goesOut: tomorrow, nightOf: WED, tonight: true, turn: 'u1' }), WED, caption)).toEqual({
+      value: 'Today',
+      caption: 'Red · Out tonight: yellow · your turn',
+    });
+  });
 
   it('shows the empty prompt with no bins', () => {
     expect(binsLede(night({ collection: null }), WED, caption)).toEqual({
@@ -94,7 +102,7 @@ describe('screen helpers', () => {
   });
 
   it('describes a coming collection', () => {
-    const c: BinCollection = { date: WED, streams: [red], moved: [{ streamId: 'r', from: '2026-10-27' }], notes: ['Holiday'] };
+    const c: BinCollection = { date: WED, dueDate: WED, streams: [red], moved: [{ streamId: 'r', from: '2026-10-27' }], notes: ['Holiday'] };
     expect(binCollectionMeta(c, 'u2', (id) => nameOf(id))).toMatch(/^Sam · moved from .* · Holiday$/);
     expect(binCollectionMeta({ ...c, moved: [], notes: [] }, null, nameOf)).toBe('');
     expect(binCollectionWhen(WED, '2026-10-27')).toBe('Tonight');

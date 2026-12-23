@@ -12,6 +12,7 @@ export function CommentLine({ name, text, more, unread, onOpen, className }: Com
     <button
       type="button"
       data-comment-line=""
+      data-own-fill=""
       data-unread={unread || undefined}
       onClick={(e) => {
         // The row under the line has its own tap.
@@ -28,7 +29,7 @@ export function CommentLine({ name, text, more, unread, onOpen, className }: Com
         border: `1.5px solid ${unread ? "var(--foreground)" : "transparent"}`,
         background: unread
           ? `color-mix(in srgb, ${COMMENT_LOOK.pink} ${COMMENT_LOOK.lineFillPct}%, var(--card))`
-          : "color-mix(in srgb, var(--muted) 60%, transparent)",
+          : "color-mix(in srgb, var(--muted) 60%, var(--own-fill-under, transparent))",
       }}
     >
       <span

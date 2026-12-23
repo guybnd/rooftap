@@ -15,6 +15,8 @@ import {
   resetModulesStore,
   saveModuleChoices,
   saveModuleSwitch,
+  switchedOnNote,
+  switchedOnWith,
   setAvailableModules,
   setModuleRows,
   setServerSchema,
@@ -120,9 +122,32 @@ describe('saveModuleSwitch', () => {
     expect(result.current.isEnabled('groceries')).toBe(true);
     expect(from).toHaveBeenCalledWith('group_modules');
     expect(upsert).toHaveBeenCalledWith(
-      { group_id: 'g1', module_id: 'groceries', enabled: true },
+      [{ group_id: 'g1', module_id: 'groceries', enabled: true }],
       { onConflict: 'group_id,module_id' }
     );
+  });
+
+  it.each(MODULES.map((m) => m.id))('%s switched on from everything off is on', async (id) => {
+    setModuleRows(MODULES.map((m) => row(m.id, false)));
+    const { client, upsert, release } = fakeClient();
+    const { result } = renderHook(() => useModules());
+    const others = switchedOnWith(id);
+    let saved!: Promise<string | null>;
+    act(() => {
+      saved = saveModuleSwitch(client, 'g1', id, true, 'u1');
+    });
+    expect(result.current.isEnabled(id)).toBe(true);
+    release();
+    await act(async () => void (await saved));
+    expect(result.current.isEnabled(id)).toBe(true);
+    expect((upsert.mock.calls[0] as unknown[])[0]).toEqual([id, ...others.map((m) => m.id)].map((module_id) => ({ group_id: 'g1', module_id, enabled: true })));
+  });
+
+  it('says what else came on', () => {
+    setModuleRows([row('setup', false)]);
+    expect(switchedOnNote('Home care', switchedOnWith('home-care'))).toBe('Home care turned on, with Home Setup');
+    setModuleRows([row('setup', true)]);
+    expect(switchedOnNote('Home care', switchedOnWith('home-care'))).toBeNull();
   });
 
   it('rolls back and returns the error when the write is refused (a member, or offline)', async () => {
@@ -361,6 +386,7 @@ describe('server schema', () => {
       'new comments marked until you read them',
       'choosing what each connected app may do',
       "choosing a folder's picture and colour",
+      'keeping the time zone you pick',
     ]);
 
     act(() => setServerSchema('20261020050000_mcp_oauth'));
@@ -428,6 +454,7 @@ describe('server schema', () => {
         'new comments marked until you read them',
         'choosing what each connected app may do',
         "choosing a folder's picture and colour",
+        'keeping the time zone you pick',
       ]);
     } finally {
       delete mcp.minSchema;

@@ -28,7 +28,7 @@ import {
   GroupLabel,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   shopperWants$,
@@ -196,7 +196,6 @@ export default function ShopperScreen() {
       title="Shopper"
       actions={
         <>
-          {!isOnline && <OfflineHint />}
           <ModuleSettingsButton moduleId="shopper" className="h-9 w-9" />
           {scoutOn && (
             <Button size="sm" variant="secondary" onPress={openScout} disabled={!isOnline}>
@@ -218,6 +217,7 @@ export default function ShopperScreen() {
 
   const listHeader = (
     <PageListTop>
+      <OfflineNote about="prices" />
 
       {(recentRuns.length > 0 || archivedRuns > 0) && (
         <View className="gap-1.5">

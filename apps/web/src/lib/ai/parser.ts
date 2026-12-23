@@ -440,13 +440,13 @@ const EVENT_SCHEMA = {
   additionalProperties: false,
 };
 
-/** Read an event from page text (a link) or from ticket images. Returns the raw answer; callers normalize it with core's normalizeParsedEvent. */
+/** Read an event from page text (a link) or from ticket images. Returns the raw answer; callers normalize it with core's normalizeParsedEvent. `today` is the person's own day. */
 export async function parseEventDetails(
   input: { text: string; url?: string } | { images: string[] },
+  today: string,
   key?: AiCallKey,
 ): Promise<Record<string, unknown>> {
   const provider = key?.provider ?? (await resolveParsingProvider("event"));
-  const today = new Date().toISOString().slice(0, 10);
   return runStructuredParse(provider, {
     systemPrompt: EVENT_SYSTEM_PROMPT,
     userText:
@@ -503,13 +503,13 @@ const BINS_SCHEMA = {
   additionalProperties: false,
 };
 
-/** Read a council bin calendar from page text (a PDF) or images. Returns the raw answer; callers normalize it with core's normalizeParsedBins. */
+/** Read a council bin calendar from page text (a PDF) or images. Returns the raw answer; callers normalize it with core's normalizeParsedBins. `today` is the person's own day. */
 export async function parseBinCalendar(
   input: { text: string } | { images: string[] },
+  today: string,
   key?: AiCallKey,
 ): Promise<Record<string, unknown>> {
   const provider = key?.provider ?? (await resolveParsingProvider("bins"));
-  const today = new Date().toISOString().slice(0, 10);
   return runStructuredParse(provider, {
     systemPrompt: BINS_SYSTEM_PROMPT,
     userText:

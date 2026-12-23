@@ -26,8 +26,6 @@ export interface FirstWeekStep {
 /** How long a new household sees the card, in days from when it was made. */
 export const FIRST_WEEK_DAYS = 14;
 
-export const FIRST_WEEK_STORAGE_PREFIX = 'homeup-first-week:';
-
 export interface FirstWeekInput {
   platform: 'web' | 'phone';
   /** On web: where it runs (web-install.ts). An iPhone gets Add to Home Screen, an installed app gets notifications. */

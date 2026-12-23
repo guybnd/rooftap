@@ -165,6 +165,9 @@ const nativeStoreEnvironment: StoreEnvironment = {
     removeItem(key: string) {
       sqliteStorage.removeItemSync(key);
     },
+    keys() {
+      return sqliteStorage.getAllKeysSync();
+    },
   },
   randomUUID: () => Crypto.randomUUID(),
   trace: perfMark,

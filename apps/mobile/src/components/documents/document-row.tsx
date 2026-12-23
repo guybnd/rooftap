@@ -56,6 +56,7 @@ import {
   useThemeMaterial,
   type PortalChipDef,
   memoRow,
+  useRowState,
 } from '@homeup/ui';
 import {
   documentExpiryLabel,
@@ -173,7 +174,7 @@ function DocumentRowView({
   opening = false,
   onToggleSelect,
 }: DocumentRowProps) {
-  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = useRowState(doc.key, false);
   // The shared day clock (core useToday): this memoised row's "expires in" and "3d ago" move on at midnight.
   useToday();
   // HOUP-1056: suggestions nobody answered yet open the Filed card again for this file.
@@ -317,7 +318,7 @@ function DocumentRowView({
         {/* Legacy files have no portals; what they belong to reads in the
             footer instead. */}
         {!selecting && doc.storeId && portalChips.length > 0 && (
-          <PortalChipRow chips={portalChips} className="mt-1" overflowTitle="Document" />
+          <PortalChipRow rowId={doc.key} chips={portalChips} className="mt-1" overflowTitle="Document" />
         )}
 
         {footer ? (
@@ -353,7 +354,7 @@ function DocumentRowView({
         </ListItemTrailing>
       )}
 
-      <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} className="pb-2">
+      <BottomSheet key={doc.key} open={menuOpen} onOpenChange={setMenuOpen} className="pb-2">
         <View className="flex-row items-center gap-2.5 border-b border-border px-4 pb-3">
           <TypeGlyph size={18} className="shrink-0 text-muted-foreground" />
           <Text numberOfLines={1} className="flex-1 text-body font-medium text-foreground">

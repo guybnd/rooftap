@@ -22,14 +22,8 @@ import {
   type BinStream,
   type BinStreamDraft,
 } from './bins';
-
-function deviceTimeZone(): string | null {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-}
+import { useToday } from '../../hooks/use-today';
+import { deviceTimeZone } from '../../time-zone';
 
 /** What the setup sheet saves in one go. */
 export interface BinSetupInput {
@@ -69,7 +63,7 @@ export function useBins(groupId: string | undefined, currentUserId: string | nul
   const changeHelpers = useStoreHelpers(changes$, currentUserId);
   const planHelpers = useStoreHelpers(plans$, currentUserId);
 
-  const today = todayISO();
+  const today = useToday();
   const night = useMemo(() => binNightState(streams, changes, plan, today), [streams, changes, plan, today]);
   const heroItem = useMemo(() => binNightHeroItem(night, plan, today), [night, plan, today]);
 
@@ -184,9 +178,9 @@ export function useBins(groupId: string | undefined, currentUserId: string | nul
       const rotation = plan?.rotation ?? [];
       if (rotation.length < 2 || !rotation.includes(memberId)) return;
       const at = rotation.indexOf(memberId);
-      savePlan({ rotation: [...rotation.slice(at), ...rotation.slice(0, at)], rotation_anchor: night.collection?.date ?? today });
+      savePlan({ rotation: [...rotation.slice(at), ...rotation.slice(0, at)], rotation_anchor: night.goesOut?.dueDate ?? today });
     },
-    [plan, savePlan, night.collection, today],
+    [plan, savePlan, night.goesOut, today],
   );
 
   const removeChange = useCallback((id: string) => changeHelpers.softDeleteRow(id), [changeHelpers]);

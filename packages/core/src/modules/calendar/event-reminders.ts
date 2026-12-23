@@ -1,7 +1,7 @@
 // Calendar event reminders (feedback: "1 week notice for all events and then
 // day before"). An event's `reminder_days` lists how many days before it a
 // push goes out; null means the defaults below. The daily
-// notify-upcoming-events edge function sends them.
+// notify-event-reminders edge function sends them.
 
 /** Days before an event a reminder goes out when the event doesn't choose. */
 export const DEFAULT_EVENT_REMINDER_DAYS = [7, 1];

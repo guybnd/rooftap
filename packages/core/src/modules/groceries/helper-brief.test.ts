@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { GroceryItem } from '../../types';
 import { briefCount, briefPromptText, helperKeepsTool, helperPromptText, moduleHelper, showsBrief, MODULE_HELPERS } from '../../module-helpers';
 import { groceriesBrief } from './helper-brief';
@@ -70,6 +70,21 @@ describe('groceriesBrief', () => {
     const usuals = brief.sections.find((s) => s.id === 'usuals')!;
     expect(usuals.rows).toEqual([{ kind: 'item', id: 'm', title: 'Milk', meta: 'Keeps about 5 days', trailing: '7 days ago', action: 'readd' }]);
     expect(brief.lede).toContain('1 thing may be running low');
+  });
+
+  describe('in Sydney', () => {
+    const tz = process.env.TZ;
+    afterEach(() => {
+      process.env.TZ = tz;
+    });
+
+    it('counts how long ago from the local day it was got', () => {
+      process.env.TZ = 'Australia/Sydney';
+      // 9 am on 3 November there, still 2 November in UTC.
+      const milk = item({ status: 'have', shelf_life_days: 4, status_changed_at: '2026-11-02T22:00:00Z' });
+      const usuals = groceriesBrief({ items: [milk], today, missing: null }).sections.find((s) => s.id === 'usuals')!;
+      expect(usuals.rows[0]).toMatchObject({ trailing: '5 days ago' });
+    });
   });
 
   it('flags stock to use soon without offering to buy it', () => {

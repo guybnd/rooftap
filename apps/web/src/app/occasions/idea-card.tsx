@@ -205,7 +205,7 @@ export function IdeaCard({
                   return (
                     <div key={userId} className="flex min-h-9 items-center gap-3">
                       <span className="min-w-0 flex-1 text-sm">Keep it from {name}</span>
-                      <Switch checked={idea.hidden_from.includes(userId)} onChange={(on) => card.keepFrom(userId, on)} label={`Keep it from ${name}`} />
+                      <Switch checked={card.hidden.includes(userId)} onChange={(on) => card.keepFrom(userId, on)} label={`Keep it from ${name}`} disabled={card.lockedFrom.includes(userId)} />
                     </div>
                   );
                 })}
@@ -285,7 +285,7 @@ function InlineText({
   const field = cn(
     'w-full rounded-lg bg-transparent px-1 py-0.5 outline-none transition-colors',
     'hover:bg-muted/60 focus:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50',
-    'placeholder:text-muted-foreground/70',
+    'placeholder:text-muted-foreground',
     bad && 'ring-2 ring-destructive/60',
     className,
   );

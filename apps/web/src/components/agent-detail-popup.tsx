@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { XIcon, Phone, StickyNote, Home } from "@/components/ui/icons";
+import { FullScreenLayer } from "@/components/ui/full-screen-layer";
 import { useDataCache } from "@/lib/data-cache";
 import { apartments$, apartmentAgents$, useReconnectSync, currencySymbol } from "@homeup/core";
 import type { Agent, Apartment, ApartmentAgent } from '@homeup/core';
@@ -27,7 +28,7 @@ export function AgentDetailPopup({ agent, onClose }: AgentDetailPopupProps) {
   const agentApartments = apartments.filter((a) => agentApartmentIds.includes(a.id));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <FullScreenLayer className="flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative w-full max-w-md rounded-xl border bg-popover shadow-xl max-h-[80vh] overflow-hidden flex flex-col">
         <div className="flex items-center gap-3 p-4 border-b">
@@ -102,6 +103,6 @@ export function AgentDetailPopup({ agent, onClose }: AgentDetailPopupProps) {
           </div>
         </div>
       </div>
-    </div>
+    </FullScreenLayer>
   );
 }

@@ -5,7 +5,8 @@
 // for the bills ahead) and the bills due soon. Platform-agnostic: both apps'
 // Costs screens and the assistant read these.
 
-import { CADENCE_LABEL, CATEGORY_META, costTargets, isOneOff, monthlyProjection, nextOccurrence, parseLocalDateOnly, type BankActuals } from './costs';
+import { addCalendarDays, cadenceDate, CADENCE_LABEL, CATEGORY_META, costTargets, daysBetweenDates, isOneOff, monthlyProjection, nextOccurrence, parseLocalDateOnly, type BankActuals } from './costs';
+import { costPriceOn } from './cost-month';
 import { formatMoney } from '../../money-format';
 import { BILL_CATEGORIES } from './recent-spend';
 import { mergeJointCopies, type BankAccountSummary, type BankTransaction, type CostActual, type CostBankLink } from './up-bank';
@@ -21,16 +22,6 @@ function monthKeyOf(d: Date): string {
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function stepCadence(d: Date, cadence: Exclude<CostCadence, 'one_off'>): Date {
-  const next = new Date(d);
-  if (cadence === 'weekly') next.setDate(next.getDate() + 7);
-  else if (cadence === 'fortnightly') next.setDate(next.getDate() + 14);
-  else if (cadence === 'monthly') next.setMonth(next.getMonth() + 1);
-  else if (cadence === 'quarterly') next.setMonth(next.getMonth() + 3);
-  else next.setFullYear(next.getFullYear() + 1);
-  return next;
 }
 
 /** monthlyProjection's bank input from the overview's actuals and links. */
@@ -103,49 +94,66 @@ export interface BillDue {
   amountCents: number;
 }
 
+/** The day a line was last paid, from its link: the day the server worked out, else the instant on this device's clock. */
+function lastPaidDay(link: CostBankLink | undefined): Date | null {
+  if (link?.lastPaidOn) return parseLocalDateOnly(link.lastPaidOn);
+  return link?.lastPaidAt ? startOfDay(new Date(link.lastPaidAt)) : null;
+}
+
 /**
- * When a recurring line is next due. A line the bank pays is due a cadence
+ * When a line is next due. A recurring line the bank pays is due a cadence
  * after its last payment (more accurate than the start date); others follow
  * their start date.
  */
-export function nextDue(item: CostItem, lastPaidAt: string | null | undefined, now: Date = new Date()): Date | null {
-  if (isOneOff(item)) return nextOccurrence(item, now);
-  if (lastPaidAt) {
-    const paid = startOfDay(new Date(lastPaidAt));
-    return stepCadence(paid, item.cadence as Exclude<CostCadence, 'one_off'>);
-  }
-  return nextOccurrence(item, now);
+export function nextDue(item: CostItem, link: CostBankLink | undefined, now: Date = new Date()): Date | null {
+  const paid = lastPaidDay(link);
+  if (item.cadence === 'one_off' || !paid) return nextOccurrence(item, now);
+  return cadenceDate(paid, item.cadence, 1);
 }
 
-/** Categories whose lines are bills even when the amount changes (electricity). */
+/** A cost the household still pays: not deleted, not archived, and not money in. */
+export function isLiveCost(item: Pick<CostItem, 'deleted' | 'archived' | 'category'>): boolean {
+  return !item.deleted && !item.archived && item.category !== 'income';
+}
 
 /**
  * A bill is a recurring line with a due date: a fixed amount, or an estimate
  * in a bill category (electricity). Other estimates (groceries, cafes,
- * fuel) are spending, not bills.
+ * fuel) are spending, not bills. Pay and archived costs are never bills.
  */
-export function isBill(item: Pick<CostItem, 'deleted' | 'cadence' | 'is_estimate' | 'category'>): boolean {
-  if (item.deleted || item.cadence === 'one_off') return false;
+export function isBill(item: Pick<CostItem, 'deleted' | 'archived' | 'cadence' | 'is_estimate' | 'category'>): boolean {
+  if (!isLiveCost(item) || item.cadence === 'one_off') return false;
   return !item.is_estimate || BILL_CATEGORIES.has(item.category);
 }
 
-/** Bills due from today to `days` ahead, soonest first. */
-export function billsDue(items: readonly CostItem[], links: readonly CostBankLink[], now: Date = new Date(), days = 14): BillDue[] {
+/**
+ * Bills due from today to `days` ahead, soonest first, each at the price it
+ * has on its day. Costs, Home's Bills (shortcut and space), the phone's
+ * widget, the Assistant and the money notes all list bills from here.
+ * `oneOffs` adds planned one-time costs, as Home shows them.
+ */
+export function billsDue(
+  items: readonly CostItem[],
+  links: readonly CostBankLink[],
+  now: Date = new Date(),
+  days = 14,
+  { oneOffs = false }: { oneOffs?: boolean } = {},
+): BillDue[] {
   const today = startOfDay(now);
-  const until = new Date(today.getTime() + days * DAY_MS);
-  const lastPaid = new Map(links.map((l) => [l.costItemId, l.lastPaidAt]));
+  const until = addCalendarDays(today, days);
+  const linkOf = new Map(links.map((l) => [l.costItemId, l]));
   const out: BillDue[] = [];
   for (const item of items) {
-    if (!isBill(item)) continue;
-    let due = nextDue(item, lastPaid.get(item.id), now);
+    if (!isBill(item) && !(oneOffs && isOneOff(item) && isLiveCost(item))) continue;
+    const link = linkOf.get(item.id);
+    let due = nextDue(item, link, now);
     // A bill paid long ago with nothing since rolls forward to its next date.
-    while (due && due < today && lastPaid.get(item.id)) {
-      const overdueDays = (today.getTime() - due.getTime()) / DAY_MS;
-      if (overdueDays <= 7) break;
-      due = stepCadence(due, item.cadence as Exclude<CostCadence, 'one_off'>);
+    const paid = lastPaidDay(link);
+    if (paid && due && item.cadence !== 'one_off') {
+      for (let n = 2; daysBetweenDates(due, today) > 7; n++) due = cadenceDate(paid, item.cadence, n);
     }
     if (!due || due < today || due > until) continue;
-    out.push({ item, due, amountCents: item.amount ?? 0 });
+    out.push({ item, due, amountCents: costPriceOn(item, due) });
   }
   return out.sort((a, b) => a.due.getTime() - b.due.getTime() || compareStrings(a.item.name, b.item.name));
 }
@@ -155,7 +163,7 @@ export function billsDue(items: readonly CostItem[], links: readonly CostBankLin
 export type MoneyNudge =
   | { kind: 'price'; key: string; item: CostItem; fromCents: number; toCents: number }
   /** The latest payment differs from a line that doesn't follow its payments: offer to update it. */
-  | { kind: 'differs'; key: string; item: CostItem; paidCents: number; paidAt: string }
+  | { kind: 'differs'; key: string; item: CostItem; lineCents: number; paidCents: number; paidAt: string }
   | { kind: 'new'; key: string; item: CostItem; amountCents: number }
   | { kind: 'missing'; key: string; item: CostItem; dueOn: Date; amountCents: number }
   | { kind: 'ahead'; key: string; category: CostCategory; paidCents: number; usualCents: number }
@@ -195,15 +203,17 @@ export function moneyNudges(input: MoneyNudgeInput, limit = 4): MoneyNudge[] {
     const lastPaid = new Date(link.lastPaidAt);
 
     // A bill that hasn't come out: due a cadence after the last payment, four days gone.
-    const due = nextDue(item, link.lastPaidAt, now);
-    if (due && today.getTime() - due.getTime() > 4 * DAY_MS && today.getTime() - due.getTime() < 40 * DAY_MS) {
-      out.push({ kind: 'missing', key: `missing:${item.id}`, item, dueOn: due, amountCents: item.amount ?? 0 });
+    const due = nextDue(item, link, now);
+    const late = due ? daysBetweenDates(due, today) : 0;
+    if (due && late > 4 && late < 40) {
+      out.push({ kind: 'missing', key: `missing:${item.id}`, item, dueOn: due, amountCents: costPriceOn(item, due) });
       continue;
     }
 
-    // A line made by hand that doesn't follow its payments, now out of step.
-    if (!link.keepAmount && !item.bank_source && link.lastAmountCents != null && link.lastAmountCents !== (item.amount ?? 0)) {
-      out.push({ kind: 'differs', key: `differs:${item.id}`, item, paidCents: link.lastAmountCents, paidAt: link.lastPaidAt });
+    // A line made by hand that doesn't follow its payments, now out of step with its price that day.
+    const lineCents = costPriceOn(item, lastPaidDay(link));
+    if (!link.keepAmount && !item.bank_source && link.lastAmountCents != null && link.lastAmountCents !== lineCents) {
+      out.push({ kind: 'differs', key: `differs:${item.id}`, item, lineCents, paidCents: link.lastAmountCents, paidAt: link.lastPaidAt });
       continue;
     }
 
@@ -294,10 +304,10 @@ export function moneyNudgeCopy(n: MoneyNudge, now: Date = new Date()): MoneyNudg
         detail: `Usually due ${relativeDay(n.dueOn, now)}, about ${formatMoney(n.amountCents)}`,
       };
     case 'differs': {
-      const up = n.paidCents > (n.item.amount ?? 0);
+      const up = n.paidCents > n.lineCents;
       return {
         title: `${n.item.name} went ${up ? 'up' : 'down'}`,
-        detail: `Paid ${formatMoney(n.paidCents)}, the line says ${formatMoney(n.item.amount ?? 0)}`,
+        detail: `Paid ${formatMoney(n.paidCents)}, the line says ${formatMoney(n.lineCents)}`,
       };
     }
     case 'price': {

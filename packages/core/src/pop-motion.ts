@@ -7,6 +7,7 @@
 // Worklet helpers come before anything that calls them (Reanimated reads a
 // module top to bottom).
 import { SWIPE_INTENT } from './swipe-intent';
+import { cubicBezierEase } from './tokens';
 
 /**
  * A spring by feel. `response` is how long one swing would take with no
@@ -588,6 +589,42 @@ export const POP_TABS = {
   outCap: 7,
   outWaitMs: 160,
 } as const;
+
+/**
+ * Page doodles draw in (Guy's pick "style" C on the graffiti draw-in page,
+ * 2026-12-20): on a page switch, a marker swipe uncovers each of the new
+ * page's doodles in the direction you moved, top first, one `stepMs` after
+ * another. They start at the tap ("Ideally they would draw before the page
+ * elements do"), so they are drawn before the new stickers land
+ * (POP_TABS.outWaitMs), while the old page's doodles fade out over `outMs`.
+ * The mock's own values.
+ */
+export const POP_GRAFFITI_IN = {
+  startMs: 0,
+  stepMs: 44,
+  wipeMs: 320,
+  /** The swipe's curve, cubic-bezier(x1, y1, x2, y2). */
+  ease: [0.2, 0.7, 0.2, 1],
+  outMs: 150,
+} as const;
+
+/** When the last of `count` doodles is fully drawn, in ms after the tap. */
+export function popGraffitiInMs(count: number): number {
+  'worklet';
+  const g = POP_GRAFFITI_IN;
+  return count <= 0 ? 0 : g.startMs + (count - 1) * g.stepMs + g.wipeMs;
+}
+
+/**
+ * How far the swipe has uncovered doodle `index` (top first, 0 based), 0 to
+ * 1, `ms` after the tap. Eased on the swipe's curve.
+ */
+export function popGraffitiReveal(index: number, ms: number): number {
+  'worklet';
+  const g = POP_GRAFFITI_IN;
+  const t = (ms - g.startMs - index * g.stepMs) / g.wipeMs;
+  return cubicBezierEase(g.ease[0], g.ease[1], g.ease[2], g.ease[3], t);
+}
 
 /**
  * The slap (Guy's pick "slap" A, 2026-12-07): a to-do just added comes down

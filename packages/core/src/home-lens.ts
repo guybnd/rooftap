@@ -9,11 +9,11 @@ import {
   daysBetweenDates,
   isOneOff,
   monthlyAmount,
-  nextOccurrence,
   parseLocalDateOnly,
   totalForPeriod,
 } from './modules/costs/costs';
-import { isBill, type MonthTotals } from './modules/costs/money-insights';
+import { costPricedOn } from './modules/costs/cost-month';
+import { billsDue, isLiveCost, type MonthTotals } from './modules/costs/money-insights';
 import { compareStrings } from './sort';
 
 /** The shortcuts that open a lens. Setup and countdown keep their plain behaviour. Shopper's (HOUP-434) shows its watched items. */
@@ -80,7 +80,7 @@ export function endingDiscounts(items: CostItem[], now: Date, windowDays = LENS_
   const from = midnight(now);
   const out: EndingDiscount[] = [];
   for (const item of items) {
-    if (!item.discount_end_date) continue;
+    if (!item.discount_end_date || !isLiveCost(item)) continue;
     const days = daysBetweenDates(from, parseLocalDateOnly(item.discount_end_date));
     if (days >= 0 && days <= windowDays) out.push({ id: item.id, label: item.provider || item.name, days });
   }
@@ -88,7 +88,7 @@ export function endingDiscounts(items: CostItem[], now: Date, windowDays = LENS_
 }
 
 export function buildBudgetLens(items: CostItem[], budgetCents: number | null, now: Date, month?: MonthTotals | null): BudgetLens {
-  const recurring = items.filter((c) => !isOneOff(c));
+  const recurring = items.filter((c) => !isOneOff(c) && isLiveCost(c)).map((c) => costPricedOn(c, now));
   // With the bank's month the figure is where the month ends; without, the regular plan.
   const spentCents = month ? month.totalCents : Math.round(totalForPeriod(recurring, 'monthly'));
   const byCategory = new Map<CostCategory, number>();
@@ -143,26 +143,23 @@ export interface BillsLens {
 
 export function buildBillsLens(items: CostItem[], now: Date, windowDays = LENS_WINDOW_DAYS): BillsLens {
   const from = midnight(now);
-  const rows: BillsLensRow[] = [];
-  for (const item of items) {
-    // Groceries and other spending estimates recur but have no due date.
-    if (!isOneOff(item) && !isBill(item)) continue;
-    const provider = item.provider && item.provider !== item.name ? item.provider : null;
-    const occurrence = nextOccurrence(item, from);
-    if (occurrence) {
-      const days = daysBetweenDates(from, occurrence);
-      if (days <= windowDays) {
-        rows.push({ key: `${item.id}-due`, costId: item.id, name: item.name, provider, days, cents: item.amount, discountEnding: false });
-      }
-    }
-  }
+  const providerOf = (item: CostItem) => (item.provider && item.provider !== item.name ? item.provider : null);
+  const rows: BillsLensRow[] = billsDue(items, [], now, windowDays, { oneOffs: true }).map(({ item, due, amountCents }) => ({
+    key: `${item.id}-due`,
+    costId: item.id,
+    name: item.name,
+    provider: providerOf(item),
+    days: daysBetweenDates(from, due),
+    cents: amountCents,
+    discountEnding: false,
+  }));
   for (const d of endingDiscounts(items, now, windowDays)) {
     const item = items.find((c) => c.id === d.id)!;
     rows.push({
       key: `${item.id}-discount`,
       costId: item.id,
       name: item.name,
-      provider: item.provider && item.provider !== item.name ? item.provider : null,
+      provider: providerOf(item),
       days: d.days,
       cents: null,
       discountEnding: true,

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSectionSettings } from "@/lib/use-section";
-import { getSection, sections, useModules } from "@homeup/core";
+import { launchSection, useModules } from "@homeup/core";
 
 export default function Home() {
   const router = useRouter();
@@ -17,17 +17,12 @@ export default function Home() {
     // cold boot, when the hidden-sections mirror hasn't hydrated yet — see FLUX-226.
     if (loading) return;
 
-    const lastUsed = settings.lastUsedSection;
-    const sectionId =
-      lastUsed &&
-      lastUsed !== "home" &&
-      getSection(lastUsed) &&
-      modules.isSectionEnabled(lastUsed) &&
-      !settings.hiddenSections.includes(lastUsed)
-        ? lastUsed
-        : "home";
-    const targetSection = sections.find((s) => s.id === sectionId);
-    const basePath = targetSection?.basePath || "/home";
+    const { basePath } = launchSection({
+      chosen: settings.defaultSection,
+      lastUsed: settings.lastUsedSection,
+      hidden: settings.hiddenSections,
+      enabled: modules.enabled,
+    });
     router.replace(basePath);
   }, [loading, settings, router, modules]);
 

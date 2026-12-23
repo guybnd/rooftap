@@ -1,9 +1,10 @@
 // FLUX-128 Phase 2: "assigned to you" push.
 // Invoked by a DB trigger (pg_net) on UPDATE OF assigned_to, assignees ON
 // household_tasks, fired only when either changes (WHEN clause in the trigger),
-// and on INSERT of an assigned task. Everyone newly on the task is told. The
-// request body mirrors the Supabase Database Webhook shape:
-//   { type: "UPDATE", record: <new row>, old_record: <old row> }
+// and on INSERT of an assigned task. Everyone newly on the task is told, except
+// the person who made the change. The request body mirrors the Supabase
+// Database Webhook shape, plus who made the change (null for the server):
+//   { type: "UPDATE", record: <new row>, old_record: <old row>, actor: <user id> }
 // Modules (.docs/modules.md): sent only while the module that owns the task is
 // on (a bill or document reminder's is Costs or Documents).
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
@@ -26,7 +27,12 @@ Deno.serve(async (req) => {
     }
 
     const admin = createAdmin();
-    const plan = assignedTaskPush(record, oldRecord, await createModuleLookup(admin)(record.group_id));
+    const plan = assignedTaskPush(
+      record,
+      oldRecord,
+      await createModuleLookup(admin)(record.group_id),
+      (body?.actor as string | null | undefined) ?? null,
+    );
     if (!plan) return Response.json({ ok: true, skipped: true });
     const { sent, pruned } = await sendToUsers(admin, record.group_id, plan.to, plan.payload);
 

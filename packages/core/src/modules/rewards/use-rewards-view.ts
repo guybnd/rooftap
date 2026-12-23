@@ -46,10 +46,11 @@ import {
 } from './rewards-view';
 import type { RewardsApi } from './use-rewards';
 import { compareStrings } from '../../sort';
+import { useToday } from '../../hooks/use-today';
 
 /** The Rewards screen: tab, store search, and what the wallet, matches and perks show. */
 export function useRewardsScreen(rewards: RewardsApi, currentUserId: string | null | undefined) {
-  const today = todayISO();
+  const today = useToday();
   const [tab, setTab] = useState<RewardsTab>('cards');
   const [query, setQuery] = useState('');
 
@@ -112,7 +113,7 @@ export function useCardSheetDetail(input: {
   holder: string;
 }) {
   const { card, scheme, partners, perks, holder } = input;
-  const today = todayISO();
+  const today = useToday();
   const schemePartners = useMemo(() => partners.filter((p) => scheme && p.scheme_id === scheme.id), [partners, scheme]);
   const schemePerks = useMemo(
     () => perks.filter((p) => scheme && p.scheme_id === scheme.id && perkIsLive(p, today)).sort(comparePerks),

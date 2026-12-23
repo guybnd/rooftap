@@ -5,7 +5,8 @@
 // use-suggest-dismiss.ts hold the state on top of these.
 
 import type { GroceryItem } from '../../types';
-import { GROCERY_UNDO_LABELS, groceryNeedAgainPatch } from './groceries';
+import { GROCERY_UNDO_LABELS } from './groceries';
+import { groceryStatusPatch } from './grocery-items';
 import { isBoughtToday } from './grocery-sessions';
 
 /** Typical price (cents) for an item name, from the library or code defaults. */
@@ -95,12 +96,11 @@ export function createGroceryUndoActions(
   const reset = createPresenter({ message: (count) => GROCERY_UNDO_LABELS.reset(count), apply });
   return {
     /** Back to Needed: a Buy again chip, a suggestion's Add, or Add all. */
-    needAgain: (items: GroceryItem | GroceryItem[]) => added.run(items, groceryNeedAgainPatch()),
+    needAgain: (items: GroceryItem | GroceryItem[]) => added.run(items, groceryStatusPatch('needed')),
     snooze: (item: GroceryItem, untilISO: string) => snoozed.run(item, { re_add_snoozed_until: untilISO }),
     /** The X's "Not now": hide the suggestion until the item is next bought. */
     hide: (item: GroceryItem) => hidden.run(item, { re_add_dismissed_at: new Date().toISOString() }),
-    resetBought: (items: GroceryItem[]) =>
-      reset.run(items, { status: 'needed', last_purchased_at: null, status_changed_at: new Date().toISOString() }),
+    resetBought: (items: GroceryItem[]) => reset.run(items, groceryStatusPatch('needed')),
   };
 }
 

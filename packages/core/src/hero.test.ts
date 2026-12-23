@@ -10,6 +10,7 @@ import {
   isHeroModuleAvailable,
   rowSourceLabel,
   type HeroItem,
+  type HeroRange,
 } from "./hero";
 import { ALL_MODULE_IDS, type ModuleId } from "./modules";
 import { ALL_MODULE_FEATURE_IDS, isFeatureEnabled, type ModuleFeatureId } from "./module-features";
@@ -569,6 +570,36 @@ describe('buildHeroItems: household events', () => {
     expect(items[0]).toMatchObject({ type: 'event', dueDate: '2026-10-21', dueTime: '18:30', sourceLabel: 'Queen Victoria Market' });
     expect(heroItemSectionId(items[0])).toBe('calendar');
     expect(heroItemOpenTarget(items[0])).toEqual({ kind: 'route', href: '/calendar?date=2026-10-21' });
+  });
+
+  it('keeps a trip on today until its last day', () => {
+    const at = (day: number, hour = 0) => new Date(2026, 9, day, hour).toISOString();
+    const trip = ev('trip', new Date(2026, 9, 17, 0, 0), { is_all_day: true, ends_at: at(21) });
+    const camp = ev('camp', new Date(2026, 9, 18, 17, 0), { ends_at: at(20, 11) });
+    const pulled = calendarEvent({ id: 'pulled', starts_at: '2026-10-17T00:00:00Z', ends_at: '2026-10-21T00:00:00Z', is_all_day: true });
+    const over = ev('over', new Date(2026, 9, 16, 0, 0), { is_all_day: true, ends_at: at(18) });
+    const on = (today: string, range: HeroRange = 'today') =>
+      buildHeroItems({ ...base, today, now: new Date(`${today}T09:00:00`), range, groupEvents: [trip, camp, over], calendarEvents: [pulled] }).map((i) => [i.id, i.dueDate, i.dueTime]);
+    expect(on('2026-10-18')).toEqual([['trip', '2026-10-18', null], ['camp', '2026-10-18', '17:00'], ['pulled', '2026-10-18', null]]);
+    expect(on('2026-10-20')).toEqual([['trip', '2026-10-20', null], ['camp', '2026-10-20', null], ['pulled', '2026-10-20', null]]);
+    expect(on('2026-10-21')).toEqual([]);
+    // From Wednesday, a week view keeps the part of the week it covered.
+    expect(on('2026-10-21', 'week')).toEqual([['trip', '2026-10-18', null], ['camp', '2026-10-18', '17:00'], ['pulled', '2026-10-18', null]]);
+  });
+
+  it('lets go of an event from the day before once it has ended, and keeps one that also started today', () => {
+    const party = { starts_at: new Date(2026, 9, 18, 20, 0).toISOString(), ends_at: new Date(2026, 9, 19, 1, 0).toISOString() };
+    const events = {
+      groupEvents: [ev('party', new Date(party.starts_at), { ends_at: party.ends_at }), ev('dentist', new Date(2026, 9, 19, 9, 0), { ends_at: new Date(2026, 9, 19, 10, 0).toISOString() })],
+      calendarEvents: [calendarEvent({ id: 'pulled', is_all_day: false, ...party })],
+    };
+    const at = (hour: number, range: HeroRange = 'today') => buildHeroItems({ ...base, ...events, range, now: new Date(2026, 9, 19, hour) }).map((i) => [i.id, i.dueDate, i.dueTime]);
+    expect(at(0)).toEqual([['party', '2026-10-19', null], ['dentist', '2026-10-19', '09:00'], ['pulled', '2026-10-19', null]]);
+    // Home counts today's finished events as done, so the dentist stays.
+    expect(at(18)).toEqual([['dentist', '2026-10-19', '09:00']]);
+    expect(at(18, 'upcoming')).toEqual([['dentist', '2026-10-19', '09:00']]);
+    // The week still has it, on the day it started.
+    expect(at(18, 'week')).toEqual([['party', '2026-10-18', '20:00'], ['dentist', '2026-10-19', '09:00'], ['pulled', '2026-10-18', '20:00']]);
   });
 
   it('gives an all-day event no time, and drops events when the feature is off', () => {

@@ -31,6 +31,10 @@ export const insuranceModule = defineModule({
     },
     insurance_policy_comments: { reach: { tools: ['get_insurance_policies', 'add_update'] } },
   },
+  reminders: [
+    // The database writes these (20261129150600_insurance.sql).
+    { kind: 'insurance', prefix: 'insurance-renewal', href: '/insurance', itemParam: 'policy', feedLabel: 'Insurance' },
+  ],
   tools: [
     { name: 'get_insurance_policies', kind: 'read', outside: 'names' },
     { name: 'add_insurance_policy', kind: 'write' },

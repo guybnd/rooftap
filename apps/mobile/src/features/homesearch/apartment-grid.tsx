@@ -39,7 +39,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowUpDown, Check, Plus, Search } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, EmptyState, ListItem, ListItemContent, ListItemTitle } from '@homeup/ui';
-import { createdAtSortValue, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore, type Appointment, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
+import { useSortedListings, type Agent, type ApartmentAgent, type ApartmentComment, type ApartmentWithScore, type Appointment, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
 import { ApartmentCard } from './apartment-card';
 
 export function SortPicker({ value, onChange }: { value: ApartmentSort; onChange: (v: ApartmentSort) => void }) {
@@ -138,29 +138,7 @@ export function ApartmentGrid({
     return map;
   }, [apartmentAgents, agentMap]);
 
-  const sorted = React.useMemo(() => {
-    let list = [...apartments];
-    if (agentFilter?.length) {
-      list = list.filter((apt) => {
-        const aptAgents = apartmentAgentMap.get(apt.id);
-        return aptAgents?.some((a) => agentFilter.includes(a.id));
-      });
-    }
-    switch (sortBy) {
-      case 'newest':
-        return list.sort((a, b) => createdAtSortValue(b.created_at) - createdAtSortValue(a.created_at));
-      case 'prelim':
-        return list.sort((a, b) => (b.preliminaryAvg ?? -1) - (a.preliminaryAvg ?? -1));
-      case 'score':
-        return list.sort((a, b) => (b.score?.percentage ?? -1) - (a.score?.percentage ?? -1));
-      case 'rent-asc':
-        return list.sort((a, b) => (a.rent_per_week ?? Infinity) - (b.rent_per_week ?? Infinity));
-      case 'rent-desc':
-        return list.sort((a, b) => (b.rent_per_week ?? 0) - (a.rent_per_week ?? 0));
-      default:
-        return list;
-    }
-  }, [apartments, sortBy, agentFilter, apartmentAgentMap]);
+  const sorted = useSortedListings(apartments, sortBy, agentFilter, apartmentAgentMap);
 
   if (apartments.length === 0) {
     if (isFiltered) {

@@ -37,7 +37,7 @@ export default function ChecklistTemplatesScreen() {
   const router = useRouter();
   const { group, currentUserId } = useDataCache();
 
-  const { templates, summary, create, edit, editor } = useChecklistTemplates(group?.id, currentUserId, getCurrentSupabaseClient);
+  const { templates, summary, create, edit, editor } = useChecklistTemplates(group?.id, currentUserId);
 
   if (!group) {
     return <NoGroupScreen />;

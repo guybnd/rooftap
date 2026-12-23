@@ -45,8 +45,8 @@ describe("POST /api/account/delete", () => {
         in: (_: string, ids: string[]) => ((rows = rows.filter((r) => ids.includes(String(r.group_id)))), q),
         like: (_: string, p: string) => ((rows = rows.filter((r) => r.path.startsWith(p.slice(0, -1)))), q),
         order: () => q,
-        range: () => q,
         limit: () => q,
+        range: () => q,
         then: (done: (v: { data: typeof moves; error: null }) => unknown) => done({ data: rows, error: null }),
       };
       return q;

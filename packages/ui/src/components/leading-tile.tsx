@@ -4,7 +4,7 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
-import { POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
+import { LEADING_TILE_SIZES, POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
@@ -34,21 +34,6 @@ export function usePopKeywordGlyph(text: string | null | undefined): LeadingTile
 // A title's keyword is the same every draw: scan the keyword list once per title.
 const keywordIconOf = cacheByKey((text: string) => popKeywordIcon(text), 1000);
 
-/** A tile's box and corner radius for a size, e.g. for a layer drawn over it. */
-export function leadingTileShape(size: LeadingTileSize = 'lg'): { size: number; radius: number } {
-  return { size: SIZES[size].box, radius: SIZES[size].radius };
-}
-
-// lg is the feed row's 42px tile; xl heads an item sheet; xs is a strip of a
-// set's tiles in the first-run picker.
-const SIZES: Record<LeadingTileSize, { box: number; radius: number; icon: number }> = {
-  xs: { box: 20, radius: 6, icon: 11 },
-  sm: { box: 28, radius: 9, icon: 15 },
-  md: { box: 36, radius: 11, icon: 18 },
-  lg: { box: 42, radius: 13, icon: 20 },
-  xl: { box: 56, radius: 17, icon: 26 },
-};
-
 export interface LeadingTileProps extends ViewProps {
   /** A sections.ts id. Defaults to the nearest SectionProvider's. */
   sectionId?: string;
@@ -71,7 +56,7 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   const tileHue = hue ?? sectionHue(sectionId ?? contextSection ?? 'home');
   // Marker sketch keeps the day tile at night: a bright sticker on the dark card, never a dark muddy square.
   const swatch = hueSwatch(tileHue, material.sketch ? 'light' : material.scheme);
-  const dims = SIZES[size];
+  const dims = LEADING_TILE_SIZES[size];
   // Marker sketch: the box this row sits in wears this hue as its block, and
   // the tile itself is outlined in ink and set a little crooked.
   useRegisterSketchHue(tileHue);

@@ -31,6 +31,7 @@ import {
   haptics,
   memoRow,
   toast,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   CATEGORY_META,
@@ -38,8 +39,6 @@ import {
   formatMoney,
   groupByDay,
   monthLabel,
-  monthStartOf,
-  paymentCategory,
   paymentCategoryLabel,
   shiftMonth,
   useUpConnected,
@@ -61,12 +60,12 @@ import {
   MAKE_COST_CADENCE_WORD,
   type CategoryPick,
   type CostRowSheetState,
+  useReachable,
 } from '@homeup/core';
 import { upBankApi } from './up-bank-api';
 import { CategoryGrid, CategoryPickerSheet } from './category-picker';
 import { CostRowSheet } from './cost-row-sheet';
 
-const AUD = { currency: 'AUD' };
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChange: (v: CostsView) => void }) {
@@ -114,7 +113,8 @@ export function MoneyView({
   onOpenItem: (item: CostItem) => void;
   onSetAmount: (item: CostItem, cents: number) => void;
 }) {
-  const { status, data, month, setMonth } = useUpOverview();
+  const reachable = useReachable();
+  const { status, data, month, setMonth, error: readError, connected } = useUpOverview();
   const {
     rows,
     error,
@@ -128,6 +128,7 @@ export function MoneyView({
     direction,
     setDirection,
     itemById,
+    categoryOf,
     load,
     apply,
     moveTo,
@@ -142,10 +143,10 @@ export function MoneyView({
   const [pick, setPick] = useState<CategoryPick | null>(null);
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
-  const thisMonth = monthStartOf(new Date());
+  const thisMonth = `${useToday().slice(0, 7)}-01`;
 
   const pickFor = (t: BankTransactionView) => {
-    const current = paymentCategory(t, itemById);
+    const current = categoryOf(t);
     haptics.select();
     setPick({
       title: `Move ${t.description}`,
@@ -157,11 +158,11 @@ export function MoneyView({
   };
   const menuFor = (t: BankTransactionView) => {
     haptics.commit();
-    const current = paymentCategory(t, itemById);
+    const current = categoryOf(t);
     setRowSheet({
       category: current,
-      amount: `${t.amountCents > 0 ? '+' : ''}${formatMoney(Math.abs(t.amountCents), AUD)}`,
-      meta: bankRowMeta(t, t.costItemId ? itemById.get(t.costItemId) ?? null : null, paymentCategoryLabel(t, itemById), t.mine ? null : nameOf(t.userId)),
+      amount: `${t.amountCents > 0 ? '+' : ''}${formatMoney(Math.abs(t.amountCents))}`,
+      meta: bankRowMeta(t, t.costItemId ? itemById.get(t.costItemId) ?? null : null, paymentCategoryLabel(t, categoryOf(t)), t.mine ? null : nameOf(t.userId)),
       menu: costPaymentMenu({
         t,
         category: current,
@@ -179,15 +180,19 @@ export function MoneyView({
   const days = useMemo(() => (shown ? groupByDay(shown) : []), [shown, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status && !bankDataOn(status)) return <Text className="text-sm text-muted-foreground">Connect your bank or import a statement in Settings, Connectors to see your money here.</Text>;
-  if (!data) return <Text className="text-sm text-muted-foreground">Reading your accounts…</Text>;
+  if (!data && !reachable) return connected ? <OfflineNote about="bank" /> : null;
+  if (!data) return <Text className="text-sm text-muted-foreground">{readError ? 'Could not read your accounts.' : 'Reading your accounts…'}</Text>;
   const monthName = monthLabel(month);
+  // The last read stays while another month is on its way, or when that month could not be read.
+  const fits = data.month === month;
 
   return (
     <View className="gap-4">
+      <OfflineNote about="bank" />
       <HeroLede
-        value={formatMoney(total, AUD)}
+        value={formatMoney(total)}
         label={`across ${accounts.length} Up account${accounts.length === 1 ? '' : 's'}`}
-        caption={`${formatMoney(data.spentCents, AUD)} spent in ${monthName}`}
+        caption={fits ? `${formatMoney(data.spentCents)} spent in ${monthName}` : readError ? `Could not read ${monthName}` : `Reading ${monthName}`}
       />
 
       {accounts.length > 0 && (
@@ -200,7 +205,7 @@ export function MoneyView({
                 {!a.joint && a.userId !== currentUserId ? <Text className="text-muted-foreground"> · {nameOf(a.userId)}</Text> : null}
               </Text>
               <Text className="text-sm font-semibold text-foreground" style={TABULAR}>
-                {formatMoney(a.balanceCents, AUD)}
+                {formatMoney(a.balanceCents)}
               </Text>
             </View>
           ))}
@@ -248,7 +253,7 @@ export function MoneyView({
         size="sm"
       />
 
-      {data.categories.length > 0 && direction !== 'in' ? (
+      {fits && data.categories.length > 0 && direction !== 'in' ? (
         <View className="flex-row flex-wrap gap-2">
           {data.categories.slice(0, 8).map((c) => (
             <Pressable
@@ -259,7 +264,7 @@ export function MoneyView({
               className={cn('min-h-9 justify-center rounded-full px-3', category === c.id ? 'bg-foreground' : 'bg-muted/60')}
             >
               <Text className={cn('text-xs', category === c.id ? 'text-background' : 'text-muted-foreground')} style={TABULAR}>
-                {c.label} {formatMoney(c.cents, AUD)}
+                {c.label} {formatMoney(c.cents)}
               </Text>
             </Pressable>
           ))}
@@ -271,7 +276,7 @@ export function MoneyView({
           <View className="flex-row items-center justify-between px-1">
             <Text className="text-[10.5px] font-medium uppercase tracking-[1px] text-muted-foreground">Money in</Text>
             <Text className="text-sm font-semibold text-success" style={TABULAR}>
-              +{formatMoney(income.totalCents, AUD)}
+              +{formatMoney(income.totalCents)}
             </Text>
           </View>
           <CardBox className="rounded-3xl border border-border/60 bg-card px-4">
@@ -282,7 +287,7 @@ export function MoneyView({
                   {src.count > 1 ? <Text className="text-muted-foreground"> · {src.count} times</Text> : null}
                 </Text>
                 <Text className="text-sm text-foreground" style={TABULAR}>
-                  {formatMoney(src.cents, AUD)}
+                  {formatMoney(src.cents)}
                 </Text>
               </View>
             ))}
@@ -317,7 +322,7 @@ export function MoneyView({
                   t={t}
                   divided={i > 0}
                   line={t.costItemId ? itemById.get(t.costItemId) ?? null : null}
-                  categoryLabel={paymentCategoryLabel(t, itemById)}
+                  categoryLabel={paymentCategoryLabel(t, categoryOf(t))}
                   owner={t.mine ? null : nameOf(t.userId)}
                   onOpen={() => setOpenId(t.id)}
                   onToggleHidden={t.mine ? () => apply(t.id, { hidden: !t.hidden }) : undefined}
@@ -394,7 +399,7 @@ function MoneyRowView({
       </View>
       <Text className={cn('text-sm', t.amountCents > 0 ? 'text-success' : 'text-foreground')} style={TABULAR}>
         {t.amountCents > 0 ? '+' : ''}
-        {formatMoney(Math.abs(t.amountCents), AUD)}
+        {formatMoney(Math.abs(t.amountCents))}
       </Text>
     </Pressable>
   );
@@ -476,7 +481,7 @@ export function TransactionSheet({
           <View>
             <Text className={cn('text-4xl font-extrabold', t.amountCents > 0 ? 'text-success' : 'text-foreground')} style={TABULAR}>
               {t.amountCents > 0 ? '+' : ''}
-              {formatMoney(Math.abs(t.amountCents), AUD)}
+              {formatMoney(Math.abs(t.amountCents))}
             </Text>
             <Text className="text-base font-semibold text-foreground">{t.description}</Text>
             <Text className="text-xs text-muted-foreground">

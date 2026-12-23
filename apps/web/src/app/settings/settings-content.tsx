@@ -2,6 +2,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import { useDataCache } from "@/lib/data-cache";
+import { OfflineNote } from "@/components/ui/offline-note";
 import { SettingsTabs } from "@/components/settings-tabs";
 import type { SettingsTabPanels } from "./settings-registry";
 import SettingsLoading from "./loading";
@@ -56,6 +57,7 @@ export function SettingsContent({
   return (
     <main className="p-4 sm:p-8 max-w-3xl mx-auto space-y-6">
       {lede}
+      <OfflineNote about="settings" />
       {tabs ? (
         <SettingsTabs tabs={tabs} ariaLabel={emptyLabel ? `${emptyLabel} settings` : undefined} />
       ) : (

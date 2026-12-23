@@ -1,6 +1,16 @@
 import { z } from "zod";
-import { groceryNeededAgainPatch, type GroceryItem } from "@homeup/core";
-import { basic, DETAIL, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import {
+  AISLE_ORDER,
+  buildLibraryMap,
+  buildNeededGroceryItem,
+  fetchCustomAisles,
+  fetchItemLibrary,
+  groceryAisleId,
+  groceryStatusPatch,
+  matchGrocery,
+  type GroceryItem,
+} from "@homeup/core";
+import { basic, DETAIL, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Groceries. A private item is its owner's (tool-data.ts).
 
@@ -19,8 +29,25 @@ const GROCERY_BASIC = [
   "last_purchased_at",
 ] as const;
 
+const AISLE = z.string().describe(`One of ${AISLE_ORDER.join(", ")}, or one of the household's own aisles.`);
+const SINCE = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}(T.+)?$/)
+  .refine((v) => !Number.isNaN(Date.parse(v)));
+
+/** What an item was before a tool changed it, as update_grocery_item takes it: the chat's Undo puts it back. */
+export function groceryWas(item: GroceryItem, changed: readonly string[]): Record<string, unknown> {
+  const was: Record<string, unknown> = {};
+  for (const key of changed) was[key] = item[key as keyof GroceryItem] ?? null;
+  if ("status" in was) {
+    const since = (item.status === "bought" ? item.last_purchased_at : null) ?? item.status_changed_at;
+    if (since) was.since = since;
+  }
+  return was;
+}
+
 export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
-  const { userId } = ctx;
+  const { userId, admin } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
   tool(
@@ -48,10 +75,10 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "create_grocery_item",
     {
       description:
-        "Add an item to the household grocery list, attributed to the authenticated user. A name already on the list (any status, same name ignoring case) is not added twice: an item in stock (have or bought) goes back to needed, with the quantity, unit and notes given, and one already needed stays as it is. The result's `outcome` says which: added, back_on_list or already_needed.",
+        "Add an item to the household grocery list, attributed to the authenticated user, or say what the household has: status needed (the default) puts it on the list, have means it is at home, bought means just got. A name already there (any status, \"egg\" is \"Eggs\") is not added twice: that item gets the status and the fields given. The result's `outcome` says which: added, back_on_list, updated, already_needed or already_there (nothing to change). Leave aisle out and it is picked from the name.",
       inputSchema: {
         name: z.string().min(1),
-        aisle: z.string().optional(),
+        aisle: AISLE.optional(),
         quantity: z.number().optional(),
         unit: z.string().optional(),
         status: z.enum(GROCERY_STATUSES).optional(),
@@ -64,49 +91,49 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       },
     },
     async ({ name, aisle, quantity, unit, status, notes, price_cents, shelf_life_days, expiry_date, is_essential, private: isPrivate }) => {
+      const asked = status ?? "needed";
+      const today = asked === "bought" ? await personToday(admin, userId) : undefined;
+      const aisleId = aisle === undefined ? null : groceryAisleId(aisle, await fetchCustomAisles(admin, groupId));
       // Like the app's quick add: the list keeps every item, so a name already
-      // there comes back to needed instead of being added twice.
-      const [existing] = await db.named<GroceryItem>("grocery_items", "name", name);
+      // there changes instead of being added twice. "Just for me" never takes
+      // over the item everyone shares.
+      const items = (await db.rows<GroceryItem>("grocery_items")).filter((i) => isPrivate === undefined || !!i.private === isPrivate);
+      const existing = matchGrocery(name, items);
       if (existing) {
-        if (existing.status === "needed") {
-          return ok({ outcome: "already_needed", id: existing.id, name: existing.name });
-        }
-        const patch: Record<string, unknown> = { ...groceryNeededAgainPatch(new Date().toISOString()) };
-        if (quantity !== undefined) patch.quantity = quantity;
-        if (unit !== undefined) patch.unit = unit;
-        if (notes !== undefined) patch.notes = notes;
+        const given = { aisle: aisleId ?? undefined, quantity, unit, notes, price_cents, shelf_life_days, expiry_date, is_essential };
+        const changed = Object.entries(given).filter(([key, value]) => value !== undefined && value !== (existing[key as keyof GroceryItem] ?? null));
+        const patch: Record<string, unknown> = Object.fromEntries(changed);
+        const moved = existing.status !== asked;
+        if (moved) Object.assign(patch, groceryStatusPatch(asked, { today, priceCents: price_cents ?? existing.price_cents }));
+        const same = { id: existing.id, name: existing.name };
+        if (Object.keys(patch).length === 0) return ok({ outcome: asked === "needed" ? "already_needed" : "already_there", ...same });
+        const was = groceryWas(existing, [...(moved ? ["status"] : []), ...changed.map(([key]) => key)]);
         await db.update("grocery_items", existing.id, patch);
-        return ok({ outcome: "back_on_list", id: existing.id, name: existing.name });
+        return ok({ outcome: moved && asked === "needed" ? "back_on_list" : "updated", ...same, was });
       }
-      const row: Record<string, unknown> = {
-        id: crypto.randomUUID(),
-        group_id: groupId,
-        name: name.trim(),
-        aisle: aisle ?? "other",
-        quantity: quantity ?? null,
-        unit: unit ?? null,
-        status: status ?? "needed",
+      const row = {
+        ...buildNeededGroceryItem({
+          groupId,
+          name: name.trim(),
+          recipeNote: "",
+          recipeSourceId: "",
+          createdBy: userId,
+          quantity: quantity ?? null,
+          unit: unit ?? null,
+          status: asked,
+          aisle: aisleId,
+          library: aisleId ? undefined : buildLibraryMap(await fetchItemLibrary(admin, groupId)),
+        }),
+        ...groceryStatusPatch(asked, { today, priceCents: price_cents }),
+        recipe_note: null,
+        recipe_source_id: null,
         notes: notes ?? null,
         assigned_to: isPrivate ? userId : null,
         private: isPrivate ?? false,
-        template_key: null,
-        sort_order: 0,
-        created_by: userId,
-        updated_by: null,
-        deleted: false,
-        recurrence_days: null,
-        status_changed_at: null,
-        last_purchased_at: null,
-        last_price: null,
-        lowest_price: null,
         expiry_date: expiry_date ?? null,
         shelf_life_days: shelf_life_days ?? null,
         price_cents: price_cents ?? null,
         is_essential: is_essential ?? false,
-        recipe_note: null,
-        recipe_source_id: null,
-        re_add_snoozed_until: null,
-        re_add_dismissed_at: null,
       };
       await db.insert("grocery_items", row);
       return ok({ ...row, outcome: "added" });
@@ -122,10 +149,11 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       inputSchema: {
         grocery_item_id: z.string(),
         name: z.string().min(1).optional(),
-        aisle: z.string().optional(),
+        aisle: AISLE.optional(),
         quantity: z.number().nullable().optional(),
         unit: z.string().nullable().optional(),
         status: z.enum(GROCERY_STATUSES).optional(),
+        since: SINCE.optional().describe("With status: the day it was got or came home (YYYY-MM-DD), when that was not just now."),
         notes: z.string().nullable().optional(),
         price_cents: z.number().int().nonnegative().nullable().optional(),
         shelf_life_days: z.number().int().nonnegative().nullable().optional(),
@@ -134,7 +162,7 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         private: z.boolean().optional(),
       },
     },
-    async ({ grocery_item_id, ...patch }) => {
+    async ({ grocery_item_id, since, ...patch }) => {
       const item = await db.row<GroceryItem>("grocery_items", grocery_item_id);
       if (!item) return fail("Grocery item not found");
       const updates: Record<string, unknown> = {};
@@ -143,7 +171,6 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         "aisle",
         "quantity",
         "unit",
-        "status",
         "notes",
         "price_cents",
         "shelf_life_days",
@@ -153,10 +180,17 @@ export function groceriesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       ] as const) {
         if (patch[key] !== undefined) updates[key] = patch[key];
       }
-      // A status change restarts the shelf-life clock, as in the app; back to needed clears the last buy.
-      if (patch.status !== undefined && patch.status !== item.status) {
-        updates.status_changed_at = new Date().toISOString();
-        if (patch.status === "needed") updates.last_purchased_at = null;
+      if (patch.aisle !== undefined) {
+        const custom = await fetchCustomAisles(admin, groupId);
+        const aisle = groceryAisleId(patch.aisle, custom);
+        if (!aisle) return fail(`No aisle called "${patch.aisle}". Use one of: ${[...AISLE_ORDER, ...custom.map((a) => a.name)].join(", ")}`);
+        updates.aisle = aisle;
+      }
+      // The same patch as a tap in the app: it stamps the day and restarts the shelf-life clock.
+      if (patch.status !== undefined && (patch.status !== item.status || since)) {
+        const today = patch.status === "bought" ? await personToday(admin, userId) : undefined;
+        const priceCents = patch.price_cents !== undefined ? patch.price_cents : since ? undefined : item.price_cents;
+        Object.assign(updates, groceryStatusPatch(patch.status, { today, since, priceCents }));
       }
       if (Object.keys(updates).length > 0) {
         await db.update("grocery_items", grocery_item_id, updates);

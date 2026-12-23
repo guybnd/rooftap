@@ -22,8 +22,21 @@ interface Props<T> {
   extraData?: unknown;
 }
 
+/** Where the stub says its rows are, and what it was asked: `scrolledTo` the last offset, `pushed` how often new rows may push the page down (PageList). */
+export const LIST_STUB = { head: 200, row: 80, width: 360, window: 700, scrolled: 0, scrolledTo: null as number | null, pushed: 0 };
+
 function FlashListStub<T>(props: Props<T>, ref: React.Ref<unknown>) {
-  React.useImperativeHandle(ref, () => ({ scrollToIndex: () => {}, scrollToOffset: () => {}, scrollToEnd: () => {}, prepareForLayoutAnimationRender: () => {} }));
+  React.useImperativeHandle(ref, () => ({
+    scrollToIndex: () => {},
+    scrollToOffset: ({ offset }: { offset: number }) => void (LIST_STUB.scrolledTo = offset),
+    scrollToEnd: () => {},
+    prepareForLayoutAnimationRender: () => void (LIST_STUB.pushed += 1),
+    // Rows of one height under the header, for a test that touches a place in the list.
+    getLayout: (index: number) => ({ x: 0, y: index * LIST_STUB.row, width: LIST_STUB.width, height: LIST_STUB.row }),
+    getFirstItemOffset: () => LIST_STUB.head,
+    getAbsoluteLastScrollOffset: () => LIST_STUB.scrolled,
+    getWindowSize: () => ({ width: LIST_STUB.width, height: LIST_STUB.window }),
+  }));
   const data = props.data ?? [];
   return (
     <View>

@@ -94,6 +94,14 @@ describe("ListGroup cap", () => {
     expect(shown()).toBe(LIST_ROWS + 5);
   });
 
+  it("shows a row just added past the cut, and still offers the rest", () => {
+    const fresh = <ListItem key="new">Row new</ListItem>;
+    act(() => root.render(<ListGroup keep={new Set(["new"])}>{[...rows(LIST_ROWS + 3), fresh]}</ListGroup>));
+    expect(container.textContent).toContain("Row new");
+    expect(shown()).toBe(LIST_ROWS);
+    expect(container.textContent).toContain("Show 3 more items");
+  });
+
   it("shows every row while a focus link opens, and keeps them after", () => {
     act(() => root.render(<ListGroup>{rows(LIST_ROWS + 4)}</ListGroup>));
     expect(shown()).toBe(LIST_ROWS);

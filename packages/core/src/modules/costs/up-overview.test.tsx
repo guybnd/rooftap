@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CostItem } from '../../types';
+import { resetReachForTests, setDeviceOnline } from '../../data/reach';
 import { clearUpOverviewCache, initUpOverviewMemory, UpOverviewProvider, useCurrentCostMonth, useOpeningCostMonth, useUpOverview } from './up-overview';
 import type { LedgerRow } from './cost-month';
 import { monthStartOf, type UpBankApi } from './up-bank';
@@ -125,5 +126,142 @@ describe('a bank read that brings nothing new (HOUP-967)', () => {
     });
     expect(costs.result.current.data).toBe(opened);
     expect(costs.result.current.status).toBe(status);
+  });
+});
+
+describe('opened with no connection', () => {
+  afterEach(() => resetReachForTests());
+
+  it('knows the bank is connected, and reads the payments when the connection is back', async () => {
+    const kv = new Map<string, string>([['homeup:costs-kept-month', JSON.stringify({ connected: true, shareMode: 'household', month: null })]]);
+    initUpOverviewMemory({ getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => void kv.set(k, v) });
+    const { api, land } = fakeApi();
+    setDeviceOnline(false);
+    (api.status as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    (api.overview as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
+    const { result } = renderHook(() => useUpOverview(), { wrapper });
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.connected).toBe(true);
+    expect(result.current.data).toBeNull();
+    await act(async () => setDeviceOnline(true));
+    await act(async () => land());
+    await waitFor(() => expect(result.current.data?.spentCents).toBe(300_000));
+    expect(result.current.error).toBeNull();
+  });
+});
+
+describe('the connection returns after something was picked', () => {
+  afterEach(() => resetReachForTests());
+  const answer = (m: string, scope?: string) => ({ month: m, spentCents: scope === 'mine' ? 1 : 2, ledger: [], links: [], actualsSince: null });
+  const lastMonth = monthStartOf(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+
+  async function openedOn(overview: (m: string, scope?: string) => Promise<unknown>, more: Partial<Record<keyof UpBankApi, unknown>> = {}) {
+    const { api } = fakeApi();
+    Object.assign(api, { overview: vi.fn(overview) }, more);
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
+    const view = renderHook(() => useUpOverview(), { wrapper });
+    return { api, view };
+  }
+
+  it('keeps the scope the person picked', async () => {
+    const { view } = await openedOn(async (m, s) => answer(m, s), { sync: vi.fn().mockRejectedValue(new Error('down')) });
+    await waitFor(() => expect(view.result.current.error).toBe('down'));
+    await act(async () => view.result.current.setScope('mine'));
+    await waitFor(() => expect(view.result.current.data?.spentCents).toBe(1));
+    await act(async () => setDeviceOnline(false));
+    await act(async () => setDeviceOnline(true));
+    await act(async () => {});
+    expect(view.result.current.scope).toBe('mine');
+    expect(view.result.current.data?.spentCents).toBe(1);
+  });
+
+  it('reads a month picked offline when it is back, and says whose month it holds until then', async () => {
+    let down = false;
+    const { view } = await openedOn(async (m, s) => {
+      if (down) throw new TypeError('Failed to fetch');
+      return answer(m, s);
+    });
+    await waitFor(() => expect(view.result.current.data?.month).toBe(monthStartOf(now)));
+    down = true;
+    await act(async () => setDeviceOnline(false));
+    await act(async () => view.result.current.setMonth(lastMonth));
+    await waitFor(() => expect(view.result.current.error).not.toBeNull());
+    // Every month's payments are in it, and its own month says the totals are not this one's.
+    expect(view.result.current.data?.month).toBe(monthStartOf(now));
+    down = false;
+    await act(async () => setDeviceOnline(true));
+    await waitFor(() => expect(view.result.current.data?.month).toBe(lastMonth));
+  });
+
+  it('reads again when the failure comes in after the server is back', async () => {
+    let fail: (e: Error) => void = () => {};
+    const { api, view } = await openedOn(async (m, s) => answer(m, s));
+    view.unmount();
+    clearUpOverviewCache();
+    (api.status as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(UpOverviewProvider, { api, enabled: true, linking: true, sharing: true, children });
+    const { result } = renderHook(() => useUpOverview(), { wrapper });
+    await act(async () => setDeviceOnline(false));
+    await act(async () => setDeviceOnline(true));
+    await act(async () => fail(new Error('aborted')));
+    await waitFor(() => expect(result.current.data?.month).toBe(monthStartOf(now)));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('never leaves the household payments under Mine when Mine could not be read', async () => {
+    let down = false;
+    const { view } = await openedOn(async (m, s) => {
+      if (down) throw new TypeError('Failed to fetch');
+      return answer(m, s);
+    });
+    await waitFor(() => expect(view.result.current.data?.spentCents).toBe(2));
+    down = true;
+    await act(async () => view.result.current.setScope('mine'));
+    await waitFor(() => expect(view.result.current.data).toBeNull());
+    // Back to the one that is here.
+    await act(async () => view.result.current.setScope('household'));
+    await waitFor(() => expect(view.result.current.data?.spentCents).toBe(2));
+  });
+
+  it('shows the month on screen again after a detour that failed', async () => {
+    let down = false;
+    const { view } = await openedOn(async (m, s) => {
+      if (down) throw new TypeError('Failed to fetch');
+      return answer(m, s);
+    });
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    await act(async () => view.result.current.setMonth(lastMonth));
+    await waitFor(() => expect(view.result.current.data?.month).toBe(lastMonth));
+    await act(async () => view.result.current.setMonth(monthStartOf(now)));
+    await waitFor(() => expect(view.result.current.data?.month).toBe(monthStartOf(now)));
+    down = true;
+    await act(async () => view.result.current.setMonth(lastMonth));
+    await act(async () => view.result.current.setMonth(monthStartOf(now)));
+    await act(async () => {});
+    expect(view.result.current.data?.month).toBe(monthStartOf(now));
+  });
+
+  it('asks Up again when its sync was what failed', async () => {
+    const sync = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ status: { allowed: true, connection: { shareMode: 'household' } }, saved: 0 });
+    const { view } = await openedOn(async (m, s) => answer(m, s), { sync });
+    await waitFor(() => expect(view.result.current.error).toBe('down'));
+    await act(async () => setDeviceOnline(false));
+    await act(async () => setDeviceOnline(true));
+    await waitFor(() => expect(view.result.current.error).toBeNull());
+    expect(sync).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not go on asking a server that answers each read with a slow error', async () => {
+    const status = vi.fn(async () => {
+      // A slow answer counts as the server gone and back while the read is out.
+      setDeviceOnline(false);
+      setDeviceOnline(true);
+      throw new Error('504');
+    });
+    const { view } = await openedOn(async (m, s) => answer(m, s), { status });
+    await waitFor(() => expect(view.result.current.error).toBe('504'));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+    expect(status.mock.calls.length).toBeLessThanOrEqual(3);
   });
 });

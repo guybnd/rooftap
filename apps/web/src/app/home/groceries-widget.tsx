@@ -17,10 +17,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Plus, ShoppingCart, Star } from "@/components/ui/icons";
-import { HOME_RE_ADD_CHIP_CAP, type Group, type GroceryItem, undoToast } from '@homeup/core';
+import { HOME_RE_ADD_CHIP_CAP, type Group, type GroceryItem, undoToast, useToday } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { countNeeded, findGroceryByName, groceryNeededAgainPatch, homeGroceryRows, suggestReAdd, groceryItems$, useReconnectSync, useStoreHelpers, learnItemLibrary, resolveItemDefaults } from '@homeup/core';
+import { addSuggestedGrocery, countNeeded, homeGroceryRows, suggestReAdd, groceryItems$, useReconnectSync, useStoreHelpers, learnItemLibrary, resolveItemDefaults } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { useSuggestDismiss } from '@/app/groceries/use-suggest-dismiss';
 import { useGroceryUndo } from '@/app/groceries/use-grocery-undo';
@@ -53,7 +53,7 @@ export function GroceriesWidget({
 
   const allItems = useRows(items$);
   const needed = countNeeded(allItems);
-  const today = localDateISO(new Date());
+  const today = useToday();
 
   // Re-add suggestions (FLUX-207): 'have' items whose shelf life has passed,
   // as the same chips as /groceries with a smaller cap; Show more and Full
@@ -140,48 +140,15 @@ export function GroceriesWidget({
   const handleQuickAdd = (rawName: string) => {
     const name = rawName.trim();
     if (!name) return;
-    const existing = findGroceryByName(allItems, name);
-    if (existing) {
-      // Re-flag an existing item to Needed instead of creating a duplicate.
-      if (existing.status !== 'needed') {
-        cancelLinger(existing.id);
-        patchItem(existing.id, groceryNeededAgainPatch(new Date().toISOString()));
-      }
-      return;
+    // One match and one new row for every quick add (core): "egg" finds Eggs, and a new item gets its aisle.
+    const add = addSuggestedGrocery({ groupId: group.id, suggestion: { name }, items: allItems, createdBy: currentUserId });
+    if (!add) return;
+    if ('patch' in add) {
+      cancelLinger(add.patch.id);
+      patchItem(add.patch.id, add.patch.changes);
+    } else {
+      writeItem(add.write);
     }
-    const now = new Date().toISOString();
-    writeItem({
-      id: crypto.randomUUID(),
-      group_id: group.id,
-      name,
-      aisle: 'other',
-      quantity: null,
-      unit: null,
-      status: 'needed',
-      notes: null,
-      assigned_to: null,
-      private: false,
-      template_key: null,
-      sort_order: 0,
-      created_by: currentUserId ?? null,
-      updated_by: null,
-      created_at: now,
-      updated_at: now,
-      deleted: false,
-      recurrence_days: null,
-      status_changed_at: now,
-      last_purchased_at: null,
-      last_price: null,
-      lowest_price: null,
-      expiry_date: null,
-      shelf_life_days: null,
-      price_cents: null,
-      is_essential: false,
-      recipe_note: null,
-      recipe_source_id: null,
-      re_add_snoozed_until: null,
-      re_add_dismissed_at: null,
-    });
   };
 
   // ── Which line-item cards the tile renders (FLUX-194) ─────────────────────────
@@ -288,7 +255,7 @@ export function GroceriesWidget({
             {overflowNames.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {overflowNames.slice(0, 6).map((n) => (
-                  <span key={n} className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+                  <span key={n} className="max-w-full rounded-full [overflow-wrap:anywhere] bg-muted px-2.5 py-1 text-xs text-muted-foreground">
                     {n}
                   </span>
                 ))}

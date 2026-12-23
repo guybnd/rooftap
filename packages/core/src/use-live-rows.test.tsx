@@ -12,7 +12,7 @@ const NONE: unknown[] = [];
 vi.mock('./data/stores', () => ({ checklistItems$: () => 'items', recipeIngredients$: () => 'ingredients' }));
 vi.mock('./data/create-group-store', () => ({ useReconnectSync: () => {} }));
 vi.mock('./data/use-rows', () => ({ useRows: (s: string) => state.rows[s] ?? NONE }));
-vi.mock('./data/store-environment', () => ({ envRandomUUID: () => 'next', getStoreEnvironment: () => ({ supabase: {} }) }));
+vi.mock('./data/store-environment', () => ({ storeEnvironmentReady: () => false, envRandomUUID: () => 'next', getStoreEnvironment: () => ({ supabase: {} }) }));
 vi.mock('./modules-store', () => ({ useModules: () => ({ feature: () => true, enabled: {} }) }));
 vi.mock('./store-modules', () => ({ syncedGroupId: () => 'g' }));
 vi.mock('./dialog-store', () => ({ dialog: { confirm: state.confirm } }));

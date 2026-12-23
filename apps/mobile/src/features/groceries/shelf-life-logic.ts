@@ -2,7 +2,7 @@
 // shelf-life.tsx so it's testable without pulling in react-native/expo-router
 // (apps/mobile's vitest config is pure-logic-only — see apps/mobile/vitest.config.ts).
 // Lives in src/features/groceries/, not src/app/groceries/, matching
-// session-fetch-freshness.ts — anything under src/app/ is picked up by
+// the other logic files — anything under src/app/ is picked up by
 // expo-router's route tree.
 import { compareStrings } from '@homeup/core';
 

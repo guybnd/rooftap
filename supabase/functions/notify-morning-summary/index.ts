@@ -16,8 +16,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
 import { createModuleLookup, taskOwnerModule } from "../_shared/modules.ts";
-import { addDaysISO, binNamesPhrase, binTurn, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
-import { localDateKey } from "../_shared/event-reminders.ts";
+import { addDaysISO, binDueDate, binNamesPhrase, binTurn, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
 import { eventForecastTextFrom, openMeteoEventForecastUrl } from "../_shared/event-forecast.ts";
 import { zoneOrFallback } from "../_shared/notify-plans.ts";
 import {
@@ -135,20 +134,16 @@ async function summaryFor(
       .not("due_date", "is", null)
       .lte("due_date", tomorrow)
       .then(({ data }) => ((data ?? []) as (SummaryTask & { template_key: string | null })[]).filter((t) => enabled.has(taskOwnerModule(t)))),
-    // Today's events: read a day either side, then keep the person's own day.
+    // Events a day either side of today, ones under way included; buildMorningSummary keeps the person's own day.
     enabled.has("calendar")
       ? admin
           .from("events")
-          .select("title, starts_at, is_all_day, private, created_by, assigned_to, assignees")
+          .select("title, starts_at, ends_at, is_all_day, private, created_by, assigned_to, assignees")
           .eq("group_id", groupId)
           .eq("deleted", false)
-          .gte("starts_at", new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString())
+          .or(`starts_at.gte.${addDaysISO(today, -1)}T00:00:00Z,ends_at.gte.${addDaysISO(today, -1)}T00:00:00Z`)
           .lt("starts_at", new Date(Date.parse(`${tomorrow}T00:00:00Z`) + 86_400_000).toISOString())
-          .then(({ data }) =>
-            ((data ?? []) as SummaryEvent[]).filter((e) =>
-              e.is_all_day ? e.starts_at.slice(0, 10) === today : localDateKey(new Date(e.starts_at), timeZone) === today,
-            ),
-          )
+          .then(({ data }) => (data ?? []) as SummaryEvent[])
       : [],
     enabled.has("bins") ? binsTonight(admin, groupId, userId, tomorrow) : null,
     enabled.has("meals") && enabled.has("recipes") ? dinnerToday(admin, groupId, today) : null,
@@ -180,7 +175,8 @@ async function binsTonight(admin: SupabaseClient, groupId: string, userId: strin
   ]);
   const bins = binsCollectedOn((streams ?? []) as TwinStream[], (changes ?? []) as TwinChange[], collection);
   if (bins.length === 0) return null;
-  const turn = binTurn((plan?.rotation as string[] | null) ?? [], (plan?.rotation_anchor as string | null) ?? null, collection);
+  const due = binDueDate((streams ?? []) as TwinStream[], (changes ?? []) as TwinChange[], collection);
+  const turn = binTurn((plan?.rotation as string[] | null) ?? [], (plan?.rotation_anchor as string | null) ?? null, due);
   if (turn && turn !== userId) return null;
   return { names: binNamesPhrase(bins), out: plan?.out_for === collection };
 }

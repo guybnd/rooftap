@@ -15,7 +15,8 @@ import {
 } from "@homeup/core";
 import { AiBlockedError, aiBlockedResponse, recordAiRead, resolveAiKey, type ResolvedAiKey } from "@/lib/ai/access";
 import { runStructuredParse } from "@/lib/ai/providers";
-import { loadMealWeek, personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { loadMealWeek } from "@/lib/meal-plan-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { getEnabledModules } from "@/lib/server-modules";
 import { memberRoute, refuse } from "@/lib/api-route";
 

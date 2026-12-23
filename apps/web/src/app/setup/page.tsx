@@ -14,6 +14,7 @@ import {
   pageReady,
   setupMoney,
   type SetupItem,
+  useAddedRows,
 } from '@homeup/core';
 import { ListGroup } from '@/components/ui/list-item';
 import { SetupItemModal } from './setup-item-modal';
@@ -24,6 +25,7 @@ import { BudgetSummary } from './budget-summary';
 import { SegmentedBar } from './segmented-bar';
 import { PulseTile } from '@/components/ui/pulse-tile';
 import { PageHead } from '@/components/ui/page-head';
+import { FloatingBar } from '@/components/ui/floating-bar';
 import { ModuleSettingsButton } from '@/components/module-settings-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -47,6 +49,7 @@ import {
 import { useWideLayout } from '@/lib/desktop-layout';
 import { CareView } from './care/care-view';
 import { cn } from '@/lib/utils';
+import { CommentLink } from '@/components/comment-link';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
@@ -83,6 +86,7 @@ export default function SetupPage() {
   }, []);
 
   const wide = useWideLayout();
+  const [addedRows, noteAdded] = useAddedRows();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -120,6 +124,7 @@ export default function SetupPage() {
     return (
       <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
         <FocusFlash />
+        <CommentLink kind="setup" items={allSetupItems} />
         <CareView
           above={viewSwitch}
           groupId={group?.id}
@@ -136,6 +141,7 @@ export default function SetupPage() {
   return (
     <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
       <FocusFlash />
+      <CommentLink kind="setup" items={allSetupItems} />
       {/* Hearth v2 (Pulse, H1): what's still to get is the page's Hero lede,
           with its own meter once something is done (H3); the actions sit
           beside it. Title + tagline stay removed (FLUX-187/190): the nav
@@ -378,7 +384,7 @@ export default function SetupPage() {
                       onDragEnd={(event) => handleReorder(roomItems, event)}
                     >
                       <SortableContext items={roomItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-                        <ListGroup>
+                        <ListGroup keep={addedRows}>
                           {roomItems.map((item) => (
                             <SortableSetupItem
                               key={item.id}
@@ -405,7 +411,10 @@ export default function SetupPage() {
                       <QuickAddCard
                         groupId={group.id}
                         room={room}
-                        onCreated={page.writeRow}
+                        onCreated={(item) => {
+                          page.writeRow(item);
+                          noteAdded(item.id);
+                        }}
                       />
                     )}
                   </div>
@@ -428,10 +437,9 @@ export default function SetupPage() {
 
       {/* Select-mode action bar (mirrors mobile): Reorder needs no selection,
           so the bar shows for the whole of select mode; bulk edits join it
-          once something is checked. On phones it floats above the tab bar
-          and its capture button, which would otherwise cover it. */}
+          once something is checked. */}
       {selectMode && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-border bg-popover px-2.5 py-2 shadow-xl shadow-black/40">
+        <FloatingBar className="flex max-w-[calc(100vw-2rem)] items-center gap-1.5 rounded-2xl border border-border bg-popover px-2.5 py-2 shadow-xl shadow-black/40">
           <span className="whitespace-nowrap px-1.5 text-sm tabular-nums text-foreground">
             {bulk.label}
           </span>
@@ -524,7 +532,7 @@ export default function SetupPage() {
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </FloatingBar>
       )}
 
       <SetupItemModal
@@ -538,6 +546,7 @@ export default function SetupPage() {
         onClose={sheet.close}
         onSave={(saved) => {
           page.writeRow(saved);
+          noteAdded(saved.id);
           sheet.close();
         }}
         onDelete={() => {

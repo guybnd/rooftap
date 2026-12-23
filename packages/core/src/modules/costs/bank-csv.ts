@@ -8,7 +8,7 @@
 // the header names when there are any, and from the values when there aren't.
 
 import type { BankShareMode, UpBankCall } from './up-bank';
-import { formatDate } from '../../locale';
+import { formatDate, monthComesFirst } from '../../locale';
 
 /** One payment read from a statement. */
 export interface CsvTransaction {
@@ -19,7 +19,17 @@ export interface CsvTransaction {
   amountCents: number;
   /** The account's balance after this payment, when the file has it. */
   balanceCents: number | null;
+  /** How the app read this row's date and description before CSV_READING 2, when that was different. */
+  earlier?: { date: string; description: string };
 }
+
+/**
+ * Which way of reading statements a list of payments comes from. Part of each
+ * payment's id is what was read, so a change to which column is the payee's or
+ * to the date order needs a new number, and `earlier` to find what the old way
+ * saved.
+ */
+export const CSV_READING = 2;
 
 export type CsvDateOrder = 'dmy' | 'mdy' | 'ymd';
 
@@ -36,6 +46,10 @@ export interface CsvMapping {
   credit: number | null;
   balance: number | null;
   dateOrder: CsvDateOrder;
+  /** Every date could be read day first or month first, so `dateOrder` is the region's and the person can change it. */
+  dateOrderUnsure: boolean;
+  /** The payee's column and the date order the app took before CSV_READING 2. */
+  earlier: { description: number; dateOrder: CsvDateOrder };
 }
 
 export interface CsvReadResult {
@@ -88,11 +102,29 @@ function count(text: string, ch: string): number {
 
 const DATE_RE = /^(\d{1,4})[/\-.](\d{1,2})[/\-.](\d{1,4})(?:[ T].*)?$/;
 
-/** A cell's date parts, or null when it isn't a date. */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_NAME = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+/** "23 Dec 26", "23-Dec-2026". */
+const DAY_MONTH_RE = new RegExp(`^(\\d{1,2})[\\s/.-]*${MONTH_NAME}[\\s/.,-]*(\\d{4}|\\d{2})(?:[ T].*)?$`, 'i');
+/** "Dec 23, 2026". */
+const MONTH_DAY_RE = new RegExp(`^${MONTH_NAME}[\\s/.-]*(\\d{1,2})[\\s/.,-]+(\\d{4}|\\d{2})(?:[ T].*)?$`, 'i');
+
+/** The three numbers of a date written in digits, in the cell's own order, or null. */
 function dateParts(cell: string): [number, number, number] | null {
   const m = DATE_RE.exec(cell.trim());
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
+
+/** A date written with its month's name, as year, month and day, or null. It reads one way only. */
+function namedDateParts(cell: string): [number, number, number] | null {
+  const month = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
+  const dayFirst = DAY_MONTH_RE.exec(cell.trim());
+  if (dayFirst) return [Number(dayFirst[3]), month(dayFirst[2]), Number(dayFirst[1])];
+  const monthFirst = MONTH_DAY_RE.exec(cell.trim());
+  return monthFirst ? [Number(monthFirst[3]), month(monthFirst[1]), Number(monthFirst[2])] : null;
+}
+
+const isDateCell = (cell: string) => !!(dateParts(cell) ?? namedDateParts(cell));
 
 /** A money cell in cents: "$1,234.50", "-12.00", "(12.00)", "12.00 CR", "12,50" (comma decimal). Null when it isn't money. */
 export function parseMoneyCents(cell: string): number | null {
@@ -125,21 +157,30 @@ export function parseMoneyCents(cell: string): number | null {
   return negative ? -cents : cents;
 }
 
-const HEADER_NAMES: Record<'date' | 'description' | 'amount' | 'debit' | 'credit' | 'balance', RegExp> = {
+const HEADER_NAMES: Record<'date' | 'amount' | 'debit' | 'credit' | 'balance', RegExp> = {
   date: /^(transaction |posted |posting |value |effective )?date$|^date posted$|^when$/i,
-  description: /description|narrative|details|payee|merchant|memo|particulars|transaction$|^name$|reference/i,
   amount: /^(transaction )?amount( \(.*\))?$|^value$|^net amount$/i,
   debit: /debit|withdrawal|money out|paid out|^out$/i,
   credit: /credit|deposit|money in|paid in|^in$/i,
   balance: /balance/i,
 };
 
+/**
+ * What banks call the column that says who a payment went to, best first. A
+ * file often has several: Chase's "Details" only says DEBIT or CREDIT next to
+ * its "Description", and a "Reference" is a number. Monzo's "Name" is Tesco
+ * where its "Description" is what the card machine sent.
+ */
+const DESCRIPTION_NAMES: readonly RegExp[] = [/^name$/i, /description|narrative/i, /payee/i, /details/i, /merchant/i, /particulars/i, /memo/i, /transaction$/i, /reference/i];
+/** Before CSV_READING 2 the first column with any of these names was the payee's. */
+const EARLIER_DESCRIPTION = /description|narrative|details|payee|merchant|memo|particulars|transaction$|^name$|reference/i;
+
 /** Works out which column is which, from the header when there is one and from the values when there isn't. Null when no date, description and amount can be found. */
-export function guessCsvMapping(rows: readonly (readonly string[])[]): CsvMapping | null {
+export function guessCsvMapping(rows: readonly (readonly string[])[], region?: string | null): CsvMapping | null {
   if (!rows.length) return null;
   const width = Math.max(...rows.slice(0, 20).map((r) => r.length));
   const first = rows[0];
-  const header = first.every((c) => !dateParts(c)) && first.some((c) => /[a-z]/i.test(c)) && first.filter((c) => parseMoneyCents(c) !== null).length === 0;
+  const header = first.every((c) => !isDateCell(c)) && first.some((c) => /[a-z]/i.test(c)) && first.filter((c) => parseMoneyCents(c) !== null).length === 0;
   const body = rows.slice(header ? 1 : 0, (header ? 1 : 0) + 200);
   if (!body.length) return null;
   const share = (col: number, test: (c: string) => boolean) => body.filter((r) => test(r[col] ?? '')).length / body.length;
@@ -150,12 +191,14 @@ export function guessCsvMapping(rows: readonly (readonly string[])[]): CsvMappin
   let debit: number | null = null;
   let credit: number | null = null;
   let balance: number | null = null;
+  let earlierDescription: number | null = null;
 
   if (header) {
-    const find = (key: keyof typeof HEADER_NAMES, skip: (number | null)[] = []) => {
-      const i = first.findIndex((c, idx) => !skip.includes(idx) && HEADER_NAMES[key].test(c.trim()));
+    const column = (name: RegExp, skip: (number | null)[]) => {
+      const i = first.findIndex((c, idx) => !skip.includes(idx) && name.test(c.trim()));
       return i < 0 ? null : i;
     };
+    const find = (key: keyof typeof HEADER_NAMES, skip: (number | null)[] = []) => column(HEADER_NAMES[key], skip);
     date = find('date');
     if (date === null) date = first.findIndex((c) => /date/i.test(c));
     if (date !== null && date < 0) date = null;
@@ -165,13 +208,14 @@ export function guessCsvMapping(rows: readonly (readonly string[])[]): CsvMappin
       debit = find('debit', [balance]);
       credit = find('credit', [balance, debit]);
     }
-    description = find('description', [date, amount, debit, credit, balance]);
+    for (const name of DESCRIPTION_NAMES) description ??= column(name, [date, amount, debit, credit, balance]);
+    earlierDescription = column(EARLIER_DESCRIPTION, [date, amount, debit, credit, balance]);
   }
 
   // No header, or a header with names we don't know: read the values.
   const isMoney = (c: string) => c === '' || parseMoneyCents(c) !== null;
   if (date === null) {
-    for (let col = 0; col < width && date === null; col++) if (share(col, (c) => !!dateParts(c)) > 0.8) date = col;
+    for (let col = 0; col < width && date === null; col++) if (share(col, isDateCell) > 0.8) date = col;
   }
   if (amount === null && (debit === null || credit === null)) {
     debit = null;
@@ -204,27 +248,40 @@ export function guessCsvMapping(rows: readonly (readonly string[])[]): CsvMappin
     if (best >= 0) description = best;
   }
   if (date === null || description === null || (amount === null && (debit === null || credit === null))) return null;
-  return { header, date, description, amount, debit, credit, balance, dateOrder: guessDateOrder(body.map((r) => r[date!] ?? '')) };
+  // Every row, not the first 200: one later date can prove the order.
+  const { order, unsure } = guessDateOrder(rows.slice(header ? 1 : 0).map((r) => r[date!] ?? ''), region);
+  // It also took the day first wherever the first 200 rows did not prove the order.
+  const earlier = { description: earlierDescription ?? description, dateOrder: guessDateOrder(body.map((r) => r[date!] ?? ''), 'AU').order };
+  return { header, date, description, amount, debit, credit, balance, dateOrder: order, dateOrderUnsure: unsure, earlier };
 }
 
-/** Day first unless a value proves month first ("12/31/2026"), or year first. */
-export function guessDateOrder(cells: readonly string[]): CsvDateOrder {
+/**
+ * The order of a file's dates, from the values that prove it: "2026-12-31",
+ * "31/12/2026" or "12/31/2026". A file from the first 12 days of a month
+ * proves nothing, so it takes the order of `region` (the household's when
+ * left out) and says it is unsure.
+ */
+export function guessDateOrder(cells: readonly string[], region?: string | null): { order: CsvDateOrder; unsure: boolean } {
   let mdy = false;
+  let either = false;
   for (const c of cells) {
     const p = dateParts(c);
     if (!p) continue;
-    if (p[0] > 31) return 'ymd';
-    if (p[0] > 12) return 'dmy';
+    if (p[0] > 31) return { order: 'ymd', unsure: false };
+    if (p[0] > 12) return { order: 'dmy', unsure: false };
     if (p[1] > 12) mdy = true;
+    else if (p[0] !== p[1]) either = true;
   }
-  return mdy ? 'mdy' : 'dmy';
+  if (mdy) return { order: 'mdy', unsure: false };
+  return { order: monthComesFirst(region) ? 'mdy' : 'dmy', unsure: either };
 }
 
 /** A date cell as YYYY-MM-DD, or null. */
 export function csvDate(cell: string, order: CsvDateOrder): string | null {
-  const p = dateParts(cell);
+  const named = namedDateParts(cell);
+  const p = named ?? dateParts(cell);
   if (!p) return null;
-  let [y, m, d] = order === 'ymd' ? p : order === 'mdy' ? [p[2], p[0], p[1]] : [p[2], p[1], p[0]];
+  let [y, m, d] = named || order === 'ymd' ? p : order === 'mdy' ? [p[2], p[0], p[1]] : [p[2], p[1], p[0]];
   if (y < 100) y += 2000;
   if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1990 || y > 2100) return null;
   const date = new Date(Date.UTC(y, m - 1, d));
@@ -236,6 +293,7 @@ export function csvDate(cell: string, order: CsvDateOrder): string | null {
 export function csvTransactions(rows: readonly (readonly string[])[], mapping: CsvMapping): CsvReadResult {
   const transactions: CsvTransaction[] = [];
   let skipped = 0;
+  const describe = (cell: string | undefined) => (cell ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
   for (const r of rows.slice(mapping.header ? 1 : 0)) {
     const date = csvDate(r[mapping.date] ?? '', mapping.dateOrder);
     let amountCents: number | null;
@@ -245,25 +303,27 @@ export function csvTransactions(rows: readonly (readonly string[])[], mapping: C
       const inn = parseMoneyCents(r[mapping.credit!] ?? '');
       amountCents = out === null && inn === null ? null : (inn ?? 0) - Math.abs(out ?? 0);
     }
-    const description = (r[mapping.description] ?? '').replace(/\s+/g, ' ').trim();
+    const description = describe(r[mapping.description]);
     if (!date || amountCents === null || !description) {
       skipped++;
       continue;
     }
+    const was = { date: csvDate(r[mapping.date] ?? '', mapping.earlier.dateOrder), description: describe(r[mapping.earlier.description]) };
     transactions.push({
       date,
-      description: description.slice(0, 500),
+      description,
       amountCents,
       balanceCents: mapping.balance === null ? null : parseMoneyCents(r[mapping.balance] ?? ''),
+      ...(was.date && was.description && (was.date !== date || was.description !== description) ? { earlier: { date: was.date, description: was.description } } : {}),
     });
   }
   return { mapping, transactions, skipped };
 }
 
 /** Reads a statement's text: parse, guess the columns, read the payments. Null when the columns can't be worked out. */
-export function readBankCsv(text: string): CsvReadResult | null {
+export function readBankCsv(text: string, region?: string | null): CsvReadResult | null {
   const rows = parseCsv(text);
-  const mapping = guessCsvMapping(rows);
+  const mapping = guessCsvMapping(rows, region);
   return mapping ? csvTransactions(rows, mapping) : null;
 }
 
@@ -290,6 +350,28 @@ export function csvDateSpan(list: readonly CsvTransaction[]): { from: string; to
   return { from, to };
 }
 
+/**
+ * The balance a statement ends on: after the last payment of its last day.
+ * Some banks list the newest payment first, so the file's order comes from
+ * the balances themselves (each one is the one before it plus the payment),
+ * else from its dates. Null when that day has no balance.
+ */
+export function csvClosingBalance(list: readonly CsvTransaction[]): { date: string; balanceCents: number } | null {
+  const last = csvDateSpan(list)?.to;
+  const rows = list.filter((t) => t.date === last && t.balanceCents != null);
+  if (!last || !rows.length) return null;
+  let oldestFirst = 0;
+  let newestFirst = 0;
+  for (let i = 1; i < list.length; i++) {
+    const [a, b] = [list[i - 1], list[i]];
+    if (a.balanceCents == null || b.balanceCents == null) continue;
+    if (b.balanceCents === a.balanceCents + b.amountCents) oldestFirst++;
+    if (a.balanceCents === b.balanceCents + a.amountCents) newestFirst++;
+  }
+  const newest = newestFirst === oldestFirst ? list[0].date > list[list.length - 1].date : newestFirst > oldestFirst;
+  return { date: last, balanceCents: (newest ? rows[0] : rows[rows.length - 1]).balanceCents! };
+}
+
 /** A short name for an account from the file's name: "Joint-account_2026.csv" becomes "Joint account 2026". */
 export function accountNameFromFile(fileName: string): string {
   const base = fileName.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -312,16 +394,41 @@ function fnv1a(text: string, seed = 0x811c9dc5): string {
  * Each payment's id within its account: its date, amount and description,
  * plus how many identical payments came before it in the file. Importing an
  * overlapping statement again finds the same ids, so payments already there
- * are updated instead of added twice.
+ * are updated instead of added twice. The ids say which `reading` they come
+ * from: a payment saved the new way is never taken for one read the old way.
  */
-export function csvTransactionIds(accountId: string, list: readonly CsvTransaction[]): string[] {
+export function csvTransactionIds(accountId: string, list: readonly CsvTransaction[], reading: number = CSV_READING): string[] {
+  const mark = reading >= 2 ? `r${reading}-` : '';
   const seen = new Map<string, number>();
   return list.map((t) => {
     const key = `${t.date}|${t.amountCents}|${t.description.toUpperCase().replace(/\s+/g, ' ')}`;
     const n = seen.get(key) ?? 0;
     seen.set(key, n + 1);
     const full = `${key}|${n}`;
-    return `${accountId}:${fnv1a(full)}${fnv1a(full, 0x01234567)}`;
+    return `${accountId}:${mark}${fnv1a(full)}${fnv1a(full, 0x01234567)}`;
+  });
+}
+
+/**
+ * The id each payment goes by, and the ones of `list` that are already stored
+ * (`stored`: external id to row id), whichever way they were read when they
+ * were saved. `rowId` is set for one saved the old way: that row takes the new
+ * id, date and name, and keeps what the person did with it.
+ */
+export function matchCsvTransactions(
+  accountId: string,
+  list: readonly CsvTransaction[],
+  stored: ReadonlyMap<string, string>,
+  reading: number | undefined,
+): { externalId: string; known: boolean; rowId?: string }[] {
+  const now = csvTransactionIds(accountId, list, CSV_READING);
+  const before = csvTransactionIds(accountId, list.map((t) => ({ ...t, ...t.earlier })), 1);
+  return now.map((id, i) => {
+    if (stored.has(id)) return { externalId: id, known: true };
+    const rowId = stored.get(before[i]);
+    // An app from before the change sends what it always read: its ids stay as they were.
+    if (reading !== CSV_READING) return { externalId: before[i], known: !!rowId };
+    return rowId ? { externalId: id, known: true, rowId } : { externalId: id, known: false };
   });
 }
 
@@ -359,6 +466,8 @@ export interface BankImportInput {
   accountName: string;
   joint: boolean;
   transactions: CsvTransaction[];
+  /** CSV_READING of the app that read the file. Missing from an app that did not have it yet. */
+  reading?: number;
 }
 
 export interface BankImportResult {

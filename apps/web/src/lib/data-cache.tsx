@@ -5,9 +5,9 @@ import { createContext, useContext, useCallback, useEffect, useLayoutEffect, use
 import { createClient } from "@/lib/supabase/client";
 import { putAll, getAll, setMeta, getMeta, STORES } from "@/lib/offline-store";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { authGateway, cachePerson, fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useAwakeInterval, useStableState } from "@homeup/core";
+import { authGateway, cachePerson, createFetchRetry, fetchGroupData, useTableRealtime, getModulesSnapshot, householdCurrency, initUpOverviewMemory, isPublicConfig, setAvailableModules, setAppLocaleRegion, setDeviceOnline, setHouseholdCurrency, setHouseholdMembers, setModuleRows, setServerRelease, setServerSchema, serverReleaseFromConfig, useAwakeInterval, useStableState } from "@homeup/core";
 import type { ApartmentPreliminaryScore, UserSettings, Group, GroupMember, GroupInvitation } from '@homeup/core';
-import { arriveOnDevice, sessionStarted, startPageAgain } from "@/lib/device-person-web";
+import { arriveOnDevice, hasLeftDevice, sessionStarted, startPageAgain } from "@/lib/device-person-web";
 import { browserStore } from '@/lib/local-prefs-web';
 
 // FLUX-150 slice 8: DataCacheProvider is now a slim group/identity provider.
@@ -97,6 +97,9 @@ export function useDataCache() {
   return useContext(DataCacheContext);
 }
 
+/** The website shows no "could not load" banner, so it keeps trying at this pace after the first quiet tries. */
+const KEEP_TRYING_MS = 30_000;
+
 const DATA_CACHE_REALTIME_TABLES = [
   "apartment_preliminary_scores",
   "user_settings",
@@ -150,6 +153,20 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // timer so a burst of realtime events coalesces into a single refetch.
   const lastFetchAtRef = useRef(0);
   const refetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const groupRef = useRef(group);
+  groupRef.current = group;
+  const [retry] = useState(() =>
+    createFetchRetry({
+      after: KEEP_TRYING_MS,
+      due: () => {
+        if (!document.hidden) return true;
+        // A page out of sight waits: coming back to it fetches at once (the focus listener below).
+        lastFetchAtRef.current = 0;
+        return false;
+      },
+    })
+  );
+  useEffect(() => () => retry.reset(), [retry]);
 
   const loadFromOfflineStore = useCallback(async () => {
     try {
@@ -212,21 +229,46 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       // Online, but the session couldn't be verified/refreshed (network blip,
       // unreachable auth server, expired token that failed to refresh) — treat
       // like offline rather than a sign-out, so cached group/section data
-      // survives instead of every group.id-keyed section going blank. The
-      // online/focus listeners further down retry once connectivity returns.
+      // survives instead of every group.id-keyed section going blank, and try
+      // again.
       // The "reopen while airplane-mode past token expiry" case additionally
       // depends on FLUX-1546's offline shell to serve the page at all before
       // this code ever runs; this branch covers "online but auth unreachable".
+      retry.failed();
       await loadFromOfflineStore();
       setRevalidating(false);
       return;
     }
+
+    // Signed out while this ran: showing or keeping it would undo the clean-up.
+    // Asked again after each wait below.
+    const dropped = () => {
+      if (!result.currentUserId || !hasLeftDevice(result.currentUserId)) return false;
+      retry.reset();
+      setRevalidating(false);
+      return true;
+    };
 
     // This browser was someone else's until now, and this page drew for them:
     // start again, on this person's own copies (core device-person.ts).
     if (result.currentUserId && (await arriveOnDevice(result.currentUserId))) {
       startPageAgain();
       return;
+    }
+    if (dropped()) return;
+
+    // A read failed, which is not "no household": keep what is on screen, or
+    // this browser's own copy, and try again. A household that did come, with
+    // only part of it missing, is still better than nothing at all.
+    if (result.fetchError) {
+      retry.failed();
+      if (groupRef.current || !result.group) {
+        if (!groupRef.current) await loadFromOfflineStore();
+        setRevalidating(false);
+        return;
+      }
+    } else {
+      retry.reset();
     }
 
     setCurrentUserId(result.currentUserId);
@@ -257,6 +299,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // silent
       }
+      if (dropped()) return;
     } else {
       // No membership resolved (signed out, or the auto-create above failed) —
       // a stale group painted from the localStorage snapshot must not linger
@@ -280,6 +323,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // silent
       }
+      if (dropped()) return;
     }
 
     setLoading(false);
@@ -307,7 +351,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // IndexedDB write failed silently — app still works online
     }
-  }, [loadFromOfflineStore, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+  }, [loadFromOfflineStore, retry, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+  useEffect(() => retry.use(fetchAll), [retry, fetchAll]);
 
   // Coalesce bursty triggers (realtime fan-out) into a single trailing refetch.
   const scheduleRefetch = useCallback(() => {
@@ -339,8 +384,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // Someone else signed in in another tab: this one stops syncing the last
   // person's lists at once, then starts again as them (fetchAll).
   useEffect(() => {
-    const { data } = authGateway.onAuthStateChange(createClient(), (_event, session) => {
-      if (session && sessionStarted(session.user.id)) void fetchAll();
+    const { data } = authGateway.onAuthStateChange(createClient(), (event, session) => {
+      if (session && sessionStarted(session.user.id, event)) void fetchAll();
     });
     return () => data.subscription.unsubscribe();
   }, [fetchAll]);
@@ -370,6 +415,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   useAwakeInterval(() => {
     setIsOnline((prev) => {
       const current = navigator.onLine;
+      setDeviceOnline(current);
       if (!prev && current) fetchAll();
       return current;
     });

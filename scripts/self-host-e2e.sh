@@ -405,7 +405,7 @@ run_fresh() {
 
   check_file_gate "$dir" "$name" "$token1" "$group1" "$token2"
 
-  req POST "$kong/functions/v1/notify-due-tasks" "{}" "apikey: $anon" "Authorization: Bearer $anon" > /dev/null
+  req POST "$kong/functions/v1/notify-due-reminders" "{}" "apikey: $anon" "Authorization: Bearer $anon" > /dev/null
   expect_status "edge functions run and refuse the anon key" '401|403'
 
   # A WebSocket handshake through Kong, the way the apps subscribe.

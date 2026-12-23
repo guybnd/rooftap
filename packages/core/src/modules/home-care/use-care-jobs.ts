@@ -10,13 +10,14 @@ import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
 import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
+import { revertPatch } from '../../pending-actions';
 import {
+  careDoneMessage,
   careDonePatch,
   careJobFromSuggestion,
   careSkipPatch,
   careSnoozePatch,
   careStatePatch,
-  careUndoDonePatch,
   isSouthernHemisphere,
   newCareJobFields,
   type CareJob,
@@ -110,23 +111,27 @@ export function useCareJobs(groupId: string | null | undefined, currentUserId: s
     [patchRow],
   );
 
-  const byId = useCallback((id: string) => jobs.find((j) => j.id === id), [jobs]);
-
-  const markDone = useCallback(
-    (id: string, doneISO: string = todayISO()) => {
-      const job = byId(id);
-      if (job) patchRow(id, careDonePatch(job, doneISO, currentUserId ?? null));
+  // The stored row, not this render's list: an Undo tap or a second menu
+  // action runs in a closure from before the first one wrote.
+  const byId = useCallback(
+    (id: string): CareJob | undefined => {
+      const job = store$.peek()?.[id];
+      return job && !job.deleted ? { ...job, done_log: [...(job.done_log ?? [])] } : undefined;
     },
-    [byId, patchRow, currentUserId],
+    [store$],
   );
 
-  const undoDone = useCallback(
-    (id: string) => {
+  /** Logs a job as done today, and gives back what the toast says and the exact undo. Null when the job is gone. */
+  const markDone = useCallback(
+    (id: string, doneISO: string = todayISO()): { message: string; undo: () => void } | null => {
       const job = byId(id);
-      const patch = job ? careUndoDonePatch(job) : null;
-      if (patch) patchRow(id, patch);
+      if (!job) return null;
+      const patch = careDonePatch(job, doneISO, currentUserId ?? null);
+      const revert = revertPatch(job, patch);
+      patchRow(id, patch);
+      return { message: careDoneMessage(patch.next_due, todayISO()), undo: () => patchRow(id, revert) };
     },
-    [byId, patchRow],
+    [byId, patchRow, currentUserId],
   );
 
   const skip = useCallback(
@@ -155,5 +160,5 @@ export function useCareJobs(groupId: string | null | undefined, currentUserId: s
 
   const remove = useCallback((id: string) => softDeleteRow(id), [softDeleteRow]);
 
-  return { jobs, loaded, southern, addSuggestions, addJob, saveJob, markDone, undoDone, skip, snooze, setState, remove };
+  return { jobs, loaded, southern, addSuggestions, addJob, saveJob, markDone, skip, snooze, setState, remove };
 }

@@ -534,7 +534,7 @@ export function TodayHero({
           <div className="mt-2 rounded-3xl border border-border/60 bg-card px-4 py-8 text-center text-sm text-muted-foreground shadow-[var(--card-shadow)]">
             {items.length === 0
               ? householdVisible
-                ? 'Nothing on the agenda. Add a task above to get started.'
+                ? 'Nothing on the agenda. Add a task to get started.'
                 : 'Nothing on the agenda.'
               : 'No items match the current filters.'}
           </div>

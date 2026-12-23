@@ -4,13 +4,13 @@
 // what its chips and date change.
 
 import { useState } from 'react';
-import { todayISO } from '../../date-utils';
+import { useToday } from '../../hooks/use-today';
 import { rentDefaultDay, rentLastDay, type Place, type RentCell, type RentStatus } from './places';
 import type { PlaceApi } from './use-places';
 
 export function usePlaceRent(api: PlaceApi, place: Place | null) {
   const [monthKey, setMonthKey] = useState<string | null>(null);
-  const today = todayISO();
+  const today = useToday();
   // Read fresh from the grid, so the open month's words follow each change.
   const cell: RentCell | null = api.view?.cells.find((c) => c.month === monthKey) ?? null;
   const row = cell ? api.rentRow(cell.month) : null;
@@ -26,7 +26,7 @@ export function usePlaceRent(api: PlaceApi, place: Place | null) {
       status: (row?.status ?? 'missing') as RentStatus | 'missing',
       setStatus: (status: RentStatus | 'missing') => {
         if (status === 'missing') api.clearRent(cell.month);
-        else api.logRent(cell.month, status, row?.came_in_on ?? rentDefaultDay(cell.month, today));
+        else api.logRent(cell.month, status, rentDefaultDay(cell.month, status, row?.came_in_on, today));
       },
       /** "Came in on", once the month is in or late. */
       day: row && {

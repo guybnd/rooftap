@@ -5,20 +5,21 @@
 // row's record and what its buttons do. The apps draw the rows.
 
 import { useMemo, useRef } from 'react';
-import { applyTaskCompletion } from './modules/household/household-tasks';
+import { setTaskDone } from './modules/household/set-task-done';
 import { createTaskSnoozeUndo } from './modules/household/task-list-view';
 import { deleteCostReminders } from './modules/costs/cost-reminders';
 import { finishesSetupRoom } from './modules/setup/setup-list-view';
-import { groceryMatchIndex, recipeHaveStatus } from './modules/recipes/have-status';
+import { groceryMatchIndex } from './modules/groceries/grocery-match';
+import { recipeHaveStatus } from './modules/recipes/have-status';
 import { summarizeWants } from './modules/shopper/shopper';
 import type { LiveStores } from './modules/assistant/use-live-changes';
 import { checklistItems$, recipeIngredients$ } from './data/stores';
 import { useReconnectSync } from './data/create-group-store';
-import { envRandomUUID, getStoreEnvironment } from './data/store-environment';
+import { getStoreEnvironment } from './data/store-environment';
 import { useRows } from './data/use-rows';
-import { todayISO } from './date-utils';
 import { dialog } from './dialog-store';
 import { feel } from './feel';
+import { useToday } from './hooks/use-today';
 import { useModules } from './modules-store';
 import { syncedGroupId } from './store-modules';
 import type { Checklist, ChecklistTaskItem, CostItem, HouseholdTask, Recipe, RecipeIngredient, SetupItem } from './types';
@@ -44,8 +45,9 @@ const NO_INGREDIENTS: RecipeIngredient[] = [];
 /** `onTasksChanged` runs after a to-do was ticked, deleted or brought back (the web's tab badge listens). */
 export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
   const { groupId, tasks, groceries, costItems, setupItems, recipes, checklists, shopperWants } = stores;
-  const { writeTask, patchTask, softDeleteTask, patchCost, softDeleteCost, patchSetup, softDeleteSetup } = stores;
+  const { patchTask, softDeleteTask, patchCost, softDeleteCost, patchSetup, softDeleteSetup } = stores;
   const modules = useModules();
+  const today = useToday();
 
   // Checklist items back both a to-do's "Checklist N/M" chip and a checklist
   // row's meter; recipe ingredients back a recipe row's have and need line.
@@ -96,7 +98,7 @@ export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
     /** A wanted thing as its row reads it. */
     want: (id: string) => {
       const want = wantsById.get(id);
-      return want && summarizeWants([want], [], todayISO())[0];
+      return want && summarizeWants([want], [], today)[0];
     },
     checklistsById,
     checklistItemsByChecklistId,
@@ -107,11 +109,9 @@ export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
     /** Recipes read the grocery list. */
     groceriesLinked: modules.feature('recipes.groceries'),
 
-    /** Ticks a to-do or takes the tick back; a repeating one gets its next occurrence (core's completion rule). */
+    /** Ticks a to-do or takes the tick back, with its checklist and a repeating one's next occurrence (core setTaskDone). */
     toggleTask: (task: HouseholdTask) => {
-      const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: envRandomUUID() });
-      patchTask(task.id, update);
-      if (createNextOccurrence) writeTask(createNextOccurrence);
+      setTaskDone(task, !task.done);
       onTasksChanged?.();
     },
     snoozeTask: snooze,

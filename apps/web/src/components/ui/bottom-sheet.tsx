@@ -25,8 +25,8 @@ interface BottomSheetProps {
   onOpenChange: (open: boolean) => void
   /**
    * Plain content: BottomSheet wires the drag/content ref to the Popup itself
-   * (it doubles as the scroll container — add `overflow-y-auto` in `className`
-   * if the content should scroll). Pass a function instead when the consumer
+   * (it doubles as the scroll container, so a sheet taller than the window
+   * always scrolls). Pass a function instead when the consumer
    * has its own scroll container nested inside other chrome (header/footer) —
    * it receives the merged ref to attach there.
    */
@@ -84,6 +84,7 @@ export function BottomSheet({
             // faster + softer at --motion-exit ease-in (data-ending-style overrides
             // the base transition-duration/timing-function declared for entry).
             "fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] translate-y-0 flex-col overscroll-none outline-none transition-[transform,opacity] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)] data-ending-style:translate-y-full data-ending-style:opacity-0 data-ending-style:duration-[var(--motion-exit)] data-ending-style:ease-[var(--motion-ease-in)] data-starting-style:translate-y-full data-starting-style:opacity-0",
+            !isRenderProp && "overflow-y-auto",
             className
           )}
           style={{

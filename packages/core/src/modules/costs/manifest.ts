@@ -34,6 +34,7 @@ export const costsModule = defineModule({
     bank_feed_settings: { reach: { none: "A person's own choice of what bank data the household sees, kept out of the Assistant on purpose." } },
     bank_links: { reach: { tools: ['set_bank_link_rule', 'merge_cost_lines', 'update_bank_payment'] } },
   },
+  reminders: [{ kind: 'cost', prefix: 'cost-reminder', href: '/costs' }],
   tools: [
     { name: 'get_budget_summary', kind: 'read', outside: 'names' },
     { name: 'create_cost_item', kind: 'write' },

@@ -11,15 +11,19 @@ import { deleteApartmentPhoto } from '../modules/search/photos';
 
 function server(rows: { id: string }[], { justMe = false, storageDown = false } = {}) {
   const q = { eq: () => q, select: async () => (steps.push('row'), { data: rows, error: null }) };
-  const read = { eq: () => read, maybeSingle: async () => ({ data: { id: 'a', private: justMe }, error: null }) };
+  // The other places a receipt can be (its document, a grocery trip) have none.
+  const none = { eq: () => none, order: () => none, limit: () => none, in: () => none, select: () => none, then: (done: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(done) };
   const remove = async () => (steps.push('file'), { data: [], error: storageDown ? new Error('storage down') : null });
-  return { from: () => ({ delete: () => q, select: () => read }), storage: { from: () => ({ remove }) } } as never;
+  const row = { id: 'a', private: justMe };
+  const found = { eq: () => found, order: () => found, limit: () => found, maybeSingle: async () => ({ data: row, error: null }), then: (done: (v: unknown) => unknown) => Promise.resolve({ data: [row], error: null }).then(done) };
+  const from = (table: string) => (table === 'documents' || table === 'grocery_sessions' ? { select: () => none, update: () => none } : { delete: () => q, select: () => found });
+  return { from, storage: { from: () => ({ remove }) } } as never;
 }
 
 beforeEach(() => void (steps.length = 0));
 
 describe.each([
-  ['deleteCostDocument', (s: never) => deleteCostDocument(s, { id: 'a', storage_path: 'g/c/a.pdf' })],
+  ['deleteCostDocument', (s: never) => deleteCostDocument(s, { storage_path: 'g/c/a.pdf' })],
   ['deleteApartmentPhoto', (s: never) => deleteApartmentPhoto(s, { id: 'a', storage_path: 'g/h/a.jpg' } as never)],
 ])('%s', (_name, remove) => {
   it('removes the row, then the file', async () => {
@@ -33,7 +37,7 @@ describe.each([
 });
 
 describe('a Just me receipt', () => {
-  const receipt = { id: 'a', storage_path: 'g/c/a.pdf' };
+  const receipt = { storage_path: 'g/c/a.pdf' };
   it('keeps its row until the file is gone, so the household never gets to open it', async () => {
     expect(await deleteCostDocument(server([{ id: 'a' }], { justMe: true }), receipt)).toBe(true);
     expect(steps).toEqual(['file', 'row']);

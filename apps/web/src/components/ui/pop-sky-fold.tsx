@@ -72,7 +72,7 @@ export function PopSkyFold({
   hours,
   ink,
   iconInk,
-  tempStyle,
+  faceStyle,
   endScale,
 }: {
   children: ReactNode;
@@ -83,7 +83,7 @@ export function PopSkyFold({
   /** The bare icon's colour when it is not the ink (Graphite's sun). */
   iconInk?: string;
   /** The bare temperature's face (Pop's by default). */
-  tempStyle?: CSSProperties;
+  faceStyle?: CSSProperties;
   /** The sky part's scale at the end of the fold, when it is not the sticker's (the sky band's weather, HOUP-842). */
   endScale?: number;
 }) {
@@ -120,7 +120,7 @@ export function PopSkyFold({
         ) : null}
         <span className="flex items-center" style={{ gap: c.tempGap * UP, opacity: band ? "var(--pop-band-swap, 0)" : 1 }}>
           <Icon style={{ width: c.iconPx * UP, height: c.iconPx * UP, color: iconInk }} aria-hidden />
-          <span className="tabular-nums" style={{ fontFamily: "var(--pop-font)", ...tempStyle, fontSize: c.tempPx * UP, lineHeight: 1.15 }}>
+          <span className="tabular-nums" style={{ fontFamily: "var(--pop-font)", ...faceStyle, fontSize: c.tempPx * UP, lineHeight: 1.15 }}>
             {Math.round(tempC)}°
           </span>
         </span>

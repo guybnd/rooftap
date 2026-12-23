@@ -37,7 +37,7 @@ import { SuggestReAddSection } from './suggest-re-add-section';
 import { prefersStillMotion } from "@/lib/still-motion";
 
 const CHIP_CLASS =
-  'relative inline-flex min-h-[36px] items-center gap-1 overflow-hidden rounded-full border border-border bg-muted px-3 py-1.5 text-sm text-foreground hover:bg-accent transition-colors';
+  'relative inline-flex min-h-[36px] max-w-full items-center gap-1 overflow-hidden rounded-full border border-border bg-muted px-3 py-1.5 text-sm text-foreground hover:bg-accent transition-colors';
 
 const FOOTER_BUTTON_CLASS =
   'min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors';

@@ -9,7 +9,7 @@ import { ArriveView } from './arrive';
 import { SKETCH_MONEY_FACE, useSketchSmall, usePopPage } from '../theme/sketch';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopOnBlock } from '../theme/pop-ink';
-import { isMoneyText } from '@homeup/core';
+import { STAT_TONE_CLASS, isMoneyText } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
@@ -48,7 +48,7 @@ export function StatTile({
       <Text numberOfLines={1} className="text-xs text-muted-foreground">
         {label}
       </Text>
-      <Text numberOfLines={1} className={cn('font-heading text-xl font-semibold', tone === 'up' ? 'text-warning' : tone === 'down' ? 'text-success' : 'text-foreground')} style={sketch && isMoneyText(value) ? [TABULAR, SKETCH_MONEY_FACE] : TABULAR}>
+      <Text numberOfLines={1} className={cn('font-heading text-xl font-semibold', tone ? STAT_TONE_CLASS[tone] : 'text-foreground')} style={sketch && isMoneyText(value) ? [TABULAR, SKETCH_MONEY_FACE] : TABULAR}>
         {value}
       </Text>
       {sub ? (

@@ -5,7 +5,7 @@
 // (20261029220000_task_repeat_rule); recurrence_days keeps an approximate day
 // count so an app or server that predates the rule still repeats the task.
 
-import { recurrenceLabel } from '../../date-utils';
+import { daysBetweenISO, recurrenceLabel } from '../../date-utils';
 import { utcDayKey } from '../../locale';
 
 export type RepeatFreq = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
@@ -141,23 +141,68 @@ export function nextRepeatDate(rule: RepeatRule, after: string): string | null {
   return next;
 }
 
+/** The last date on or before `date` the rule falls on, or `date` itself when none is near. */
+function lastRepeatOn(rule: RepeatRule, date: string): string {
+  // 29 February is the rarest day a rule can name: at most eight years apart.
+  for (let i = 0, d = date; i <= 2922; i++, d = addDays(d, -1)) if (repeatFallsOn(rule, d)) return d;
+  return date;
+}
+
+/**
+ * The first repeat after `dueDate`, stepping from the day the rhythm counts
+ * from. One that lands right after a snoozed due date (within a quarter of the
+ * gap) is the one that was just done, so it is passed over.
+ */
+function stepPast(anchor: string, dueDate: string, step: (from: string) => string | null): string | null {
+  let prev = anchor;
+  let next = step(prev);
+  for (let i = 0; next && next <= dueDate && i < 5000; i++) {
+    prev = next;
+    next = step(prev);
+  }
+  if (next && prev < dueDate && daysBetweenISO(dueDate, next) * 4 < daysBetweenISO(prev, next)) next = step(next);
+  return next;
+}
+
 /**
  * The next due date and the rule it carries when a repeating task is ticked
- * off. Steps from the due date (today when it has none) and rolls forward so
- * the next one is never in the past. Null when the rule has run out (its last
- * count, or past `until`).
+ * off. Rolls forward so the next one is never in the past. Null when the rule
+ * has run out (its last count, or past `until`).
+ *
+ * `anchor` is the date the rule gave before the task was snoozed
+ * (household_tasks.repeat_anchor). The steps count from it, so a fortnightly
+ * Friday pushed to Monday still comes back on its own Friday. With no anchor
+ * they count from the due date, or from the last day the rule falls on when
+ * the due date is not one of its days.
  */
 export function nextRepeat(
   rule: RepeatRule,
   dueDate: string | null,
   today: string,
+  anchor?: string | null,
 ): { dueDate: string; rule: RepeatRule } | null {
   if (rule.count !== undefined && rule.count <= 1) return null;
-  let next = nextRepeatDate(rule, dueDate ?? today);
+  const due = dueDate ?? today;
+  const from = anchor && anchor <= due && repeatFallsOn(rule, anchor) ? anchor : dueDate ? lastRepeatOn(rule, due) : due;
+  let next = stepPast(from, due, (d) => nextRepeatDate(rule, d));
   for (let i = 0; next && next < today && i < 5000; i++) next = nextRepeatDate(rule, next);
   if (!next) return null;
   const carried = rule.count !== undefined ? { ...rule, count: rule.count - 1 } : rule;
   return { dueDate: next, rule: carried };
+}
+
+/**
+ * The next due date of a task that repeats every so many days. A week or more
+ * keeps its rhythm through a snooze (see nextRepeat); a shorter count runs
+ * from the day the task was due.
+ */
+export function nextOccurrenceISO(dueDate: string | null, days: number, today: string, anchor?: string | null): string {
+  const due = dueDate ?? today;
+  if (days <= 0) return due;
+  const from = anchor && anchor <= due && days >= 7 ? anchor : due;
+  let next = stepPast(from, due, (d) => addDays(d, days))!;
+  while (next < today) next = addDays(next, days);
+  return next;
 }
 
 /**

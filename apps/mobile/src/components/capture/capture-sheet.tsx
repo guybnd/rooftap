@@ -36,6 +36,7 @@ import {
   type IconComponent,
 } from '@homeup/ui/src/icons';
 import {
+  OfflineNote,
   Text,
   BottomSheet,
   PopGrowBadge,
@@ -74,6 +75,7 @@ import {
   notePendingAdd,
   useRows,
   MOTION_DURATIONS_MS,
+  CAPTURE_LINKS,
 } from '@homeup/core';
 import { useGlobalSearchIndex } from '@homeup/core/src/hooks/use-global-search-index';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -240,11 +242,11 @@ export function CaptureSheet() {
     { key: 'cost', label: 'Cost', section: 'costs', icon: Wallet, run: () => capture.add('cost') },
     { key: 'setup', label: 'Setup', section: 'setup', icon: Home, run: () => capture.add('setup') },
     { key: 'doc', label: 'Doc', section: 'documents', icon: FileText, onlineOnly: true, run: () => capture.add('doc') },
-    { key: 'apartment', label: 'Listing', section: 'search', icon: Building2, onlineOnly: true, run: () => navigateTo('/apartment/new') },
-    { key: 'checklist', label: 'Viewing checklist', section: 'search', icon: ClipboardCheck, run: () => navigateTo('/checklist') },
+    { key: 'apartment', label: 'Listing', section: 'search', icon: Building2, onlineOnly: true, run: () => navigateTo(CAPTURE_LINKS.listing) },
+    { key: 'checklist', label: 'Viewing checklist', section: 'search', icon: ClipboardCheck, run: () => navigateTo(CAPTURE_LINKS.viewingChecklist) },
     { key: 'recipe', label: 'Recipe', section: 'recipes', icon: ChefHat, run: () => capture.add('recipe') },
-    { key: 'calendar', label: 'Event', section: 'calendar', icon: CalendarDays, run: () => navigateTo('/calendar') },
-    { key: 'new-checklist', label: 'Checklist', section: 'checklists', icon: ListTodo, run: () => navigateTo('/checklists/new') },
+    { key: 'calendar', label: 'Event', section: 'calendar', icon: CalendarDays, run: () => navigateTo(CAPTURE_LINKS.event) },
+    { key: 'new-checklist', label: 'Checklist', section: 'checklists', icon: ListTodo, run: () => navigateTo(CAPTURE_LINKS.checklist) },
   ];
   const enabledActions = launcherActions.filter((a) => enabledSectionIds.has(a.section));
   const launcherCols = launcherColumns(enabledActions.length);
@@ -423,6 +425,7 @@ export function CaptureSheet() {
                   </View>
                 ))}
               </ListGroup>
+              {enabledActions.some((x) => x.onlineOnly) && <OfflineNote about="launcher" className="px-1" />}
             </View>
           )}
         </PopGrowTile>

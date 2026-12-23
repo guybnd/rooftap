@@ -1,54 +1,58 @@
 // Which module a household task belongs to (.docs/modules.md, section 9).
-// Bill and document reminders are stored as household_tasks but belong to
-// Costs and Documents: with Tasks off they still show on the hub and still
+// Reminders are stored as household_tasks but belong to the module that wrote
+// them (reminder-sources.ts), such as Costs, Documents or Insurance: with Tasks off they still show on the hub and still
 // notify, opening the bill or document side instead of /tasks; with their own
 // module off they go, even while Tasks is on. Every other task belongs to
 // Tasks. The notify-* edge functions apply the same rules through their Deno
 // twin, supabase/functions/_shared/module-rules.ts (task-modules.test.ts keeps
 // the two in step).
 
-import { parseReminderKey, type ReminderOriginKind } from './reminders';
+import { parseReminderKey } from './reminders';
+import { REMINDER_OWNERS, reminderOwnerSource, reminderSourceOf, type ReminderOwner, type ReminderVisibility } from './reminder-sources';
 import type { ModuleId } from './modules';
 
-const REMINDER_OWNER: Record<ReminderOriginKind, ModuleId> = {
-  cost: 'costs',
-  document: 'documents',
-  // Tracked-item reminders have no screen of their own yet, so Tasks keeps them.
-  tracked_item: 'household',
-  // The lease lives in the home profile (platform), so its to-do is a Tasks to-do.
-  lease: 'household',
-  // Home care jobs live in Home Setup's Care view.
-  care: 'home-care',
-};
-
-/** Where a reminder opens when Tasks is off: its owning module's screen. */
-const OWNER_HREF: Partial<Record<ModuleId, string>> = {
-  costs: '/costs',
-  documents: '/documents',
-  'home-care': '/setup?view=care',
-};
-
-/** Modules whose reminders show on the hub on their own, without Tasks. */
-export type ReminderOwner = 'costs' | 'documents' | 'home-care';
+export type { ReminderOwner, ReminderVisibility };
 
 export function isReminderOwner(id: string): id is ReminderOwner {
-  return id === 'costs' || id === 'documents' || id === 'home-care';
+  return (REMINDER_OWNERS as readonly string[]).includes(id);
 }
 
 /** The section a reminder owner's rows wear (Home care lives in Home Setup). */
 export function reminderOwnerSection(owner: ReminderOwner): string {
-  return owner === 'home-care' ? 'setup' : owner;
+  return reminderOwnerSource(owner).section ?? owner;
 }
 
 /** The screen a reminder's owning module opens to (Costs, Documents), or null. */
 export function ownerScreenHref(owner: ModuleId): string | null {
-  return OWNER_HREF[owner] ?? null;
+  return isReminderOwner(owner) ? (reminderOwnerSource(owner).href ?? null) : null;
 }
 
 /** The module a task belongs to. */
 export function taskOwnerModule(task: { template_key: string | null }): ModuleId {
   const parsed = parseReminderKey(task.template_key);
-  return parsed ? REMINDER_OWNER[parsed.kind] : 'household';
+  if (!parsed) return 'household';
+  const source = reminderSourceOf(parsed.kind);
+  return source.href ? source.module : 'household';
+}
+
+/**
+ * The "from Costs" link on a reminder's row in Tasks: the item itself where
+ * the screen can open one. Null for a plain to-do, and while its module is off.
+ */
+export function taskReminderOrigin(
+  task: { template_key: string | null },
+  enabled: ReadonlySet<string>,
+): { label: string; href: string } | null {
+  const parsed = parseReminderKey(task.template_key);
+  if (!parsed) return null;
+  const { label, href, itemParam, module } = reminderSourceOf(parsed.kind);
+  if (!href || !enabled.has(module)) return null;
+  return { label, href: itemParam ? `${href}?${itemParam}=${parsed.originId}` : href };
+}
+
+/** A to-do from the moving list: the only ones placed by days from the move. Any other template_key is a reminder's. */
+export function isMovingListTask(task: { template_key: string | null; offset_days?: number | null }): boolean {
+  return !!task.template_key && task.offset_days != null;
 }
 
 /** Whether a task exists for this household: its owning module is on. */

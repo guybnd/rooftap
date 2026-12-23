@@ -8,7 +8,9 @@ import {
   guessCadence,
   normaliseBankMatch,
   ownCostCategory,
+  paymentDay,
   readAllRows,
+  shopName,
   squashVendor,
   type BankScope,
   type BankTransaction,
@@ -21,6 +23,7 @@ import {
   bankSharing,
   visibleBankTransactions,
 } from "@/lib/up-bank";
+import { personTimeZone } from "@/lib/person-time-zone";
 import { compareStrings } from '@homeup/core';
 
 // The changes a person can make to bank data in Rooftap, shared by the app's
@@ -196,7 +199,7 @@ async function previewFor(
   return {
     name: t.description,
     amountCents: bankLineAmount(amounts, estimate) ?? Math.abs(t.amount_cents),
-    category: costCategoryFromUp(t.category),
+    category: ownCostCategory(t.cost_category) ?? costCategoryFromUp(t.category),
     cadence: guessCadence(same.map((r) => r.occurred_at)),
     seen: same.length,
     estimate,
@@ -240,7 +243,7 @@ export async function makeCostFromPayment(
       amount: plan.amountCents,
       cadence: plan.cadence,
       is_estimate: plan.estimate,
-      start_date: t!.occurred_at.slice(0, 10),
+      start_date: paymentDay(t!, await personTimeZone(c.admin, c.userId)),
       provider: t!.description,
       created_by: c.userId,
     })
@@ -254,7 +257,8 @@ export async function makeCostFromPayment(
 
   await c.admin
     .from("bank_transactions")
-    .update({ cost_item_id: item.id, link_kind: "manual" })
+    // The line holds the category now, so the payment keeps none of its own.
+    .update({ cost_item_id: item.id, link_kind: "manual", cost_category: null })
     .eq("group_id", c.groupId)
     .eq("source", t!.source)
     .eq("external_id", t!.external_id);
@@ -276,39 +280,48 @@ export async function makeCostFromPayment(
   };
 }
 
+async function liveCostLine(
+  c: BankCaller,
+  costItemId: string,
+): Promise<{ id: string; name: string; category: string; bank_source?: string | null } | null> {
+  const { data } = await c.admin
+    .from("cost_items")
+    .select("id, name, category, bank_source")
+    .eq("id", costItemId)
+    .eq("group_id", c.groupId)
+    .eq("deleted", false)
+    .maybeSingle();
+  return data;
+}
+
 /**
  * Files a payment under a Costs category. A payment on its shop's own line
  * (one the bank made for that payee) moves with the whole shop: the line
  * takes the new category, as editing the line in the app does. Any other
  * payment gets a line of its own in that category, so a shared line (say
- * Groceries) keeps its other payments where they are.
+ * Groceries) keeps its other payments where they are. A payment moved on its
+ * own before (cost_category) leads its line, so it moves on its own again.
  */
 export async function filePaymentInCategory(
   c: BankCaller,
   id: string,
   category: CostCategory,
 ): Promise<
-  BankResult<{ costItemId: string; name: string; movedLine: boolean }>
+  BankResult<{ costItemId: string | null; name: string; movedLine: boolean }>
 > {
   const t = await bankTransactionRow(c, id);
   const no = refuseCost(t, c.userId);
   if (no) return no;
-  if (t!.cost_item_id) {
-    const { data: line } = await c.admin
-      .from("cost_items")
-      .select("id, name, category, bank_source")
-      .eq("id", t!.cost_item_id)
-      .eq("group_id", c.groupId)
-      .maybeSingle();
-    const l = line as {
-      id: string;
-      name: string;
-      category: string;
-      bank_source?: string | null;
-    } | null;
-    if (l?.category === category)
+  const l = t!.cost_item_id ? await liveCostLine(c, t!.cost_item_id) : null;
+  if (ownCostCategory(t!.cost_category)) {
+    const moved = await changeBankTransaction(c, id, { costCategory: l?.category === category ? null : category });
+    if ("error" in moved) return moved;
+    return { ok: { costItemId: l?.id ?? null, name: l?.name ?? shopName(t!.description), movedLine: false } };
+  }
+  if (l) {
+    if (l.category === category)
       return { ok: { costItemId: l.id, name: l.name, movedLine: false } };
-    if (l?.bank_source) {
+    if (l.bank_source) {
       const { error } = await c.admin
         .from("cost_items")
         .update({ category })
@@ -549,6 +562,7 @@ export async function moveShopToCategory(
     if (error) return { error: error.message, status: 500 };
   } else if (!shared.length) {
     const latest = rows.find((r) => r.amount_cents < 0);
+    const dated = latest ?? rows[0];
     const { data: made, error } = await c.admin
       .from("cost_items")
       .insert({
@@ -558,7 +572,7 @@ export async function moveShopToCategory(
         amount: latest ? Math.abs(latest.amount_cents) : 0,
         cadence: "one_off",
         is_estimate: true,
-        start_date: (latest ?? rows[0])?.occurred_at.slice(0, 10) ?? null,
+        start_date: dated ? paymentDay(dated, await personTimeZone(c.admin, dated.user_id)) : null,
         provider: name.slice(0, 200),
         bank_source: "up",
         created_by: c.userId,

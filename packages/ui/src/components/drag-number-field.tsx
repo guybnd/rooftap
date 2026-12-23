@@ -17,8 +17,9 @@ import { runOnJS } from 'react-native-reanimated';
 import { MoveHorizontal } from '../icons';
 import { cn } from '../lib/cn';
 import { useLatestCallback } from '../lib/use-latest-callback';
+import { useRowState } from '../lib/use-row-state';
 import { useSheetDismissBlock } from './bottom-sheet';
-import { dragNumberText } from '@homeup/core';
+import { dragNumberText, dragNumberValue } from '@homeup/core';
 
 export interface DragNumberFieldProps {
   value: number | null;
@@ -41,6 +42,8 @@ export interface DragNumberFieldProps {
   className?: string;
   /** Classes for the resting value text (e.g. a muted price in a row). Tabular numbers always. */
   textClassName?: string;
+  /** The row's item, for a field in a list row: another item in the same cell closes it with nothing saved (useRowState). */
+  rowId?: string;
 }
 
 const DRAG_PX = 10; // px of horizontal drag per one `step` change
@@ -68,8 +71,9 @@ export function DragNumberField({
   accessibilityLabel,
   className,
   textClassName,
+  rowId,
 }: DragNumberFieldProps) {
-  const [editing, setEditing] = React.useState(false);
+  const [editing, setEditing] = useRowState(rowId, false);
   const [draft, setDraft] = React.useState('');
   const inputRef = React.useRef<TextInput>(null);
   const startValueRef = React.useRef(value ?? 0);
@@ -78,18 +82,15 @@ export function DragNumberField({
   const enterEdit = React.useCallback(() => {
     setDraft(value != null ? dragNumberText(value, precision, trimTrailingZeros) : '');
     setEditing(true);
-  }, [value, precision, trimTrailingZeros]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setEditing is the row's (useRowState)
+  }, [value, precision, trimTrailingZeros, rowId]);
 
   const commitDraft = React.useCallback(() => {
-    const trimmed = draft.trim();
-    if (!trimmed) {
-      onChange(allowEmpty ? null : clampRound(0, min, max, precision));
-    } else {
-      const parsed = parseFloat(trimmed);
-      if (Number.isFinite(parsed)) onChange(clampRound(parsed, min, max, precision));
-    }
+    const next = dragNumberValue(draft, value, { min, max, precision, trim: trimTrailingZeros, allowEmpty });
+    if (next !== value) onChange(next);
     setEditing(false);
-  }, [draft, allowEmpty, min, max, precision, onChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setEditing is the row's (useRowState)
+  }, [draft, value, trimTrailingZeros, allowEmpty, min, max, precision, onChange, rowId]);
 
   const applyDelta = React.useCallback(
     (deltaSteps: number) => {

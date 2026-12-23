@@ -3,12 +3,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CostItem } from '../../types';
-import type { BankTransactionView, CostBankDetail, UpBankApi } from './up-bank';
+import { summariseSpending, type BankTransaction, type BankTransactionView, type CostBankDetail, type UpBankApi } from './up-bank';
 import {
   costsSummaryAsk,
   moveBankPayment,
   useMoneyTransactions,
   usePaidFromUp,
+  usePaymentCategory,
   useShopPayments,
   useTransactionSheet,
 } from './use-money-view';
@@ -153,6 +154,17 @@ describe('useTransactionSheet', () => {
   });
 });
 
+describe('usePaymentCategory', () => {
+  it('gives a payment moved on its own its new category in Latest, not its line\'s', () => {
+    const items = [{ ...line, category: 'other' } as CostItem];
+    const { result } = renderHook(() => usePaymentCategory(items));
+    const row = { id: 't', group_id: 'g', user_id: 'u', source: 'up', external_id: 'e', account_name: 'A', description: 'Late Shop', amount_cents: -100, status: 'SETTLED', is_transfer: false, hidden: false, occurred_at: '2026-12-10T01:00:00Z', cost_item_id: 'c1', cost_category: 'purchase', category: null, parent_category: null } as unknown as BankTransaction;
+    const [latest] = summariseSpending([row], '2026-12-01').recent;
+    expect(result.current(latest)).toBe('purchase');
+    expect(result.current({ ...latest, costCategory: null })).toBe('other');
+  });
+});
+
 describe('useShopPayments', () => {
   it("keeps the shop's own payments, without transfers or hidden ones", async () => {
     const api = fakeApi({
@@ -166,15 +178,37 @@ describe('useShopPayments', () => {
         next: null,
       })),
     });
-    const shop = { name: 'Woolworths', vendor: 'Woolworths' };
-    const { result } = renderHook(() => useShopPayments(api, shop, '2026-10'));
+    const shop = { name: 'Woolworths', vendor: 'Woolworths', category: 'grocery_estimate' as const };
+    const { result } = renderHook(() => useShopPayments(api, shop, '2026-10', []));
     await waitFor(() => expect(result.current.rows?.map((r) => r.id)).toEqual(['a']));
     expect(api.transactions).toHaveBeenCalledWith({ month: '2026-10-01', scope: undefined });
   });
 
+  it("lists only the payments in the row's category when one was moved on its own", async () => {
+    const shopLine = { ...line, id: 'late', name: 'Late Shop', category: 'other', cadence: 'one_off' } as CostItem;
+    const items = [shopLine];
+    const api = fakeApi({
+      transactions: vi.fn(async () => ({
+        transactions: [
+          tx({ id: 'ten', description: 'Late Shop', costItemId: 'late', amountCents: -1000 }),
+          tx({ id: 'thirty', description: 'Late Shop', costItemId: 'late', costCategory: 'purchase', amountCents: -3000 }),
+        ],
+        next: null,
+      })),
+    });
+    const listed = async (category: 'other' | 'purchase') => {
+      const row = { name: 'Late Shop', vendor: 'Late Shop', category };
+      const { result } = renderHook(() => useShopPayments(api, row, '2026-12', items));
+      await waitFor(() => expect(result.current.rows).not.toBeNull());
+      return result.current.rows!.map((r) => r.id);
+    };
+    expect(await listed('other')).toEqual(['ten']);
+    expect(await listed('purchase')).toEqual(['thirty']);
+  });
+
   it('reads nothing with no shop open', () => {
     const api = fakeApi();
-    renderHook(() => useShopPayments(api, null, '2026-10'));
+    renderHook(() => useShopPayments(api, null, '2026-10', []));
     expect(api.transactions).not.toHaveBeenCalled();
   });
 });

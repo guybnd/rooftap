@@ -4,13 +4,12 @@ import { api } from "@/lib/api-client";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDataCache } from "@/lib/data-cache";
-import { calculateScore, apartments$, appointments$, apartmentChecklistItems$, apartmentChecklistResponses$, useReconnectSync } from '@homeup/core';
+import { scoreApartments, useViewings, apartments$, appointments$, apartmentChecklistItems$, apartmentChecklistResponses$, useReconnectSync, useToday } from '@homeup/core';
 import { MapViewLazy } from "@/components/map-view-lazy";
 import { ItineraryMapLazy } from "@/components/itinerary-map-lazy";
 import MapLoading from "./loading";
 import { Button } from "@/components/ui/button";
 import { MapPin, Loader2 } from "@/components/ui/icons";
-import type { Apartment, ApartmentWithScore, Appointment, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { useRows } from '@homeup/core';
 
 type MapTab = "all" | "itinerary";
@@ -38,43 +37,29 @@ function MapPage() {
   useReconnectSync(checklistResponsesStore$);
 
   const rawApartments = useRows(apts$);
-  const appointments = useRows(appts$);
+  const appointments = useViewings(useRows(appts$), rawApartments);
   const checklistItems = useRows(checklistItemsStore$);
   const responses = useRows(checklistResponsesStore$);
 
-  // Derive score the same way homesearch/page.tsx does — checklistItems/responses
-  // come from the Legend apartmentChecklist* stores (FLUX-150 slice 8 prep).
-  const apartments = useMemo<ApartmentWithScore[]>(() => {
-    const responsesByApartment = new Map<string, Record<string, boolean | null>>();
-    for (const r of responses) {
-      if (!responsesByApartment.has(r.apartment_id)) responsesByApartment.set(r.apartment_id, {});
-      responsesByApartment.get(r.apartment_id)![r.checklist_item_id] = r.value;
-    }
-    return rawApartments.map((apt) => {
-      const resp = responsesByApartment.get(apt.id) ?? {};
-      const hasResponses = Object.keys(resp).length > 0;
-      return {
-        ...apt,
-        score: hasResponses ? calculateScore(checklistItems, resp) : null,
-      };
-    });
-  }, [rawApartments, checklistItems, responses]);
+  const apartments = useMemo(() => scoreApartments(rawApartments, checklistItems, responses), [rawApartments, checklistItems, responses]);
 
-  const [tab, setTab] = useState<MapTab>("itinerary");
+  const [pickedTab, setTab] = useState<MapTab | null>(null);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
 
   const missingCoords = apartments.filter((a) => a.lat == null || a.lng == null).length;
 
+  const today = useToday();
   const hasFutureAppointments = useMemo(() => {
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     return appointments.some((a) => {
       const d = new Date(a.scheduled_at);
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       return a.status === "scheduled" && dateStr >= today;
     });
-  }, [appointments]);
+  }, [appointments, today]);
+
+  // With nothing coming up the itinerary is empty, so the listings show first.
+  const tab = pickedTab ?? (dateParam || hasFutureAppointments ? "itinerary" : "all");
 
   const handleBackfill = async () => {
     setBackfilling(true);
@@ -132,30 +117,28 @@ function MapPage() {
         </div>
       </div>
 
-      {hasFutureAppointments && (
-        <div className="flex rounded-lg border border-border overflow-hidden mb-4 w-fit">
-          <button
-            onClick={() => setTab("all")}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${
-              tab === "all"
-                ? "bg-primary text-primary-foreground"
-                : "bg-card hover:bg-muted text-muted-foreground"
-            }`}
-          >
-            All Apartments
-          </button>
-          <button
-            onClick={() => setTab("itinerary")}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${
-              tab === "itinerary"
-                ? "bg-primary text-primary-foreground"
-                : "bg-card hover:bg-muted text-muted-foreground"
-            }`}
-          >
-            Daily Itinerary
-          </button>
-        </div>
-      )}
+      <div className="flex rounded-lg border border-border overflow-hidden mb-4 w-fit">
+        <button
+          onClick={() => setTab("all")}
+          className={`px-4 py-2 text-sm font-medium transition-colors ${
+            tab === "all"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card hover:bg-muted text-muted-foreground"
+          }`}
+        >
+          All Apartments
+        </button>
+        <button
+          onClick={() => setTab("itinerary")}
+          className={`px-4 py-2 text-sm font-medium transition-colors ${
+            tab === "itinerary"
+              ? "bg-primary text-primary-foreground"
+              : "bg-card hover:bg-muted text-muted-foreground"
+          }`}
+        >
+          Daily Itinerary
+        </button>
+      </div>
 
       {tab === "all" ? (
         <MapViewLazy apartments={apartments} />

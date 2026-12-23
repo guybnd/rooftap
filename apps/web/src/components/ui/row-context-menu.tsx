@@ -138,7 +138,8 @@ function RowContextMenu({ at, onClose }: { at: OpenState; onClose: () => void })
   const flat: Flat[] = groups.flatMap((g, gi) => g.map((action) => ({ action, group: gi })));
   const panelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [style, setStyle] = useState<CSSProperties>({ left: at.x, top: at.y, visibility: "hidden" });
+  // Unseen until it is placed, but never visibility: hidden, which would refuse the focus the keys need.
+  const [style, setStyle] = useState<CSSProperties>({ left: at.x, top: at.y, opacity: 0 });
   const [active, setActive] = useState(-1);
   const [sub, setSub] = useState<{ index: number; viaKeyboard: boolean } | null>(null);
   const hoverTimer = useRef<number | null>(null);
@@ -157,22 +158,24 @@ function RowContextMenu({ at, onClose }: { at: OpenState; onClose: () => void })
     el.focus({ preventScroll: true });
   }, [at.x, at.y]);
 
-  // Anything outside closes it: a click, a scroll, the window losing focus.
+  // Anything outside closes it: a press, a scroll, the window losing focus.
+  // Only a new pointerdown counts: a hold that opened the menu still sends a
+  // mousedown, a contextmenu or a click when the finger lifts.
+  const pressed = useRef(false);
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
+      pressed.current = true;
       if (!(e.target as HTMLElement).closest("[data-row-menu]")) onClose();
     };
     const onScroll = (e: Event) => {
       if (!(e.target instanceof Node) || !panelRef.current?.parentElement?.contains(e.target)) onClose();
     };
-    document.addEventListener("mousedown", onDown, true);
-    document.addEventListener("contextmenu", onDown, true);
+    document.addEventListener("pointerdown", onDown, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", onClose);
     window.addEventListener("blur", onClose);
     return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      document.removeEventListener("contextmenu", onDown, true);
+      document.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onClose);
       window.removeEventListener("blur", onClose);
@@ -242,6 +245,10 @@ function RowContextMenu({ at, onClose }: { at: OpenState; onClose: () => void })
         aria-label={at.menu.title}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        onClickCapture={(e) => {
+          // The opening finger lifting over an item is not a pick (a keyboard click has detail 0).
+          if (!pressed.current && e.detail > 0) e.stopPropagation();
+        }}
         style={{ ...style, pointerEvents: "auto" }}
         className="row-menu fixed w-64 overflow-hidden rounded-2xl border border-border/70 bg-popover/95 pb-1.5 text-popover-foreground shadow-2xl shadow-black/40 backdrop-blur-xl focus:outline-none"
       >
@@ -337,7 +344,7 @@ function SubMenu({
   const options = action.options ?? [];
   const ref = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
+  const [style, setStyle] = useState<CSSProperties>({ opacity: 0 });
   const [active, setActive] = useState(focusFirst ? Math.max(0, options.findIndex((o) => o.checked)) : -1);
 
   useLayoutEffect(() => {

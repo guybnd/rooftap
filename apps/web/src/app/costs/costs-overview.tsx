@@ -44,7 +44,6 @@ import {
   openCommentsSheet,
   costLineItemIds,
   useRowCommentLine,
-  CADENCE_LABEL,
   CATEGORY_COLOR,
   bankDayLabel,
   costCategoryLabel,
@@ -77,6 +76,8 @@ import {
   canHideCostLine,
   costCategoryMenu,
   costLineAmountLabel,
+  costLineIsGhost,
+  spendBarParts,
   costLineCategory,
   costMoveKind,
   costRowMenu,
@@ -95,7 +96,7 @@ import {
   COST_LINE_SHADES,
   useHelperOn,
   type CostInsightsCardProps,
-  latestCategory,
+  usePaymentCategory,
   type CategoryPick,
   type CostRowSheetState, undoToast
 } from '@homeup/core';
@@ -116,6 +117,7 @@ import { commit, success } from '@/lib/haptics';
 import { Cheer, CheerGlow } from '@/components/ui/cheer-burst';
 import { PageHead } from '@/components/ui/page-head';
 import { AddButton } from '@/components/ui/add-button';
+import { OfflineNote } from '@/components/ui/offline-note';
 
 const LABEL = 'text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
 const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)]';
@@ -193,7 +195,7 @@ function Waiting({ wide }: { wide?: boolean }) {
 export function CostsOverview(props: CostsOverviewProps) {
   const { items, goalCents, onOpenSettings, onOpenItem, onAdd, onArchive, onOpenPayments, canArchive, wide } = props;
   const router = useRouter();
-  const { scope, setScope, data, ready } = useUpOverview();
+  const { scope, setScope, data, ready, connected } = useUpOverview();
   const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items, props.focusId ?? null);
   const [shop, setShop] = useState<CostMonthLine | null>(null);
   const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
@@ -251,7 +253,7 @@ export function CostsOverview(props: CostsOverviewProps) {
     setPick({ title: `Move ${l.name}`, current, likely: likelyCostCategories(l, current, month, choices), onPick: (to) => move(l, c.category, to) });
   };
   // The glance card: the latest payments and the insights, one page each.
-  const lineById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const categoryOf = usePaymentCategory(items);
   const movePayment = (t: SpendingTransaction, to: CostCategory, wholeShop: boolean) => {
     moveBankPayment(upBankApi, t, to, wholeShop)
       .then((message) => {
@@ -262,7 +264,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't move it."));
   };
   const pickPayment = (t: SpendingTransaction) => {
-    const current = latestCategory(t, t.costItemId ? lineById.get(t.costItemId) : undefined);
+    const current = categoryOf(t);
     commit();
     setPick({
       title: `Move ${t.description}`,
@@ -322,7 +324,7 @@ export function CostsOverview(props: CostsOverviewProps) {
 
   const summary = (
     // On a phone the month's total is the page's head, and its bar sits close under it.
-    <div className={cn('space-y-5', !wide && '!mt-2')}>
+    <div className="space-y-5">
       <div className="space-y-2">
         {wide && <HeroTop month={month} goalCents={goalCents} cheer={cheer} onEditGoal={onOpenSettings?.open ?? null} />}
         <HeroMeter month={month} kept={keptCats} goalCents={goalCents} cheer={cheer} focus={focus} onFocus={toggleFocus} />
@@ -419,7 +421,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   return (
     <RowCommentsProvider supabase={createClient()} table="cost_item_comments" fkColumn="cost_item_id" entityIds={lineItemIds} handle={lineComments}>
     <div className="space-y-5">
-      <PageHead>
+      <PageHead className={ready && !wide ? '!mb-2' : undefined}>
         <div className="flex items-center gap-1">
           {scope ? (
             <div data-head-part="fade" role="radiogroup" aria-label="Whose costs" className="flex flex-1 items-center gap-4">
@@ -456,6 +458,7 @@ export function CostsOverview(props: CostsOverviewProps) {
         </div>
         {ready && !wide && <HeroTop month={month} goalCents={goalCents} cheer={cheer} onEditGoal={onOpenSettings?.open ?? null} className="mt-5" />}
       </PageHead>
+      {connected && <OfflineNote about="bank" />}
 
       {!ready ? (
         <Waiting wide={wide} />
@@ -586,7 +589,7 @@ function HeroMeter({
   const [hover, setHover] = useState<string | null>(null);
   const { theme } = useTheme();
   const foldBar = isPopTheme(theme);
-  const segments = month.categories.filter((c) => c.paidCents > 0);
+  const segments = spendBarParts(month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
   const status = goalStatus(month, goalCents);
@@ -611,7 +614,7 @@ function HeroMeter({
                 onMouseEnter={() => setHover(label)}
                 onClick={() => onFocus(key)}
                 className={cn('h-full transition-opacity', foldBar && !kept.includes(c.category) ? 'bg-white' : fillOf(c.category), focus && focus !== key && 'opacity-30')}
-                style={{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }}
+                style={{ width: `${c.percent}%` }}
               />
             );
           })}
@@ -658,7 +661,7 @@ function MonthChart({
   const [hover, setHover] = useState<string | null>(null);
   const ranks = useMemo(() => lineRanks(months, focus), [months, focus]);
   const bars = months.map((m) => monthBar(m, focus, ranks));
-  const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
+  const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => Math.max(b.paid, b.drawn) + b.toCome), 1);
   const h = (v: number) => Math.round((v / max) * CHART_HEIGHT);
   const focusLabel = focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null;
   // Pop (audit pick charts B): at most three colours, named in a legend.
@@ -813,12 +816,13 @@ function CategoryRow({
         className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/30"
       >
         {c.category ? <CategoryGlyph category={c.category} /> : <span className="size-7 shrink-0 rounded-[9px] border border-dashed border-muted-foreground/60" />}
-        <span className="min-w-0 flex-1">
+        <span className="min-w-24 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{costCategoryLabel(c.category)}</span>
           {meta ? <span className="block truncate text-xs tabular-nums text-muted-foreground">{meta}</span> : null}
         </span>
         {trend && wide && trend.series.length > 2 && (
-          <span className="hidden w-48 shrink-0 items-center gap-2 lg:flex">
+          // Extra, so it gives way first: what does not fit wraps out of sight.
+          <span className="hidden h-5 w-48 min-w-0 flex-wrap content-start items-center gap-2 overflow-hidden lg:flex">
             <Spark values={trend.series} />
             {trend.usualCents != null && <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">usual {formatMoney(trend.usualCents)}</span>}
           </span>
@@ -883,7 +887,7 @@ function LineComment({ l }: { l: CostMonthLine }) {
 }
 
 function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: boolean; monthName: string }) {
-  const ghost = l.kind === 'usual' || l.kind === 'target' || (l.paidCents === 0 && l.toComeCents > 0);
+  const ghost = costLineIsGhost(l);
   const meta = lineMeta(l, name);
   const SourceIcon = l.source === 'up' ? Landmark : l.source === 'csv' ? FileText : l.source === 'manual' ? PenLine : null;
   const sourceLabel = l.source === 'up' ? 'From your bank' : l.source === 'csv' ? 'From a file' : l.source === 'manual' ? 'Added by hand' : undefined;
@@ -900,7 +904,7 @@ function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: 
           <span
             className={cn(
               'block truncate text-xs tabular-nums',
-              l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents > 0 ? 'text-success' : 'text-muted-foreground',
+              l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents !== 0 ? 'text-success' : 'text-muted-foreground',
             )}
           >
             {meta}
@@ -909,8 +913,7 @@ function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: 
       </span>
       <span className="text-right">
         <span className={cn('block text-sm tabular-nums', ghost ? 'italic text-muted-foreground' : 'text-foreground')}>
-          {l.paidCents > 0 ? formatMoney(l.paidCents) : l.toComeCents > 0 ? `~${formatMoney(l.toComeCents)}` : l.item ? formatMoney(l.item.amount) : ''}
-          {l.item && l.kind !== 'shop' && l.item.cadence !== 'one_off' && l.paidCents === 0 ? CADENCE_LABEL[l.item.cadence] : ''}
+          {costLineAmountLabel(l)}
         </span>
         {l.paidCents > 0 && l.toComeCents > 0 ? <span className="block text-xs tabular-nums text-muted-foreground">~{formatMoney(l.toComeCents)} to come</span> : null}
       </span>
@@ -940,7 +943,7 @@ function ShopSheet({
   /** Opens the category picker for the whole shop; null when it can't move. */
   onMove: (() => void) | null;
 }) {
-  const { rows, error, openId, setOpenId, apply, madeCost, refresh, open: t } = useShopPayments(upBankApi, line, month);
+  const { rows, error, openId, setOpenId, apply, madeCost, refresh, open: t } = useShopPayments(upBankApi, line, month, items);
   const now = new Date();
 
   return (

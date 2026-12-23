@@ -14,6 +14,7 @@ import {
   sourceCacheKey,
   storeKey,
   todayISO,
+  toISODate,
   addDaysISO,
   wantQuery,
   type Group,
@@ -121,12 +122,18 @@ export interface LookupResult {
   failed: string[];
 }
 
+/** Every source asked was down: the check found out nothing, so it counts as not done. */
+export function nothingAnswered(result: LookupResult): boolean {
+  return result.sources.length > 0 && result.failed.length === result.sources.length;
+}
+
 export async function runLookup(admin: SupabaseClient, want: ShopperWant, group: Group): Promise<LookupResult> {
   const ctx = sourceContext(group);
   const off = householdDisabledSources(group);
   const query = wantQuery(want);
   const offerSources = await applicableSources(ctx, "offers", off);
   const failed: string[] = [];
+  const failedIds: string[] = [];
 
   const found: FoundOffer[] = [];
   await Promise.all(
@@ -142,6 +149,7 @@ export async function runLookup(admin: SupabaseClient, want: ShopperWant, group:
       } catch (err) {
         console.warn(`shopper source ${source.manifest.id} failed:`, err instanceof Error ? err.message : err);
         failed.push(source.manifest.name);
+        failedIds.push(source.manifest.id);
       }
     }),
   );
@@ -154,16 +162,16 @@ export async function runLookup(admin: SupabaseClient, want: ShopperWant, group:
   const now = new Date().toISOString();
   const today = todayISO();
 
-  // Replace this want's source offers; manual offers stay until removed. With
-  // no source to ask, old prices stay rather than vanish, unless the household
-  // switched sources off, which says it doesn't want theirs any more.
-  if (offerSources.length || off.size) {
-    await admin
-      .from("shopper_offers")
-      .update({ deleted: true })
-      .eq("want_id", want.id)
-      .neq("source_id", "manual")
-      .eq("deleted", false);
+  // Replace this want's source offers; manual offers stay until removed. A
+  // source that failed keeps the prices it gave before, and with no source to
+  // ask old prices stay rather than vanish, unless the household switched
+  // sources off, which says it doesn't want theirs any more.
+  if (offerSources.length > failedIds.length || off.size) {
+    // PostgREST takes a not.in list as text; source ids are kebab-case.
+    const kept = `(${["manual", ...failedIds].join(",")})`;
+    await admin.from("shopper_offers").update({ deleted: true }).eq("want_id", want.id).not("source_id", "in", kept).eq("deleted", false);
+    const outdated = await outdatedOffers(admin, want, failedIds, merged);
+    if (outdated.length) await admin.from("shopper_offers").update({ deleted: true }).in("id", outdated);
     // Today's point is this check's, so a re-check replaces it (and clears
     // anything an earlier, less careful check counted).
     await admin
@@ -171,7 +179,7 @@ export async function runLookup(admin: SupabaseClient, want: ShopperWant, group:
       .update({ deleted: true })
       .eq("want_id", want.id)
       .eq("captured_on", today)
-      .neq("source_id", "manual")
+      .not("source_id", "in", kept)
       .eq("deleted", false);
   }
   if (merged.length) {
@@ -194,8 +202,21 @@ export async function runLookup(admin: SupabaseClient, want: ShopperWant, group:
     await saveSnapshots(admin, want, merged, today);
   }
 
-  await refreshBest(admin, want, now);
-  return { offers: merged.length, sources: offerSources.map((s) => s.source.manifest.name), failed };
+  const result = { offers: merged.length, sources: offerSources.map((s) => s.source.manifest.name), failed };
+  // A check nobody answered isn't one: the item stays due, so it is asked again soon.
+  await refreshBest(admin, want, nothingAnswered(result) ? want.last_checked_at : now);
+  return result;
+}
+
+/**
+ * A failed source's old offers for a store another source just answered for:
+ * the fresh price replaces them, so a store still shows once.
+ */
+async function outdatedOffers(admin: SupabaseClient, want: ShopperWant, failedIds: readonly string[], fresh: readonly FoundOffer[]): Promise<string[]> {
+  if (!failedIds.length || !fresh.length) return [];
+  const { data } = await admin.from("shopper_offers").select("id, store").eq("want_id", want.id).eq("deleted", false).in("source_id", [...failedIds]);
+  const stores = new Set(fresh.map((o) => storeKey(o.store)));
+  return ((data ?? []) as { id: string; store: string }[]).filter((o) => stores.has(storeKey(o.store))).map((o) => o.id);
 }
 
 /**
@@ -276,6 +297,31 @@ export async function addManualOffer(
   await refreshBest(admin, want, want.last_checked_at ?? now);
 }
 
+/**
+ * Takes back a price the household added: its offer, its point in the price
+ * history, and its place as the item's best price.
+ */
+export async function removeManualOffer(admin: SupabaseClient, want: ShopperWant, offerId: string): Promise<void> {
+  const { data } = await admin
+    .from("shopper_offers")
+    .update({ deleted: true })
+    .eq("id", offerId)
+    .eq("want_id", want.id)
+    .eq("source_id", "manual")
+    .select("store, checked_at");
+  const removed = (data ?? [])[0] as { store: string; checked_at: string } | undefined;
+  if (!removed) return;
+  await admin
+    .from("shopper_price_snapshots")
+    .update({ deleted: true })
+    .eq("want_id", want.id)
+    .eq("source_id", "manual")
+    .eq("store", removed.store)
+    // The day addManualOffer wrote the point under, as it read it.
+    .eq("captured_on", toISODate(new Date(removed.checked_at)));
+  await refreshBest(admin, want, want.last_checked_at);
+}
+
 /** Deals from every applicable deals source, newest first. */
 export async function findDeals(want: ShopperWant, group: Group): Promise<(SourceDeal & { source: string })[]> {
   const ctx = sourceContext(group);
@@ -333,7 +379,7 @@ async function saveSnapshots(admin: SupabaseClient, want: ShopperWant, offers: F
 }
 
 /** Recomputes the want's cheapest live offer from the table. */
-async function refreshBest(admin: SupabaseClient, want: ShopperWant, checkedAt: string): Promise<void> {
+async function refreshBest(admin: SupabaseClient, want: ShopperWant, checkedAt: string | null): Promise<void> {
   const { data } = await admin
     .from("shopper_offers")
     .select("store, price_cents")

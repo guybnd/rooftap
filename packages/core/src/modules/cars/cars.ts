@@ -10,6 +10,7 @@
 //
 // The pure part of the module: the row type and the view helpers both apps'
 // screens and the Assistant's tools use. Hooks are in use-cars.ts.
+import { recordRowMenu, type RecordListKind, type RecordRowHandlers } from '../../record-list';
 import type { RowMenu } from '../../row-actions';
 import type { Document } from '../../types';
 import { compareStrings } from '../../sort';
@@ -175,26 +176,12 @@ export function carMeta(car: Pick<Car, 'plate'>): string | null {
   return car.plate;
 }
 
-export interface CarRowHandlers {
-  onOpen?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}
-
 /**
  * The row's menu (Hearth §13.7): web draws it on a right-click
  * (useRowContextMenu), the phone on a long press (useRowMenuSheet).
  */
-export function carRowMenu(car: Car, h: CarRowHandlers): RowMenu {
-  return {
-    title: car.name,
-    kind: 'Car',
-    actions: [
-      h.onOpen && { id: 'open', label: 'Open', group: 'open', icon: 'open', run: h.onOpen },
-      h.onEdit && { id: 'edit', label: 'Edit', group: 'edit', icon: 'edit', run: h.onEdit },
-      h.onDelete && { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', run: h.onDelete },
-    ],
-  };
+export function carRowMenu(car: Car, h: RecordRowHandlers): RowMenu {
+  return recordRowMenu(car.name, 'Car', h);
 }
 
 /**
@@ -220,3 +207,13 @@ export const CAR_FACT_EMPTY = {
   warranty: 'Link a warranty with an end date',
   service: 'Assign a service care job',
 } as const;
+
+/** What the Cars page says. */
+export const CARS_LIST: RecordListKind<Car> = {
+  sectionId: 'cars',
+  title: 'Cars',
+  lede: carsLede,
+  empty: { title: 'No cars yet', description: 'Add a car, then link its rego paper, policy, mechanic, care jobs and cost lines.', add: 'Add a car' },
+  meta: carMeta,
+  menu: carRowMenu,
+};

@@ -3,10 +3,11 @@
 // it; applied to @homeup/ui's haptics module as a side effect on import (see
 // app/_layout.tsx). On by default.
 import * as React from 'react';
+import { localPrefKey } from '@homeup/core';
 import { haptics } from '@homeup/ui';
 import { nativeStoreEnvironment } from './legend/environment';
 
-const HAPTICS_PREF_KEY = 'homeup-haptics';
+const HAPTICS_PREF_KEY = localPrefKey('haptics.on');
 
 function readStored(): boolean {
   try {

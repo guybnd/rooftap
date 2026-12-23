@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ToolData } from "../tool-data";
-import { updateTags, waitingInput, waitingNotes } from "./item-updates";
+import { latestUpdates, updateTags, waitingInput, waitingNotes } from "./item-updates";
 
 // HOUP-837: Waiting on from the Assistant follows the app's rules.
 const ME = "me";
@@ -41,10 +41,23 @@ describe("waitingNotes", () => {
         { id: "c" },
       ],
       true,
+      "America/New_York",
     );
+    // Midnight UTC is the evening before in New York.
+    expect(notes.get("a")?.since).toBe("2026-11-30");
     expect(notes.get("a")?.who).toBe("Mira, broker");
     expect(notes.get("b")?.who).toBe("Someone");
     expect(notes.has("c")).toBe(false);
+  });
+});
+
+describe("latestUpdates", () => {
+  it("dates an update by the reader's own day", async () => {
+    const rows = [{ id: "u", user_id: ME, content: "Called them", created_at: "2026-12-01T21:00:00Z", household_task_id: "t" }];
+    const updates = { rows: async () => rows } as unknown as ToolData;
+    const dateIn = async (zone: string) => (await latestUpdates(updates, "household_task", ["t"], () => "you", zone)).get("t")?.[0].date;
+    expect(await dateIn("Australia/Sydney")).toBe("2026-12-02");
+    expect(await dateIn("America/New_York")).toBe("2026-12-01");
   });
 });
 

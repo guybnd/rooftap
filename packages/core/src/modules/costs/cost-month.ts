@@ -18,9 +18,10 @@
 // A cost line the bank made for a shop (bank_source, one-off) only remembers
 // that shop's category: its payments count, its own amount never does.
 
-import { CATEGORY_META, costTargets, isOneOff, EVERYDAY_WEIGHTS } from './costs';
-import { occurrencesIn } from './month-spending';
-import { costCategoryFromUp, squashVendor } from './up-bank';
+import { CATEGORY_META, costTargets, isOneOff, EVERYDAY_WEIGHTS, monthlyAmount } from './costs';
+import { occurrencesIn, paymentBill, paymentCategory, shopCategories } from './month-spending';
+import { shopKey } from './up-bank';
+import type { BankTransactionView } from './up-bank';
 import type { CostCategory, CostItem } from '../../types';
 import { compareStrings } from '../../sort';
 
@@ -69,6 +70,22 @@ export function costPriceOn(item: Pick<CostItem, 'amount' | 'price_changes'>, da
   return price;
 }
 
+/** The cost at the price it has on a date, for a figure that reads `amount` (a year's cost, a month's share). */
+export function costPricedOn<T extends Pick<CostItem, 'amount' | 'price_changes'>>(item: T, date: Date): T {
+  const amount = costPriceOn(item, date);
+  return amount === item.amount ? item : { ...item, amount };
+}
+
+/**
+ * What a cost adds to the days from `start` to `end` (a month): each of its
+ * dates, at that date's price. A recurring one with no start date has no days
+ * to count, so the month takes its share: a twelfth of a year of it.
+ */
+export function chargesIn(item: CostItem, start: Date, end: Date): { date: Date | null; cents: number }[] {
+  if (item.start_date || isOneOff(item)) return occurrencesIn(item, start, end).map((date) => ({ date, cents: costPriceOn(item, date) }));
+  return [{ date: null, cents: Math.round(monthlyAmount(costPricedOn(item, end))) }];
+}
+
 /** A cost's price list with a new price from a date on (replacing one on the same date), oldest first. */
 export function withPriceChange(changes: readonly CostPriceChange[], from: string, amount: number): CostPriceChange[] {
   return [...changes.filter((c) => c.from !== from), { from, amount }].sort((a, b) => compareStrings(a.from, b.from));
@@ -106,6 +123,10 @@ export interface CostMonthLine {
   sourceCategory?: string | null;
   /** For kind 'shop': nobody has filed it yet, so its category is only the bank's guess (or none). */
   guessed?: boolean;
+  /** The category it sits in: a shop has a row in each category its payments are in. */
+  category?: CostCategory | null;
+  /** A one-off with no date: it belongs to no month, so it shows in this one, uncounted, to be fixed. */
+  undated?: boolean;
 }
 
 export interface CostMonthCategory {
@@ -170,22 +191,10 @@ export function costMonth(input: CostMonthInput): CostMonth {
   const targets = costTargets(live);
   const counts = (i: CostItem) => !i.archived && !targets.has(i.id);
 
-  // A shop filed under a line in any month keeps that line's category for payments that aren't.
-  const vendorCategory = new Map<string, CostCategory>();
-  for (const r of ledger) {
-    const item = r.costItemId ? byId.get(r.costItemId) : undefined;
-    if (item) vendorCategory.set(squashVendor(r.vendor), item.category);
-  }
-  const categoryOf = (r: LedgerRow): CostCategory | null => {
-    if (r.category) return r.category;
-    const item = r.costItemId ? byId.get(r.costItemId) : undefined;
-    if (item) return item.category;
-    return vendorCategory.get(squashVendor(r.vendor)) ?? (r.sourceCategory ? costCategoryFromUp(r.sourceCategory) : null);
-  };
-  const recurringLine = (r: LedgerRow) => {
-    const item = r.costItemId ? byId.get(r.costItemId) : undefined;
-    return item && !isOneOff(item) ? item : undefined;
-  };
+  const shops = shopCategories(ledger, byId);
+  const paymentOf = (r: LedgerRow) => ({ category: r.sourceCategory, costItemId: r.costItemId, costCategory: r.category, description: r.vendor });
+  const categoryOf = (r: LedgerRow): CostCategory | null => paymentCategory(paymentOf(r), byId, shops);
+  const recurringLine = (r: LedgerRow) => paymentBill(paymentOf(r), byId);
 
   const cats = new Map<CostCategory | null, CostMonthCategory>();
   const lineIn = (category: CostCategory | null, key: string, make: () => CostMonthLine): CostMonthLine => {
@@ -193,7 +202,7 @@ export function costMonth(input: CostMonthInput): CostMonth {
     cats.set(category, c);
     let line = c.lines.find((l) => l.key === key);
     if (!line) {
-      line = make();
+      line = { ...make(), category };
       c.lines.push(line);
     }
     return line;
@@ -204,20 +213,21 @@ export function costMonth(input: CostMonthInput): CostMonth {
   for (const r of ledger) {
     if (r.month !== month) continue;
     const category = categoryOf(r);
-    // A payment moved on its own leaves its bill: it shows as a shop in its new category.
-    const rec = r.category ? undefined : recurringLine(r);
-    const net = r.outCents - (category === INCOME ? 0 : r.inCents);
-    const incomeIn = category === INCOME ? r.inCents : r.outCents === 0 && r.inCents > 0 && category === null ? r.inCents : 0;
-    if (incomeIn > 0 && net <= 0) {
-      const line = lineIn(INCOME, `in:${squashVendor(r.vendor)}`, () => ({ kind: 'shop', key: `in:${squashVendor(r.vendor)}`, name: r.vendor, paidCents: 0, toComeCents: 0, count: 0, date: null, source: r.source, vendor: r.vendor }));
-      line.paidCents += incomeIn;
+    const shop = shopKey(r.vendor);
+    // Income is what came in less what went back out; money in from a payer with no category is income too.
+    if (category === INCOME || (category === null && r.outCents === 0)) {
+      const line = lineIn(INCOME, `in:${shop}`, () => ({ kind: 'shop', key: `in:${shop}`, name: r.vendor, paidCents: 0, toComeCents: 0, count: 0, date: null, source: r.source, vendor: r.vendor }));
+      line.paidCents += r.inCents - r.outCents;
       line.count += 1;
       line.date = later(line.date, r.lastAt);
       continue;
     }
+    const net = r.outCents - r.inCents;
     if (net === 0) continue;
-    const key = rec ? `r:${rec.id}` : `s:${squashVendor(r.vendor)}`;
-    const guessed = !r.category && !r.costItemId && !vendorCategory.has(squashVendor(r.vendor));
+    // A payment moved on its own leaves its bill: it shows as a shop in its new category.
+    const rec = recurringLine(r);
+    const key = rec ? `r:${rec.id}` : `s:${shop}`;
+    const guessed = !r.category && !r.costItemId && !shops.has(shop);
     const line = lineIn(category, key, () =>
       rec
         ? { kind: 'recurring', key, name: rec.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item: rec, source: r.source }
@@ -232,7 +242,7 @@ export function costMonth(input: CostMonthInput): CostMonth {
 
   for (const item of live) {
     if (targets.has(item.id)) {
-      if (occurrencesIn(item, start, end).length) {
+      if (chargesIn(item, start, end).length) {
         lineIn(item.category, `t:${item.id}`, () => ({ kind: 'target', key: `t:${item.id}`, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item, source: 'manual' }));
       }
       continue;
@@ -241,8 +251,9 @@ export function costMonth(input: CostMonthInput): CostMonth {
     if (linked.has(item.id)) {
       // The bank pays it: what it should take this month, less what came out.
       if (isOneOff(item) || when === 'past') continue;
-      const dates = occurrencesIn(item, start, end);
-      const due = dates.reduce((s, d) => s + costPriceOn(item, d), 0);
+      const charges = chargesIn(item, start, end);
+      const dates = charges.map((c) => c.date);
+      const due = charges.reduce((s, c) => s + c.cents, 0);
       const key = `r:${item.id}`;
       const line = lineIn(item.category, key, () => ({ kind: 'recurring', key, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item, source: 'up' }));
       line.toComeCents = Math.max(0, due - line.paidCents);
@@ -252,9 +263,14 @@ export function costMonth(input: CostMonthInput): CostMonth {
       }
       continue;
     }
+    if (isOneOff(item) && !item.start_date) {
+      if (when === 'current' && item.amount > 0) {
+        lineIn(item.category, `c:${item.id}:0`, () => ({ kind: 'cost', key: `c:${item.id}:0`, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item, source: 'manual', undated: true }));
+      }
+      continue;
+    }
     // Added by hand: each date in the month, spent once it's passed.
-    occurrencesIn(item, start, end).forEach((d, n) => {
-      const cents = costPriceOn(item, d);
+    chargesIn(item, start, end).forEach(({ date: d, cents }, n) => {
       if (cents <= 0) return;
       const passed = when === 'past' || (when === 'current' && (!d || d <= today));
       const key = `c:${item.id}:${n}`;
@@ -285,7 +301,7 @@ export function costMonth(input: CostMonthInput): CostMonth {
   for (const c of cats.values()) {
     c.paidCents = c.lines.reduce((s, l) => s + l.paidCents, 0);
     c.toComeCents = c.lines.reduce((s, l) => s + l.toComeCents, 0);
-    const rank = (l: CostMonthLine) => (l.kind === 'usual' ? 3 : l.kind === 'target' ? 4 : l.paidCents > 0 ? 0 : 1);
+    const rank = (l: CostMonthLine) => (l.kind === 'usual' ? 3 : l.kind === 'target' ? 4 : l.paidCents !== 0 ? 0 : 1);
     c.lines.sort((a, b) => rank(a) - rank(b) || b.paidCents + b.toComeCents - (a.paidCents + a.toComeCents) || compareStrings(a.name, b.name));
   }
   const income = cats.get(INCOME) ?? null;
@@ -355,7 +371,7 @@ function regularIncomeToCome(input: CostMonthInput, categoryOf: (r: LedgerRow) =
   const thisMonth = new Map<string, number>();
   for (const r of input.ledger) {
     if (!isIncome(r)) continue;
-    const key = squashVendor(r.vendor);
+    const key = shopKey(r.vendor);
     if (r.month === input.month) thisMonth.set(key, (thisMonth.get(key) ?? 0) + r.inCents);
     else if (months.has(r.month)) {
       const byMonth = past.get(key) ?? new Map<string, number>();
@@ -376,6 +392,27 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/**
+ * Whether a payment is one of those behind a shop's row in the month, so the
+ * sheet the row opens lists what its amount adds up: the same shop, in the
+ * row's category, and not on a bill. `shops` is shopCategories of the ledger.
+ */
+export function paymentOnShopRow(
+  line: Pick<CostMonthLine, 'vendor' | 'name' | 'category'>,
+  t: Pick<BankTransactionView, 'description' | 'category' | 'costItemId' | 'costCategory' | 'isTransfer' | 'hidden' | 'amountCents'>,
+  itemById: ReadonlyMap<string, Pick<CostItem, 'category' | 'cadence'> & { deleted?: boolean }>,
+  shops: ReadonlyMap<string, CostCategory>,
+): boolean {
+  if (t.hidden || shopKey(t.description) !== shopKey(line.vendor ?? line.name)) return false;
+  // Money that came in from an account outside the view is a transfer, and counts as income.
+  if (t.isTransfer && !(line.category === INCOME && t.amountCents > 0)) return false;
+  // A row from before rows carried their category lists the whole shop.
+  if (line.category === undefined) return true;
+  const category = paymentCategory(t, itemById, shops);
+  if (line.category === INCOME) return category === INCOME || (category === null && t.amountCents > 0);
+  return category === line.category && !paymentBill(t, itemById);
 }
 
 /** A run of months, for the chart: each one worked out by costMonth. */

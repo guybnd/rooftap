@@ -29,6 +29,7 @@ import {
   agents$,
   appointmentClockTime,
   bookableApartments,
+  dayViewings,
   formatRelativeDay,
   relativeDayFragment,
   toISODate,
@@ -38,6 +39,7 @@ import {
   useReconnectSync,
   useStoreHelpers,
   useStoreLoaded,
+  useViewings,
 } from "@homeup/core";
 import { downloadIcs } from "@/lib/ics";
 import type { Agent, Apartment, ApartmentComment, Appointment, ApartmentWithScore } from '@homeup/core';
@@ -75,25 +77,9 @@ function DayGroup({
 }) {
   const router = useRouter();
 
-  const waypoints = useMemo(() => {
-    return appointments
-      .map((appt) => {
-        const apt = apartments.find((a) => a.id === appt.apartment_id);
-        return apt && apt.lat != null && apt.lng != null ? { appointment: appt, apartment: apt } : null;
-      })
-      .filter((w): w is { appointment: Appointment; apartment: ApartmentWithScore } => w != null);
-  }, [appointments, apartments]);
+  const { viewings, stops, routePoints } = useMemo(() => dayViewings(appointments, apartments), [appointments, apartments]);
 
-  const activeWaypoints = useMemo(() => {
-    return waypoints.filter((w) => w.appointment.status === "scheduled");
-  }, [waypoints]);
-
-  const coords = useMemo(
-    () => activeWaypoints.map((w) => ({ lng: w.apartment.lng!, lat: w.apartment.lat! })),
-    [activeWaypoints]
-  );
-
-  const { allRoutes } = useMultiRoute(coords);
+  const { allRoutes } = useMultiRoute(routePoints);
 
   const firstDate = new Date(appointments[0].scheduled_at);
   const dateLabel = formatRelativeDay(firstDate);
@@ -119,7 +105,7 @@ function DayGroup({
         </Link>
       </div>
       <div className="space-y-0">
-        {waypoints.map((w) => {
+        {viewings.map((w) => {
           const time = appointmentClockTime(new Date(w.appointment.scheduled_at));
           const endDate = new Date(new Date(w.appointment.scheduled_at).getTime() + durationMinutes * 60000);
           const endTime = appointmentClockTime(endDate);
@@ -129,12 +115,13 @@ function DayGroup({
           const isOptional = w.appointment.status === "optional";
           const isRebook = w.appointment.status === "rebook";
           const isExcluded = isSkipped || isOptional || isRebook;
-          const activeIdx = activeWaypoints.findIndex((aw) => aw.appointment.id === w.appointment.id);
 
           let transitLeg = null;
-          if (!isExcluded && activeIdx >= 0 && activeIdx < activeWaypoints.length - 1) {
-            const next = activeWaypoints[activeIdx + 1];
-            const legIdx = activeIdx;
+          if (w.leg === "no-place") {
+            transitLeg = <TransitLegNoRoute message="Missing location data" />;
+          } else if (w.leg !== null && w.stop !== null) {
+            const next = stops[w.stop + 1];
+            const legIdx = w.leg;
             const hasAnyRoute = allRoutes.walking?.legs[legIdx] || allRoutes.cycling?.legs[legIdx] || allRoutes.driving?.legs[legIdx];
 
             if (hasAnyRoute) {
@@ -158,8 +145,6 @@ function DayGroup({
                   }}
                 />
               );
-            } else if (next.apartment.lat == null || w.apartment.lat == null) {
-              transitLeg = <TransitLegNoRoute message="Missing location data" />;
             } else {
               transitLeg = <TransitLegNoRoute />;
             }
@@ -217,7 +202,7 @@ function DayGroup({
               <div className="py-1">
                 <div className={isViewed ? "opacity-60" : ""}>
                   <WaypointCard
-                    index={isExcluded ? null : activeIdx >= 0 ? activeIdx : null}
+                    index={w.stop}
                     time={time}
                     endTime={endTime}
                     apartment={w.apartment}
@@ -261,8 +246,8 @@ export default function AppointmentsPage() {
   const agentsStore$ = agents$(group?.id);
   useReconnectSync(agentsStore$);
 
-  const appointments = useRows(appts$);
   const rawApartments = useRows(apartmentsStore$);
+  const appointments = useViewings(useRows(appts$), rawApartments);
   const agents = useRows(agentsStore$);
   const commentRows = useRows(comments$);
 
@@ -434,7 +419,7 @@ export default function AppointmentsPage() {
             value={pickerSearch}
             onChange={(e) => setPickerSearch(e.target.value)}
             autoFocus
-            className="mb-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring/30"
+            className="mb-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring/30"
           />
           <div className="max-h-48 overflow-y-auto space-y-1">
             {bookableApartments(apartments, pickerSearch)

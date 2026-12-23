@@ -13,7 +13,7 @@ import type { Document } from '../../types';
 import { documents$ } from '../../data/stores';
 import { useRows } from '../../data/use-rows';
 import { useStoreHelpers } from '../../data/create-group-store';
-import { deleteReminders, readReminderKey, syncReminder } from '../../reminders';
+import { deleteReminders, readReminderKey, reminderKey, syncReminder } from '../../reminders';
 import { reportError } from '../../report';
 import { todayISO } from '../../date-utils';
 import { useModules } from '../../modules-store';
@@ -400,7 +400,10 @@ export function useFiledCard({
             templateKey: key,
             // The suggestion's date is the day to be reminded, never one already gone.
             date: s.date < today ? today : s.date,
-            dueOnDate: true,
+            due: s.date < today ? today : s.date,
+            // A tap is a new ask: whatever an earlier suggestion left under this key gives way.
+            previous: { date: null, title: '' },
+            asked: true,
             title: s.label.length <= 60 ? `${row.title || row.filename}: ${s.label}` : `Remind: ${row.title || row.filename}`,
             notes: row.expiry_date ? `From Documents. Expires: ${row.expiry_date}.` : 'From Documents.',
           }).catch((e: unknown) => {
@@ -480,8 +483,13 @@ export function useFiledCard({
     }
     for (const { file, row, inStore } of saved) {
       try {
-        const taken = takenReminders(row);
-        if (taken.length) await deleteReminders(supabase, groupId, taken.map((i) => readReminderKey(file.docId, i)));
+        // Every reminder the file has goes: ones taken from the card, and the
+        // one the edit form makes when an end date is set from it.
+        const keys = [reminderKey('document', file.docId, 'expiry'), ...takenReminders(row).map((i) => readReminderKey(file.docId, i))];
+        await deleteReminders(supabase, groupId, keys).catch((e: unknown) => {
+          reportError('[documents] could not remove a reminder', e instanceof Error ? e.message : String(e));
+          onFailed('Could not remove the reminder. Delete it in Tasks.');
+        });
         const patch = undoPatch(file, back.reduce((r, id) => ({ ...r, ...forgetToldPatch(r, id) }), row));
         if (inStore) patchRow(file.docId, patch);
         else {

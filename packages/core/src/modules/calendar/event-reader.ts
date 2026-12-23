@@ -22,7 +22,7 @@ export function isCalendarFile(name: string, mimeType: string | null | undefined
 /** Reads the text of a calendar file. */
 export function readCalendarText(text: string): EventParseResult {
   const parsed = parseIcs(text);
-  return parsed ? { ok: true, details: parsedEventFromIcs(parsed, text) } : { ok: false, error: 'No event in that calendar file.' };
+  return parsed ? { ok: true, details: parsedEventFromIcs(parsed) } : { ok: false, error: 'No event in that calendar file.' };
 }
 
 export interface EventReader {

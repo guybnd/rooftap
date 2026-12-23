@@ -1028,7 +1028,7 @@ function SwipeRow({
   const section = useSectionId();
   const trays = !popRow && !inSheet && kitHold === 'tray' && !!liftActs && liftActs.length > 0;
   const openTray = fn('openTray', () => {
-    const acts = trayActsFrom(liftActs ?? []);
+    const acts = trayActsFrom(liftActs ?? [], [...(leftLine ?? []), ...(rightLine ?? [])]);
     const node = rootRef.current;
     if (!node) return onLongPress?.();
     node.measureInWindow((x, y, width, height) => {

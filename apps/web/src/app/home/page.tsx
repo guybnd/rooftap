@@ -19,10 +19,9 @@ import { useRouter } from 'next/navigation';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
 import { toastItemAdded } from '@/lib/added-toast';
-import { toastUndoDelete } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from '@/app/tasks/use-task-snooze-undo';
 import { useSectionSettings } from '@/lib/use-section';
-import { useHomeData, useStoreHelpers, useEventSave, createUndoBatchTracker, type HomeSpaceProps } from '@homeup/core';
+import { useHomeData, useStoreHelpers, useEventSave, useToday, type HomeSpaceProps } from '@homeup/core';
 import type {
   HouseholdTask,
   GoogleCalendarEventWithAttribution,
@@ -32,13 +31,13 @@ import { homeFeedGates, nextUpAfter, useHomeAgenda } from '@homeup/core';
 import { upcomingWindowDays, hasVisibleReminders, hiddenWithDisabledModules, useModules, type TaskSnooze } from '@homeup/core';
 import { HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } from '@homeup/core';
 import { setGlowOverride } from '@/lib/glow-override';
-import { toastUndoAction } from '@/lib/undo-toast';
+import { createUndoToastPresenter, deletedLabel, toastUndoAction } from '@/lib/undo-toast';
 import { EventModal } from '@/app/calendar/event-modal';
 import { LoadingPage } from '@/components/ui/page-loading';
 import { Moment } from '@/components/ui/moment';
 import { HouseholdTaskModal } from '@/app/tasks/household-task-modal';
 import { todayISO, addDaysISO } from '@/app/tasks/moving-tasks';
-import { applyTaskCompletion, noteJustAdded } from '@homeup/core';
+import { noteJustAdded, setTaskDone } from '@homeup/core';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
 import { buildHeroItems, buildTodayItems, heroRangeWindow, parseLocalISODate, type HeroItem, type HeroRange } from './hub-shared';
 import { TodayHero, type AddOnDayKind } from './today-hero';
@@ -97,7 +96,10 @@ function HomeHub() {
   // tracker needed here — buildHeroItems (packages/core/src/hero.ts) already
   // keeps a task completed today visible (sunk to the bottom) rather than
   // hiding it immediately, so there's no hide-on-complete filter to delay.
-  const undoBatchTracker = useMemo(() => createUndoBatchTracker<HouseholdTask>(() => {}), []);
+  const deletes = useMemo(
+    () => createUndoToastPresenter<HouseholdTask>({ message: deletedLabel, restore: (t) => patchTask(t.id, { deleted: false }) }),
+    [patchTask],
+  );
 
   // ── Section visibility ────────────────────────────────────────────────────
   // A switched-off module counts as hidden for everyone (.docs/modules.md).
@@ -113,8 +115,6 @@ function HomeHub() {
   const costsVisible = gates.costs;
   // Each person picks which Spaces Home shows (Customize your summary > Spaces).
   const spaceOn = (key: string) => isModuleShown(key, userSettings?.home_hero_modules, modules.feature);
-  const documentsVisible = gates.documents;
-  const careVisible = gates.care;
   // Other modules' feed items (bin night): the Home agenda slot, each on its hub feature and section.
   const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden);
 
@@ -152,12 +152,13 @@ function HomeHub() {
   // Whether Google Calendar is connected, so the agenda can stay up for pulled
   // events alone. Cached events count until the status call answers.
   const [calendarConnected, setCalendarConnected] = useState(false);
+  const today = useToday();
   // Nothing can land in the agenda without tasks, bill or document reminders,
   // viewings or a connected calendar, so it goes too (mobile pulls no Google
   // events, so it checks all but the last).
   const agendaVisible =
     householdVisible ||
-    hasVisibleReminders(tasks, { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible }) ||
+    hasVisibleReminders(tasks, gates.reminders) ||
     viewingsVisible ||
     eventsVisible ||
     (calendarEventsVisible && (calendarConnected || calendarEvents.length > 0));
@@ -180,7 +181,7 @@ function HomeHub() {
         // FLUX-236: fetch the selected range's window (±1-day buffer, not a whole
         // past week) — the authoritative range cut happens in buildHeroItems, this
         // window just keeps all-day events safe across timezone boundaries.
-        const { from: winFrom, to: winTo } = heroRangeWindow(todayISO(), heroRange, upcomingDays);
+        const { from: winFrom, to: winTo } = heroRangeWindow(today, heroRange, upcomingDays);
         const fromDate = parseLocalISODate(winFrom);
         fromDate.setDate(fromDate.getDate() - 1);
         fromDate.setHours(0, 0, 0, 0);
@@ -208,7 +209,7 @@ function HomeHub() {
     return () => {
       cancelled = true;
     };
-  }, [heroRange, upcomingDays, calendarEventsVisible]);
+  }, [today, heroRange, upcomingDays, calendarEventsVisible]);
 
   // FLUX-235: per-device dismiss for calendar hero rows — localStorage, keyed by
   // the stable gcal_event_id (not the DB id, which can churn on re-sync).
@@ -281,7 +282,6 @@ function HomeHub() {
   ];
 
   // ── Hero items ────────────────────────────────────────────────────────────
-  const today = todayISO();
   const showCalendarEventsInTodo = userSettings?.calendar_show_pulled_events_in_todo ?? true;
   // The feed for any range: the current range's list below, and the range
   // menu's counts in TodayHero (calendar events cover the fetched range only).
@@ -297,7 +297,7 @@ function HomeHub() {
         groupEvents: homeEvents,
         groupEventsVisible: eventsVisible,
         viewerId: currentUserId,
-        reminderOwnersVisible: { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible },
+        reminderOwnersVisible: gates.reminders,
         calendarEventsVisible,
         taskChecklistsVisible,
         checklistByTaskId,
@@ -318,9 +318,7 @@ function HomeHub() {
       homeEvents,
       eventsVisible,
       currentUserId,
-      costsVisible,
-      documentsVisible,
-      careVisible,
+      gates.reminders,
       calendarEventsVisible,
       taskChecklistsVisible,
       checklistByTaskId,
@@ -350,7 +348,7 @@ function HomeHub() {
         groupEvents: homeEvents,
         groupEventsVisible: eventsVisible,
         viewerId: currentUserId,
-        reminderOwnersVisible: { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible },
+        reminderOwnersVisible: gates.reminders,
         calendarEventsVisible,
         taskChecklistsVisible,
         checklistByTaskId,
@@ -369,9 +367,7 @@ function HomeHub() {
       homeEvents,
       eventsVisible,
       currentUserId,
-      costsVisible,
-      documentsVisible,
-      careVisible,
+      gates.reminders,
       calendarEventsVisible,
       taskChecklistsVisible,
       checklistByTaskId,
@@ -407,17 +403,13 @@ function HomeHub() {
   // ── Task actions ──────────────────────────────────────────────────────────
   // Toggle done ↔ undone (FLUX-164: bidirectional so an accidental tap is recoverable).
   const toggleTask = (task: HouseholdTask) => {
-    if (task.done) {
-      // Un-check: clear done + completed_at; do NOT un-spawn any recurring occurrence.
-      patchTask(task.id, { done: false, completed_at: null });
-      return;
-    }
-    maybeShowAllClear(task.id);
-    // Mark done: record completion timestamp for linger-until-next-day filtering.
-    const { update, createNextOccurrence } = applyTaskCompletion(task, true, { nextId: crypto.randomUUID() });
-    patchTask(task.id, update);
-    if (createNextOccurrence) writeTask(createNextOccurrence);
+    if (!task.done) maybeShowAllClear(task.id);
+    const undo = setTaskDone(task, !task.done);
     bumpBadge();
+    return () => {
+      undo();
+      bumpBadge();
+    };
   };
 
   const snoozeTask = (task: HouseholdTask, dur: TaskSnooze) => {
@@ -500,9 +492,7 @@ function HomeHub() {
       return;
     }
     if (!item.task) return;
-    const task = item.task;
-    toggleTask(task);
-    toastUndoAction('Done', () => toggleTask({ ...task, done: true }));
+    toastUndoAction('Done', toggleTask(item.task));
   };
   const onHeroEdit = (item: HeroItem) => {
     if (!item.task) return;
@@ -526,10 +516,7 @@ function HomeHub() {
   const onHeroDelete = (item: HeroItem) => {
     if (!item.task) return;
     softDeleteTask(item.task.id);
-    undoBatchTracker.add(item.task);
-    toastUndoDelete(undoBatchTracker.count(), () => {
-      undoBatchTracker.restoreAll().forEach((t) => patchTask(t.id, { deleted: false }));
-    });
+    deletes.addAndShow(item.task);
   };
 
   // ── Guard: loading / no group ─────────────────────────────────────────────
@@ -757,12 +744,7 @@ function HomeHub() {
         }}
         onDelete={(taskId) => {
           softDeleteTask(taskId);
-          if (editingTask) {
-            undoBatchTracker.add(editingTask);
-            toastUndoDelete(undoBatchTracker.count(), () => {
-              undoBatchTracker.restoreAll().forEach((t) => patchTask(t.id, { deleted: false }));
-            });
-          }
+          if (editingTask) deletes.addAndShow(editingTask);
           setIsTaskModalOpen(false);
           setEditingTask(undefined);
           setNewTaskTitle('');

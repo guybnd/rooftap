@@ -5,6 +5,7 @@ import {
   TELEGRAM_HELP,
   TELEGRAM_LINK_CODE_TTL_MINUTES,
   conversationTitle,
+  deterministicId,
   makeLinkCode,
   mentionsBot,
   parseProposalCallback,
@@ -61,6 +62,9 @@ export interface TelegramApi {
   call<T = unknown>(method: string, body: Record<string, unknown>): Promise<T>;
 }
 
+/** Telegram read the request and turned it down, so nothing was sent. */
+export class TelegramRefusedError extends Error {}
+
 export function telegramApi(token: string, fetchImpl: typeof fetch = fetch): TelegramApi {
   return {
     async call<T>(method: string, body: Record<string, unknown>) {
@@ -70,7 +74,10 @@ export function telegramApi(token: string, fetchImpl: typeof fetch = fetch): Tel
         body: JSON.stringify(body),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
-      if (!json.ok) throw new Error(`Telegram ${method}: ${json.description ?? res.status}`);
+      if (!json.ok) {
+        const refused = json.ok === false && res.status >= 400 && res.status < 500;
+        throw new (refused ? TelegramRefusedError : Error)(`Telegram ${method}: ${json.description ?? res.status}`);
+      }
       return json.result as T;
     },
   };
@@ -126,8 +133,10 @@ async function send(api: TelegramApi, chatId: number, html: string, extra: Recor
     const last = i === parts.length - 1;
     await api
       .call("sendMessage", { chat_id: chatId, text: parts[i], parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(last ? extra : {}) })
-      .catch(async () => {
-        // If Telegram rejects the HTML, the plain text still gets through.
+      .catch(async (e: unknown) => {
+        // If Telegram rejects the HTML, the plain text still gets through. After
+        // any other error the part may be in the chat already.
+        if (!(e instanceof TelegramRefusedError)) throw e;
         await api.call("sendMessage", {
           chat_id: chatId,
           text: parts[i].replace(/<[^>]+>/g, ""),
@@ -204,7 +213,9 @@ export async function handleTelegramUpdate(update: TgUpdate, deps: TelegramDeps)
       : isPrivate && link.conversation_id
         ? { conversationId: link.conversation_id, kind: "chat" }
         : { conversationId: null, kind: "household" };
-  await converse(msg.chat.id, body, target, link, ctx, deps, isPrivate);
+  // The same for a second delivery of this update, and another for the next message, whatever it says.
+  const messageId = deterministicId(`telegram:${update.update_id}:${msg.chat.id}:${msg.message_id}`);
+  await converse(msg.chat.id, body, messageId, target, link, ctx, deps, isPrivate);
 }
 
 async function findLink(admin: SupabaseClient, telegramUserId: number): Promise<LinkRow | null> {
@@ -309,6 +320,7 @@ function escape(text: string): string {
 async function converse(
   chatId: number,
   text: string,
+  messageId: string,
   target: { conversationId: string | null; kind: ConversationKind },
   link: LinkRow,
   ctx: AssistantContext,
@@ -319,11 +331,11 @@ async function converse(
   const run = deps.run ?? runChat;
   await api.call("sendChatAction", { chat_id: chatId, action: "typing" }).catch(() => {});
 
-  let out = await run(ctx, { text, conversationId: target.conversationId, kind: target.kind, channel: "telegram" });
+  let out = await run(ctx, { text, conversationId: target.conversationId, kind: target.kind, channel: "telegram", messageId });
   // The chat they'd switched to was deleted or closed: fall back to the household thread.
   if (!out.ok && target.conversationId && (out.status === 404 || out.status === 409)) {
     await admin.from("assistant_telegram_links").update({ conversation_id: null }).eq("user_id", link.user_id);
-    out = await run(ctx, { text, conversationId: null, kind: "household", channel: "telegram" });
+    out = await run(ctx, { text, conversationId: null, kind: "household", channel: "telegram", messageId });
   }
   if (!out.ok) {
     await send(api, chatId, escape(ERROR_TEXT[out.code ?? ""] ?? out.error));
@@ -333,6 +345,8 @@ async function converse(
     await admin.from("assistant_telegram_links").update({ conversation_id: out.conversation.id }).eq("user_id", link.user_id);
   }
 
+  // This message's answer was posted when it was first given.
+  if (out.replayed) return;
   const reply = [...out.messages].reverse().find((m: AssistantMessage) => m.role === "assistant");
   if (!reply) return;
   const pending = reply.proposal?.state === "pending" ? reply.proposal.items : [];

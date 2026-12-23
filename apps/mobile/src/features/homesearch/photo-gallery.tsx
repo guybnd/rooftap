@@ -41,7 +41,7 @@ import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { AlertCircle, Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from '@homeup/ui/src/icons';
-import { Button, cn } from '@homeup/ui';
+import { Button, cn, OfflineNote } from '@homeup/ui';
 import { ROOM_OPTIONS, usePhotoGallery, type Photo, type PhotoFile, type PhotoGalleryProps } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 
@@ -155,7 +155,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </View>
       </View>
 
-      {!isOnline && <Text className="mb-3 text-xs text-muted-foreground">You&apos;re offline. Reconnect to add photos.</Text>}
+      <OfflineNote about="control" className="mb-3" />
 
       {pickError && (
         <View className="mb-3 flex-row items-center gap-1.5">

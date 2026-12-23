@@ -20,10 +20,19 @@ export function threadWindowStart(length: number, shown: number, briefSlot: numb
   return Math.max(0, Math.min(briefSlot, length) - (shown - step));
 }
 
-/** The chat's window of messages: where it starts, and the way to show older ones. */
-export function useThreadWindow(length: number, briefSlot: number | null, step = THREAD_WINDOW) {
+/**
+ * The chat's window of messages: where it starts, and the way to show older
+ * ones. `earlier` is the part of a very long chat still on the server: it is
+ * read as the window gets to the oldest message here.
+ */
+export function useThreadWindow(length: number, briefSlot: number | null, earlier?: { more: boolean; load: () => void }, step = THREAD_WINDOW) {
   const [shown, setShown] = useState(step);
   const start = threadWindowStart(length, shown, briefSlot, step);
-  const showEarlier = useCallback(() => setShown((n) => n + step * 2), [step]);
-  return { start, showEarlier };
+  const page = step * 2;
+  const load = earlier?.more && start <= page ? earlier.load : null;
+  const showEarlier = useCallback(() => {
+    setShown((n) => n + page);
+    load?.();
+  }, [page, load]);
+  return { start, showEarlier, hasEarlier: start > 0 || !!earlier?.more };
 }

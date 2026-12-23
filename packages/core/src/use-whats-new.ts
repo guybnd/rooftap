@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoreEnvironment } from './data/store-environment';
 import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
 import { todayISO } from './date-utils';
+import { useToday } from './hooks/use-today';
 import { feel } from './feel';
 import { useModulePicker, useModules } from './modules-store';
 import { WHATS_NEW_ENTRIES, WHATS_NEW_RELEASES } from './whats-new.generated';
@@ -211,7 +212,7 @@ export interface WhatsNewGroupsProps {
 
 /** The releases of a view, with their headers and which are open. */
 export function useWhatsNewGroups({ view, alwaysHeaders, collapsible }: WhatsNewGroupsProps) {
-  const today = todayISO();
+  const today = useToday();
   const [openKeys, setOpenKeys] = useState(() => initialOpenGroups(view));
   const toggle = (key: string) =>
     setOpenKeys((prev) => {

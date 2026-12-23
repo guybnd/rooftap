@@ -34,6 +34,7 @@ import { upBankApi } from '@/lib/up-bank-client';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { useRows, useCostItems } from '@homeup/core';
+import { CommentLink } from '@/components/comment-link';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
@@ -250,6 +251,7 @@ export default function CostsPage() {
     <UpOverviewProvider api={upBankApi} enabled={upBank} linking={upLinks} sharing={modules.server('connectors.up-bank-sharing')}>
     <CostCategoriesProvider items={items}>
       <FocusFlash onFocus={setFocusId} />
+      <CommentLink kind="cost" items={items} />
     <div className={cn('mx-auto space-y-5 p-4 pb-24 md:p-6', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
       {payments ? (
         <>

@@ -49,10 +49,13 @@ export function binsLede(
 ): { value: string; caption: string } {
   const collection = night.collection;
   if (!collection) return { value: 'No bins', caption: 'Add your bin days to get a reminder the night before' };
+  const goesOut = night.goesOut ?? collection;
   return {
     value: binDayLabel(collection.date, today),
     caption: [
-      night.tonight ? `Out tonight: ${binNamesPhrase(collection.streams).toLowerCase()}` : binNamesPhrase(collection.streams),
+      // Collected today with more going out tonight: name both.
+      goesOut.date !== collection.date || !night.tonight ? binNamesPhrase(collection.streams) : null,
+      night.tonight ? `Out tonight: ${binNamesPhrase(goesOut.streams).toLowerCase()}` : null,
       turnCaption(night.turn),
     ]
       .filter(Boolean)

@@ -262,6 +262,8 @@ export interface UserSettings {
   calendar_show_pulled_events_in_todo: boolean;
   /** FLUX-228: IANA timezone for wall-clock -> Google event conversion. */
   timezone: string;
+  /** Whether the person picked `timezone`. If not, it follows their device (time-zone.ts). Missing on older servers. */
+  timezone_chosen?: boolean;
   /** HOUP-26: MCP server on/off for this user's PAT-authenticated agent access. */
   mcp_enabled: boolean;
   /** HOUP-26: when true, only read-kind MCP tools may register (intersects mcp_allowed_tools). */
@@ -630,6 +632,14 @@ export interface HouseholdTask {
    * Missing before 20261029220000_task_repeat_rule.
    */
   repeat_rule?: string | null;
+  /**
+   * The date the repeat gave, kept while the to-do is snoozed off it, so the
+   * next one counts from here. Missing before 20261223145000_repeat_copy_links,
+   * as is repeated_from: write either only on a row that already has the field.
+   */
+  repeat_anchor?: string | null;
+  /** The finished to-do this one repeats; the database copies that one's links to it. */
+  repeated_from?: string | null;
   done: boolean;
   completed_at: string | null; // ISO timestamp set when done→true, cleared on un-check (FLUX-164)
   /** Who ticked it off; a database trigger fills it. Missing before 20261023060000_task_completed_by. */

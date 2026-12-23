@@ -7,7 +7,7 @@ import path from 'node:path';
 import * as React from 'react';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOT_SAVED_YET, SKELETON, getStoreEnvironment, resetReachForTests, setDeviceOnline } from '@homeup/core';
+import { NOT_SAVED_YET, OFFLINE_NOTES, SKELETON, getStoreEnvironment, resetReachForTests, setDeviceOnline } from '@homeup/core';
 import { renderScreen } from './render-screen';
 import { screenState } from './screen-state';
 
@@ -25,7 +25,7 @@ const folders = readdirSync(path.resolve(__dirname, '../app/(tabs)'), { withFile
 /** Screens that draw something of their own before any list arrives. */
 const DRAWS_ANYWAY: Record<string, string> = {
   home: 'the dashboard; its lists are read and saved right after sign-in, which needs a connection itself',
-  assistant: 'the start page with ideas to ask; HOUP-1119 adds the offline note there',
+  assistant: 'the start page with ideas to ask; it says that it needs a connection (below)',
 };
 
 // @ts-expect-error As above.
@@ -35,7 +35,7 @@ const detailName = (file: string) => file.replace('../app/', '').replace('.tsx',
 /** Pages about one record that do not read it from a synced list. */
 const NOT_A_LIST_RECORD: Record<string, string> = {
   'settings/[key]': 'settings, nothing to load',
-  'assistant/[id]': 'one chat, read from the server; HOUP-1119 adds the offline note there',
+  'assistant/[id]': 'one chat, read from the server; it says that it needs a connection (offline-note.tsx)',
   'shopper/scout/[id]': 'one Scout run, read from the server; HOUP-1117 keeps it',
 };
 
@@ -100,6 +100,28 @@ describe('a list that is empty and saved', () => {
     expect(view.text()).toContain('Nothing here yet');
     await act(async () => setDeviceOnline(true));
     expect(view.text()).toContain('Nothing here yet');
+    view.unmount();
+    saved.mockRestore();
+  });
+});
+
+// A page or feature that cannot work without the server says so, in words, on the page (HOUP-1119).
+describe('what needs a connection says so', () => {
+  afterEach(() => resetReachForTests());
+
+  it('the Assistant, only while the server is out of reach', async () => {
+    const view = await open('assistant');
+    expect(view.text()).not.toContain(OFFLINE_NOTES.assistant);
+    await act(async () => setDeviceOnline(false));
+    expect(view.text()).toContain(OFFLINE_NOTES.assistant);
+    view.unmount();
+  });
+
+  it('the Shopper, for its price checks', async () => {
+    const saved = vi.spyOn(getStoreEnvironment().keyValue, 'getItem').mockImplementation((key) => (key.startsWith('legend:saved:') ? '1:empty' : null));
+    setDeviceOnline(false);
+    const view = await open('shopper');
+    expect(view.text()).toContain(OFFLINE_NOTES.prices);
     view.unmount();
     saved.mockRestore();
   });

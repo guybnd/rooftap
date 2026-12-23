@@ -19,6 +19,7 @@ export const phoneStore: LocalPrefsAdapter = {
   getItem: (key) => kv.getItem(key),
   setItem: (key, value) => kv.setItem(key, value),
   removeItem: (key) => kv.removeItem?.(key),
+  keys: () => kv.keys?.() ?? [],
 };
 
 configureLocalPrefs(phoneStore);

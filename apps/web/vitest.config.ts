@@ -16,6 +16,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    setupFiles: ["@homeup/config/vitest-unmount.mjs"],
     ...testLimits,
   },
 });

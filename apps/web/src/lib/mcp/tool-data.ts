@@ -231,6 +231,22 @@ export function toolData(admin: Admin, viewer: Viewer) {
       check((await guardWrite(q, table, viewer)) as Result);
     },
 
+    /**
+     * Writes whole rows by id: adds each one, or puts it back over the deleted
+     * row that has its id. For rows whose id is worked out from another row's.
+     */
+    async put(table: ToolTable, list: readonly { id: string }[]): Promise<void> {
+      for (const item of list) {
+        // The database stamps the times.
+        const row: Row = { ...item, group_id: viewer.groupId };
+        delete row.created_at;
+        delete row.updated_at;
+        const q = from(table).update(row).eq("group_id", viewer.groupId).eq("id", item.id);
+        check((await guardWrite(q, table, viewer)) as Result);
+        if ((await rows(table, (r) => r.eq("id", item.id))).length === 0) check((await from(table).insert(row)) as Result);
+      }
+    },
+
     /** Soft-deletes rows by id, under the same rule as update. */
     async remove(table: ToolTable, ids: string | readonly string[]): Promise<void> {
       const list = typeof ids === "string" ? [ids] : [...ids];

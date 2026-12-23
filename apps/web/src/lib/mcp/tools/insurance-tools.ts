@@ -24,6 +24,7 @@ import {
   type CostItem,
   type InsurancePolicy,
 } from "@homeup/core";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { compact, fail, ISO_DATE, names, notAllMembers, ok, personToday, toolRegistrar, USER_IDS, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
@@ -106,7 +107,8 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       inputSchema: { policy_id: z.string().optional() },
     },
     async ({ policy_id }) => {
-      const [rows, today, { region: reg, home }, members] = await Promise.all([policies(), personToday(admin, userId), household(), names(admin, groupId)]);
+      const [rows, timeZone, { region: reg, home }, members] = await Promise.all([policies(), personTimeZone(admin, userId), household(), names(admin, groupId)]);
+      const today = todayIn(timeZone);
       const live = sortPolicies(activePolicies(rows));
       const past = cancelledPolicies(rows);
       const one = policy_id ? [...live, ...past].find((p) => p.id === policy_id) : null;
@@ -116,8 +118,8 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const [files, contacts, waiting, updates] = await Promise.all([
         ctx.enabled.has("documents") ? linkedFiles(db, "insurance_policy", ids) : new Map<string, LinkedFile[]>(),
         ctx.enabled.has("contacts") ? linkedContacts(db, "insurance_policy", ids) : new Map<string, LinkedContact[]>(),
-        waitingNotes(db, rows, ctx.enabled.has("contacts")),
-        latestUpdates(db, "insurance_policy", ids, nameOf),
+        waitingNotes(db, rows, ctx.enabled.has("contacts"), timeZone),
+        latestUpdates(db, "insurance_policy", ids, nameOf, timeZone),
       ]);
       const withFiles = (p: InsurancePolicy) => ({
         ...view(p, home, members, today),

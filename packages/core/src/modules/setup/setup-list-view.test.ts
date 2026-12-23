@@ -90,8 +90,15 @@ describe('room groups', () => {
     expect(groups.get('Kitchen')!.map((i) => i.id)).toEqual(['a', 'c']);
   });
 
-  it('lists named rooms alphabetically, without duplicates or blanks', () => {
-    expect(setupRoomNames(items)).toEqual(['Bath', 'Kitchen']);
+  it('lists the rooms the groups show alphabetically, without duplicates', () => {
+    expect(setupRoomNames(items)).toEqual(['Bath', 'Kitchen', 'Other']);
+  });
+
+  it('filters by a room as the groups name it: Other holds items with no room and items saved as Other', () => {
+    const other = [...items, item({ id: 'f', room: 'Other' })];
+    const filters = { roomFilter: 'Other', storeFilter: null, statusFilters: [], mineOnly: false };
+    expect(filterSetupItems(other, filters, null).map((i) => i.id)).toEqual(['b', 'f']);
+    expect(filterSetupItems(other, filters, null)).toEqual(groupSetupByRoom(other).get('Other'));
   });
 
   it('picks the rooms with the most still to get, then the largest', () => {

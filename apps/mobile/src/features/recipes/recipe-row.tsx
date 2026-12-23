@@ -11,9 +11,8 @@ import {
   ListItemContent,
   ListItemTitle,
   ListItemMeta, MeterTrack, useMeterFill, memoRow } from '@homeup/ui';
-import { methodMeta, recipeGlyph, recipeAddedBy, useRecipePhotoUrl, type GroceryItem, type Recipe, type RecipeIngredient, recipeKindLine } from '@homeup/core';
+import { groceryMatchIndex, methodMeta, recipeGlyph, recipeAddedBy, useRecipePhotoUrl, type GroceryItem, type Recipe, type RecipeIngredient, recipeKindLine } from '@homeup/core';
 import {
-  groceryMatchIndex,
   recipeHaveStatus,
   type RecipeHaveStatus,
 } from '@homeup/core/src/modules/recipes/have-status';

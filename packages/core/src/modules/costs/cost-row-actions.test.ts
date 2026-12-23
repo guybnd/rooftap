@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   canHideCostLine,
   costCategoryMenu,
-  costLineAmountLabel,
   costMoveKind,
   costPaymentMenu,
   costRowMenu,
@@ -145,14 +144,6 @@ describe('hideShopMonthWithUndo', () => {
     expect(changeShop).toHaveBeenLastCalledWith({ ids: ['t1', 't2'], hidden: false });
     expect(deps.reload).toHaveBeenCalledTimes(2);
     await expect(hideShopMonthWithUndo(line({ kind: 'cost', item: item() }), '2026-10', 'October', deps)).resolves.toBeNull();
-  });
-});
-
-describe('costLineAmountLabel', () => {
-  it('shows what was paid, else what is to come', () => {
-    expect(costLineAmountLabel({ paidCents: 1_000, toComeCents: 500 })).toBe(formatMoney(1_000));
-    expect(costLineAmountLabel({ paidCents: 0, toComeCents: 500 })).toBe(`~${formatMoney(500)}`);
-    expect(costLineAmountLabel({ paidCents: 0, toComeCents: 0 })).toBeUndefined();
   });
 });
 

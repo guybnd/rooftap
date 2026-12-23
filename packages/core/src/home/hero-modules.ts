@@ -10,8 +10,10 @@
 import type { CostItem } from '../types';
 import type { ModuleFeatureId } from '../module-features';
 import { isHeroModuleAvailable, type HeroItem } from '../hero';
-import { daysBetweenDates, nextOccurrence, parseLocalDateOnly } from '../modules/costs/costs';
-import { isBill } from '../modules/costs/money-insights';
+import { daysBetweenDates } from '../modules/costs/costs';
+import { costPriceOn } from '../modules/costs/cost-month';
+import { billsDue } from '../modules/costs/money-insights';
+import { endingDiscounts } from '../home-lens';
 import {
   currentUvIndex,
   isDryingDay,
@@ -24,6 +26,7 @@ import {
 } from '../weather-tips';
 import { memberLabel, type MemberProfiles } from '../household-people';
 import { compareStrings } from '../sort';
+import { heroPeople } from '../feed';
 
 export type HeroModuleGroup = 'header' | 'day' | 'home' | 'tips' | 'spaces';
 
@@ -257,17 +260,16 @@ function isHookable(item: HeroItem): boolean {
   return item.type === 'task' || item.type === 'reminder';
 }
 
-/** Per-assignee open-item counts for today's hookable items, current user first. */
+/** Open-item counts per person for today's hookable items, current user first. An item for two people counts for both, as in the Mine filter. */
 export function whosOnHookBuckets(
   todayItems: HeroItem[],
   currentUserId: string | null,
   memberProfiles: MemberProfiles
 ): { assigneeIds: string[]; countFor: (id: string) => number } {
   const hookItems = todayItems.filter((i) => !i.done && isHookable(i));
-  const buckets = new Map<string | null, number>();
-  for (const item of hookItems) buckets.set(item.assignedTo, (buckets.get(item.assignedTo) ?? 0) + 1);
+  const buckets = new Map<string, number>();
+  for (const id of hookItems.flatMap(heroPeople)) buckets.set(id, (buckets.get(id) ?? 0) + 1);
   const assigneeIds = [...buckets.keys()]
-    .filter((id): id is string => id !== null)
     .sort((a, b) => {
       if (a === currentUserId) return -1;
       if (b === currentUserId) return 1;
@@ -278,7 +280,7 @@ export function whosOnHookBuckets(
 
 /** Count of today's open hookable items nobody's picked up (the people line's nudge chip). */
 export function unassignedCount(todayItems: HeroItem[]): number {
-  return todayItems.filter((i) => !i.done && isHookable(i) && i.assignedTo === null).length;
+  return todayItems.filter((i) => !i.done && isHookable(i) && heroPeople(i).length === 0).length;
 }
 
 // ── Smart tips ────────────────────────────────────────────────────────────
@@ -382,22 +384,16 @@ export interface UpcomingBill {
 /** Cost items with a derived due date or ending discount within the window, soonest first. */
 export function upcomingBills(items: CostItem[], now: Date): UpcomingBill[] {
   const fromMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const results: UpcomingBill[] = [];
-  for (const item of items) {
-    const label = item.provider || item.name;
-    // Spending estimates (groceries, cafes) recur but have no due date.
-    const occurrence = item.cadence !== 'one_off' && !isBill(item) ? null : nextOccurrence(item, fromMidnight);
-    if (occurrence) {
-      const days = daysBetweenDates(fromMidnight, occurrence);
-      if (days <= BILLS_DUE_WINDOW_DAYS) results.push({ key: `${item.id}-due`, label, days, discountEnding: false, amount: item.amount });
-    }
-    if (item.discount_end_date) {
-      const discountEnd = parseLocalDateOnly(item.discount_end_date);
-      const days = daysBetweenDates(fromMidnight, discountEnd);
-      if (days >= 0 && days <= BILLS_DUE_WINDOW_DAYS) {
-        results.push({ key: `${item.id}-discount`, label, days, discountEnding: true, amount: item.amount });
-      }
-    }
+  const results: UpcomingBill[] = billsDue(items, [], now, BILLS_DUE_WINDOW_DAYS, { oneOffs: true }).map(({ item, due, amountCents }) => ({
+    key: `${item.id}-due`,
+    label: item.provider || item.name,
+    days: daysBetweenDates(fromMidnight, due),
+    discountEnding: false,
+    amount: amountCents,
+  }));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const d of endingDiscounts(items, now, BILLS_DUE_WINDOW_DAYS)) {
+    results.push({ key: `${d.id}-discount`, label: d.label, days: d.days, discountEnding: true, amount: costPriceOn(byId.get(d.id)!, now) });
   }
   return results.sort((a, b) => a.days - b.days);
 }

@@ -212,10 +212,19 @@ export function careEveryLabel(
   return `every ${n} ${UNIT_WORD[job.every_unit][1]}`;
 }
 
-/** "12 Nov" this year, "Mar 2027" another year. */
+/** How far into another year a date still reads by its day: "11 Jan", seen in December, can only be the next one. */
+const CARE_DAY_LABEL_DAYS = 92;
+
+/** "12 Nov" this year or within three months, "Mar 2027" further off in another year. */
 export function careDateLabel(dateISO: string, todayISO: string): string {
   const [y, m, d] = parts(dateISO);
-  return y === parts(todayISO)[0] ? `${d} ${monthShort(m)}` : `${monthShort(m)} ${y}`;
+  const near = Math.abs(daysBetweenISO(todayISO, dateISO)) <= CARE_DAY_LABEL_DAYS;
+  return near || y === parts(todayISO)[0] ? `${d} ${monthShort(m)}` : `${monthShort(m)} ${y}`;
+}
+
+/** The toast after Done, from the date that was saved. */
+export function careDoneMessage(nextDueISO: string | null, todayISO: string): string {
+  return nextDueISO ? `Done. Next: ${careDateLabel(nextDueISO, todayISO)}` : 'Done';
 }
 
 export type CareDueTone = 'overdue' | 'soon' | 'later';
@@ -253,10 +262,7 @@ export function careDue(job: Pick<CareJob, 'next_due' | 'season_month'>, todayIS
   if (job.season_month && d === 1) {
     return { tone, text: y === ty ? monthShort(m) : `${monthShort(m)} ${y}` };
   }
-  return {
-    tone,
-    text: y === ty ? `${d} ${monthShort(m)}` : `${monthShort(m)} ${y}`,
-  };
+  return { tone, text: careDateLabel(job.next_due, todayISO) };
 }
 
 // ── Lists ───────────────────────────────────────────────────────────────────
@@ -411,22 +417,39 @@ const COMMON_ROOMS = ['Whole house', 'Kitchen', 'Living', 'Bedrooms', 'Bathroom'
 /** Keep the history short: it is for "last done" and an undo, not an audit trail. */
 export const CARE_LOG_MAX = 20;
 
-/** The patch for finishing a job on `doneISO`. */
-export function careDonePatch(job: CareJob, doneISO: string, by: string | null): Pick<CareJob, 'last_done' | 'next_due' | 'done_log'> {
-  const entry: CareLogEntry = { on: doneISO, by, prev_due: job.next_due };
-  return {
-    last_done: doneISO,
-    next_due: nextDueAfter(job, doneISO),
-    done_log: [...job.done_log, entry].slice(-CARE_LOG_MAX),
-  };
+/**
+ * Where the run-up to a due date starts: one interval before it. A season job
+ * comes once a year, so for it that is the season before its month.
+ */
+function careLeadUpStart(job: Pick<CareJob, 'every_n' | 'every_unit' | 'season_month'>, dueISO: string): string {
+  if (job.season_month) return addMonthsISO(dueISO, -3);
+  const n = Math.max(1, Math.round(job.every_n));
+  if (job.every_unit === 'day') return addDaysISO(dueISO, -n);
+  if (job.every_unit === 'week') return addDaysISO(dueISO, -n * 7);
+  return addMonthsISO(dueISO, job.every_unit === 'year' ? -n * 12 : -n);
 }
 
-/** The patch that undoes the last finish. Null when there is nothing to undo. */
-export function careUndoDonePatch(job: CareJob): Pick<CareJob, 'last_done' | 'next_due' | 'done_log'> | null {
-  const last = job.done_log.at(-1);
-  if (!last) return null;
-  const log = job.done_log.slice(0, -1);
-  return { last_done: log.at(-1)?.on ?? null, next_due: last.prev_due, done_log: log };
+/**
+ * The patch for finishing a job on `doneISO`. Done early, the next date from
+ * that day can be the one just finished: the first finish in its run-up moves
+ * to the one after. A second finish, or one logged for an earlier day, leaves
+ * the date alone, so a cycle is never skipped. The database does the same for
+ * a ticked reminder (household_tasks_care_done); test/care-done-cases.ts
+ * holds both to it.
+ */
+export function careDonePatch(job: CareJob, doneISO: string, by: string | null): Pick<CareJob, 'last_done' | 'next_due' | 'done_log'> {
+  const entry: CareLogEntry = { on: doneISO, by, prev_due: job.next_due };
+  const { last_done: last, next_due: due } = job;
+  let next = nextDueAfter(job, doneISO);
+  if (due && next <= due) {
+    const leadUp = careLeadUpStart(job, due);
+    next = doneISO >= leadUp && !(last && last >= leadUp) ? nextDueAfter(job, due) : due;
+  }
+  return {
+    last_done: last && last > doneISO ? last : doneISO,
+    next_due: next,
+    done_log: [...job.done_log, entry].slice(-CARE_LOG_MAX),
+  };
 }
 
 /** Skip this time: move to the following due date without logging it as done. */

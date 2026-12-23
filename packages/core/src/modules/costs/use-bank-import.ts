@@ -8,13 +8,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  CSV_READING,
   accountNameFromFile,
   csvDateSpan,
   csvLooksFlipped,
+  csvTransactions,
   flipCsvAmounts,
-  readBankCsv,
+  guessCsvMapping,
+  parseCsv,
   type BankImportApi,
   type BankImportStatus,
+  type CsvDateOrder,
   type CsvReadResult,
   type CsvTransaction,
 } from './bank-csv';
@@ -33,6 +37,8 @@ export const BANK_IMPORT_HELP =
 
 export interface BankImportDraft {
   fileName: string;
+  /** The file's cells, to read again with the other date order. */
+  rows: string[][];
   read: CsvReadResult;
   accountName: string;
   joint: boolean;
@@ -69,6 +75,17 @@ export function bankImportPreview(draft: BankImportDraft): BankImportPreview {
   };
 }
 
+/** The draft with its dates read in the order the person picked. */
+export function withCsvDateOrder(draft: BankImportDraft, dateOrder: CsvDateOrder): BankImportDraft {
+  return { ...draft, read: csvTransactions(draft.rows, { ...draft.read.mapping, dateOrder }) };
+}
+
+/** The switch both apps show when a file's dates can be read either way. */
+export const CSV_DATE_ORDER_SWITCH = {
+  title: 'Dates start with the month',
+  description: 'The dates in this file could be read either way. Change this if the dates above look wrong.',
+} as const;
+
 export function useBankImport(api: BankImportApi, opts: { enabled: boolean; notify?: (message: string) => void }) {
   const { enabled, notify } = opts;
   const [status, setStatus] = useState<BankImportStatus | null>(null);
@@ -91,19 +108,23 @@ export function useBankImport(api: BankImportApi, opts: { enabled: boolean; noti
   /** Reads a picked file. False (with an error) when its columns can't be worked out. */
   const open = useCallback((fileName: string, text: string): boolean => {
     setError(null);
-    const read = readBankCsv(text);
+    const rows = parseCsv(text);
+    const mapping = guessCsvMapping(rows);
+    const read = mapping && csvTransactions(rows, mapping);
     if (!read || !read.transactions.length) {
       setDraft(null);
       setError("Rooftap couldn't find dates, descriptions and amounts in that file. Export it from your bank as CSV and try again.");
       return false;
     }
-    setDraft({ fileName, read, accountName: accountNameFromFile(fileName), joint: false, flipped: csvLooksFlipped(read.transactions) });
+    setDraft({ fileName, rows, read, accountName: accountNameFromFile(fileName), joint: false, flipped: csvLooksFlipped(read.transactions) });
     return true;
   }, []);
 
   const change = useCallback((patch: Partial<Pick<BankImportDraft, 'accountName' | 'joint' | 'flipped'>>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
   }, []);
+
+  const setMonthFirst = useCallback((on: boolean) => setDraft((d) => (d ? withCsvDateOrder(d, on ? 'mdy' : 'dmy') : d)), []);
 
   /** Picks an account already imported, so a newer statement adds to it. */
   const intoAccount = useCallback(
@@ -121,7 +142,7 @@ export function useBankImport(api: BankImportApi, opts: { enabled: boolean; noti
     setBusy(true);
     setError(null);
     try {
-      const result = await api.importFile({ accountName: draft.accountName.trim(), joint: draft.joint, transactions: preview.transactions });
+      const result = await api.importFile({ accountName: draft.accountName.trim(), joint: draft.joint, transactions: preview.transactions, reading: CSV_READING });
       setStatus(result.status);
       setDraft(null);
       notify?.(
@@ -174,6 +195,7 @@ export function useBankImport(api: BankImportApi, opts: { enabled: boolean; noti
     error,
     open,
     change,
+    setMonthFirst,
     intoAccount,
     cancel: () => {
       setDraft(null);

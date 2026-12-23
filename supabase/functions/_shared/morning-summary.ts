@@ -5,6 +5,7 @@
 // default) in their own time zone; the job runs every 15 minutes.
 import { assigneesOf, type AssigneeFields } from "./assignees.ts";
 import { addDaysISO, localDateTime } from "./bin-schedule.ts";
+import { eventCoversDay, eventDays } from "./event-days.ts";
 import { formatTaskTime, type PushPayload } from "./notify-plans.ts";
 
 export const MORNING_SUMMARY_DEFAULT_AT = "07:30";
@@ -59,6 +60,7 @@ function heldByWait(t: SummaryTask, _today: string, _timeZone: string): boolean 
 export interface SummaryEvent extends AssigneeFields {
   title: string;
   starts_at: string;
+  ends_at?: string | null;
   is_all_day?: boolean | null;
   private?: boolean | null;
   created_by?: string | null;
@@ -85,7 +87,7 @@ export interface MorningSummaryInput {
   timeZone: string;
   /** Open to-dos due up to tomorrow, overdue ones included. Filtered here. */
   tasks: readonly SummaryTask[];
-  /** Today's events in the person's day. Filtered here. */
+  /** Events around today, ones under way included. Filtered here to the person's day. */
   events: readonly SummaryEvent[];
   /** Bins going out tonight, when it is this person's turn or there is no rotation. */
   bins?: { names: string; out: boolean } | null;
@@ -106,8 +108,13 @@ function capital(text: string): string {
   return text ? text[0].toUpperCase() + text.slice(1) : text;
 }
 
-function eventTime(event: SummaryEvent, timeZone: string): string {
-  if (event.is_all_day) return "All day";
+/** An all-day event, or a later day of one that began before today: no clock to say. */
+function runsAllDay(event: SummaryEvent, today: string, timeZone: string): boolean {
+  return !!event.is_all_day || eventDays(event, timeZone).first < today;
+}
+
+function eventTime(event: SummaryEvent, today: string, timeZone: string): string {
+  if (runsAllDay(event, today, timeZone)) return "All day";
   return formatTaskTime(localDateTime(new Date(event.starts_at), timeZone).time);
 }
 
@@ -126,14 +133,14 @@ export function buildMorningSummary(input: MorningSummaryInput): MorningSummary 
   const due = mine.filter((t) => t.due_date === today).sort(byTime);
   const next = mine.filter((t) => t.due_date === tomorrow).sort(byTime);
   const events = input.events
-    .filter((e) => eventIsForReader(e, userId))
-    .sort((a, b) => Number(!a.is_all_day) - Number(!b.is_all_day) || a.starts_at.localeCompare(b.starts_at));
+    .filter((e) => eventIsForReader(e, userId) && eventCoversDay(e, today, timeZone))
+    .sort((a, b) => Number(!runsAllDay(a, today, timeZone)) - Number(!runsAllDay(b, today, timeZone)) || a.starts_at.localeCompare(b.starts_at));
   const occasions = input.occasions ?? [];
 
   const lines: string[] = [];
   if (input.weather) lines.push(`Weather: ${input.weather}`);
   for (const o of occasions) lines.push(`Today: ${o}`);
-  for (const e of events) lines.push(`${eventTime(e, timeZone)}: ${e.title}`);
+  for (const e of events) lines.push(`${eventTime(e, today, timeZone)}: ${e.title}`);
   for (const t of due) lines.push(t.due_time ? `Due ${formatTaskTime(t.due_time)}: ${t.title}` : `Due: ${t.title}`);
   for (const t of overdue.slice(0, MORNING_SUMMARY_MAX_OVERDUE)) lines.push(`Overdue: ${t.title}`);
   if (overdue.length > MORNING_SUMMARY_MAX_OVERDUE) lines.push(`Overdue: ${overdue.length - MORNING_SUMMARY_MAX_OVERDUE} more`);

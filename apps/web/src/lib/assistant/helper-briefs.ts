@@ -21,7 +21,7 @@ import {
   type RecipeIngredient,
   type RecipeStaple,
 } from "@homeup/core";
-import { todayIn } from "@/lib/meal-plan-server";
+import { todayIn } from "@/lib/person-time-zone";
 import { toolData } from "@/lib/mcp/tool-data";
 
 // A module helper's brief on the server (core module-helpers.ts): the same

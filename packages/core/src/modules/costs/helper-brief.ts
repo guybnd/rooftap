@@ -5,10 +5,11 @@
 // connector's ledger, and the brief opens at once from the synced store.
 
 import type { CostItem } from '../../types';
-import { addDaysISO, daysBetweenISO, toISODate } from '../../date-utils';
+import { daysBetweenISO, toISODate } from '../../date-utils';
 import { formatMoney } from '../../money-format';
 import type { BriefRow, BriefSection, HelperBrief } from '../../module-helpers';
-import { isOneOff, nextOccurrence } from './costs';
+import { isOneOff } from './costs';
+import { billsDue, isLiveCost } from './money-insights';
 import { soonestCostExpiry } from './cost-dates';
 import { compareStrings } from '../../sort';
 
@@ -22,21 +23,17 @@ function dueLabel(days: number): string {
 }
 
 export function moneyBrief(input: { items: readonly CostItem[]; today: string }): HelperBrief {
-  const live = input.items.filter((i) => i && !i.deleted && !i.archived && i.category !== 'income');
+  const live = input.items.filter((i) => i && isLiveCost(i));
   const [y, m, d] = input.today.split('-').map(Number);
   const from = new Date(y, m - 1, d);
-  const last = addDaysISO(input.today, MONEY_BRIEF_DAYS - 1);
-
-  const due: { item: CostItem; date: string; days: number }[] = [];
-  for (const item of live) {
-    const next = nextOccurrence(item, from);
-    if (!next) continue;
-    const date = toISODate(next);
-    if (date > last) continue;
-    due.push({ item, date, days: daysBetweenISO(input.today, date) });
-  }
-  due.sort((a, b) => compareStrings(a.date, b.date) || b.item.amount - a.item.amount);
-  const dueCents = due.reduce((n, b) => n + (b.item.amount || 0), 0);
+  const due = billsDue(live, [], from, MONEY_BRIEF_DAYS - 1, { oneOffs: true }).map((b) => ({
+    item: b.item,
+    date: toISODate(b.due),
+    days: daysBetweenISO(input.today, toISODate(b.due)),
+    cents: b.amountCents,
+  }));
+  due.sort((a, b) => compareStrings(a.date, b.date) || b.cents - a.cents);
+  const dueCents = due.reduce((n, b) => n + b.cents, 0);
 
   const ending: { item: CostItem; label: string; days: number }[] = [];
   for (const item of live) {
@@ -53,7 +50,7 @@ export function moneyBrief(input: { items: readonly CostItem[]; today: string })
       kind: 'item',
       id: b.item.id,
       title: b.item.name,
-      meta: formatMoney(b.item.amount),
+      meta: formatMoney(b.cents),
       trailing: dueLabel(b.days),
       warn: b.days === 0,
     }));

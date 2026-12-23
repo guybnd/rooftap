@@ -6,7 +6,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { GroceryItem, GroceryCustomAisle, GroupMember } from '@homeup/core';
 import { getAisleMeta, getAisleColor, AISLE_ORDER, qtyLabel, freshnessWindow, daysUntilISO, currencySymbol, unitQtyMax, unitQtyStep, type MemberProfiles, memberLabel } from '@homeup/core';
-import { clearRecipeNoteOnLeaveNeeded, useModules } from '@homeup/core';
+import { applyGroceryDisposition, roundQuantity, useModules } from '@homeup/core';
 import { runNavTransition } from '@/lib/view-transitions';
 import { getGroceryEmoji } from '@homeup/core';
 import { GroceryGlyph } from '@/components/grocery-glyph';
@@ -80,12 +80,6 @@ interface GroceryItemCardProps {
    * right to "Not now" instead of Got it, and its menus offer the same.
    */
   onNotNow?: (item: GroceryItem) => void;
-}
-
-function roundQty(v: number, unit: string | null | undefined): number {
-  const u = (unit ?? '').toLowerCase().trim();
-  const isDecimal = u === 'kg' || u === 'l' || u === 'litre' || u === 'litres' || u === 'liter' || u === 'liters';
-  return isDecimal ? Math.round(v * 100) / 100 : Math.round(v);
 }
 
 // ── Vertical drag-to-adjust ──────────────────────────────────────────────────
@@ -297,15 +291,14 @@ function GroceryItemCardInner({
 
   const closeQtyEditor = useCallback(() => {
     setEditingQty(false);
-    const rounded = roundQty(localQty, item.unit);
-    if (rounded !== (item.quantity ?? 1) && !isNaN(rounded) && rounded >= 0) {
-      void patchField({ quantity: rounded });
-    }
-  }, [localQty, item.quantity, item.unit, patchField]);
+    // Closed as it opened: nothing to save, whatever the amount.
+    if (localQty === (item.quantity ?? 1) || isNaN(localQty) || localQty < 0) return;
+    void patchField({ quantity: roundQuantity(localQty) });
+  }, [localQty, item.quantity, patchField]);
 
   const adjustQty = (delta: number) => {
     const next = Math.max(0, Math.min(unitQtyMax(item.unit), localQty + delta));
-    setLocalQty(roundQty(next, item.unit));
+    setLocalQty(roundQuantity(next));
   };
 
   // Effective price = the item's own price, else the library's typical price for its name.
@@ -344,18 +337,8 @@ function GroceryItemCardInner({
 
   // ── Disposition (swipe-driven): Needed / Got it (bought) / Have it ──────────
   const setDisposition = useCallback((target: GroceryItem['status']) => {
-    const payload: Partial<GroceryItem> = { status: target, status_changed_at: new Date().toISOString() };
-    if (target === 'bought') {
-      const d = new Date();
-      payload.last_purchased_at = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      payload.last_price = effectivePriceCents ?? null;
-    } else {
-      payload.last_purchased_at = null;
-    }
-    // FLUX-189: leaving 'needed' clears the ephemeral recipe note (never `notes`).
-    Object.assign(payload, clearRecipeNoteOnLeaveNeeded(target));
-    void patchField(payload);
-  }, [patchField, effectivePriceCents]);
+    void patchField(applyGroceryDisposition(item, target, { priceCents: effectivePriceCents }));
+  }, [patchField, item, effectivePriceCents]);
 
   const notNow = onNotNow && have ? () => onNotNow(item) : null;
   const swipeRight = () => (notNow ? notNow() : setDisposition(bought ? 'needed' : 'bought'));
@@ -523,7 +506,7 @@ function GroceryItemCardInner({
     step: unitQtyStep(item.unit),
     min: 0,
     max: unitQtyMax(item.unit),
-    round: (v) => roundQty(v, item.unit),
+    round: roundQuantity,
     commit: (v) => void patchField({ quantity: v }),
   });
   const priceDrag = useDragNumber({

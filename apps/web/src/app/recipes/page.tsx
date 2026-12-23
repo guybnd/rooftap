@@ -17,7 +17,7 @@ import { SectionSearchBar } from '@/components/section-search-bar';
 import { RecipeFormSheet } from './recipe-form-sheet';
 import { ScanMatchSheet } from './scan-match-sheet';
 import { RecipeRow } from './recipe-row';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { cn } from '@/lib/utils';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { WideList } from '@/components/wide-list';
@@ -114,13 +114,13 @@ export default function RecipesPage() {
         caption={canMakeCount > 0 ? `${canMakeCount} can make now` : undefined}
         actions={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote about="control" />
             <button
               type="button"
               onClick={() => cameraInputRef.current?.click()}
               disabled={scanning || !isOnline}
               aria-label="Scan a recipe with the camera"
-              title={isOnline ? 'Scan a recipe with the camera' : 'Scan a recipe with the camera (requires connection)'}
+              title="Scan a recipe with the camera"
               className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted px-3 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
             >
               {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
@@ -131,7 +131,7 @@ export default function RecipesPage() {
               onClick={() => fileInputRef.current?.click()}
               disabled={scanning || !isOnline}
               aria-label="Scan a recipe from a photo in your gallery"
-              title={isOnline ? 'Scan a recipe from your gallery' : 'Scan a recipe from your gallery (requires connection)'}
+              title="Scan a recipe from your gallery"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
             >
               <ImagePlus className="h-4 w-4" />

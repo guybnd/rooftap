@@ -93,7 +93,7 @@ export function DocumentCalendarFlow({
               <p className="truncate text-sm text-foreground">{name}</p>
             </div>
             <div ref={contentRef} className="max-h-[50vh] overflow-y-auto px-1.5">
-              <ListGroup className="border-0 bg-transparent shadow-none" role="list" aria-label="Add to calendar">
+              <ListGroup bordered={false} role="list" aria-label="Add to calendar">
                 <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50" role="listitem">
                   <button type="button" disabled={reading} onClick={() => void newEvent()} className="text-left">
                     <ListItemLeading>

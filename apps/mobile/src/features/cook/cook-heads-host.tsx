@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CookHeadFace, CookHeads, cn, toast, type CookHead } from '@homeup/ui';
 import {
+  localPrefKey,
   DEFAULT_HEAD_DOCK,
   cookBadge,
   cookHasRunningTimer,
@@ -28,7 +29,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { CookCard } from './cook-card';
 
-const DOCK_KEY = 'rooftap.cook-heads';
+const DOCK_KEY = localPrefKey('cook.headsDock');
 
 function readDock(): HeadDock {
   try {

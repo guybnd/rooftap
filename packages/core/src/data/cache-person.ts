@@ -113,7 +113,27 @@ export async function sessionIsFor(client: AuthClient, who: string | null): Prom
   return !who || (await sessionPerson(client)) === who;
 }
 
+// Who signed out of this run of the app, from the press on. A fetch that was
+// still running answers for them later, while the session works or after it.
+let left: { who: string; cleaned: boolean } | null = null;
+
+/** Whether this person signed out here and has not signed in again: nothing of theirs is shown or kept. */
+export function hasLeftDevice(who: string): boolean {
+  return left?.who === who;
+}
+
+/** `cleaned`: the clean-up is over, so the next sign-in of theirs is a new one. */
+export function setLeftDevice(who: string, cleaned: boolean): void {
+  left = { who, cleaned };
+}
+
+/** They signed in again. An event heard while the device is still being cleaned is about the old session. */
+export function returnToDevice(who: string): void {
+  if (left?.who === who && left.cleaned) left = null;
+}
+
 /** Tests start from an unused device. */
 export function resetCachePersonForTests(): void {
   person = null;
+  left = null;
 }

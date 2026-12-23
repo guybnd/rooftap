@@ -2,8 +2,10 @@
 // existing event opens with, and the event a filled form saves as. Each app
 // keeps its own fields, fill-from-link flow, toasts and tickets.
 import type { EventCategory, GroupEvent } from '../../types';
-import { localDateOf, localDateTimeToISO, localTimeOf, todayISO } from '../../date-utils';
+import { eventDays } from '../../event-days';
+import { addDaysISO, daysBetweenISO, localDateOf, localDateTimeToISO, localTimeOf, todayISO } from '../../date-utils';
 import type { EventFormFields } from './event-import';
+import { allDayLastDay } from './event-duration';
 import { eventReminderDays } from './event-reminders';
 import { assigneePatch, assigneesOf } from '../../assignees';
 import type { TravelMode } from './event-travel';
@@ -37,7 +39,7 @@ export function initialEventForm(event: GroupEvent | null | undefined, defaults:
     category: (event?.category ?? 'general') as EventCategory,
     private: event?.private ?? false,
     assignees: event ? assigneesOf(event) : [],
-    start_date: event ? localDateOf(event.starts_at) : defaultDate || todayISO(),
+    start_date: event ? eventDays(event).first : defaultDate || todayISO(),
     start_time: event ? localTimeOf(event.starts_at) : defaultTime || '09:00',
     end_date: event?.ends_at ? localDateOf(event.ends_at) : '',
     end_time: event?.ends_at ? localTimeOf(event.ends_at) : '',
@@ -67,6 +69,20 @@ export interface EventSaveContext {
 }
 
 /**
+ * When the filled form ends. An all-day event over several days ends on the day
+ * a calendar file or link filled in. Else the form has no end for it, so a trip
+ * keeps the days it was saved with, counted from wherever it starts now.
+ */
+function endsAt(form: EventForm, startDate: string, event: GroupEvent | null | undefined): string | null {
+  if (!form.is_all_day) return form.end_date && form.end_time ? localDateTimeToISO(form.end_date, form.end_time) : null;
+  const last = allDayLastDay({ ...form, start_date: startDate });
+  if (last) return localDateTimeToISO(addDaysISO(last, 1), '00:00');
+  if (!event?.is_all_day || !event.ends_at) return null;
+  const saved = eventDays(event);
+  return localDateTimeToISO(addDaysISO(startDate, daysBetweenISO(saved.first, saved.last) + 1), '00:00');
+}
+
+/**
  * The event a form saves as, and its Budget line in cents (null = none).
  * Null when the form has no title. A trip whose lookup is still loading keeps
  * the saved minutes while its place and mode haven't changed.
@@ -88,7 +104,7 @@ export function eventFromForm(form: EventForm, ctx: EventSaveContext): { event: 
     title,
     category: form.category,
     starts_at: localDateTimeToISO(startDate, form.is_all_day ? '00:00' : form.start_time || '09:00'),
-    ends_at: !form.is_all_day && form.end_date && form.end_time ? localDateTimeToISO(form.end_date, form.end_time) : null,
+    ends_at: endsAt(form, startDate, event),
     is_all_day: form.is_all_day,
     location: form.location.trim() || null,
     notes: form.notes.trim() || null,

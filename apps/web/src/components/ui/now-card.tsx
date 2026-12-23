@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import { usePopLook } from "@/hooks/use-pop-look";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "@/components/ui/icons";
-import { MOTION_DURATIONS_MS, MOTION_EASE, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink, type PopLook, type NowCardPagerHandle } from "@homeup/core";
+import { MOTION_DURATIONS_MS, MOTION_EASE, NOW_EYEBROW_CLASS, createNowCardLink, isPopTheme, nowQueueIndex, type NowCardLink, type PopLook, type NowCardPagerHandle } from "@homeup/core";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { NowCardStack } from "./now-card-stack";
@@ -33,17 +33,11 @@ import { LeadingTile } from "./leading-tile";
 import { EdgeLight } from "./edge-light";
 import { prefersReducedMotion, SlideToComplete } from "./slide-to-complete";
 
-const EYEBROW_TONE = {
-  muted: "text-muted-foreground",
-  warning: "text-warning",
-  danger: "text-destructive",
-} as const;
-
 export interface NowCardProps {
   sectionId: string;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   eyebrow: string;
-  eyebrowTone?: keyof typeof EYEBROW_TONE;
+  eyebrowTone?: keyof typeof NOW_EYEBROW_CLASS;
   title: string;
   meta?: ReactNode;
   /** The item's own progress (a checklist's items), drawn as a segmented meter under the meta. */
@@ -124,8 +118,8 @@ export function NowCardFrame({
     <>
       <LeadingTile sectionId={sectionId} Icon={Icon} keyword={title} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span className={cn("text-[10.5px] font-semibold uppercase tracking-[0.1em]", EYEBROW_TONE[eyebrowTone])}>{eyebrow}</span>
-        <span className="line-clamp-2 font-heading text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">{title}</span>
+        <span className={cn("text-[10.5px] font-semibold uppercase tracking-[0.1em]", NOW_EYEBROW_CLASS[eyebrowTone])}>{eyebrow}</span>
+        <span className="line-clamp-2 [overflow-wrap:anywhere] font-heading text-2xl font-bold leading-tight tracking-[-0.02em] text-foreground">{title}</span>
         {/* Audit pick nowgap A: row one is icon, title and time; row two the slider. */}
         {meta != null && <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{meta}</span>}
       </span>

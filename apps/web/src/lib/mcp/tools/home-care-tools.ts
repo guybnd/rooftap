@@ -116,12 +116,18 @@ export function homeCareTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async (args) => {
       const [job, today] = await Promise.all([findCareJob(args.job_id), personToday(admin, userId)]);
       if (!job) return fail("Care job not found");
-      let patch: Partial<CareJob> = {};
-      if (args.action === "done") patch = careDonePatch(job, args.done_on ?? today, userId);
-      else if (args.action === "skip") patch = careSkipPatch(job, today);
-      else if (args.action === "snooze") patch = careSnoozePatch(job, today, args.snooze_days ?? 7);
+      // The new schedule first: "done, and make it every 2 months" counts the next date the new way.
+      const schedule: Partial<CareJob> =
+        args.every_n === undefined && args.every_unit === undefined
+          ? {}
+          : { every_n: args.every_n ?? job.every_n, every_unit: (args.every_unit ?? job.every_unit) as CareUnit, season_month: null };
+      const planned: CareJob = { ...job, ...schedule };
+      const patch: Partial<CareJob> = { ...schedule };
+      if (args.action === "done") Object.assign(patch, careDonePatch(planned, args.done_on ?? today, userId));
+      else if (args.action === "skip") Object.assign(patch, careSkipPatch(planned, today));
+      else if (args.action === "snooze") Object.assign(patch, careSnoozePatch(planned, today, args.snooze_days ?? 7));
       else if (args.action)
-        patch = careStatePatch(job, args.action === "resume" ? "active" : args.action === "pause" ? "paused" : "hidden", today);
+        Object.assign(patch, careStatePatch(planned, args.action === "resume" ? "active" : args.action === "pause" ? "paused" : "hidden", today));
       if (args.assigned_to_user_id !== undefined) {
         if (args.assigned_to_user_id && !(await names(admin, groupId)).has(args.assigned_to_user_id))
           return fail("That person isn't in this household.");
@@ -129,14 +135,6 @@ export function homeCareTools(ctx: HouseholdToolContext): HouseholdTool[] {
       }
       if (args.remind_days_before !== undefined) patch.remind_days_before = args.remind_days_before;
       if (args.notes !== undefined) patch.notes = args.notes?.trim() || null;
-      if (args.every_n !== undefined || args.every_unit !== undefined) {
-        const schedule = {
-          every_n: args.every_n ?? job.every_n,
-          every_unit: (args.every_unit ?? job.every_unit) as CareUnit,
-          season_month: null,
-        };
-        Object.assign(patch, schedule);
-      }
       if (Object.keys(patch).length === 0) return fail("Nothing to change.");
       await db.update("care_jobs", job.id, patch);
       return ok(compact({ ok: true, id: job.id, title: job.title, next_due: patch.next_due ?? job.next_due, state: patch.state }));

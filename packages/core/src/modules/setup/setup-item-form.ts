@@ -3,6 +3,7 @@
 
 import type { SetupItem } from '../../types';
 import { envRandomUUID } from '../../data/store-environment';
+import { parseWholeDollarsInput } from '../../money-format';
 import { SETUP_NO_ROOM } from './setup-list-view';
 
 /** Rooms the editor always offers, before the ones the household made. */
@@ -110,9 +111,8 @@ export function quickAddSetupItem(groupId: string, room: string, name: string): 
  * when nothing should be written (not a number, or unchanged).
  */
 export function setupPriceEdit(current: number | null, input: string): number | null | undefined {
-  const trimmed = input.trim();
-  const next = trimmed ? parseInt(trimmed, 10) : null;
-  if (next != null && Number.isNaN(next)) return undefined;
+  const next = parseWholeDollarsInput(input);
+  if (input.trim() && next == null) return undefined;
   return next === current ? undefined : next;
 }
 

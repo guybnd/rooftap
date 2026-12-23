@@ -1,14 +1,13 @@
 'use client';
 
 // Folder chrome for the Documents section: the folder path over the lede,
-// section labels and the filing choreography. Folders are rows in their own
-// card under a "Folders" label (FolderTableRow in folder-tree.tsx) and
-// documents follow in one card under "Files". Native twin:
+// section labels and the filing choreography. Folders are cards under a
+// "Folders" label (folder-cards.tsx) and documents follow in one card under "Files". Native twin:
 // apps/mobile/src/components/documents/folder-ui.tsx.
 
+import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, FolderPlus } from "@/components/ui/icons";
 import { folderBreadcrumb, type DocumentFolder } from '@homeup/core';
-import { dialog } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
 // Sentence case, not uppercase eyebrows (Guy, 2026-10-25).
@@ -66,18 +65,12 @@ export function FolderPath({
   );
 }
 
-export function NewFolderButton({ onCreate }: { onCreate: (name: string) => void }) {
+export function NewFolderButton({ onPress }: { onPress: () => void }) {
   return (
-    <button
-      onClick={async () => {
-        const name = await dialog.prompt({ title: 'New folder', placeholder: 'Folder name', confirmLabel: 'Create' });
-        if (name?.trim()) onCreate(name.trim());
-      }}
-      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-9"
-    >
-      <FolderPlus className="h-4 w-4" />
+    <Button variant="outline" onClick={onPress} className="h-11 gap-1.5 px-3.5 sm:h-9">
+      <FolderPlus />
       New folder
-    </button>
+    </Button>
   );
 }
 

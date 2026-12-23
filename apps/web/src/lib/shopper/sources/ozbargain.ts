@@ -37,7 +37,7 @@ export function parseOzBargainFeed(xml: string): SourceDeal[] {
     deals.push({
       title,
       url,
-      price_cents: price ? priceTextToCents(price[0]) : null,
+      price_cents: price ? priceTextToCents(price[0], "AUD") : null,
       currency: price ? "AUD" : null,
       posted_at: pubDate ? new Date(pubDate).toISOString() : null,
     });

@@ -235,7 +235,7 @@ export function ModulePicker() {
                       >
                         <ModuleTile module={m} size="md" />
                         <span className="pr-6 font-heading text-[15px] font-semibold leading-tight">{m.label}</span>
-                        <span className="line-clamp-2 text-xs text-muted-foreground">{m.description}</span>
+                        <span className="text-xs text-muted-foreground">{m.description}</span>
                         <span
                           aria-hidden
                           className={cn(

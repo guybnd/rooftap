@@ -4,7 +4,6 @@
 // HOUP-1086): what this browser keeps of a person outside the synced lists.
 import { configureDevicePerson } from "@homeup/core";
 import { clearDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { removeEveryLocalPref } from "@/lib/local-prefs-web";
 import { clearAll } from "@/lib/offline-store";
 import { endWebPush } from "@/lib/web-push";
 
@@ -24,7 +23,6 @@ configureDevicePerson({
   pushOff: () => endWebPush(),
   async clearAnswers() {
     clearDataCacheSnapshot();
-    removeEveryLocalPref("home.calendarEvents");
     await Promise.all([clearAll(), clearPageCaches()]);
   },
 });
@@ -34,4 +32,4 @@ export function startPageAgain(): void {
   window.location.reload();
 }
 
-export { arriveOnDevice, leaveDevice, sessionStarted } from "@homeup/core";
+export { arriveOnDevice, hasLeftDevice, leaveDevice, sessionStarted } from "@homeup/core";

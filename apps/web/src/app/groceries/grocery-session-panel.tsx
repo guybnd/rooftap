@@ -18,13 +18,11 @@ import { formatMoney, useModules, currencySymbol, ensureSession, updateSession, 
 import { Receipt, Camera, Check, Loader2 } from "@/components/ui/icons";
 import { createClient } from '@/lib/supabase/client';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { FloatingBar } from '@/components/ui/floating-bar';
 import { cn } from '@/lib/utils';
 
-// The floating layers' one spot: clears the phone tab bar and its raised
-// capture button (the bar is in-flow), bottom-4 on desktop. The ask and the
-// pill never show together, so they share it.
-const FLOAT_SPOT =
-  'fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 z-40 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2';
+// The ask and the pill never show together, so they share one spot and width.
+const FLOAT_WIDTH = 'w-[min(28rem,calc(100vw-2rem))]';
 // MO: the floating layers rise in at slow, like a sheet arriving.
 const FLOAT_ENTER = 'animate-in fade-in slide-in-from-bottom-2 duration-[var(--motion-slow)]';
 
@@ -129,9 +127,9 @@ export function TrackShopPrompt({
   const toCosts = modules.feature('costs.from-groceries');
 
   return (
-    <div
+    <FloatingBar
       role="alert"
-      className={cn(FLOAT_SPOT, FLOAT_ENTER, 'flex items-center gap-3 rounded-2xl bg-primary py-2.5 pl-4 pr-2 text-primary-foreground shadow-xl shadow-black/40')}
+      className={cn(FLOAT_WIDTH, FLOAT_ENTER, 'flex items-center gap-3 rounded-2xl bg-primary py-2.5 pl-4 pr-2 text-primary-foreground shadow-xl shadow-black/40')}
     >
       <Receipt className="h-5 w-5 flex-shrink-0" />
       <div className="min-w-0 flex-1">
@@ -154,7 +152,7 @@ export function TrackShopPrompt({
       >
         Track
       </button>
-    </div>
+    </FloatingBar>
   );
 }
 
@@ -185,7 +183,7 @@ export function ShopTrackingPill({
   const source = sessionTotalSource(session);
   const caption = `${source === 'estimated' ? 'in cart' : source} · ${boughtCount} got`;
   return (
-    <div className={cn(FLOAT_SPOT, FLOAT_ENTER, 'rounded-2xl border border-border bg-popover py-1.5 pl-4 pr-2 text-popover-foreground shadow-xl shadow-black/40')}>
+    <FloatingBar className={cn(FLOAT_WIDTH, FLOAT_ENTER, 'rounded-2xl border border-border bg-popover py-1.5 pl-4 pr-2 text-popover-foreground shadow-xl shadow-black/40')}>
       <div className="flex items-center gap-2">
         <EditableTotal total={total} caption={caption} onOverrideTotal={onOverrideTotal} />
         <button
@@ -209,7 +207,7 @@ export function ShopTrackingPill({
           {receiptError}
         </button>
       )}
-    </div>
+    </FloatingBar>
   );
 }
 

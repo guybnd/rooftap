@@ -7,7 +7,7 @@
 // Web twin: apps/web/src/app/settings/settings-home.tsx.
 import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { SectionScreen, Text } from '@homeup/ui';
+import { OfflineNote, SectionScreen, Text } from '@homeup/ui';
 import { useModules, type SettingsTabId } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { settingsTabs, visiblePanels } from './settings-registry';
@@ -30,6 +30,7 @@ export function SettingsHome({ initialTab = 'you' }: { initialTab?: SettingsTabI
         <View className="gap-4">
           <Text className="px-1 text-display font-semibold text-foreground">Settings</Text>
           <SettingsTabBar active={tab.id} onChange={setTabId} />
+          <OfflineNote about="settings" className="px-1" />
         </View>
       }
       bottomClearance={24}

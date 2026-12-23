@@ -9,7 +9,7 @@
 import { View } from 'react-native';
 import { FileText } from '@homeup/ui/src/icons';
 import { Button, Input, Text, toast } from '@homeup/ui';
-import { BANK_IMPORT_HELP, BANK_IMPORT_SHARE_CHOICES, csvSpanLabel, formatMoney, useBankImport, useModules, BANK_IMPORT_OLD_SERVER, AUTO_COSTS_HELP } from '@homeup/core';
+import { BANK_IMPORT_HELP, BANK_IMPORT_SHARE_CHOICES, CSV_DATE_ORDER_SWITCH, csvSpanLabel, formatMoney, useBankImport, useModules, BANK_IMPORT_OLD_SERVER, AUTO_COSTS_HELP } from '@homeup/core';
 import { bankImportApi, pickStatementFile } from '@/features/costs/up-bank-api';
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
@@ -143,6 +143,15 @@ export function BankImportSettings() {
               disabled={s.busy}
               onChange={(flipped) => s.change({ flipped })}
             />
+            {draft.read.mapping.dateOrderUnsure && (
+              <SettingsSwitchRow
+                title={CSV_DATE_ORDER_SWITCH.title}
+                description={CSV_DATE_ORDER_SWITCH.description}
+                checked={draft.read.mapping.dateOrder === 'mdy'}
+                disabled={s.busy}
+                onChange={s.setMonthFirst}
+              />
+            )}
             <View className="flex-row gap-2 px-3.5 py-3">
               <Button disabled={s.busy || !draft.accountName.trim()} onPress={() => void s.send()} className="h-11 px-3.5">
                 <Text className="text-sm font-medium text-primary-foreground">{s.busy ? 'Importing…' : 'Import'}</Text>

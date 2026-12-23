@@ -322,14 +322,14 @@ import { useDataCache } from '@/lib/data-cache';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
 import { EmptyState } from '@/components/ui/empty-state';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { toastUndoAction } from '@/lib/undo-toast';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 
 export default function ${n.Pascal}Page() {
-  const { group, currentUserId, isOnline, loading } = useDataCache();
+  const { group, currentUserId, loading } = useDataCache();
   const api = use${n.Pascal}(group?.id, currentUserId);
   const wide = useWideLayout();
 
@@ -347,7 +347,7 @@ export default function ${n.Pascal}Page() {
         caption={lede.caption}
         trailing={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote />
             <button
               type="button"
               onClick={() => void api.promptAdd()}
@@ -448,11 +448,12 @@ export function mobileScreen(n) {
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Plus, ${n.Icon}, WifiOff } from '@homeup/ui/src/icons';
+import { Check, Plus, ${n.Icon} } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
   HeroLede,
+  OfflineNote,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -471,7 +472,7 @@ import { NoGroupScreen } from '@/components/no-group-screen';
 
 export default function ${n.Pascal}Screen() {
   const insets = useSafeAreaInsets();
-  const { group, currentUserId, isOnline, loading } = useDataCache();
+  const { group, currentUserId, loading } = useDataCache();
   const api = use${n.Pascal}(group?.id, currentUserId);
   const rowMenu = useRowMenuSheet();
 
@@ -508,12 +509,7 @@ export default function ${n.Pascal}Screen() {
             ${n.label}
           </Text>
           <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
+            <OfflineNote />
             <Button size="sm" onPress={() => void api.promptAdd()}>
               <Plus size={14} className="text-primary-foreground" />
               <Text className="text-sm font-medium text-primary-foreground">Add</Text>

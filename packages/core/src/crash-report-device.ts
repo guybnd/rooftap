@@ -6,11 +6,12 @@
 // (deviceKeyValue), like the navigation speed. On until switched off.
 import { useSyncExternalStore } from 'react';
 import { deviceKeyValue } from './data/store-environment';
+import { localPrefKey } from './local-prefs';
 import type { CrashReceipt, CrashReport } from './crash-report';
 
-const ENABLED_KEY = 'homeup-crash-reports';
-const SENT_KEY = 'homeup-crash-sent';
-const PENDING_KEY = 'homeup-crash-pending';
+const ENABLED_KEY = localPrefKey('crash.reports');
+const SENT_KEY = localPrefKey('crash.sent');
+const PENDING_KEY = localPrefKey('crash.pending');
 
 /** A device sends the same crash again only after this long. */
 export const CRASH_RESEND_MS = 7 * 24 * 60 * 60 * 1000;

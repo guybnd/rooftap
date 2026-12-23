@@ -47,7 +47,7 @@ import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { cn } from '@/lib/utils';
@@ -65,7 +65,7 @@ import { SkeletonPage } from "@/components/ui/skeleton";
 type Previews = ReturnType<typeof useListPreviews>;
 
 export default function OccasionsPage() {
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
   const modules = useModules();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const features = { costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') };
@@ -114,7 +114,7 @@ export default function OccasionsPage() {
         caption={lede.caption}
         actions={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote />
             {!empty && (
               <button
                 type="button"

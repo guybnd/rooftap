@@ -13,6 +13,10 @@ export interface AppToastOptions {
   action?: { label: string; run: () => void };
   /** A message with the same pill name takes the place of the last one, so a run of taps shows one message, not a stack. */
   pill?: string;
+  /** The message is gone for good, however it went. A newer one of the same pill taking its place does not count. */
+  onClosed?: () => void;
+  /** Which edge of the phone's screen it sits at; the phone's own default without it. The web app has one place. */
+  placement?: 'top' | 'bottom';
 }
 
 export interface AppToast {

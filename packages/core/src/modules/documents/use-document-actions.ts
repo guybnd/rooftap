@@ -44,15 +44,13 @@ export function useAdoptDocument(groupId: string | null, getClient: () => Supaba
 /** A reminder for a file in the store: before its expiry date, or a plain "Renew" to-do when it has none. */
 export async function remindAboutDocument(supabase: SupabaseClient, storeId: string, doc: UnifiedDocument): Promise<void> {
   const name = documentName(doc);
-  if (doc.expiryDate) {
-    await syncDocumentReminder(supabase, { id: storeId, groupId: doc.groupId, name, expiryDate: doc.expiryDate });
-    return;
+  try {
+    if (doc.expiryDate) await syncDocumentReminder(supabase, { id: storeId, groupId: doc.groupId, name, expiryDate: doc.expiryDate, asked: true });
+    else await createManualReminder(supabase, { groupId: doc.groupId, templateKey: reminderKey('document', storeId, 'expiry'), title: `Renew ${name}` });
+  } catch (error) {
+    reportError('Adding a document reminder failed:', error);
+    appToast.error("Couldn't add the reminder");
   }
-  await createManualReminder(supabase, {
-    groupId: doc.groupId,
-    templateKey: reminderKey('document', storeId, 'expiry'),
-    title: `Renew ${name}`,
-  });
 }
 
 /** Asks before one file goes. An old file also leaves the bill or receipt it came from. */

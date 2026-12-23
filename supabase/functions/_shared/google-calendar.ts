@@ -3,6 +3,7 @@
 // (Node/Next.js) — Deno can't resolve that module graph, so the two are kept
 // separate on purpose. Do not import across them.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
+import { replacesTime, type GoogleEventTime } from "./google-event-times.ts";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
@@ -28,13 +29,6 @@ export interface GoogleCalendarConnection {
   pull_enabled: boolean;
   /** FLUX-233: whether to-dos (household_tasks) should be pushed to this member's calendar. Appointments are unaffected. */
   push_todos_enabled: boolean;
-}
-
-export interface GoogleEventTime {
-  dateTime?: string;
-  date?: string;
-  /** IANA zone for a naive (no-offset) `dateTime` — lets Google resolve the wall clock without us doing any UTC math. */
-  timeZone?: string;
 }
 
 export interface GoogleEventInput {
@@ -260,7 +254,11 @@ export function updateEvent(
   eventId: string,
   body: GoogleEventInput,
 ): Promise<{ id: string; htmlLink: string | null }> {
-  return writeEvent(accessToken, calendarId, "PATCH", `/events/${encodeURIComponent(eventId)}`, body);
+  return writeEvent(accessToken, calendarId, "PATCH", `/events/${encodeURIComponent(eventId)}`, {
+    ...body,
+    start: replacesTime(body.start),
+    end: replacesTime(body.end),
+  });
 }
 
 /** Deletes a Google event. 404/410 (already gone) are treated as success. */

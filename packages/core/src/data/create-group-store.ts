@@ -92,7 +92,7 @@ export function ensureLegendConfigured(): void {
 // consumer (11 stores across the app already call `useReconnectSync(store$)`).
 const storeMeta = new WeakMap<
   Observable<GroupRecord<SyncedRow>>,
-  { collection: string; groupId: string; scope: string; requiredFields: readonly string[]; privateRows: boolean; mine: () => Promise<boolean> }
+  { collection: string; groupId: string; scope: string; requiredFields: readonly string[]; privateRows: boolean; mine: () => Promise<boolean>; onSaved: Set<() => void> }
 >();
 
 /** Whether this store's person is the one signed in now. Another's answers must not touch it. */
@@ -236,8 +236,24 @@ function markResetSyncDone(collection: string, groupId: string): void {
 }
 
 /** The rows with a change the server has not answered yet. That change finds out by itself what became of its row. */
-const waitingRows = (store$: unknown) =>
+export const waitingRows = (store$: unknown): Set<string> =>
   new Set(Object.keys(syncState(store$ as Observable).getPendingChanges?.() ?? {}).map((name) => name.split('/')[0]));
+
+/**
+ * Once the server has answered every change made here so far (at once when none
+ * waits), so that what is read from it next holds them. Offline that is later;
+ * it goes on waiting when the screen that asked is gone.
+ */
+export function whenSaved(store$: unknown): Promise<void> {
+  const onSaved = storeMeta.get(store$ as Observable<GroupRecord<SyncedRow>>)?.onSaved;
+  return new Promise((resolve) => {
+    // Legend puts a change on the waiting list a few microtasks after it is made.
+    setTimeout(() => {
+      if (!onSaved || !waitingRows(store$).size) resolve();
+      else onSaved.add(resolve);
+    }, 0);
+  });
+}
 
 // HOUP-243: reconcile soft-deletes independent of the `lastSync` watermark.
 // The Supabase plugin's realtime subscribe handler advances `lastSync` to the
@@ -469,6 +485,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
       let owner = cachePerson();
       /** False once someone else took over, or while someone else or nobody is signed in. */
       const mine = async () => madeIn === turn && (await sessionIsFor(env.supabase, (owner ??= cachePerson())));
+      const onSaved = new Set<() => void>();
       clients.add(env.supabase);
       const persistConfig = env.getPersistConfig(storageName, scope);
       const pending = () => syncState(store as unknown as Observable).getPendingChanges();
@@ -542,7 +559,13 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // A new row is only ever added and an edit only goes onto the row it was made on: see row-writes.ts.
           create: writer.push as never,
           update: writer.push as never,
-          onAfterSet: writer.clearPending,
+          onAfterSet: () => {
+            writer.clearPending();
+            if (!onSaved.size || waitingRows(store).size) return;
+            const told = [...onSaved];
+            onSaved.clear();
+            told.forEach((tell) => tell());
+          },
           // Gotcha 1: plugin must be passed explicitly — it is NOT inherited.
           // HOUP-70: also where the group-scoping fix lives — the env's
           // getPersistConfig keys the local cache by groupId, not just
@@ -560,7 +583,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
         }),
       ) as unknown as Observable<GroupRecord<T>>;
       stores.set(scope, store);
-      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, scope, requiredFields, privateRows: !!config.privateRows, mine });
+      storeMeta.set(store as unknown as Observable<GroupRecord<SyncedRow>>, { collection, groupId, scope, requiredFields, privateRows: !!config.privateRows, mine, onSaved });
       const made$ = store;
       const state$ = syncState(made$ as unknown as Observable);
       void when(state$.isLoaded, () => markSavedCopy(collection, scope, made$.peek() as GroupRecord<SyncedRow>));

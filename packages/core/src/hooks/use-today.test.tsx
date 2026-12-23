@@ -3,7 +3,7 @@
 // midnight, plus a check when the app comes back to the foreground.
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDayClock, msToNextMidnight, useToday } from './use-today';
+import { createDayClock, msToNextMidnight, useDayTurn, usePickedPeriod, useToday } from './use-today';
 
 describe('createDayClock', () => {
   beforeEach(() => {
@@ -91,5 +91,39 @@ describe('useToday', () => {
       vi.advanceTimersByTime(31_000);
     });
     expect(result.current).toBe('2026-12-21');
+  });
+});
+
+describe('usePickedPeriod', () => {
+  it('follows the current one until another is picked, and again once picked back', () => {
+    const { result, rerender } = renderHook(({ current }) => usePickedPeriod(current), { initialProps: { current: '2026-12' } });
+    expect(result.current[0]).toBe('2026-12');
+    rerender({ current: '2027-01' });
+    expect(result.current[0]).toBe('2027-01');
+    act(() => result.current[1]('2026-11'));
+    rerender({ current: '2027-02' });
+    expect(result.current[0]).toBe('2026-11');
+    act(() => result.current[1]('2027-02'));
+    rerender({ current: '2027-03' });
+    expect(result.current[0]).toBe('2027-03');
+  });
+});
+
+describe('useDayTurn', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('runs once per turn with the old and the new day', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 20, 23, 59, 0));
+    const clock = createDayClock({ subscribeForeground: () => () => {} });
+    const onTurn = vi.fn();
+    const { rerender } = renderHook(() => useDayTurn(onTurn, clock));
+    rerender();
+    expect(onTurn).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(61_000);
+    });
+    rerender();
+    expect(onTurn.mock.calls).toEqual([['2026-12-20', '2026-12-21']]);
   });
 });

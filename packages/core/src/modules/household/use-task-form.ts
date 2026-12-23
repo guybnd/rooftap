@@ -16,12 +16,14 @@ import { envRandomUUID } from '../../data/store-environment';
 import { householdTasks$ } from '../../data/stores/household-tasks-store';
 import { useRows } from '../../data/use-rows';
 import { useItemForm } from '../../hooks/use-item-form';
+import { useToday } from '../../hooks/use-today';
 import { memberLabel, type MemberProfiles } from '../../household-people';
 import { dueValueLabel, itemSheetDrafts, itemTitleError, matchTitleWords, personFirstName, stripTitleWords, type TitleMatch } from '../../item-sheet';
 import { useModules } from '../../modules-store';
 import { isWaiting } from '../../waiting-on';
-import { applyTaskCompletion } from './household-tasks';
+import { repeatAnchorPatch } from './household-tasks';
 import { JUST_ME_ID, JUST_ME_LABEL, justMeDraft, newTaskStartsPrivate, pickWho, whoSaveFields } from './private-todo';
+import { saveTaskDone } from './set-task-done';
 import { repeatFollowDue, repeatSaveFields, taskRepeatFields, type TaskRepeatFields } from './repeat-editor';
 import type { TaskDraft, TaskPriority } from './task-parts';
 
@@ -53,6 +55,8 @@ export interface TaskFormInput {
   dueTime?: string;
   onClose: () => void;
   onSave: (task: HouseholdTask) => void;
+  /** After Done or Mark not done, which save themselves (the web's tab badge listens). */
+  onDone?: () => void;
 }
 
 export function useTaskForm(input: TaskFormInput) {
@@ -62,7 +66,7 @@ export function useTaskForm(input: TaskFormInput) {
   // Several people needs the assignees list; an older server keeps one.
   const many = modules.server('household.assignees');
   const startPrivate = newTaskStartsPrivate(input.defaultPrivate, modules.server('tasks.default-private'));
-  const today = todayISO();
+  const today = useToday();
   // A snooze moves Due without detaching a moving template, as every snooze does.
   const snoozedDue = useRef<string | null>(null);
 
@@ -116,7 +120,7 @@ export function useTaskForm(input: TaskFormInput) {
   // The to-do as it is now: a tick in the checklist here can mark it done or
   // reopen it, so the save on close starts from this, not the opening copy.
   const live = useRows<HouseholdTask>(householdTasks$(groupId), (r) => r.id === task?.id)[0] ?? task;
-  const { patchRow, writeRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
+  const { patchRow } = useStoreHelpers(householdTasks$(groupId), currentUserId);
 
   // ── Title words (Hearth 13.14) ──
   // A date, time or "@sam" in the title sets Due, Time or Who while it stays
@@ -189,7 +193,8 @@ export function useTaskForm(input: TaskFormInput) {
       // Leaves its moving template when the date changed by hand.
       const detach = !!task.template_key && task.offset_days != null && due_date !== task.due_date && due_date !== snoozedDue.current;
       const linked = checklistId !== (task.linked_checklist_id ?? null) ? { linked_checklist_id: checklistId } : {};
-      return { ...(live ?? task), ...fields, ...linked, ...(detach ? { template_key: null, offset_days: null } : {}) };
+      const anchor = repeatAnchorPatch(live ?? task, due_date, due_date === snoozedDue.current ? 'snoozed' : 'picked');
+      return { ...(live ?? task), ...fields, ...linked, ...anchor, ...(detach ? { template_key: null, offset_days: null } : {}) };
     }
     // The id lets the caller show the row at once; null times mark it new for the store.
     return {
@@ -232,15 +237,15 @@ export function useTaskForm(input: TaskFormInput) {
   };
 
   // Each of these keeps the edits made here, and closes the sheet as a save does.
-  const markDone = () => {
-    const row = build(edited());
-    const { update: done, createNextOccurrence } = applyTaskCompletion(row, true, { nextId: envRandomUUID() });
-    if (createNextOccurrence) writeRow(createNextOccurrence);
-    onSave({ ...row, ...done });
+  // A tick is saved here, not through onSave: a screen may save later than it closes, and that would undo it.
+  const finish = (done: boolean) => {
+    if (!task) return;
+    saveTaskDone(build(edited()), done);
+    input.onDone?.();
+    onClose();
   };
-  const markNotDone = () => {
-    if (task) onSave({ ...build(edited()), ...applyTaskCompletion(task, false, { nextId: '' }).update });
-  };
+  const markDone = () => finish(true);
+  const markNotDone = () => finish(false);
   const moveToTomorrow = () => {
     const d = edited();
     onSave(build({ ...d, ...snoozed(d, '1d') }));

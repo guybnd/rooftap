@@ -205,7 +205,7 @@ function IdeaCardView({
                 return (
                   <View key={userId} className="min-h-9 flex-row items-center gap-3">
                     <Text className="min-w-0 flex-1 text-sm text-foreground">Keep it from {name}</Text>
-                    <Switch checked={idea.hidden_from.includes(userId)} onChange={(on) => card.keepFrom(userId, on)} label={`Keep it from ${name}`} />
+                    <Switch checked={card.hidden.includes(userId)} onChange={(on) => card.keepFrom(userId, on)} label={`Keep it from ${name}`} disabled={card.lockedFrom.includes(userId)} />
                   </View>
                 );
               })}

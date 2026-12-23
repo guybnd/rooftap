@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { geocodeAddress } from "@/lib/gateways/maps";
@@ -10,7 +10,7 @@ import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { HomeIcon, LinkIcon, X } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
-import { OWNER_ONLY_ERROR, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules } from "@homeup/core";
+import { OWNER_ONLY_ERROR, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, updateHomeProfile, useModules, type LeaseTerms } from "@homeup/core";
 
 export function HomeProfileSettings() {
   const { group, refresh } = useDataCache();
@@ -50,6 +50,7 @@ export function HomeProfileSettings() {
     setChanged(true);
   };
 
+  const leaseUnsynced = useRef<LeaseTerms | null>(null);
   const handleSave = async () => {
     if (!group) return;
     const notice = noticeDays.trim() ? parseNoticeDays(noticeDays) : null;
@@ -85,16 +86,20 @@ export function HomeProfileSettings() {
           lease_notice_days: notice,
         });
 
-      // The lease reminder follows the lease terms (idempotent, so every save
-      // re-syncs it). A new end date is a new lease term, so a reminder
-      // already ticked off comes back.
-      const leaseEndChanged = (leaseEndDate || null) !== (group.lease_end_date ?? null);
+      // The lease reminder follows the lease terms (core syncLeaseReminder).
+      // After a failed sync the next save still compares with the terms the
+      // reminder was last made from.
+      const was = leaseUnsynced.current ?? { leaseEndDate: group.lease_end_date ?? null, noticeDays: group.lease_notice_days ?? null };
       if (!error) {
+        leaseUnsynced.current = null;
         await syncLeaseReminder(supabase, {
           groupId: group.id,
           terms: { leaseEndDate: leaseEndDate || null, noticeDays: notice },
-          reopen: leaseEndChanged,
-        }).catch(() => toast.error("Saved, but the lease reminder didn't update. Save again to retry"));
+          was,
+        }).catch(() => {
+          leaseUnsynced.current = was;
+          toast.error("Saved, but the lease reminder didn't update. Save again to retry");
+        });
       }
 
       if (error) {

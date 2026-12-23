@@ -21,7 +21,9 @@ import type { DaySpend } from './recent-spend';
 import { CATEGORY_META } from './costs';
 import { compareStrings } from '../../sort';
 import { UP_API } from '../../hosts';
-import { utcDayKey, formatDate } from '../../locale';
+import { utcDayKey, formatDate, zonedDateTime } from '../../locale';
+import { toISODate } from '../../date-utils';
+import { deviceTimeZone } from '../../time-zone';
 
 export const UP_API_BASE = UP_API;
 
@@ -188,6 +190,8 @@ export interface CostBankLink extends BankLinkRule {
   /** Linked payments the viewer can see, in the last 120 days. */
   count: number;
   lastPaidAt: string | null;
+  /** The day of that payment, YYYY-MM-DD, on the viewer's clock (paymentDay). Missing from older servers. */
+  lastPaidOn?: string | null;
   /** The latest settled payment, positive cents. */
   lastAmountCents: number | null;
   /** The settled payment before that, positive cents (a price change). Missing from older servers. */
@@ -222,13 +226,38 @@ export interface CostActual {
 }
 
 /**
- * The YYYY-MM month of an instant on a device `tzOffset` minutes behind UTC
- * (Date#getTimezoneOffset: -600 in Sydney), so the server files a payment in
- * the month the person saw it in.
+ * Whose clock days and months are counted on: a time zone's name, or minutes
+ * behind UTC (Date#getTimezoneOffset: -600 in Sydney) from an app that does
+ * not send its zone yet. The name is right all year. The minutes are only
+ * right while the clocks stand as they do now.
  */
-export function monthKeyAt(iso: string, tzOffset: number): string {
-  const d = new Date(Date.parse(iso) - tzOffset * 60_000);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+export type PaymentClock = string | number;
+
+/**
+ * The day (YYYY-MM-DD) a payment was made, on `clock` or the device's own.
+ * Every day, month and range of a payment comes from here. A row from a bank
+ * statement has a date and no time, so its day is the date on the statement
+ * whatever the clock (statementInstant).
+ */
+export function paymentDay(payment: { occurred_at: string; source?: string | null }, clock?: PaymentClock): string {
+  const at = new Date(payment.occurred_at);
+  if (payment.source === 'csv') return utcDayKey(at);
+  if (typeof clock === 'string') return zonedDateTime(at, clock).date;
+  return clock === undefined ? toISODate(at) : utcDayKey(new Date(at.getTime() - clock * 60_000));
+}
+
+/** The YYYY-MM month a payment was made in (paymentDay). */
+export function paymentMonth(payment: { occurred_at: string; source?: string | null }, clock?: PaymentClock): string {
+  return paymentDay(payment, clock).slice(0, 7);
+}
+
+/**
+ * The instant kept for a statement's date: 10:00 UTC, which is on that date
+ * from Hawaii (midnight) to New Zealand's summer (11 pm). Midday UTC was the
+ * next day in New Zealand.
+ */
+export function statementInstant(date: string): string {
+  return `${date}T10:00:00.000Z`;
 }
 
 /**
@@ -263,17 +292,16 @@ export function mergeJointCopies<T extends Pick<BankTransaction, 'external_id' |
 
 /**
  * Each cost line's real spend per month: money out filed under it, hidden
- * payments and transfers left out, a joint payment counted once. Months are
- * the device's (tzOffset as in monthKeyAt).
+ * payments and transfers left out, a joint payment counted once.
  */
-export function costActuals(all: readonly BankTransaction[], tzOffset = 0): CostActual[] {
+export function costActuals(all: readonly BankTransaction[], clock: PaymentClock = 0): CostActual[] {
   const rows = mergeJointCopies(all);
   const seen = new Set<string>();
   const sums = new Map<string, CostActual>();
   for (const r of rows) {
     if (!r.cost_item_id || r.hidden || r.is_transfer || r.amount_cents >= 0 || seen.has(r.external_id)) continue;
     seen.add(r.external_id);
-    const month = monthKeyAt(r.occurred_at, tzOffset);
+    const month = paymentMonth(r, clock);
     const key = `${r.cost_item_id}|${month}`;
     const cur = sums.get(key) ?? { costItemId: r.cost_item_id, month, cents: 0 };
     cur.cents += -r.amount_cents;
@@ -285,15 +313,14 @@ export function costActuals(all: readonly BankTransaction[], tzOffset = 0): Cost
 /**
  * Payments per shop and month for costMonth (core cost-month.ts): money out
  * and money in, one Up transaction counted once (a joint account read by two
- * people arrives twice), hidden payments left out. Months are the viewer's
- * (tzOffset as in monthKeyAt).
+ * people arrives twice), hidden payments left out. Months are the viewer's.
  *
  * `rows` are the accounts in view. A transfer between two of them shows up
  * on both sides and is left out. A transfer in from an account outside the
  * view (a person's own account paying into the joint one) is money in, like
  * a deposit from another bank; one out to such an account is left out.
  */
-export function ledgerRows(all: readonly BankTransaction[], tzOffset = 0): LedgerRow[] {
+export function ledgerRows(all: readonly BankTransaction[], clock: PaymentClock = 0): LedgerRow[] {
   const rows = mergeJointCopies(all);
   const seen = new Set<string>();
   const out = new Map<string, LedgerRow>();
@@ -301,9 +328,8 @@ export function ledgerRows(all: readonly BankTransaction[], tzOffset = 0): Ledge
   for (const r of rows) {
     if ((r.is_transfer && !transfersIn.has(r.external_id)) || r.hidden || seen.has(r.external_id)) continue;
     seen.add(r.external_id);
-    const month = monthKeyAt(r.occurred_at, tzOffset);
-    // Up's raw text can end in a stray backslash ("LUNE FITZROY\\").
-    const vendor = r.description.replace(/[\\\s]+$/, '').trim() || r.description;
+    const month = paymentMonth(r, clock);
+    const vendor = shopName(r.description);
     const costItemId = r.cost_item_id ?? null;
     const own = ownCostCategory(r.cost_category);
     const key = `${month}|${costItemId ?? ''}|${squashVendor(vendor)}|${costItemId ? '' : (r.category ?? '')}|${own ?? ''}`;
@@ -323,14 +349,14 @@ export function ledgerRows(all: readonly BankTransaction[], tzOffset = 0): Ledge
  * Costs recent spending strip (recent-spend.ts). Counted once per bank
  * transaction; transfers and hidden payments stay out.
  */
-export function dayRows(all: readonly BankTransaction[], since: string, tzOffset = 0): DaySpend[] {
+export function dayRows(all: readonly BankTransaction[], since: string, clock: PaymentClock = 0): DaySpend[] {
   const rows = mergeJointCopies(all);
   const seen = new Set<string>();
   const out = new Map<string, DaySpend>();
   for (const r of rows) {
     if (r.is_transfer || r.hidden || r.amount_cents >= 0 || r.occurred_at < since || seen.has(r.external_id)) continue;
     seen.add(r.external_id);
-    const day = utcDayKey(new Date(Date.parse(r.occurred_at) - tzOffset * 60_000));
+    const day = paymentDay(r, clock);
     const costItemId = r.cost_item_id ?? null;
     const category = ownCostCategory(r.cost_category);
     const sourceCategory = r.category ?? null;
@@ -364,15 +390,14 @@ function transfersFromOutside(rows: readonly BankTransaction[]): Set<string> {
   return found;
 }
 
-/** The first whole month after the oldest row (device months, as in monthKeyAt): the months the bank data fully covers start there. */
-export function actualsSinceOf(rows: readonly Pick<BankTransaction, 'occurred_at'>[], tzOffset = 0): string | null {
-  let oldest: string | null = null;
-  for (const r of rows) if (!oldest || r.occurred_at < oldest) oldest = r.occurred_at;
+/** The first whole month after the oldest row: the months the bank data fully covers start there. */
+export function actualsSinceOf(rows: readonly { occurred_at: string; source?: string | null }[], clock: PaymentClock = 0): string | null {
+  let oldest: (typeof rows)[number] | null = null;
+  for (const r of rows) if (!oldest || r.occurred_at < oldest.occurred_at) oldest = r;
   if (!oldest) return null;
-  const d = new Date(Date.parse(oldest) - tzOffset * 60_000);
+  const [y, m, d] = paymentDay(oldest, clock).split('-').map(Number);
   // Data that starts on the 1st or 2nd covers its month well enough.
-  const next = d.getUTCDate() <= 2 ? d : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
-  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+  return utcDayKey(new Date(Date.UTC(y, d <= 2 ? m - 1 : m, 1))).slice(0, 7);
 }
 
 /** One payee or tag to link a cost line to, from the viewer's recent payments. */
@@ -415,6 +440,8 @@ export interface SpendingTransaction {
   userId: string;
   /** The cost line it counts toward. */
   costItemId?: string | null;
+  /** A category picked for this payment alone, else null. Missing from older servers. */
+  costCategory?: CostCategory | null;
 }
 
 export interface UpSpending {
@@ -610,6 +637,7 @@ export function summariseSpending(
       occurredAt: r.occurred_at,
       userId: r.user_id,
       costItemId: r.cost_item_id ?? null,
+      costCategory: ownCostCategory(r.cost_category),
     }));
 
   return { month, spentCents: spent, receivedCents: received, categories, recent, people: Array.from(people) };
@@ -707,6 +735,16 @@ export const UP_COST_CATEGORY: Readonly<Record<string, CostCategory>> = {
 /** A vendor or description folded for matching: trimmed, single-spaced, upper case. */
 export function squashVendor(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toUpperCase();
+}
+
+/** A payee's name without the stray backslash Up's raw text can end in ("LUNE FITZROY\\"). */
+export function shopName(description: string): string {
+  return description.replace(/[\\\s]+$/, '').trim() || description;
+}
+
+/** The key two payments at one shop share. */
+export function shopKey(description: string): string {
+  return squashVendor(shopName(description));
 }
 
 /** Tidies what a person types or picks into the form a rule stores. */
@@ -832,6 +870,7 @@ export function linkedPayments(rows: readonly BankTransaction[], costItemId: str
 export function costBankLinks(
   rows: readonly BankTransaction[],
   rules: readonly { cost_item_id: string; match: string; keep_amount: boolean }[],
+  clock: PaymentClock = 0,
 ): CostBankLink[] {
   const sorted = uniqueByExternal(rows.slice().sort((a, b) => compareStrings(b.occurred_at, a.occurred_at)));
   return rules.map((rule) => {
@@ -845,6 +884,7 @@ export function costBankLinks(
       keepAmount: rule.keep_amount,
       count: mine.length,
       lastPaidAt: last?.occurred_at ?? null,
+      lastPaidOn: last ? paymentDay(last, clock) : null,
       lastAmountCents: lastSettled ? -lastSettled.amount_cents : null,
       prevAmountCents: settled[1] ? -settled[1].amount_cents : null,
     };
@@ -1163,6 +1203,13 @@ function regularCadence(out: readonly { amount_cents: number; occurred_at: strin
   return null;
 }
 
+interface PlanPayment {
+  amount_cents: number;
+  occurred_at: string;
+  source?: string | null;
+  user_id?: string;
+}
+
 /**
  * The plan for a vendor's cost line from its real payments (any order).
  * Payments that come out on a schedule at about the same amount
@@ -1170,9 +1217,14 @@ function regularCadence(out: readonly { amount_cents: number; occurred_at: strin
  * the latest three when amounts vary a little. Anything else (one payment, a
  * shop, a cafe, a few purchases) is a one-off at the latest payment: the
  * bank's payments show what it really took each month, and nothing is
- * planned ahead for it.
+ * planned ahead for it. `dayOf` says which day a payment was on for the
+ * person whose it is (a server passes their time zone).
  */
-export function vendorPlan(payments: readonly { amount_cents: number; occurred_at: string }[], now: Date = new Date()): VendorPlan | null {
+export function vendorPlan(
+  payments: readonly PlanPayment[],
+  now: Date = new Date(),
+  dayOf: (payment: PlanPayment) => string = (p) => paymentDay(p),
+): VendorPlan | null {
   const out = payments
     .filter((p) => p.amount_cents < 0)
     .slice()
@@ -1182,14 +1234,9 @@ export function vendorPlan(payments: readonly { amount_cents: number; occurred_a
   const cadence = out.length > 1 ? regularCadence(out, now) : null;
   if (cadence) {
     const estimate = bankAmountsVary(amounts);
-    return { cadence, amountCents: bankLineAmount(amounts, estimate) ?? 0, estimate, startDate: localDay(out[out.length - 1].occurred_at) };
+    return { cadence, amountCents: bankLineAmount(amounts, estimate) ?? 0, estimate, startDate: dayOf(out[out.length - 1]) };
   }
-  return { cadence: 'one_off', amountCents: Math.abs(amounts[0]), estimate: false, startDate: localDay(out[0].occurred_at) };
-}
-
-function localDay(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { cadence: 'one_off', amountCents: Math.abs(amounts[0]), estimate: false, startDate: dayOf(out[0]) };
 }
 
 export interface MakeCostInput {
@@ -1265,6 +1312,9 @@ export function createUpBankApi(call: UpBankCall) {
         to: range.to.toISOString(),
         tz: String(new Date().getTimezoneOffset()),
       });
+      // The zone's name dates each payment by the clock of its own day; `tz` is for servers that don't read it.
+      const zone = deviceTimeZone();
+      if (zone) q.set('zone', zone);
       if (scope) q.set('scope', scope);
       return call<UpOverview>(`/api/up-bank/overview?${q.toString()}`);
     },

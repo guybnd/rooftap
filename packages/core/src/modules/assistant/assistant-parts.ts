@@ -39,8 +39,6 @@ export const REPLY_ITEM_LABEL: Record<ReplyItemRow['kind'], string> = {
   listing: 'Listing',
 };
 
-export const UNDOABLE_CHANGE_KINDS = new Set(['tasks', 'groceries', 'costs', 'setup']);
-
 /** A titled group's header link ("Re-add all"), for the helper's brief. */
 export interface ChangeGroupAction {
   label: string;

@@ -13,7 +13,8 @@ import {
   weekShopping,
   type MealPlanEntry,
 } from "@homeup/core";
-import { loadMealWeek, personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { loadMealWeek } from "@/lib/meal-plan-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { fail, notAllMembers, ok, PERSON, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { loadRecipeMatch } from "./recipes-tools";
 

@@ -6,7 +6,7 @@
 
 import { useMemo } from 'react';
 import { groupEvents$ } from '../../data/stores';
-import { toISODate } from '../../date-utils';
+import { eventDays } from '../../event-days';
 import type { GlobalHit } from '../../hooks/use-global-search-index';
 import { useSlotRows } from '../../slots/rows';
 import type { SearchSource } from '../../slots/types';
@@ -24,7 +24,7 @@ export function eventsSearchHits(events: readonly GroupEvent[]): GlobalHit[] {
       title: e.title,
       subtitle: eventWhenText(e),
       keywords: [e.location, e.notes].filter(Boolean).join(' '),
-      href: `/calendar?date=${toISODate(new Date(e.starts_at))}`,
+      href: `/calendar?date=${eventDays(e).first}`,
     }));
 }
 

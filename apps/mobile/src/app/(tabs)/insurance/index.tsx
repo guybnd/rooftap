@@ -7,7 +7,6 @@
 // Web twin: apps/web/src/app/insurance/page.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
 import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from '@homeup/ui/src/icons';
 import {
   Button,
@@ -27,7 +26,7 @@ import {
   useRowMenuSheet,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   INSURANCE_PANELS,
@@ -50,6 +49,7 @@ import {
 } from '@homeup/core';
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
+import { useOpenLink } from '@/lib/use-open-link';
 import { useSettingsApp } from '@/lib/use-save-settings';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -64,7 +64,7 @@ type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind };
 
 
 export default function InsuranceScreen() {
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
+  const { group, currentUserId, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
@@ -92,15 +92,8 @@ export default function InsuranceScreen() {
     [ordered, showEditing, showCard],
   );
 
-  // A search hit opens its policy, once per link.
-  const linked = useLocalSearchParams<{ policy?: string }>().policy;
-  const linkedPolicy = api.byId(linked);
-  const openedLink = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (!linkedPolicy || openedLink.current === linkedPolicy.id) return;
-    openedLink.current = linkedPolicy.id;
-    openCard(linkedPolicy);
-  }, [linkedPolicy, openCard]);
+  // A search hit opens its policy.
+  useOpenLink('policy', (id) => openCard(api.byId(id)!), { ready: (id) => !!api.byId(id) });
 
   if (loading || !pageReady(api.loaded, api.rows)) {
     return (
@@ -218,7 +211,7 @@ export default function InsuranceScreen() {
             title="Insurance"
             actions={
               <>
-                {!isOnline && <OfflineHint />}
+                <OfflineNote />
                 {api.policies.length > 0 && (
                   <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                     <LayoutDashboard size={18} className="text-muted-foreground" />

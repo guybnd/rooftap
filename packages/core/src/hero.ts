@@ -6,9 +6,11 @@
 import type { HouseholdTask, Appointment, GoogleCalendarEventWithAttribution, GroupEvent } from './types';
 import type { ModuleFeatureId } from './module-features';
 import type { ModuleId } from './modules';
-import { taskOwnerModule, ownerScreenHref, isReminderOwner, type ReminderOwner } from './task-modules';
+import { taskOwnerModule, ownerScreenHref, isMovingListTask, isReminderOwner, reminderOwnerSection, type ReminderOwner, type ReminderVisibility } from './task-modules';
 import { parseReminderKey } from './reminders';
+import { reminderSourceOf, reminderVisibility } from './reminder-sources';
 import { addDaysISO, daysBetweenISO, pad2 } from './date-utils';
+import { eventDays, type EventSpan } from './event-days';
 import { DEFAULT_UPCOMING_WINDOW_DAYS, isTaskOverdue } from './modules/household/household-tasks';
 import { assigneesOf } from './assignees';
 import { canSee } from './privacy';
@@ -50,6 +52,21 @@ export function heroRangeWindow(
   const start = new Date(base.getFullYear(), base.getMonth(), 1);
   const end = new Date(base.getFullYear(), base.getMonth() + 1, 0);
   return { from: localDateISO(start), to: localDateISO(end) };
+}
+
+/**
+ * The day an event shows on in a window, or null when none of its days are in
+ * it: today while it is under way, else its first day in the window. An event
+ * from an earlier day that ended earlier today no longer has today. One that
+ * also started today keeps it: Home counts it as done (feed.ts heroItemEnded).
+ */
+function eventFeedDay(ev: EventSpan, days: { first: string; last: string }, today: string, from: string, to: string, now: Date): string | null {
+  const { first } = days;
+  const over = !ev.is_all_day && !!ev.ends_at && new Date(ev.ends_at) <= now;
+  const last = over && first < today && days.last === today ? addDaysISO(today, -1) : days.last;
+  if (last < from || first > to) return null;
+  if (first <= today && today <= last) return today;
+  return first < from ? from : first;
 }
 
 export type HeroItemType = 'task' | 'reminder' | 'appointment' | 'event' | 'calendar' | 'module';
@@ -144,7 +161,7 @@ export function buildHeroItems(opts: {
   /** Modules: 'hub.task-checklists' (module-features.ts). False drops a task's checklist link, label and meter. Omitted counts as on. */
   taskChecklistsVisible?: boolean;
   /**
-   * Modules: bill and document reminders belong to Costs and Documents
+   * Modules: a reminder belongs to the module that wrote it
    * (task-modules.ts), so each shows while its owner is visible, whether or
    * not Tasks is. An owner left out follows householdVisible (every reminder
    * as a task, as before modules).
@@ -155,6 +172,8 @@ export function buildHeroItems(opts: {
    * gated on their hub feature. Added as they are, when inside the range.
    */
   extraItems?: HeroItem[];
+  /** The moment it is, for events that are over. */
+  now?: Date;
 }): HeroItem[] {
   const { tasks, appointments, apartments, today, householdVisible, searchVisible } = opts;
   // Modules: checklist progress on a task needs household and checklists (module-features.ts).
@@ -164,6 +183,7 @@ export function buildHeroItems(opts: {
   const showCalendarEventsInTodo = opts.showCalendarEventsInTodo ?? true;
   const dismissedCalendarEventIds = opts.dismissedCalendarEventIds;
   const range = opts.range ?? 'today';
+  const now = opts.now ?? new Date();
   const { from, to } = heroRangeWindow(today, range, opts.upcomingDays);
   const openItems: HeroItem[] = [];
   const doneItems: HeroItem[] = [];
@@ -204,13 +224,11 @@ export function buildHeroItems(opts: {
         assignees: assigneesOf(t),
         sourceLabel: checklistLink
           ? 'Checklist'
-          : parsed?.kind === 'care'
-            ? 'Home care'
-            : isReminder
-              ? 'Reminder'
-              : t.template_key
-                ? 'Moving'
-                : 'Task',
+          : parsed
+            ? (reminderSourceOf(parsed.kind).feedLabel ?? 'Reminder')
+            : isMovingListTask(t)
+              ? 'Moving'
+              : 'Task',
         checklistHref: checklistLink?.href ?? null,
         completionLabel: checklistLink?.completionLabel ?? null,
         completionRatio: checklistLink?.completion ?? null,
@@ -250,22 +268,23 @@ export function buildHeroItems(opts: {
     }
   }
 
-  // The household's events, by the day they start (an event under way from an
-  // earlier day stays in the calendar, not the feed).
+  // The household's events, while any of their days is in the window.
   if (opts.groupEventsVisible !== false) {
     for (const ev of opts.groupEvents ?? []) {
       if (ev.deleted) continue;
       if (!canSee('events', ev, { userId: opts.viewerId })) continue;
       const when = new Date(ev.starts_at);
-      const eventDate = localDateISO(when);
-      if (eventDate < from || eventDate > to) continue;
+      const days = eventDays(ev);
+      const eventDate = eventFeedDay(ev, days, today, from, to, now);
+      if (!eventDate) continue;
       taskItems.push({
         id: ev.id,
         type: 'event',
         ownerSection: 'household',
         title: ev.title,
         dueDate: eventDate,
-        dueTime: ev.is_all_day ? null : `${pad2(when.getHours())}:${pad2(when.getMinutes())}`,
+        // A later day of a trip has no start time to say.
+        dueTime: ev.is_all_day || eventDate !== days.first ? null : `${pad2(when.getHours())}:${pad2(when.getMinutes())}`,
         overdue: false, // events, not to-dos
         done: false,
         // Who the event is for; one for everyone shows who added it.
@@ -281,12 +300,10 @@ export function buildHeroItems(opts: {
     for (const ev of calendarEvents) {
       if (ev.state === 'dismissed') continue; // server-side dismissed rows never render
       if (dismissedCalendarEventIds?.has(ev.gcal_event_id)) continue; // per-device dismiss
-      // All-day events are date-only (no time to lose) — slice directly,
-      // instead of routing through new Date()/localDateISO which shifts
-      // UTC-midnight into the wrong local day.
-      const eventDate = ev.is_all_day ? ev.starts_at.slice(0, 10) : localDateISO(new Date(ev.starts_at));
-      if (eventDate < from || eventDate > to) continue; // within the selected range window
-      const when = ev.is_all_day ? null : new Date(ev.starts_at);
+      const days = eventDays(ev);
+      const eventDate = eventFeedDay(ev, days, today, from, to, now);
+      if (!eventDate) continue;
+      const when = ev.is_all_day || eventDate !== days.first ? null : new Date(ev.starts_at);
       taskItems.push({
         id: ev.id,
         type: 'calendar',
@@ -368,12 +385,10 @@ export interface HomeFeedGates {
   calendarEvents: boolean;
   /** A task's checklist link, meter and panel. */
   taskChecklists: boolean;
-  /** Bill reminders, with or without Tasks (task-modules.ts). */
+  /** Costs, for the quick add's Cost action and the budget. */
   costs: boolean;
-  /** Document reminders, with or without Tasks (task-modules.ts). */
-  documents: boolean;
-  /** Home care reminders: Home Setup and the home-care module. */
-  care: boolean;
+  /** Each module's reminders, with or without Tasks (task-modules.ts). */
+  reminders: ReminderVisibility;
   /** Checklists, for the quick add's Checklist tab. */
   checklists: boolean;
 }
@@ -398,8 +413,7 @@ export function homeFeedGates(
     calendarEvents: modules.feature('hub.calendar-events'),
     taskChecklists: modules.feature('hub.task-checklists'),
     costs: shown('costs'),
-    documents: shown('documents'),
-    care: shown('setup') && modules.isEnabled('home-care'),
+    reminders: reminderVisibility((owner) => shown(reminderOwnerSection(owner)) && modules.isEnabled(owner)),
     checklists: shown('checklists'),
   };
 }

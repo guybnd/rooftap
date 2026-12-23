@@ -66,19 +66,21 @@ export function resolveEnabledModules(input: {
   return on;
 }
 
-// Reminder template_key prefixes (core reminders.ts) and the module that owns each.
+// Reminder template_key prefixes (core reminder-sources.ts, read from the manifests) and the module that owns each.
 const REMINDER_OWNER: Record<string, string> = {
   "cost-reminder": "costs",
   "doc-reminder": "documents",
   "tracked-item-reminder": "household",
   "lease-reminder": "household",
   "care-reminder": "home-care",
+  "insurance-renewal": "insurance",
 };
 
 const OWNER_HREF: Record<string, string> = {
   costs: "/costs",
   documents: "/documents",
   "home-care": "/setup?view=care",
+  insurance: "/insurance",
 };
 
 /** The module a task belongs to: a bill or document reminder's origin, otherwise Tasks. */

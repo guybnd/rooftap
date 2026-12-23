@@ -4,8 +4,8 @@
 // (capture-sheet.tsx, grocery-session-panel.tsx) keep their `file: File`
 // signature unchanged while core stays platform-neutral for native.
 //
-// Every other grocery-session helper (fetchTodaySession, ensureSession,
-// updateSession, syncSession, applyReceiptLearning, etc.) is platform-neutral
+// Every other grocery-session helper (readTodaySession, ensureSession,
+// updateSession, syncTripLine, applyReceiptLearning, etc.) is platform-neutral
 // already and is imported straight from '@homeup/core' at call sites — only
 // `uploadReceipt` needs a facade.
 

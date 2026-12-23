@@ -70,6 +70,7 @@ import { UpdatesRow } from '@/components/waiting/updates-row';
 import { WaitingOnRow } from '@/components/waiting/waiting-on-row';
 import { ListGroup, ListItem } from '@/components/ui/list-item';
 import { sectionIconFor } from '@/lib/section-icons';
+import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
 
 // Hearth v2 (E1): the sheet's band wears the section's identity tile.
 const HOUSEHOLD_SECTION = { id: 'household', Icon: sectionIconFor('household') };
@@ -108,6 +109,7 @@ export function HouseholdTaskModal({ isOpen, task, groupId, defaultTitle, defaul
     title: defaultTitle,
     dueDate: defaultDueDate,
     dueTime: defaultDueTime,
+    onDone: () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT)),
     onClose,
     onSave: (saved) => {
       onSave(saved);

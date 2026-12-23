@@ -9,7 +9,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Banknote } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
-import { householdCurrency } from '@homeup/core';
+import { householdCurrency, parseWholeDollarsInput } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
 import { SavingHint, SettingsPanel } from './settings-panel';
@@ -27,7 +27,7 @@ export function BudgetSettings() {
   }, [userSettings, failed]);
 
   const save = (rentMin: string, rentMax: string) =>
-    void saveSettings({ rent_min: rentMin ? parseInt(rentMin, 10) : null, rent_max: rentMax ? parseInt(rentMax, 10) : null }, 800);
+    void saveSettings({ rent_min: parseWholeDollarsInput(rentMin), rent_max: parseWholeDollarsInput(rentMax) }, 800);
 
   const handleMinChange = (val: string) => {
     setMin(val);

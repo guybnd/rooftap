@@ -14,10 +14,9 @@
 //   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(tasks$, currentUserId);
 //   useReconnectSync(tasks$);
 //
-// Recurrence note: when completing a recurring task, the page generates a new
-// task via nextOccurrenceISO and calls writeRow() with the new task object.
-// writeRow() sets created_at: null so Legend classifies it as INSERT — same
-// pattern as groceries. Don't pass a real timestamp or it silently no-ops.
+// Ticking a task off or reopening it goes through setTaskDone
+// (modules/household/set-task-done.ts), which also makes a repeating task's
+// next one. Never patch `done` by hand.
 
 import { createGroupStore } from '../create-group-store';
 import type { HouseholdTask } from '../../types';

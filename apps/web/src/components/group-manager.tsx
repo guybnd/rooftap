@@ -11,7 +11,6 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { AcceptInvitationDialog } from "@/components/accept-invitation-dialog";
-import { OfflineHint } from "@/components/offline-hint";
 import { SearchablePicker } from "@/components/ui/searchable-picker";
 import {
   timeAgo,
@@ -397,7 +396,6 @@ export function GroupManager() {
                 Invite
               </Button>
             </div>
-            {!isOnline && <OfflineHint />}
           </div>
         )}
       </SettingsPanel>

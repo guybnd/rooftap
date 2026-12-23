@@ -2,22 +2,23 @@ import {
   CSV_IMPORT_MAX_ROWS,
   csvAccountId,
   csvBankConnector,
+  csvClosingBalance,
   csvDateSpan,
-  csvTransactionIds,
   householdCurrency,
   isBankShareMode,
+  matchCsvTransactions,
   readAllRows,
+  statementInstant,
   type BankAccountRow,
   type BankImportInput,
   type BankImportResult,
   type BankImportSettings,
   type BankImportStatus,
-  type BankTransaction,
   type CsvTransaction,
   type ImportedAccount,
   formatNumber,
 } from "@homeup/core";
-import { saveBankAccounts, saveBankTransactions } from "@/lib/connectors/bank-feed";
+import { saveBankAccounts, saveBankTransactions, type SavedBankTransaction } from "@/lib/connectors/bank-feed";
 import { bankRoute, applyBankLinks, saveBankFeedSettings, shareModeOf, upConnectionRow } from "@/lib/up-bank";
 import { refuse } from "@/lib/api-route";
 
@@ -79,16 +80,23 @@ export const GET = bankRoute(async (req) => {
   return await importStatus(req);
 });
 
-function validRow(t: unknown): t is CsvTransaction {
-  if (!t || typeof t !== "object") return false;
-  const r = t as Record<string, unknown>;
+function validReading(r: Record<string, unknown>): boolean {
   return (
     typeof r.date === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
     Number.isFinite(Date.parse(`${r.date}T00:00:00Z`)) &&
     typeof r.description === "string" &&
     r.description.trim().length > 0 &&
-    r.description.length <= 500 &&
+    r.description.length <= 500
+  );
+}
+
+function validRow(t: unknown): t is CsvTransaction {
+  if (!t || typeof t !== "object") return false;
+  const r = t as Record<string, unknown>;
+  return (
+    validReading(r) &&
+    (r.earlier === undefined || (!!r.earlier && typeof r.earlier === "object" && validReading(r.earlier as Record<string, unknown>))) &&
     Number.isSafeInteger(r.amountCents) &&
     (r.balanceCents === null || r.balanceCents === undefined || Number.isSafeInteger(r.balanceCents))
   );
@@ -109,12 +117,16 @@ export const POST = bankRoute(async (req) => {
   const accountId = csvAccountId(name);
   const { data: group } = await req.admin.from("groups").select("region, currency").eq("id", req.groupId).maybeSingle();
   const currency = householdCurrency(group as { region?: string | null; currency?: string | null } | null);
-  const ids = csvTransactionIds(accountId, list);
-  // The latest payment that carries a balance gives the account's balance.
-  const latest = list.reduce<CsvTransaction | null>(
-    (best, t) => (t.balanceCents !== null && t.balanceCents !== undefined && (!best || t.date >= best.date) ? t : best),
-    null,
-  );
+  // The statement's last balance, unless the account already has later payments.
+  const [{ data: stored }, held] = await Promise.all([
+    req.admin.from("bank_accounts").select("balance_cents, has_balance").eq("user_id", req.userId).eq("source", SOURCE).eq("external_id", accountId).maybeSingle(),
+    accountSpan(req, accountId),
+  ]);
+  const closing = csvClosingBalance(list);
+  const balance =
+    closing && (!held.to || closing.date >= held.to)
+      ? { balance_cents: closing.balanceCents, has_balance: true }
+      : { balance_cents: Number(stored?.balance_cents ?? 0), has_balance: stored?.has_balance === true };
   const account: BankAccountRow = {
     user_id: req.userId,
     group_id: req.groupId,
@@ -123,21 +135,23 @@ export const POST = bankRoute(async (req) => {
     name,
     account_type: "TRANSACTIONAL",
     ownership: body.joint ? "JOINT" : "INDIVIDUAL",
-    balance_cents: latest?.balanceCents ?? 0,
+    ...balance,
     currency,
-    has_balance: !!latest,
   };
   await saveBankAccounts(req.admin, { userId: req.userId }, SOURCE, [account]);
 
-  const { data: known } = await readAllRows<{ external_id: string }>(() =>
+  const { data: known, error: unread } = await readAllRows<{ id: string; external_id: string }>(() =>
     req.admin.from("bank_transactions").select("id, external_id").eq("user_id", req.userId).eq("source", SOURCE).eq("account_id", accountId),
   );
-  const seen = new Set((known ?? []).map((r) => r.external_id));
-  const rows: Omit<BankTransaction, "id">[] = list.map((t, i) => ({
+  // Not knowing what is there would add every payment a second time.
+  if (unread) return refuse(500, `The payments couldn't be saved: ${unread.message}`);
+  const matches = matchCsvTransactions(accountId, list, new Map((known ?? []).map((r) => [r.external_id, r.id])), body.reading);
+  const rows: SavedBankTransaction[] = list.map((t, i) => ({
+    ...(matches[i].rowId ? { id: matches[i].rowId } : {}),
     group_id: req.groupId,
     user_id: req.userId,
     source: SOURCE,
-    external_id: ids[i],
+    external_id: matches[i].externalId,
     account_id: accountId,
     account_name: name,
     description: t.description.trim(),
@@ -148,9 +162,8 @@ export const POST = bankRoute(async (req) => {
     parent_category: null,
     status: "SETTLED",
     is_transfer: false,
-    // Midday UTC keeps the payment on its own date in every time zone Costs groups by.
-    occurred_at: `${t.date}T12:00:00.000Z`,
-    settled_at: `${t.date}T12:00:00.000Z`,
+    occurred_at: statementInstant(t.date),
+    settled_at: statementInstant(t.date),
   }));
   const error = await saveBankTransactions(req.admin, rows);
   if (error) return refuse(500, `The payments couldn't be saved: ${error}`);
@@ -161,8 +174,8 @@ export const POST = bankRoute(async (req) => {
   } catch (err) {
     console.warn("[bank-import] links not applied", err instanceof Error ? err.message : err);
   }
-  const existing = ids.filter((id) => seen.has(id)).length;
-  const result: BankImportResult = { status: await importStatus(req), added: ids.length - existing, existing };
+  const existing = matches.filter((m) => m.known).length;
+  const result: BankImportResult = { status: await importStatus(req), added: matches.length - existing, existing };
   return result;
 });
 

@@ -12,6 +12,7 @@ import { useThemeMaterial } from '../theme/theme-provider';
 import { cn } from '../lib/cn';
 import { CachedImage } from './cached-image';
 import { select } from '../lib/haptics';
+import { useRowState } from '../lib/use-row-state';
 import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Input } from './input';
 import { useSearchPill } from '../theme/sketch';
@@ -139,6 +140,8 @@ export interface AssigneePickerProps {
   isPrivate?: boolean;
   /** Offers "Just me" first in the list; a tap switches the item between private and shared. */
   onTogglePrivate?: () => void;
+  /** The item it picks for: another item in the same list cell closes its list (useRowState). */
+  rowId: string;
 }
 
 export function AssigneePicker({
@@ -153,8 +156,9 @@ export function AssigneePicker({
   people,
   isPrivate = false,
   onTogglePrivate,
+  rowId,
 }: AssigneePickerProps) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = useRowState(rowId, false);
   const mine = !!currentUserId && value === currentUserId;
   const popMarks = !!usePopAvatarInk();
 
@@ -193,6 +197,7 @@ export function AssigneePicker({
       </Pressable>
 
       <AssigneeSheet
+        key={rowId}
         open={open}
         onOpenChange={setOpen}
         value={value}

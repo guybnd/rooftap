@@ -5,8 +5,9 @@
 // keyword pictures switch, so both can move into one "tune this theme" group.
 import { useSyncExternalStore } from 'react';
 import { deviceKeyValue } from './data/store-environment';
+import { localPrefKey } from './local-prefs';
 
-const KEY = 'homeup-pop-graffiti';
+const KEY = localPrefKey('pop.graffiti');
 let current: boolean | null = null;
 const listeners = new Set<() => void>();
 

@@ -37,7 +37,7 @@ export function filterSetupItems(
 ): SetupItem[] {
   const { roomFilter, storeFilter, statusFilters, mineOnly } = filters;
   return items.filter((item) => {
-    if (roomFilter && item.room !== roomFilter) return false;
+    if (roomFilter && setupRoomOf(item) !== roomFilter) return false;
     if (storeFilter && item.store_id !== storeFilter) return false;
     if (statusFilters.length > 0 && !statusFilters.includes(item.status)) return false;
     if (mineOnly && item.assigned_to !== currentUserId) return false;
@@ -57,9 +57,9 @@ export function groupSetupByRoom(items: readonly SetupItem[]): Map<string, Setup
   return map;
 }
 
-/** The named rooms in use, alphabetical (the room filter and the editor's room picker). */
+/** The rooms in use as the list groups them, alphabetical (the room filter and the editor's room picker). */
 export function setupRoomNames(items: readonly SetupItem[]): string[] {
-  return (Array.from(new Set(items.map((i) => i.room).filter(Boolean))) as string[]).sort();
+  return Array.from(new Set(items.map(setupRoomOf))).sort();
 }
 
 export type SetupRoomSummary = { room: string } & SetupSummary;

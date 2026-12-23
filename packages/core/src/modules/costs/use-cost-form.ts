@@ -73,7 +73,7 @@ export function useCostForm({
     // fails, and a later online edit puts it right. It also runs for a cost
     // that had dates before, so a one-off's old reminder goes.
     if (costNeedsReminderSync(saved, item)) {
-      void (async () => syncCostReminders(saved, getClient()))().catch(() => {
+      void (async () => syncCostReminders(saved, getClient(), item ?? null))().catch(() => {
         // The cost itself is saved on the device either way.
       });
     }

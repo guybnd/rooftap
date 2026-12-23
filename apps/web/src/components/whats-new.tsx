@@ -38,7 +38,7 @@ import { sectionIcons } from "@/lib/section-icons";
 const HISTORY_HREF = "/settings/whats-new";
 const MICRO_LABEL = "px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
 // Hearth's inset level: a darker fill, no border, inside the sheet.
-const INSET_GROUP = "rounded-[20px] border-0 bg-muted shadow-none";
+const INSET_GROUP = "rounded-[20px] bg-muted";
 
 function tileFor(entry: WhatsNewEntry) {
   const { sectionId, iconId, label } = whatsNewTile(entry);
@@ -105,7 +105,7 @@ function FixesRow({ fixes }: { fixes: WhatsNewEntry[] }) {
 function OpenGroup({ entries, onOpen, cut }: { entries: readonly WhatsNewEntry[]; onOpen?: (link: string) => void; cut: boolean }) {
   const { shown, hidden, showMore } = useWhatsNewRelease(entries, cut);
   return (
-    <ListGroup cap={false} className={INSET_GROUP}>
+    <ListGroup cap={false} bordered={false} className={INSET_GROUP}>
       {shown.map((e) => (
         <WhatsNewRow key={e.id} entry={e} onOpen={onOpen} />
       ))}
@@ -142,7 +142,7 @@ function WhatsNewGroups(props: WhatsNewGroupsProps) {
         );
       })}
       {footer && (
-        <ListGroup className={INSET_GROUP}>
+        <ListGroup bordered={false} className={INSET_GROUP}>
           {view.moreCount > 0 && (
             <ListItem asChild>
               <button type="button" onClick={onMore} className="w-full cursor-pointer text-left">

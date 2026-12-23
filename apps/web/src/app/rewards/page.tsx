@@ -38,7 +38,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, List
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { MiniFace } from './card-face';
 import { CardSheet } from './card-sheet';
@@ -52,7 +52,7 @@ import { BestCardPanel, RewardsKpiStrip, WalletItem } from './wallet-desk';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function RewardsPage() {
-  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { group, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
@@ -114,7 +114,7 @@ export default function RewardsPage() {
         caption={lede.caption}
         actions={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote />
             {cards.length > 0 && (
               <button
                 type="button"

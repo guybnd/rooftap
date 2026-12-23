@@ -23,7 +23,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { Pill } from '@/components/ui/pill';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { SettingsLabel } from '@/components/settings-panel';
 import { Composer } from './assistant-parts';
 import { AskStarters } from './thread-body';
@@ -71,7 +71,6 @@ export default function AssistantPage() {
           {caption && <p className="truncate text-xs text-muted-foreground tabular-nums">{caption}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {!isOnline && <OfflineHint />}
           <ModuleSettingsButton moduleId="assistant" />
           <Link
             href="/assistant/new?kind=chat"
@@ -101,6 +100,7 @@ export default function AssistantPage() {
       ) : (
         <>
           <div className={cn('space-y-4', wide && 'max-w-3xl')}>
+          <OfflineNote about="assistant" />
           <Composer placeholder="Ask Rooftap anything" disabled={!isOnline} onSend={ask} />
           {error && <p className="px-1 text-sm text-destructive">{error}</p>}
           {blocked && <AssistantNotice code={blocked} />}

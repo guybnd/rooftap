@@ -11,6 +11,7 @@ import {
   rentThisMonthLine,
   rentYearCells,
   rentMonthId,
+  rentDefaultDay,
   rentLastDay,
   shiftMonthISO,
   clampRentDay,
@@ -109,6 +110,18 @@ describe('rent month grid (pick rentlog A)', () => {
     expect(clampRentDay('2026-11-01', 'late', '2026-12-09', '2026-12-11')).toBe('2026-12-09');
     expect(clampRentDay('2026-11-01', 'in', '2026-10-20', '2026-12-11')).toBe('2026-11-01');
     expect(clampRentDay('2026-11-01', 'in', null, '2026-12-11')).toBeNull();
+  });
+
+  it('leaves the day of a late past month open, since it was not the 1st', () => {
+    const today = '2026-12-11';
+    expect(rentDefaultDay('2026-11-01', 'in', null, today)).toBe('2026-11-01');
+    expect(rentDefaultDay('2026-11-01', 'late', null, today)).toBeNull();
+    // Marked in first, which took the 1st, then corrected to late.
+    expect(rentDefaultDay('2026-11-01', 'late', '2026-11-01', today)).toBeNull();
+    expect(rentDefaultDay('2026-11-01', 'late', '2026-11-09', today)).toBe('2026-11-09');
+    expect(rentDefaultDay('2026-12-01', 'late', null, today)).toBe(today);
+    const late = month('2026-11-01', { status: 'late', came_in_on: rentDefaultDay('2026-11-01', 'late', null, today) });
+    expect(rentYearCells([late], 'p1', today)[10]!.description).toBe('November, came in late');
   });
 
   it('ignores another place and keeps no amounts', () => {

@@ -2,17 +2,19 @@ import { syncState } from '@legendapp/state';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import {
   applyGroceryDisposition,
-  applyTaskCompletion,
   buildHeroItems,
   buildWidgetGrocerySnapshotItems,
   buildWidgetSnapshotItems,
   countNeeded,
   groceryItems$,
   mergeWidgetTaskRows,
+  nextCopyId,
   householdTasks$,
   readWidgetModuleFlags,
+  setTaskDone,
   todayISO,
   widgetHeroVisibility,
+  whenTaskListsReady,
   widgetTodayProgress,
   localDateISO,
   WIDGET_SNAPSHOT_VERSION,
@@ -33,9 +35,9 @@ import '../lib/legend/environment';
 import { getStoredServer } from '../lib/server-config';
 import { getSupabaseClient } from '../lib/supabase-client';
 import { readDataCacheSnapshot } from '../lib/legend/data-cache-snapshot';
-import { randomUUID } from '../lib/uuid';
 import { isWeatherStale } from './weather-cache';
 import { readWidgetSnapshot, readWidgetThemePreference, writeWidgetSnapshot } from './widget-snapshot';
+import { widgetPropsOf } from './widget-parts';
 import { tasksWidgetRepresentation } from './TasksWidget';
 
 const HYDRATION_TIMEOUT_MS = 4000;
@@ -45,20 +47,8 @@ const HYDRATION_POLL_MS = 50;
 // (written by use-widget-sync.ts); TasksWidget reads them from it, an
 // omitted flag (a snapshot from an older app, or none at all) counting as on.
 function renderFromSnapshot(props: WidgetTaskHandlerProps, snapshot: WidgetTodaySnapshot | null): void {
-  const widgetProps = {
-    items: snapshot?.items ?? [],
-    groceries: snapshot?.groceries ?? [],
-    summary: snapshot?.summary ?? {
-      openTodoCount: 0,
-      toBuyCount: 0,
-      doneTodayCount: 0,
-      budget: null,
-      bills: [],
-      weather: null,
-    },
-  };
   // A light and a dark render in the app's picked theme; Android shows the one matching the phone's dark mode.
-  props.renderWidget(tasksWidgetRepresentation(widgetProps, readWidgetThemePreference()));
+  props.renderWidget(tasksWidgetRepresentation(widgetPropsOf(snapshot), readWidgetThemePreference()));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,10 +60,12 @@ async function pollUntilLoaded(store$: any, timeoutMs = HYDRATION_TIMEOUT_MS): P
   const start = Date.now();
   while (!syncState(store$).peek()?.isLoaded) {
     if (Date.now() - start > timeoutMs) return false;
-    await new Promise((resolve) => setTimeout(resolve, HYDRATION_POLL_MS));
+    await sleep(HYDRATION_POLL_MS);
   }
   return true;
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 interface HeadlessContext {
   groupId: string;
@@ -171,7 +163,10 @@ export function checkTaskHydratedGuard(
     row.deleted ||
     row.group_id !== groupId ||
     row.done !== payload.snapshotDone ||
-    (row.updated_at ?? null) !== payload.snapshotSourceUpdatedAt
+    // A tick needs the very row the widget drew. Un-ticking (the Undo line, or
+    // a second look) only needs it to still be done: saving the tick itself
+    // gives the row a new updated_at, so the drawn one is always behind.
+    (!payload.snapshotDone && (row.updated_at ?? null) !== payload.snapshotSourceUpdatedAt)
   ) {
     return null;
   }
@@ -282,14 +277,14 @@ function writeAndRender(props: WidgetTaskHandlerProps, snapshot: WidgetTodaySnap
 // dropped, so two headless runs never race on the same snapshot.
 let toggleInFlight = false;
 
-async function runExclusive(props: WidgetTaskHandlerProps, run: () => Promise<void>): Promise<void> {
+async function runExclusive<T>(props: WidgetTaskHandlerProps, run: () => Promise<T>): Promise<T | undefined> {
   if (toggleInFlight) {
     renderFromSnapshot(props, readWidgetSnapshot());
-    return;
+    return undefined;
   }
   toggleInFlight = true;
   try {
-    await run();
+    return await run();
   } finally {
     toggleInFlight = false;
   }
@@ -302,13 +297,40 @@ async function runExclusive(props: WidgetTaskHandlerProps, run: () => Promise<vo
 // meantime keeps its own line, since its window has not run out yet.
 const UNDO_DISMISS_SLACK_MS = 250;
 
-async function dismissUndoLater(props: WidgetTaskHandlerProps): Promise<void> {
+async function dismissUndoLater(props: WidgetTaskHandlerProps, startedAt: number): Promise<void> {
   if (!readWidgetSnapshot()?.summary.lastTick) return;
-  await new Promise((resolve) => setTimeout(resolve, WIDGET_UNDO_WINDOW_MS + UNDO_DISMISS_SLACK_MS));
+  await sleep(startedAt + WIDGET_UNDO_WINDOW_MS + UNDO_DISMISS_SLACK_MS - Date.now());
   renderFromSnapshot(props, readWidgetSnapshot());
 }
 
-async function handleToggleTask(payload: ToggleTaskPayload, props: WidgetTaskHandlerProps): Promise<void> {
+/** The rows a tap wrote, with the updated_at they were drawn with. */
+interface WrittenRows {
+  groupId: string;
+  stamps: Record<string, string | null>;
+}
+
+// Saving a tick raises the row's updated_at (and gives a repeating task's next
+// one its first), so the snapshot the tap wrote is a version behind and the
+// next tick on that row would look like a change from another device. Once the
+// save has come back, the snapshot takes the new times.
+async function restampWhenSaved({ groupId, stamps }: WrittenRows, props: WidgetTaskHandlerProps, until: number): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rowNow = (id: string): HouseholdTask | undefined => (householdTasks$(groupId) as any)[id].peek();
+  const saved = () => Object.entries(stamps).every(([id, stamp]) => (rowNow(id)?.updated_at ?? null) !== stamp);
+  while (!saved()) {
+    if (Date.now() >= until) return;
+    await sleep(HYDRATION_POLL_MS);
+  }
+  const snapshot = readWidgetSnapshot();
+  if (toggleInFlight || !snapshot) return;
+  const items = snapshot.items.map((i) => {
+    const row = i.id in stamps ? rowNow(i.id) : undefined;
+    return row && row.done === i.done ? { ...i, sourceUpdatedAt: row.updated_at ?? null } : i;
+  });
+  writeAndRender(props, { ...snapshot, items });
+}
+
+async function handleToggleTask(payload: ToggleTaskPayload, props: WidgetTaskHandlerProps): Promise<WrittenRows | undefined> {
   const snapshot = readWidgetSnapshot();
   const guard = checkTaskSnapshotGuard(snapshot, payload);
   if (!guard) {
@@ -334,6 +356,10 @@ async function handleToggleTask(payload: ToggleTaskPayload, props: WidgetTaskHan
       return;
     }
 
+    // A repeating to-do's next one takes its checklist along, and this task may
+    // be over before a late one loads.
+    await whenTaskListsReady({ id: payload.id, group_id: ctx.groupId });
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rowObs = (tasksStore$ as any)[payload.id];
     const row = checkTaskHydratedGuard(rowObs.peek(), ctx.groupId, payload);
@@ -342,7 +368,7 @@ async function handleToggleTask(payload: ToggleTaskPayload, props: WidgetTaskHan
       return;
     }
 
-    commitTaskToggle(props, payload, guard, ctx, tasksStore$, rowObs, row);
+    return commitTaskToggle(props, payload, guard, ctx, tasksStore$, row);
   } catch (error) {
     revert();
     throw error;
@@ -355,17 +381,10 @@ function commitTaskToggle(
   guard: { snapshot: WidgetTodaySnapshot },
   ctx: HeadlessContext,
   tasksStore$: ReturnType<typeof householdTasks$>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  rowObs: any,
   row: HouseholdTask,
-): void {
+): WrittenRows {
   const targetDone = !payload.snapshotDone;
-  const { update, createNextOccurrence } = applyTaskCompletion(row, targetDone, { nextId: randomUUID() });
-  rowObs.assign(update);
-  if (createNextOccurrence) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (tasksStore$ as any)[createNextOccurrence.id].set(createNextOccurrence);
-  }
+  setTaskDone(row, targetDone, { now: true });
 
   const allTasks = Object.values(tasksStore$.peek() ?? {}).filter(
     (t): t is HouseholdTask => !!t && !t.deleted,
@@ -403,6 +422,11 @@ function commitTaskToggle(
     },
   };
   writeAndRender(props, nextSnapshot);
+  const written = new Set([row.id, nextCopyId(row.id)]);
+  return {
+    groupId: ctx.groupId,
+    stamps: Object.fromEntries(items.filter((i) => written.has(i.id)).map((i) => [i.id, i.sourceUpdatedAt])),
+  };
 }
 
 async function handleToggleGrocery(payload: ToggleGroceryPayload, props: WidgetTaskHandlerProps): Promise<void> {
@@ -495,8 +519,10 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<
     case 'WIDGET_CLICK': {
       if (props.clickAction === 'TOGGLE_TASK' && isToggleTaskPayload(props.clickActionData)) {
         const payload = props.clickActionData;
-        await runExclusive(props, () => handleToggleTask(payload, props));
-        await dismissUndoLater(props);
+        const startedAt = Date.now();
+        const written = await runExclusive(props, () => handleToggleTask(payload, props));
+        if (written) await restampWhenSaved(written, props, startedAt + WIDGET_UNDO_WINDOW_MS);
+        await dismissUndoLater(props, startedAt);
         break;
       }
       if (props.clickAction === 'TOGGLE_GROCERY' && isToggleGroceryPayload(props.clickActionData)) {

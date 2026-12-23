@@ -37,7 +37,7 @@ export const serperGoogleShopping: ShopperSource = {
     const body = (await res.json()) as { shopping?: SerperShoppingResult[] };
     const offers: SourceOffer[] = [];
     for (const r of body.shopping ?? []) {
-      const price = priceTextToCents(r.price ?? null);
+      const price = priceTextToCents(r.price ?? null, ctx.currency);
       if (!price || !r.source || !r.title) continue;
       offers.push({
         store: r.source,

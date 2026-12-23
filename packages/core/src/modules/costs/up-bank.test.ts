@@ -9,7 +9,7 @@ import {
   bankRowJoint,
   costActuals,
   moneyIn,
-  monthKeyAt,
+  paymentMonth,
   vendorPlan,
   bankAmountsVary,
   bankLineAmount,
@@ -175,7 +175,7 @@ describe('costBankLinks and bankNudges', () => {
   ];
   it('reads the latest settled payment once per Up transaction', () => {
     expect(costBankLinks(rows, rules)).toEqual([
-      { costItemId: 'rent', match: 'RAY WHITE', keepAmount: false, count: 2, lastPaidAt: '2026-10-01T00:00:00Z', lastAmountCents: 245000, prevAmountCents: 240000 },
+      { costItemId: 'rent', match: 'RAY WHITE', keepAmount: false, count: 2, lastPaidAt: '2026-10-01T00:00:00Z', lastPaidOn: '2026-10-01', lastAmountCents: 245000, prevAmountCents: 240000 },
     ]);
   });
   it('nudges a recurring line whose latest payment differs', () => {
@@ -474,8 +474,8 @@ describe('costActuals', () => {
     expect(costActuals(rows, 0)).toEqual([{ costItemId: 'power', month: '2026-09', cents: 30000 }]);
   });
   it('reads months in the device time zone', () => {
-    expect(monthKeyAt('2026-09-30T15:00:00Z', -600)).toBe('2026-10');
-    expect(monthKeyAt('2026-09-30T15:00:00Z', 0)).toBe('2026-09');
+    expect(paymentMonth({ occurred_at: '2026-09-30T15:00:00Z' }, -600)).toBe('2026-10');
+    expect(paymentMonth({ occurred_at: '2026-09-30T15:00:00Z' }, 0)).toBe('2026-09');
   });
   it('starts coverage at the first whole month of data', () => {
     expect(actualsSinceOf([{ occurred_at: '2026-07-24T00:00:00Z' }, { occurred_at: '2026-10-01T00:00:00Z' }])).toBe('2026-08');

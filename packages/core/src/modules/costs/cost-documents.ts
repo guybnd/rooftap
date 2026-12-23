@@ -3,7 +3,7 @@
 // reads and writes, so the screen never queries the table by hand.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostDocument } from '../../types';
-import { deleteCostReceipt } from '../../data/file-gate-client';
+import { deleteReceiptFile } from '../documents/documents';
 
 /** A cost line's files, newest first. */
 export async function listCostDocuments(supabase: SupabaseClient, costItemId: string): Promise<CostDocument[]> {
@@ -24,7 +24,7 @@ export async function insertCostDocument(
   if (error) throw error;
 }
 
-/** Removes a file and its row. Returns false if that failed. */
-export async function deleteCostDocument(supabase: SupabaseClient, doc: Pick<CostDocument, 'id' | 'storage_path'>): Promise<boolean> {
-  return (await deleteCostReceipt(supabase, doc.id, 'cost-documents', doc.storage_path)) === null;
+/** Removes a file here and in Documents. Returns false if that failed. */
+export async function deleteCostDocument(supabase: SupabaseClient, doc: Pick<CostDocument, 'storage_path'>): Promise<boolean> {
+  return (await deleteReceiptFile(supabase, doc.storage_path)) === null;
 }

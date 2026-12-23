@@ -37,6 +37,7 @@ import {
   type PlaceRole,
   type RentStatus,
 } from './places';
+import { useToday } from '../../hooks/use-today';
 
 /** The cross-module feature each kind of assignment needs on a place (module-features.ts). */
 export const PLACE_LINK_FEATURES = {
@@ -136,7 +137,7 @@ export function usePlace({
   const modules = useModules();
   const gid = groupId && placeId ? groupId : undefined;
   const place = useRows(places$(gid)).find((p) => p.id === placeId) ?? null;
-  const today = todayISO();
+  const today = useToday();
 
   const assets = useAssetLinks({ groupId: gid, currentUserId, assetType: 'place', assetId: placeId, features: PLACE_LINK_FEATURES, today });
   const { costRows, linked, policies, tasks } = assets;

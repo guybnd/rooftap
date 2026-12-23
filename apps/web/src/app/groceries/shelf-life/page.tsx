@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/icons";
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { FloatingBar } from '@/components/ui/floating-bar';
 
 interface ListItem {
   name: string;
@@ -592,7 +593,7 @@ export default function ItemLibraryPage() {
 
       {/* Undo toast */}
       {undo && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-2xl border border-border bg-popover px-4 py-2.5 shadow-xl shadow-black/50">
+        <FloatingBar className="z-30 flex items-center gap-3 rounded-2xl border border-border bg-popover px-4 py-2.5 shadow-xl shadow-black/50">
           <span className="text-sm text-popover-foreground">{undo.label}</span>
           <button
             onClick={async () => { const u = undo; setUndo(null); await u.run(); }}
@@ -603,7 +604,7 @@ export default function ItemLibraryPage() {
           <button onClick={() => setUndo(null)} className="text-muted-foreground hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </FloatingBar>
       )}
     </div>
   );

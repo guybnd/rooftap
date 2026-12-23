@@ -118,6 +118,24 @@ describe('useIdeaForm', () => {
     expect(result.current.hidden).toEqual([TEGAN]);
   });
 
+  it('keeps an idea for a surprise from whoever the surprise is kept from, with nobody picked', () => {
+    const party = buildOccasion({ id: 'o3', groupId: 'g', title: 'Surprise party', kind: 'other', date: '2026-12-30', hiddenFrom: [TEGAN], createdBy: ME });
+    const { api, result } = setup({ occasion: party });
+    (api.occasionById as Map<string, Occasion>).set(party.id, party);
+    act(() => {
+      result.current.setTitle('Caterer');
+      // The switch can't let the surprise out.
+      result.current.keepFrom(TEGAN, false);
+    });
+    expect(result.current.hidden).toEqual([TEGAN]);
+    expect(result.current.lockedFrom).toEqual([TEGAN]);
+    act(() => void result.current.submit());
+    expect(api.saveIdea).toHaveBeenCalledWith(expect.objectContaining({ title: 'Caterer', hidden_from: [TEGAN] }), expect.anything());
+    // Another occasion lets go of it.
+    act(() => result.current.pickOccasion(xmas));
+    expect(result.current.hidden).toEqual([]);
+  });
+
   it('picks the occasion person for a new idea', () => {
     const { result } = setup({ occasion: null });
     expect(result.current.forUserId).toBeNull();

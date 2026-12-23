@@ -18,10 +18,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStoreEnvironment } from '../../data/store-environment';
+import { localPrefKey } from '../../local-prefs';
 import { resolveSortMode, type ChecklistSortMode } from './checklist-view';
 import type { ChecklistType } from '../../types';
 
-const STORAGE_KEY = 'homeup_checklist_view_prefs';
+const STORAGE_KEY = localPrefKey('checklists.viewPrefs');
 
 interface StoredListPrefs {
   sortMode?: string;

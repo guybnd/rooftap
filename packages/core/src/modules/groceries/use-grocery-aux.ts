@@ -10,7 +10,7 @@ import { useCallback, useMemo } from 'react';
 import { useServerRead } from '../../data/use-server-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryCustomAisle, GroceryItem } from '../../types';
-import { buildLibraryMap, fetchItemLibrary, resolveItemDefaults, type LibraryOverride } from './item-library';
+import { buildLibraryMap, readItemLibrary, resolveItemDefaults, type LibraryOverride } from './item-library';
 import { fetchCustomAisles } from './custom-aisles';
 import { missingNames } from '../../data/use-read-for-missing';
 import { AISLE_ORDER } from './groceries';
@@ -52,7 +52,7 @@ export function useGroceryAux(
   // client is bound, cards use code-default aisles and prices.
   const read = useCallback(async () => {
     const supabase = getClient();
-    const [aisles, library] = await Promise.all([fetchCustomAisles(supabase, groupId as string), fetchItemLibrary(supabase, groupId as string)]);
+    const [aisles, library] = await Promise.all([fetchCustomAisles(supabase, groupId as string), readItemLibrary(supabase, groupId as string)]);
     return { aisles, library };
   }, [groupId, getClient]);
   const missing = useCallback((held: unknown) => (items ? unknownAisles(items, (held as typeof NO_AUX).aisles) : ''), [items]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroceryItem } from '../types';
-import { HOME_GROCERY_EXPAND_THRESHOLD, findGroceryByName, groceryNeededAgainPatch, homeGroceryRows } from './home-groceries';
+import { HOME_GROCERY_EXPAND_THRESHOLD, homeGroceryRows } from './home-groceries';
 
 const TODAY = '2026-10-23';
 
@@ -43,21 +43,5 @@ describe('homeGroceryRows', () => {
     const rows = homeGroceryRows(items, { expanded: false, today: TODAY, lingering: new Set(['salt']) });
     expect(rows.cardItems.map((i) => i.id)).toEqual(['salt']);
     expect(homeGroceryRows([g('a'), g('salt', { status: 'have' })], { expanded: false, today: TODAY, lingering: new Set(['salt']) }).cardItems.map((i) => i.id)).toEqual(['a', 'salt']);
-  });
-});
-
-describe('quick add', () => {
-  it('matches a name ignoring case, and tolerates a nameless row', () => {
-    const items = [g('x', { name: undefined as unknown as string }), g('Milk')];
-    expect(findGroceryByName(items, 'mILK')?.id).toBe('Milk');
-    expect(findGroceryByName(items, 'tea')).toBeUndefined();
-  });
-
-  it('puts an item back to Needed', () => {
-    expect(groceryNeededAgainPatch('2026-10-23T01:00:00.000Z')).toEqual({
-      status: 'needed',
-      last_purchased_at: null,
-      status_changed_at: '2026-10-23T01:00:00.000Z',
-    });
   });
 });

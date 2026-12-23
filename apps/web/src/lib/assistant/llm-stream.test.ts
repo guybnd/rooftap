@@ -190,3 +190,43 @@ describe("withFallbackModel while streaming", () => {
     expect(llm.model()).toBe("backup");
   });
 });
+
+// A provider stops at the token limit in the middle of whatever it was
+// writing. The step says so, and a half-written call is marked, never handed
+// over as a call with no arguments.
+describe("an answer cut at the token limit", () => {
+  const half = '{"title":"Tikka","ingredients":[{"na';
+  const openai = (fetchImpl: () => Promise<Response>) => openAIClient({ wire: "openai", apiKey: "k", baseURL: "http://cut:1/v1" }, fetchImpl as unknown as typeof fetch);
+  const anthropic = (fetchImpl: () => Promise<Response>) => anthropicClient({ wire: "anthropic", apiKey: "k" }, fetchImpl as unknown as typeof fetch);
+  const broken = { cut: true, toolCalls: [{ id: "c1", name: "save_recipe", args: {}, broken: true }] };
+  const call = { index: 0, id: "c1", type: "function", function: { name: "save_recipe", arguments: half } };
+  const openaiPlain = async () =>
+    new Response(JSON.stringify({ id: "r", object: "chat.completion", choices: [{ index: 0, finish_reason: "length", message: { role: "assistant", content: null, tool_calls: [call] } }] }), {
+      headers: { "content-type": "application/json" },
+    });
+  const openaiStream = () => vi.fn(async () => sse([chunk({ tool_calls: [call] }), { ...chunk({}), choices: [{ index: 0, delta: {}, finish_reason: "length" }] }, "[DONE]"]));
+  const block = { type: "tool_use", id: "c1", name: "save_recipe", input: { title: "Tikka" } };
+  const anthropicPlain = async () => new Response(JSON.stringify({ content: [block], stop_reason: "max_tokens", usage: {} }), { headers: { "content-type": "application/json" } });
+  const anthropicStream = () =>
+    vi.fn(async () =>
+      sse([
+        { type: "content_block_start", index: 0, content_block: { ...block, input: {} } },
+        { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: half } },
+        { type: "message_delta", delta: { stop_reason: "max_tokens" }, usage: { output_tokens: 4096 } },
+      ])
+    );
+
+  it("is marked on both wires, streamed or not", async () => {
+    expect(await openai(openaiPlain)(req())).toMatchObject(broken);
+    expect(await anthropic(anthropicPlain)(req())).toMatchObject(broken);
+    for (const [client, fetchImpl] of [[openai, openaiStream()], [anthropic, anthropicStream()]] as const) {
+      expect(await client(fetchImpl)(req(() => {}))).toMatchObject(broken);
+      // Asking again without the stream would be cut at the same place.
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("leaves a whole answer unmarked", async () => {
+    expect((await openai(async () => completion("Hello."))(req())).cut).toBeUndefined();
+  });
+});

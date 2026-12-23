@@ -4,6 +4,7 @@ import { requestWidgetUpdate } from 'react-native-android-widget';
 import {
   apartments$,
   appointments$,
+  useViewings,
   buildHeroItems,
   buildWidgetGrocerySnapshotItems,
   buildWidgetSnapshotItems,
@@ -16,12 +17,13 @@ import {
   hiddenWithDisabledModules,
   goalTone,
   householdTasks$,
-  todayISO,
+  useToday,
   upcomingWindowDays,
   useHouseholdCurrency,
   useModules,
   useHomeAgenda,
   widgetHeroVisibility,
+  widgetUndoTarget,
   widgetModuleFlags,
   homeFeedGates,
   widgetTodayProgress,
@@ -40,7 +42,8 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { readHomeHiddenEventIds } from '@/lib/home-hidden-events';
 import { isWeatherStale, readWeatherCache } from './weather-cache';
-import { readWidgetSnapshot, writeWidgetSnapshot } from './widget-snapshot';
+import { clearWidgetSnapshot, readWidgetSnapshot, writeWidgetSnapshot } from './widget-snapshot';
+import { widgetPropsOf } from './widget-parts';
 import { tasksWidgetRepresentation } from './TasksWidget';
 import { useAppTheme } from '@/lib/theme-context';
 import { useRows } from '@homeup/core';
@@ -68,7 +71,7 @@ const cancelIdle: (h: IdleHandle) => void =
 // widgetTaskHandler.ts for the read/write-back side (the widget's own
 // headless task, which never touches this hook).
 export function useWidgetSync(): void {
-  const { group, currentUserId, userSettings } = useDataCache();
+  const { group, currentUserId, userSettings, loading } = useDataCache();
   // The widget draws in the theme picked in the app; a change redraws it.
   const { preference: themePreference } = useAppTheme();
   const groupId = group?.id;
@@ -79,10 +82,11 @@ export function useWidgetSync(): void {
   // Hearth v2: the feed is Home's Upcoming feed, gated the way Home gates it
   // (modules, and the sections this person hid).
   const hidden = hiddenWithDisabledModules(userSettings?.hidden_sections, enabled);
-  const { tasksOn: tasksModuleOn, groceriesOn, costsOn, documentsOn } = widgetModuleFlags(enabled, hidden);
+  const { tasksOn: tasksModuleOn, groceriesOn, costsOn, remindersOn } = widgetModuleFlags(enabled, hidden);
   const tasksOn = tasksModuleOn && feature('hub.tasks');
   const { events: eventsOn, viewings: viewingsOn } = homeFeedGates(hidden, modules);
   const upcomingDays = upcomingWindowDays(userSettings);
+  const today = useToday();
   const tasks$ = householdTasks$(syncedGroupId(householdTasks$, groupId, enabled));
   const groceriesStore$ = groceryItems$(syncedGroupId(groceryItems$, groupId, enabled));
   const costsStore$ = costItems$(syncedGroupId(costItems$, groupId, enabled));
@@ -94,8 +98,8 @@ export function useWidgetSync(): void {
   const groceries = useRows(groceriesStore$);
   const costItemsList = useRows(costsStore$);
   const eventsList = useRows(events$);
-  const appointmentsList = useRows(appts$);
   const apartmentsList = useRows(apts$);
+  const appointmentsList = useViewings(useRows(appts$), apartmentsList);
   // Other modules' feed items (bin night), as Home's feed shows them (core slots/home.ts).
   const moduleAgenda = useHomeAgenda(groupId, currentUserId, hidden);
 
@@ -116,22 +120,33 @@ export function useWidgetSync(): void {
     return () => sub.remove();
   }, []);
 
+  // Signed out, moved to another server or left the household: the widget sits on
+  // the launcher for anyone to read, so its rows go too. Never while the app still loads.
+  const noHousehold = !loading && !groupId;
+  React.useEffect(() => {
+    if (!noHousehold || !clearWidgetSnapshot()) return;
+    void requestWidgetUpdate({
+      widgetName: 'TodaysTasks',
+      renderWidget: () => tasksWidgetRepresentation(widgetPropsOf(null), themePreference),
+    });
+  }, [noHousehold, themePreference]);
+
   React.useEffect(() => {
     if (!groupId) return;
 
     const write = () => {
       pendingRef.current = null;
       const now = new Date();
-      const flags = { tasksOn, groceriesOn, costsOn, documentsOn };
+      const flags = { tasksOn, groceriesOn, costsOn, remindersOn };
       // Hearth v2: Home's Upcoming feed (its default range and window). Modules:
-      // with Tasks off the task rows are only bill and document reminders
-      // whose module is on. Events swiped off Home stay off the widget.
+      // with Tasks off the task rows are only the reminders whose module is
+      // on. Events swiped off Home stay off the widget.
       const hiddenEventIds = new Set(readHomeHiddenEventIds());
       const heroItems = buildHeroItems({
         tasks,
         appointments: appointmentsList,
         apartments: apartmentsList,
-        today: todayISO(),
+        today,
         ...widgetHeroVisibility(flags),
         searchVisible: viewingsOn && apartmentsList.length > 0,
         groupEvents: eventsList.filter((e) => !hiddenEventIds.has(e.id)),
@@ -143,7 +158,7 @@ export function useWidgetSync(): void {
         extraItems: moduleAgenda.items,
       });
       const items = buildWidgetSnapshotItems(heroItems, currentUserId);
-      const progress = widgetTodayProgress(items, todayISO(), now);
+      const progress = widgetTodayProgress(items, today, now);
       // Modules: no grocery rows or count without Groceries.
       const groceryItems = groceriesOn ? buildWidgetGrocerySnapshotItems(groceries) : [];
 
@@ -188,6 +203,10 @@ export function useWidgetSync(): void {
         upcomingDays,
       };
 
+      // A tick made on the widget seconds ago keeps its Undo line through this rewrite.
+      const lastTick = readWidgetSnapshot()?.summary.lastTick;
+      if (lastTick && widgetUndoTarget({ ...summary, lastTick }, items, now)) summary.lastTick = lastTick;
+
       writeWidgetSnapshot(items, groceryItems, summary);
       void requestWidgetUpdate({
         widgetName: 'TodaysTasks',
@@ -229,11 +248,12 @@ export function useWidgetSync(): void {
     tasksOn,
     groceriesOn,
     costsOn,
-    documentsOn,
+    remindersOn,
     eventsOn,
     viewingsOn,
     upcomingDays,
     currency,
     themePreference,
+    today,
   ]);
 }

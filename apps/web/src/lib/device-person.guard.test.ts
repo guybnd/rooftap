@@ -47,6 +47,11 @@ describe("signing out goes through one door", () => {
       expect(arrive, path).toBeGreaterThan(-1);
       expect(arrive, path).toBeLessThan(after.indexOf("setCurrentUserId(result.currentUserId)"));
       expect(arrive, path).toBeLessThan(after.indexOf("setGroup(nextGroup)") === -1 ? after.indexOf("setGroup(result.group)") : after.indexOf("setGroup(nextGroup)"));
+      // Someone who signed out while the fetch ran: nothing of it is shown or kept.
+      const drop = after.indexOf("if (dropped()) return;", arrive);
+      expect(after, path).toContain("hasLeftDevice(result.currentUserId)");
+      expect(drop, path).toBeGreaterThan(arrive);
+      expect(drop, path).toBeLessThan(after.indexOf("setCurrentUserId(result.currentUserId)"));
     }
   });
 

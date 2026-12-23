@@ -69,7 +69,8 @@ function storeAnswered(store: Observable): boolean {
   return false;
 }
 
-function storeDrawable(store: Observable): boolean {
+/** Whether one store can draw its rows (see useStoreDrawable). Reads tracked, so `when()` can wait on it. */
+export function storeDrawable(store: Observable): boolean {
   if (storeSettled(store)) return true;
   const state = syncState(store);
   if (!state.isPersistLoaded.get()) return false;

@@ -16,6 +16,7 @@ import {
   summarizeEntityCommentsBulk,
 } from '../comments';
 import type { EntityComment, EntityCommentSummary, EntityCommentsTarget, LatestComment } from '../comments';
+import { noteCommentsChanged, subscribeCommentsChanged } from '../comments-sheet';
 import { envRandomUUID, storeEnvironmentReady } from './store-environment';
 import { useTableRealtime, type GroupRowPayload } from './group-realtime';
 
@@ -142,6 +143,7 @@ export function useEntityComments(
             .filter((c) => c.id !== saved.id)
             .map((c) => (c.id === optimistic.id ? { ...saved, localKey: optimistic.id, fresh: 'sent' } : c))
         );
+        noteCommentsChanged(target.entityId);
         onChanged?.();
         return true;
       } catch {
@@ -163,12 +165,13 @@ export function useEntityComments(
       setComments((c) => c.filter((x) => x.id !== commentId));
       try {
         await deleteEntityComment(supabase, target.table, commentId);
+        noteCommentsChanged(target.entityId);
         onChanged?.();
       } catch {
         setComments(prev);
       }
     },
-    [supabase, target.table, comments, onChanged]
+    [supabase, target.table, target.entityId, comments, onChanged]
   );
 
   return { comments, loading, submitting, error, loadFailed, reload, addComment, removeComment };
@@ -210,8 +213,12 @@ export function useEntityCommentCount(
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    const stop = subscribeCommentsChanged((id) => {
+      if (id === target.entityId) setRefreshToken((t) => t + 1);
+    });
     return () => {
       cancelled = true;
+      stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, target.table, target.fkColumn, target.entityId, refreshToken]);
@@ -224,6 +231,8 @@ export interface UseEntityCommentCountsResult {
   counts: Record<string, number>;
   /** HOUP-894: entityId -> its newest comment, for the row's comment line. */
   latest: Record<string, LatestComment>;
+  /** entityId -> both together, for a row that takes one prop. */
+  summaries: Record<string, EntityCommentSummary>;
   loading: boolean;
   /** Re-fetch (e.g. after a row's expanded panel adds/removes a comment). */
   refresh: () => void;
@@ -238,7 +247,8 @@ export interface UseEntityCommentCountsResult {
  * added/removed in a row's expanded panel.
  */
 export function useEntityCommentCounts(
-  supabase: SupabaseClient,
+  /** null while there is no client yet: nothing is read. */
+  supabase: SupabaseClient | null,
   table: string,
   fkColumn: string,
   entityIds: string[]
@@ -249,6 +259,7 @@ export function useEntityCommentCounts(
   const idsKey = entityIds.join(',');
 
   useEffect(() => {
+    if (!supabase) return;
     let cancelled = false;
     setLoading(true);
     summarizeEntityCommentsBulk(supabase, table, fkColumn, entityIds)
@@ -261,8 +272,12 @@ export function useEntityCommentCounts(
       .catch(() => {
         if (!cancelled) setLoading(false);
       });
+    const stop = subscribeCommentsChanged((id) => {
+      if (entityIds.includes(id)) setRefreshToken((t) => t + 1);
+    });
     return () => {
       cancelled = true;
+      stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, table, fkColumn, idsKey, refreshToken]);
@@ -277,6 +292,6 @@ export function useEntityCommentCounts(
       counts[id] = sum.count;
       if (sum.latest) latest[id] = sum.latest;
     }
-    return { counts, latest, loading, refresh };
+    return { counts, latest, summaries, loading, refresh };
   }, [summaries, loading, refresh]);
 }

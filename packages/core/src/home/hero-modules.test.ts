@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CostItem } from '../types';
 import type { HeroItem } from '../hero';
+import { isMine } from '../feed';
 import type { WeatherData } from '../weather-tips';
 import { ALL_MODULE_IDS, type ModuleId } from '../modules';
 import { isFeatureEnabled, type ModuleFeatureId } from '../module-features';
@@ -200,6 +201,16 @@ describe("today's lines", () => {
     expect(assigneeIds).toEqual(['me', 'amy', 'bo']);
     expect([countFor('me'), countFor('amy'), countFor('bo'), countFor('nobody')]).toEqual([1, 1, 2, 0]);
     expect(unassignedCount(items)).toBe(1);
+  });
+
+  it('counts a shared to-do for each of its people, as the Mine filter shows it', () => {
+    const items = [
+      item({ id: '1', assignedTo: 'me', assignees: ['me', 'amy'] }),
+      item({ id: '2', assignedTo: 'me', assignees: ['me'] }),
+    ];
+    const { assigneeIds, countFor } = whosOnHookBuckets(items, 'me', {});
+    expect(assigneeIds).toEqual(['me', 'amy']);
+    for (const id of assigneeIds) expect(countFor(id)).toBe(items.filter((i) => isMine(i, id)).length);
   });
 });
 

@@ -4,14 +4,13 @@ import {
   approxRepeatDays,
   firstRepeatDate,
   formatRepeatRule,
+  nextOccurrenceISO,
   nextRepeat,
   nextRepeatDate,
   parseRepeatRule,
   repeatRuleLabel,
   taskRepeatLabel,
 } from './repeat-rule';
-import { applyTaskCompletion } from './household-tasks';
-import type { HouseholdTask } from '../../types';
 
 const rule = (text: string) => {
   const r = parseRepeatRule(text);
@@ -139,6 +138,49 @@ describe('nextRepeat', () => {
   });
 });
 
+describe('nextRepeat after a snooze', () => {
+  const next = (rrule: string, due: string, anchor?: string | null) => nextRepeat(rule(rrule), due, due, anchor)?.dueDate;
+
+  it('a fortnightly Friday pushed to Monday keeps its two weeks', () => {
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=FR', '2027-01-04', '2027-01-01')).toBe('2027-01-15');
+    // The same with no anchor saved (an older server).
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=FR', '2027-01-04')).toBe('2027-01-15');
+  });
+
+  it('a fortnightly Sunday pushed one day, or one week, keeps its own Sundays', () => {
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU', '2026-12-28', '2026-12-27')).toBe('2027-01-10');
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=SU', '2027-01-03', '2026-12-27')).toBe('2027-01-10');
+  });
+
+  it('monthly on the 15th pushed a month to the 14th skips to the month after', () => {
+    expect(next('FREQ=MONTHLY;BYMONTHDAY=15', '2027-01-14', '2026-12-15')).toBe('2027-02-15');
+    expect(next('FREQ=MONTHLY;BYMONTHDAY=15', '2027-01-14')).toBe('2027-02-15');
+    expect(next('FREQ=MONTHLY;BYMONTHDAY=15', '2026-12-16', '2026-12-15')).toBe('2027-01-15');
+  });
+
+  it('a weekly one pushed to midweek still comes back that week', () => {
+    expect(next('FREQ=WEEKLY;BYDAY=FR', '2027-01-05', '2027-01-01')).toBe('2027-01-08');
+  });
+
+  it('ignores an anchor the rule no longer falls on, or one after the due date', () => {
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=TU', '2027-01-05', '2027-01-01')).toBe('2027-01-19');
+    expect(next('FREQ=WEEKLY;INTERVAL=2;BYDAY=FR', '2027-01-01', '2027-01-08')).toBe('2027-01-15');
+  });
+});
+
+describe('nextOccurrenceISO', () => {
+  it('advances from the due date, from today without one, and never into the past', () => {
+    expect(nextOccurrenceISO('2026-06-20', 7, '2026-06-20')).toBe('2026-06-27');
+    expect(nextOccurrenceISO(null, 1, '2026-06-20')).toBe('2026-06-21');
+    expect(nextOccurrenceISO('2020-01-01', 7, '2026-06-20') >= '2026-06-20').toBe(true);
+  });
+
+  it('a count of a week or more keeps its rhythm through a snooze, a shorter one runs from the due date', () => {
+    expect(nextOccurrenceISO('2027-01-04', 14, '2027-01-04', '2027-01-01')).toBe('2027-01-15');
+    expect(nextOccurrenceISO('2027-01-04', 3, '2027-01-04', '2027-01-03')).toBe('2027-01-07');
+  });
+});
+
 describe('anchorRepeatRule and firstRepeatDate', () => {
   it('fills a bare rule from the first due date', () => {
     expect(anchorRepeatRule(rule('FREQ=MONTHLY'), '2026-11-01').byMonthDay).toBe(1);
@@ -176,38 +218,5 @@ describe('labels and day counts', () => {
     expect(taskRepeatLabel({ recurrence_days: 14 })).toBe('Fortnightly');
     expect(taskRepeatLabel({ recurrence_days: 30, repeat_rule: 'FREQ=MONTHLY;BYMONTHDAY=1' })).toBe('Monthly on the 1st');
     expect(taskRepeatLabel({ recurrence_days: null })).toBeNull();
-  });
-});
-
-describe('applyTaskCompletion with a rule', () => {
-  const task = (over: Partial<HouseholdTask>): HouseholdTask =>
-    ({
-      id: 't1', group_id: 'g', title: 'Send out invoice', due_date: '2026-11-01', due_time: null,
-      offset_days: null, recurrence_days: 30, done: false, completed_at: null, assigned_to: 'u',
-      private: false, template_key: null, notes: null, sort_order: 0, priority: 'medium', deleted: false,
-      created_at: '', updated_at: '', ...over,
-    }) as HouseholdTask;
-
-  it('makes the next one on the 1st, carrying the rule', () => {
-    const { createNextOccurrence } = applyTaskCompletion(task({ repeat_rule: 'FREQ=MONTHLY;BYMONTHDAY=1' }), true, {
-      nextId: 'n',
-    });
-    // From 1 Nov the next is 1 Dec at the earliest; rolled forward past today when the test runs later.
-    expect(createNextOccurrence?.due_date?.slice(8)).toBe('01');
-    expect(createNextOccurrence?.repeat_rule).toBe('FREQ=MONTHLY;BYMONTHDAY=1');
-    expect(createNextOccurrence?.recurrence_days).toBe(30);
-  });
-
-  it('makes no next one when the rule has run out', () => {
-    const { createNextOccurrence } = applyTaskCompletion(task({ repeat_rule: 'FREQ=MONTHLY;BYMONTHDAY=1;COUNT=1' }), true, {
-      nextId: 'n',
-    });
-    expect(createNextOccurrence).toBeNull();
-  });
-
-  it('a task without a rule carries no repeat_rule field', () => {
-    const { createNextOccurrence } = applyTaskCompletion(task({}), true, { nextId: 'n' });
-    expect(createNextOccurrence).not.toBeNull();
-    expect('repeat_rule' in createNextOccurrence!).toBe(false);
   });
 });

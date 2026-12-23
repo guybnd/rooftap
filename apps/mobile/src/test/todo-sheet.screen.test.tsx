@@ -5,7 +5,8 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { addDaysISO, householdTasks$, todayISO, type HouseholdTask } from '@homeup/core';
+import { addDaysISO, householdTasks$, MOTION_DURATIONS_MS, nextCopyId, todayISO, useStoreHelpers, type HouseholdTask } from '@homeup/core';
+import { createHouseholdTaskModalCallbacks } from '@/features/tasks/deferred-sheet-close';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { renderScreen } from './render-screen';
 import { ME, screenState } from './screen-state';
@@ -53,6 +54,8 @@ function row(patch: Partial<HouseholdTask>) {
   const { group_id: _group, ...rest } = task(patch);
   return rest as never;
 }
+
+const stored = (id: string) => householdTasks$(screenState.groupId).peek()[id];
 
 async function openSheet(patch: Partial<HouseholdTask> = {}) {
   const onSave = vi.fn();
@@ -104,7 +107,8 @@ describe('the to-do sheet a hold opens', () => {
     expect(r.text()).not.toContain('Later');
     expect(r.text()).not.toContain('Tomorrow');
     await r.press('Mark not done');
-    expect(r.onSave.mock.calls[0][0]).toMatchObject({ id: 'task-1', done: false, completed_at: null });
+    expect(stored('task-1')).toMatchObject({ done: false, completed_at: null });
+    expect(r.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('adds a checklist in place and keeps the link when the sheet saves', async () => {
@@ -144,8 +148,39 @@ describe('the to-do sheet a hold opens', () => {
   it('marks it done from the Done move, keeping edits made in the sheet', async () => {
     const r = await openSheet();
     await r.press('High');
+    // Every state the stored to-do goes through: the fake server echoes its own row back after the write.
+    const done: unknown[] = [];
+    const stop = householdTasks$(screenState.groupId).onChange(({ value }) => done.push(value['task-1']?.done));
     await r.press('Done');
-    expect(r.onSave.mock.calls[0][0]).toMatchObject({ id: 'task-1', priority: 'high', done: true });
+    stop();
+    expect(stored('task-1')).toMatchObject({ priority: 'high' });
+    expect(done).toContain(true);
+    expect(r.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // The Tasks, Home and Calendar tabs write a sheet's save once it has slid away.
+  // A row saved that late would still say "not done" and undo the tick.
+  it.each([['Done', false], ['Mark not done', true]])('%s stays, with the edits, after the Tasks tab has closed the sheet', async (move, wasDone) => {
+    const open = { recurrence_days: 7, done: wasDone, completed_at: wasDone ? '2026-11-09T10:00:00Z' : null };
+    function Tab() {
+      const { writeRow, softDeleteRow } = useStoreHelpers(householdTasks$(screenState.groupId), ME);
+      const [modalOpen, setModalOpen] = React.useState(true);
+      const editingTask = task({ group_id: screenState.groupId, ...open });
+      const callbacks = createHouseholdTaskModalCallbacks({ editingTask, setModalOpen, setEditingTask: () => {}, writeRow, softDeleteRow, pinNewTask: () => {} });
+      return <HouseholdTaskModal open={modalOpen} task={editingTask} groupId={screenState.groupId} currentUserId={ME} groupMembers={[]} memberProfiles={{}} {...callbacks} />;
+    }
+    const r = await renderScreen(Tab, { modules: ['household'], tables: { household_tasks: [row(open)] } });
+    const states: unknown[] = [];
+    const stop = householdTasks$(screenState.groupId).onChange(({ value }) => states.push(value['task-1']?.done));
+    await act(async () => void fireEvent.click(r.getAllByText('High')[0]));
+    await act(async () => void fireEvent.click(r.getAllByText(move)[0]));
+    expect(states).toContain(!wasDone);
+    states.length = 0;
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, MOTION_DURATIONS_MS.exit + 100))));
+    stop();
+    expect(states).not.toContain(wasDone);
+    expect(stored('task-1')).toMatchObject({ done: !wasDone, priority: 'high' });
+    if (!wasDone) expect(stored(nextCopyId('task-1'))).toMatchObject({ done: false, priority: 'high' });
   });
 
   it('moves it to tomorrow from the Tomorrow move', async () => {

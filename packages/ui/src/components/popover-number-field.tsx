@@ -15,6 +15,7 @@ import { Minus, MoveHorizontal, Plus } from '../icons';
 import { cn } from '../lib/cn';
 import { select, tick } from '../lib/haptics';
 import { useLatestCallback } from '../lib/use-latest-callback';
+import { useRowState } from '../lib/use-row-state';
 import { useThemeMaterial } from '../theme/theme-provider';
 import type { ActionMenuAnchor } from './action-menu';
 
@@ -42,6 +43,8 @@ export interface PopoverNumberFieldProps {
   className?: string;
   /** Classes for the trigger's text. Tabular numbers always. */
   textClassName?: string;
+  /** The row's item, for a field in a list row: another item in the same cell closes it with nothing saved (useRowState). */
+  rowId?: string;
 }
 
 const POPOVER_WIDTH = 232;
@@ -80,12 +83,13 @@ export function PopoverNumberField({
   accessibilityLabel,
   className,
   textClassName,
+  rowId,
 }: PopoverNumberFieldProps) {
   const triggerRef = React.useRef<View>(null);
   // The trigger is all a row at rest mounts: the editor (its Modal, keyboard
   // watch, gesture and animated style) mounts only while it is open (HOUP-966:
   // a grocery list's first mount paid for one editor per priced row).
-  const [anchor, setAnchor] = React.useState<ActionMenuAnchor | null>(null);
+  const [anchor, setAnchor] = useRowState<ActionMenuAnchor | null>(rowId, null);
 
   const open = () => {
     triggerRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }));

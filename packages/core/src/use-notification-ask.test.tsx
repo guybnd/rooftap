@@ -5,7 +5,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resetCachePersonForTests } from './data/cache-person';
-import { arriveOnDevice, configureDevicePerson, leaveDevice } from './data/device-person';
+import { arriveOnDevice, configureDevicePerson, leaveDevice, sessionStarted } from './data/device-person';
 import { configureStoreEnvironment } from './data/store-environment';
 import { setModuleRows } from './modules-store';
 import type { PushState } from './notification-ask';
@@ -66,6 +66,7 @@ it('turns them back on after the same person signs out and in', async () => {
   await waitFor(() => expect(readPush).toHaveBeenCalledTimes(1));
   await act(leaveDevice);
   rerender({ person: null });
+  sessionStarted('ann', 'SIGNED_IN');
   await arriveOnDevice('ann');
   rerender({ person: 'ann' });
   await waitFor(() => expect(enable).toHaveBeenCalledOnce());

@@ -1,6 +1,6 @@
 'use client';
 
-import { reportError, pageReady, type TaskGroupBy, memberLabel } from '@homeup/core';
+import { reportError, pageReady, useToday, type TaskGroupBy, memberLabel } from '@homeup/core';
 import { PageHead } from '@/components/ui/page-head';
 import { HelperMenuItem } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -8,7 +8,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { syncState } from '@legendapp/state';
 import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
-import { HouseholdTask, Checklist, ChecklistTaskItem, householdTasks$, checklists$, checklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, useModules, isTaskOwnerEnabled, splitUpcomingByWindow, upcomingWindowDays, bucketTasksByDueDate, compareTasksByDueDateTimeOrder, groupTasksByPerson, moveInCountdown, checklistsById, checklistItemsByChecklistId, applyTaskCompletion, filterTasksByWho, TASK_WHO_FILTERS, type TaskSnooze, type TaskWhoFilter } from '@homeup/core';
+import { HouseholdTask, Checklist, householdTasks$, checklists$, checklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, useModules, isTaskOwnerEnabled, splitUpcomingByWindow, upcomingWindowDays, bucketTasksByDueDate, compareTasksByDueDateTimeOrder, groupTasksByPerson, moveInCountdown, checklistsById, checklistItemsByChecklistId, setTaskDone, filterTasksByWho, TASK_WHO_FILTERS, type TaskSnooze, type TaskWhoFilter } from '@homeup/core';
 import {
   RotateCw,
   Sparkles,
@@ -27,6 +27,7 @@ import {
 import { useModuleSettingsSheet } from '@/components/module-settings-sheet';
 import { HouseholdTaskModal } from './household-task-modal';
 import { TaskRow } from './task-row';
+import { CommentLink } from '@/components/comment-link';
 import { TaskQuickAdd } from './task-quick-add';
 import { ListGroup } from '@/components/ui/list-item';
 import { SectionSearchBar } from '@/components/section-search-bar';
@@ -41,14 +42,14 @@ import {
   todayISO,
 } from './moving-tasks';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
-import { toastUndoDelete } from '@/lib/undo-toast';
+import { createUndoToastPresenter, deletedLabel } from '@/lib/undo-toast';
 import { useTaskSnoozeUndo } from './use-task-snooze-undo';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
-import { useCommentsSheetForPush, useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
+import { useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
@@ -98,7 +99,10 @@ export default function TasksPage() {
   // needed since only one screen showing this list is ever mounted at a time.
   const pendingTracker = useMemo(() => createPendingActionTracker(), []);
   const pendingIds = usePendingIds(pendingTracker);
-  const undoBatchTracker = useMemo(() => createUndoBatchTracker<HouseholdTask>(() => {}), []);
+  const deletes = useMemo(
+    () => createUndoToastPresenter<HouseholdTask>({ message: deletedLabel, restore: (t) => patchRow(t.id, { deleted: false }) }),
+    [patchRow],
+  );
 
   const [showDone, setShowDone] = useState(false);
   const [showLater, setShowLater] = useState(false);
@@ -148,24 +152,9 @@ export default function TasksPage() {
   const [countdownDismissed, setCountdownDismissed] = useState(false);
   // FLUX-116: deep-link target from /tasks?focus=<id> (read client-side to avoid a Suspense boundary).
   const [focusId, setFocusId] = useState<string | null>(null);
-  // HOUP-876: a tag push adds &comment=<id>: the row opens its comments and that one glows.
-  const [focusComment, setFocusComment] = useState<string | null>(null);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setFocusId(params.get('focus'));
-    setFocusComment(params.get('comment'));
+    setFocusId(new URLSearchParams(window.location.search).get('focus'));
   }, []);
-
-  // HOUP-918: a comment push opens this to-do's comments at the comment as
-  // soon as the to-do is loaded, even if its row is not drawn (a Who filter,
-  // a shut group). The row opens it first when it is drawn, with its count.
-  const pushTask = focusComment && focusId ? tasks.find((t) => t.id === focusId) : undefined;
-  useCommentsSheetForPush(
-    pushTask
-      ? { kind: 'task', entityId: pushTask.id, title: pushTask.title, privacy: { private: pushTask.private, owner: pushTask.assigned_to } }
-      : null,
-    focusComment
-  );
 
   const moveInDate = group?.home_move_in_date ?? null;
 
@@ -192,26 +181,16 @@ export default function TasksPage() {
   }, [notice]);
 
   // Complete / un-complete. Writes go through Legend (offline-safe, auto-retry).
-  // Completing a recurring task spawns the next occurrence immediately.
+  // Finishing a repeating task makes its next one, and reopening takes it back.
   const handleToggleComplete = (task: HouseholdTask) => {
-    if (task.done) {
-      patchRow(task.id, { done: false, completed_at: null });
-      pendingTracker.cancel(task.id);
-      return;
-    }
-    // The shared helper picks the next date (a calendar rule, else the day count).
-    const { update, createNextOccurrence } = applyTaskCompletion(task, true, { nextId: crypto.randomUUID() });
-    patchRow(task.id, update);
-    pendingTracker.schedule(task.id, () => {});
-    if (createNextOccurrence) writeRow(createNextOccurrence);
+    setTaskDone(task, !task.done);
+    if (task.done) pendingTracker.cancel(task.id);
+    else pendingTracker.schedule(task.id, () => {});
   };
 
   const handleRequestDelete = (task: HouseholdTask) => {
     softDeleteRow(task.id);
-    undoBatchTracker.add(task);
-    toastUndoDelete(undoBatchTracker.count(), () => {
-      undoBatchTracker.restoreAll().forEach((t) => patchRow(t.id, { deleted: false }));
-    });
+    deletes.addAndShow(task);
   };
 
   // Swipe-left snooze (FLUX-234) — mirrors home/page.tsx's snoozeTask.
@@ -293,7 +272,7 @@ export default function TasksPage() {
   // Bucket by due date (timezone-safe string comparison). HOUP-245: a
   // just-completed task lingers in its normal bucket (still visible, checked)
   // until its grace window expires, instead of jumping straight to Completed.
-  const today = todayISO();
+  const today = useToday();
   const {
     waiting,
     overdue,
@@ -363,7 +342,7 @@ export default function TasksPage() {
         <ListGroup>
           {items.map((task) => (
             <DropIn key={task.id} id={task.id} when={newSet.has(task.id) || wasJustAdded(task.id)}>
-              <TaskRow task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
+              <TaskRow task={task} focused={task.id === focusId} {...cardProps} />
             </DropIn>
           ))}
         </ListGroup>
@@ -386,7 +365,7 @@ export default function TasksPage() {
           </h2>
           <ListGroup>
             {items.map((task) => (
-              <TaskRow key={task.id} task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
+              <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
             ))}
           </ListGroup>
         </div>
@@ -397,6 +376,7 @@ export default function TasksPage() {
   return (
     <div className={cn('space-y-3 p-4 md:p-6 mx-auto', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       {settings.sheet}
+      <CommentLink kind="task" items={tasks} />
       {/* Row 1 — progress summary + actions. FLUX-193: no big "Add Task" button —
           add via the quick-add bar below or the "+" nav; refresh + generate live in
           the ⋯ overflow, search collapses to the icon. */}
@@ -617,7 +597,7 @@ export default function TasksPage() {
               {(showLater || wide) && (
                 <ListGroup>
                   {later.map((task) => (
-                    <TaskRow key={task.id} task={task} focused={task.id === focusId} focusComment={focusComment} {...cardProps} />
+                    <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
                   ))}
                 </ListGroup>
               )}
@@ -646,12 +626,7 @@ export default function TasksPage() {
         }}
         onDelete={(taskId) => {
           softDeleteRow(taskId);
-          if (editingTask) {
-            undoBatchTracker.add(editingTask);
-            toastUndoDelete(undoBatchTracker.count(), () => {
-              undoBatchTracker.restoreAll().forEach((t) => patchRow(t.id, { deleted: false }));
-            });
-          }
+          if (editingTask) deletes.addAndShow(editingTask);
           setIsModalOpen(false);
           setEditingTask(undefined);
         }}

@@ -6,13 +6,14 @@
 
 import type { CostItem } from '../../types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { reportError } from '../../report';
 import { reminderKey, syncReminder, deleteReminders } from '../../reminders';
 
-/** Create/update/remove reminder tasks to match a cost's expiry dates. */
-export async function syncCostReminders(cost: CostItem, supabase: SupabaseClient): Promise<void> {
-  const specs: { sub: 'contract' | 'discount'; date: string | null; label: string }[] = [
-    { sub: 'contract', date: cost.end_date, label: 'contract ends' },
-    { sub: 'discount', date: cost.discount_end_date, label: 'discount ends' },
+/** Create/update/remove reminder tasks to match a cost's expiry dates. `was` is the cost before the edit, null for a new one. */
+export async function syncCostReminders(cost: CostItem, supabase: SupabaseClient, was: CostItem | null): Promise<void> {
+  const specs: { sub: 'contract' | 'discount'; date: string | null; before: string | null; label: string }[] = [
+    { sub: 'contract', date: cost.end_date, before: was?.end_date ?? null, label: 'contract ends' },
+    { sub: 'discount', date: cost.discount_end_date, before: was?.discount_end_date ?? null, label: 'discount ends' },
   ];
 
   for (const spec of specs) {
@@ -22,6 +23,7 @@ export async function syncCostReminders(cost: CostItem, supabase: SupabaseClient
       date: spec.date,
       title: `${cost.name} ${spec.label}`,
       assignedTo: cost.assigned_to,
+      previous: was ? { title: `${was.name} ${spec.label}`, assignedTo: was.assigned_to, date: spec.before } : undefined,
       notes: spec.date ? `Auto-reminder from Costs. Expiry: ${spec.date}.` : undefined,
     });
   }
@@ -32,5 +34,5 @@ export async function deleteCostReminders(cost: CostItem, supabase: SupabaseClie
   await deleteReminders(supabase, cost.group_id, [
     reminderKey('cost', cost.id, 'contract'),
     reminderKey('cost', cost.id, 'discount'),
-  ]);
+  ]).catch((e: unknown) => reportError('[costs] could not remove a reminder', e instanceof Error ? e.message : String(e)));
 }

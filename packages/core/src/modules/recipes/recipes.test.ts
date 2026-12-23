@@ -141,7 +141,7 @@ describe('recipeShoppingLines', () => {
     expect(lines[0].match).toBeNull();
   });
 
-  it('leaves out what you have and staples, and marks what is on the list', () => {
+  it('leaves out what you have or just got and staples, and marks what is on the list', () => {
     const lines = recipeShoppingLines(
       [i({ id: 'a', name: 'Eggs' }), i({ id: 'b', name: 'Salt' }), i({ id: 'c', name: 'Milk' }), i({ id: 'd', name: 'Rice' })],
       [g({ id: 'e', name: 'Eggs', status: 'have' }), g({ id: 'm', name: 'milk', status: 'needed' }), g({ id: 'r', name: 'Rice', status: 'bought' })],
@@ -150,19 +150,18 @@ describe('recipeShoppingLines', () => {
     );
     expect(lines.map((l) => [l.name, l.onList])).toEqual([
       ['milk', true],
-      ['Rice', false],
     ]);
   });
 
   it('writes a patch for a matched item and a new row otherwise', () => {
-    const [bought, fresh] = recipeShoppingLines(
+    const [listed, fresh] = recipeShoppingLines(
       [i({ id: 'a', name: 'Rice' }), i({ id: 'b', name: 'Saffron', quantity: 1, unit: 'g' })],
-      [g({ id: 'r', name: 'Rice', status: 'bought' })],
+      [g({ id: 'r', name: 'Rice', status: 'needed' })],
       'Paella',
     );
     const ctx = { groupId: 'grp', recipeId: 'rec', createdBy: 'u' };
-    const patch = recipeLineWrite(bought, ctx);
-    expect(patch).toMatchObject({ kind: 'patch', id: 'r', patch: { status: 'needed', recipe_note: 'for Paella', recipe_source_id: 'rec' } });
+    const patch = recipeLineWrite(listed, ctx);
+    expect(patch).toMatchObject({ kind: 'patch', id: 'r', patch: { recipe_note: 'for Paella', recipe_source_id: 'rec' } });
     const create = recipeLineWrite(fresh, ctx);
     expect(create.kind).toBe('create');
     if (create.kind === 'create') expect(create.item).toMatchObject({ name: 'Saffron', status: 'needed', recipe_note: '1 g for Paella' });

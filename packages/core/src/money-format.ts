@@ -4,7 +4,7 @@
 // from a 'use client' store.
 
 import { getHouseholdCurrency } from './currency';
-import { formatMoneyIn, moneyFormatter } from './money-formatter';
+import { formatMoneyIn, moneyFormatter, readAmount } from './money-formatter';
 
 /**
  * Format minor units as whole currency units, in the household's currency
@@ -19,6 +19,23 @@ export function formatBill(minorUnits: number): string {
   const currency = getHouseholdCurrency();
   const exact = minorUnits % 100 === 0 ? null : moneyFormatter(currency, 2);
   return exact ? exact.format(minorUnits / 100) : formatMoneyIn(minorUnits, currency);
+}
+
+/** Parses a typed amount ("1,799", "$1799.95", "12,50") into dollars; null when blank or not an amount. */
+export function parseDollarsInput(raw: string): number | null {
+  return readAmount(raw, getHouseholdCurrency());
+}
+
+/** `parseDollarsInput` for a column that holds whole dollars. */
+export function parseWholeDollarsInput(raw: string): number | null {
+  const dollars = parseDollarsInput(raw);
+  return dollars == null ? null : Math.round(dollars);
+}
+
+/** Parses a typed price into cents; null when blank, zero or not a price. */
+export function parsePriceInput(raw: string): number | null {
+  const dollars = parseDollarsInput(raw);
+  return dollars ? Math.round(dollars * 100) : null;
 }
 
 /**

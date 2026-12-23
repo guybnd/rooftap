@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { dialog } from '../../dialog-store';
 import type { DocumentFolder } from '../../types';
 import { documentCountLabel, folderMoveOptions } from './document-folders';
+import { folderFace, type FolderFace } from './folder-look';
 
 /** Above this many destinations the move sheet grows a search field. */
 const SEARCH_THRESHOLD = 8;
@@ -34,6 +35,8 @@ export interface FolderDestination {
   path?: string;
   root: boolean;
   current: boolean;
+  /** The folder's picture; the root has none. */
+  face?: FolderFace;
 }
 
 export function useFolderMoveSheet({ open, onOpenChange, folders, movingFolderId, currentFolderId, onSelect, onCreateAndMove }: FolderMoveSheetProps) {
@@ -55,10 +58,10 @@ export function useFolderMoveSheet({ open, onOpenChange, folders, movingFolderId
   const rows: FolderDestination[] = searching
     ? options
         .filter((o) => [...o.path, o.folder.name].join(' ').toLowerCase().includes(q))
-        .map((o) => ({ id: o.folder.id, name: o.folder.name, depth: 0, path: o.path.length > 0 ? o.path.join(' / ') : undefined, root: false, current: o.folder.id === currentFolderId }))
+        .map((o) => ({ id: o.folder.id, name: o.folder.name, depth: 0, path: o.path.length > 0 ? o.path.join(' / ') : undefined, root: false, current: o.folder.id === currentFolderId, face: folderFace(o.folder) }))
     : [
         { id: null, name: 'All documents', depth: 0, root: true, current: currentFolderId === null },
-        ...options.map((o) => ({ id: o.folder.id, name: o.folder.name, depth: o.depth + 1, root: false, current: o.folder.id === currentFolderId })),
+        ...options.map((o) => ({ id: o.folder.id, name: o.folder.name, depth: o.depth + 1, root: false, current: o.folder.id === currentFolderId, face: folderFace(o.folder) })),
       ];
 
   return {

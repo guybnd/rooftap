@@ -24,25 +24,28 @@ export const maxDuration = 60;
 
 const KINDS = new Set<ConversationKind>(["quick", "chat", "household"]);
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** A quiet stream (a slow tool) still sends something this often, so proxies keep it open. */
 const PING_MS = 10_000;
 
 /** Pushes and bookkeeping once the reply is out. */
-function afterTurn(ctx: AssistantContext, out: Extract<ChatOutcome, { ok: true }>) {
+async function afterTurn(ctx: AssistantContext, out: Extract<ChatOutcome, { ok: true }>) {
+  if (out.replayed) return;
   // If the person left while Rooftap was thinking, the reply reaches them as a push.
   const reply = out.messages.findLast((m) => m.role === "assistant");
   const conversation = out.conversation;
   const posted = out.posted;
-  return Promise.all([
+  await Promise.all([
     reply ? notifyIfAway(ctx, conversation, reply).catch((e) => reportError("[assistant] reply push failed", e)) : null,
     // A member's message in the household thread reaches the other members.
     posted ? notifyHousehold(ctx, conversation, posted).catch((e) => reportError("[assistant] household push failed", e)) : null,
     out.afterReply(),
-  ]).then(() => undefined);
+  ]);
 }
 
 export const POST = assistantRoute({}, async (ctx) => {
-  const body = await ctx.json<{ text?: unknown; conversationId?: unknown; kind?: unknown; reopen?: unknown; lastWaitMs?: unknown; cook?: unknown; screen?: unknown; here?: unknown; photos?: unknown; helper?: unknown }>();
+  const body = await ctx.json<{ text?: unknown; conversationId?: unknown; kind?: unknown; reopen?: unknown; lastWaitMs?: unknown; cook?: unknown; screen?: unknown; here?: unknown; photos?: unknown; helper?: unknown; messageId?: unknown }>();
   const sentPhotos = Array.isArray(body.photos) ? body.photos : [];
   if (typeof body.text !== "string" || (!body.text.trim() && sentPhotos.length === 0)) return assistantErrorResponse(400, "text is required");
   if (body.text.length > 4000) return assistantErrorResponse(400, "That message is too long.");
@@ -66,6 +69,8 @@ export const POST = assistantRoute({}, async (ctx) => {
     // A module helper's chat (core module-helpers.ts); runChat checks the helper exists and is on.
     helper: typeof body.helper === "string" ? body.helper.slice(0, 64) : null,
     photos: [...new Set(sentPhotos as string[])],
+    // The app's id for the message, the same when it sends it again after an error.
+    messageId: typeof body.messageId === "string" && UUID.test(body.messageId) ? body.messageId.toLowerCase() : null,
   };
 
   if (!ctx.request.headers.get("accept")?.includes("text/event-stream")) {

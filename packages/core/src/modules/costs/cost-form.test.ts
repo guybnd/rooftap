@@ -102,9 +102,9 @@ describe('costNeedsReminderSync', () => {
 describe('newCostLine', () => {
   const opts = { id: 'n1', groupId: 'g1', createdBy: 'u1', today: '2026-10-23' };
 
-  it('dates only a one-off actual', () => {
+  it('dates every line today, so none is left out of the month', () => {
     expect(newCostLine({ name: 'Couch', category: 'purchase', amount: 50000, cadence: 'one_off' }, opts).start_date).toBe('2026-10-23');
-    expect(newCostLine(rentCostLine(60000), opts)).toMatchObject({ start_date: null, cadence: 'weekly', linked_section: 'home_search' });
-    expect(newCostLine(setupCostLine(250000), opts)).toMatchObject({ start_date: null, is_estimate: true, linked_section: 'home_setup' });
+    expect(newCostLine(rentCostLine(60000), opts)).toMatchObject({ start_date: '2026-10-23', cadence: 'weekly', linked_section: 'home_search' });
+    expect(newCostLine(setupCostLine(250000), opts)).toMatchObject({ start_date: '2026-10-23', is_estimate: true, linked_section: 'home_setup' });
   });
 });

@@ -6,18 +6,18 @@
 // createUpBankApi client and keeps its own rendering, toasts and haptics;
 // `notify` is the app's plain toast.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CostCategory, CostItem } from '../../types';
 import { CATEGORY_META } from './costs';
 import { costItemsToOptions } from './cost-items';
-import { paymentCategory, paymentGoes, type PaymentDirection } from './month-spending';
+import { paymentOnShopRow, type CostMonthLine } from './cost-month';
+import { paymentCategory, paymentGoes, shopCategories, type PaymentDirection, type PaymentForCategory } from './month-spending';
 import { useUpOverview } from './up-overview';
 import {
   bankLineAmount,
   bankMatchParts,
   filterBankTransactions,
   moneyIn,
-  squashVendor,
   type BankTransactionPatch,
   type BankTransactionView,
   type CostBankDetail,
@@ -31,6 +31,16 @@ const messageOf = (err: unknown, fallback: string) => (err instanceof Error ? er
 /** The Assistant ask behind Costs' "Summarise this month". */
 export function costsSummaryAsk(month: string): string {
   return `Summarise our costs for ${month}: what we spent against the goal, the biggest categories, how it compares with the month before, and anything worth a look.`;
+}
+
+/** Each payment's category (paymentCategory), knowing where the shop's other payments are filed: the one the month's rows use. */
+export function usePaymentCategory(items: readonly CostItem[]): (t: PaymentForCategory) => CostCategory | null {
+  const ledger = useUpOverview().data?.ledger;
+  return useMemo(() => {
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const shops = shopCategories(ledger ?? [], itemById);
+    return (t: PaymentForCategory) => paymentCategory(t, itemById, shops);
+  }, [items, ledger]);
 }
 
 /**
@@ -59,6 +69,7 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
   const [category, setCategory] = useState<string | null>(null);
   const [direction, setDirection] = useState<PaymentDirection>('all');
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const categoryOf = usePaymentCategory(items);
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +139,7 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
     direction,
     setDirection,
     itemById,
+    categoryOf,
     load,
     apply,
     moveTo,
@@ -157,6 +169,7 @@ export function useTransactionSheet(
 ) {
   const { t, items } = opts;
   const { data, reload } = useUpOverview();
+  const categoryOf = usePaymentCategory(items);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [making, setMaking] = useState<MakeCostPreview | null>(null);
@@ -223,7 +236,7 @@ export function useTransactionSheet(
   };
 
   const line = t?.costItemId ? items.find((i) => i.id === t.costItemId) ?? null : null;
-  const category = t ? paymentCategory(t, new Map(line ? [[line.id, line]] : [])) : null;
+  const category = t ? categoryOf(t) : null;
   const rule = line ? data?.links?.find((l) => l.costItemId === line.id) ?? null : null;
   const always = !!rule && !!t && bankMatchParts(rule.match).some((m) => m.toUpperCase() === t.description.toUpperCase());
   const options = useMemo(() => costItemsToOptions(items.filter((i) => !i.deleted)), [items]);
@@ -270,14 +283,18 @@ export function useTransactionSheet(
   };
 }
 
-/** A shop's payments in one month, for the sheet a shop row opens. */
+/** The payments a shop row adds up, for the sheet the row opens. */
 export function useShopPayments(
   api: UpBankApi,
-  line: { vendor?: string | null; name: string } | null,
+  line: Pick<CostMonthLine, 'vendor' | 'name' | 'category'> | null,
   /** YYYY-MM. */
-  month: string
+  month: string,
+  items: readonly CostItem[]
 ) {
-  const { scope, reload } = useUpOverview();
+  const { scope, reload, data } = useUpOverview();
+  // Read when the payments arrive: a cost that syncs while the sheet is open must not read them again.
+  const filing = useRef({ items, ledger: data?.ledger });
+  filing.current = { items, ledger: data?.ledger };
   const [rows, setRows] = useState<BankTransactionView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -292,8 +309,9 @@ export function useShopPayments(
       .transactions({ month: `${month}-01`, scope: scope ?? undefined })
       .then((page) => {
         if (!live) return;
-        const key = squashVendor(line.vendor ?? line.name);
-        setRows(page.transactions.filter((t) => !t.isTransfer && !t.hidden && squashVendor(t.description.replace(/[\\\s]+$/, '')) === key));
+        const itemById = new Map(filing.current.items.map((i) => [i.id, i]));
+        const shops = shopCategories(filing.current.ledger ?? [], itemById);
+        setRows(page.transactions.filter((t) => paymentOnShopRow(line, t, itemById, shops)));
       })
       .catch((err) => live && setError(messageOf(err, "Couldn't read the payments.")));
     return () => {

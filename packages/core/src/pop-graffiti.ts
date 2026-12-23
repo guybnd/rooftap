@@ -150,6 +150,11 @@ export function popGraffitiPlacements(page: string, width: number, height: numbe
   return out;
 }
 
+/** The doodles in the order they draw in on a page switch: top first (POP_GRAFFITI_IN). */
+export function popGraffitiByTop(spots: readonly GraffitiPlacement[]): GraffitiPlacement[] {
+  return [...spots].sort((a, b) => a.y - b.y);
+}
+
 /** Themes that draw graffiti. Pop by day only for now; Vapor waits for a night mock. */
 export const POP_GRAFFITI_THEMES: readonly string[] = ['pop-day'];
 

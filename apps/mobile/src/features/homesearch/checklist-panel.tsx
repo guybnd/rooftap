@@ -14,7 +14,7 @@
 //    matching every other swipe-delete row in this app (see cost-card.tsx)
 //    rather than porting the web's click-again-to-confirm affordance.
 import * as React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Plus, ShieldAlert, Sparkles, Trash2 } from '@homeup/ui/src/icons';
 import {
   Text,
@@ -29,6 +29,7 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  LoadingPanel,
   Pill,
   SearchablePicker,
   SwipeActions,
@@ -164,11 +165,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
   };
 
   if (!pageReady(storeLoaded, items)) {
-    return (
-      <View className="flex-1 items-center justify-center py-10">
-        <ActivityIndicator />
-      </View>
-    );
+    return <LoadingPanel />;
   }
 
   return (

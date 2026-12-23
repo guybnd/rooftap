@@ -69,8 +69,8 @@ export function useChecklistScoring(apartmentId: string, items: ChecklistItem[])
     return map;
   }, [rows, apartmentId]);
 
-  /** Null until something is answered. */
-  const score = useMemo(() => (Object.keys(answers).length > 0 ? calculateScore(items, answers) : null), [items, answers]);
+  /** Null until an answer counts. */
+  const score = useMemo(() => calculateScore(items, answers), [items, answers]);
   const categories = useMemo(() => scoringCategories(items, answers, score?.dealbreakers ?? []), [items, answers, score]);
   const answered = items.filter((i) => (answers[i.id] ?? null) !== null).length;
 

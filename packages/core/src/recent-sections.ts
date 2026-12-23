@@ -8,8 +8,9 @@
 // hidden or bar section never appears there.
 
 import { useSyncExternalStore } from 'react';
+import { localPrefKey, onLocalPrefsPersonChange } from './local-prefs';
 
-export const RECENT_SECTIONS_KEY = 'homeup-recent-sections';
+export const RECENT_SECTIONS_KEY = localPrefKey('sections.recent');
 
 /** How many the strip shows. */
 export const RECENT_SECTIONS_SHOWN = 3;
@@ -70,16 +71,22 @@ function emit() {
   for (const l of listeners) l();
 }
 
-/** Load the stored list. Safe to call again (it just reloads). */
-export function initRecentSections(kv: RecentSectionsStorage): void {
-  storage = kv;
+function load(): void {
   try {
-    recentIds = parseRecentSections(kv.getItem(RECENT_SECTIONS_KEY));
+    recentIds = parseRecentSections(storage?.getItem(RECENT_SECTIONS_KEY));
   } catch {
     recentIds = EMPTY;
   }
   emit();
 }
+
+/** Load the stored list. Safe to call again (it just reloads). */
+export function initRecentSections(kv: RecentSectionsStorage): void {
+  storage = kv;
+  load();
+}
+
+onLocalPrefsPersonChange(load);
 
 /** The active section changed to `id`. */
 export function recordRecentSection(id: string): void {

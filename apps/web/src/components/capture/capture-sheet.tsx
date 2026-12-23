@@ -35,6 +35,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
+import { OfflineNote } from "@/components/ui/offline-note";
 import { cn } from "@/lib/utils";
 import { useDataCache } from "@/lib/data-cache";
 import { useCapture } from "@/components/capture/capture-context";
@@ -47,6 +48,7 @@ import {
   sectionHue,
   useModules,
   CAPTURE_ADD_AS,
+  CAPTURE_LINKS,
   useCaptureSheet,
   launcherColumns,
   noteJustAdded,
@@ -196,11 +198,11 @@ export function CaptureSheet() {
     { key: "doc", label: "Doc", section: "documents", icon: FileText, onlineOnly: true, run: () => setStep("source") },
     { key: "grocery", label: "Grocery", section: "groceries", icon: ShoppingCart, run: () => capture.add("grocery") },
     { key: "todo", label: "To-do", section: "household", icon: ListChecks, run: () => capture.add("task") },
-    { key: "calendar", label: "Event", section: "calendar", icon: CalendarDays, run: () => navigateTo("/calendar?compose=event") },
-    { key: "checklist", label: "Viewing checklist", section: "search", icon: ClipboardCheck, run: () => navigateTo("/checklist") },
-    { key: "apartment", label: "Listing", section: "search", icon: Building2, onlineOnly: true, run: () => navigateTo("/apartment/new") },
+    { key: "calendar", label: "Event", section: "calendar", icon: CalendarDays, run: () => navigateTo(CAPTURE_LINKS.event) },
+    { key: "checklist", label: "Viewing checklist", section: "search", icon: ClipboardCheck, run: () => navigateTo(CAPTURE_LINKS.viewingChecklist) },
+    { key: "apartment", label: "Listing", section: "search", icon: Building2, onlineOnly: true, run: () => navigateTo(CAPTURE_LINKS.listing) },
     { key: "recipe", label: "Recipe", section: "recipes", icon: ChefHat, run: () => capture.add("recipe") },
-    { key: "new-checklist", label: "Checklist", section: "checklists", icon: ListTodo, run: () => navigateTo("/checklists/new") },
+    { key: "new-checklist", label: "Checklist", section: "checklists", icon: ListTodo, run: () => navigateTo(CAPTURE_LINKS.checklist) },
   ];
   const enabledActions = launcherActions.filter((a) => enabledSectionIds.has(a.section));
   const launcherCols = launcherColumns(enabledActions.length);
@@ -437,13 +439,7 @@ export function CaptureSheet() {
                         onClick={a.run}
                         disabled={a.onlineOnly && !isOnline}
                         aria-current={current ? "page" : undefined}
-                        title={
-                          current
-                            ? "On this page"
-                            : a.onlineOnly && !isOnline
-                              ? "Needs a connection"
-                              : undefined
-                        }
+                        title={current ? "On this page" : undefined}
                         // Hearth v2: each cell leads with its section's hue tile,
                         // matching the tab bar; the page you're on is marked in
                         // that same hue (not --primary, which stays interactive).
@@ -466,13 +462,12 @@ export function CaptureSheet() {
                     <span key={`pad${i}`} aria-hidden className="bg-card" />
                   ))}
                 </div>
+                {enabledActions.some((a) => a.onlineOnly) && <OfflineNote about="launcher" className="px-1 pt-1.5" />}
                 </div>
               )}
             </div>
           ) : !isOnline ? (
-            <p className="rounded-lg border border-border bg-muted/50 px-3 py-4 text-center text-sm text-muted-foreground">
-              You&apos;re offline. Capture needs a connection to upload. Try again once you&apos;re back online.
-            </p>
+            <OfflineNote about="capture" className="flex justify-center rounded-lg border border-border bg-muted/50 px-3 py-4 text-sm" />
           ) : busy ? (
             <div className="flex flex-col items-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />

@@ -276,18 +276,36 @@ describe("each module's search builder", () => {
     expect(tasksSearchHits([task({ deleted: true })])).toEqual([]);
   });
 
+  it('lists the open to-do first, then only the latest finished copy of a title', () => {
+    const done = (id: string, completed_at: string, title = 'Wheelie bins') => task({ id, title, done: true, completed_at });
+    const hits = tasksSearchHits([
+      done('d1', '2026-12-03T08:00:00Z'),
+      done('d3', '2026-12-17T08:00:00Z', 'wheelie bins '),
+      done('d2', '2026-12-10T08:00:00Z'),
+      done('other', '2026-12-20T08:00:00Z', 'Wheelie bin wash'),
+      task({ id: 'open', title: 'Wheelie bins' }),
+    ]);
+    expect(hits.map((h) => h.id)).toEqual(['open', 'other', 'd3']);
+  });
+
   it("puts viewings, the viewing checklist and listings under Home Search's tile", () => {
     const hits = homeSearchHits({
       appointments: [appointment()],
       checklistItems: [checklistItem()],
       apartments: [{ id: 'apt-1', address: '1 Main St' }],
+      onCalendar: true,
     });
     expect(hits.map((h) => [h.section, h.sectionId, h.href])).toEqual([
-      ['calendar', 'calendar', '/calendar'],
+      ['calendar', 'calendar', '/calendar?date=2026-06-20'],
       ['checklist', 'search', '/checklist'],
       ['search', 'search', '/apartment/apt-1'],
     ]);
     expect(hits[0].title).toBe('1 Main St');
+  });
+
+  it("opens a viewing in Home Search's own list when the Calendar is off", () => {
+    const [hit] = homeSearchHits({ appointments: [appointment()], checklistItems: [], apartments: [{ id: 'apt-1', address: '1 Main St' }], onCalendar: false });
+    expect(hit).toMatchObject({ id: 'appt-1', sectionId: 'search', href: '/appointments' });
   });
 
   it('stamps setup hits with href: "/setup"', () => {
@@ -347,7 +365,7 @@ const HITS_BY_MODULE: Record<string, GlobalHit[]> = {
   groceries: groceriesSearchHits([grocery()]),
   costs: costsSearchHits([costItem()]),
   setup: setupSearchHits([setupItem()]),
-  search: homeSearchHits({ appointments: [appointment()], apartments: [{ id: 'apt-1', address: '1 Main St' }], checklistItems: [checklistItem()] }),
+  search: homeSearchHits({ appointments: [appointment()], apartments: [{ id: 'apt-1', address: '1 Main St' }], checklistItems: [checklistItem()], onCalendar: true }),
   documents: documentsSearchHits([DOC]),
   recipes: recipesSearchHits([recipe()]),
   shopper: shopperSearchHits([WANT]),
@@ -389,6 +407,12 @@ describe('search slot registry', () => {
 
   it("gives every hit a real section's tile", () => {
     for (const hit of Object.values(HITS_BY_MODULE).flat()) expect(getSection(hit.sectionId), hit.section).toBeDefined();
+  });
+
+  it('opens every result in the Calendar on its day', () => {
+    const dated = Object.values(HITS_BY_MODULE).flat().filter((hit) => hit.sectionId === 'calendar');
+    expect(dated.length).toBeGreaterThan(1);
+    for (const hit of dated) expect(hit.href, hit.section).toMatch(/^\/calendar\?date=\d{4}-\d\d-\d\d$/);
   });
 });
 

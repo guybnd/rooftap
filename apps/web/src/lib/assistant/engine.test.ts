@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANSWER_NOW_NOTE, MAX_TOOL_RESULT_CHARS, OUT_OF_TIME_REPLY, STEP_LIMIT_REPLY, TurnTimeoutError, executeProposals, failedItems, failureReason, runAssistantTurn } from "./engine";
+import { ANSWER_NOW_NOTE, CUT_OFF_NOTE, MAX_TOOL_RESULT_CHARS, OUT_OF_TIME_REPLY, STEP_LIMIT_REPLY, TURN_MAX_TOKENS, TurnTimeoutError, executeProposals, failedItems, failureReason, runAssistantTurn } from "./engine";
 import type { ChatImage, ChatMessage, LlmClient, LlmStep } from "./llm";
 import type { AssistantTool } from "./tools";
 
@@ -35,6 +35,29 @@ describe("runAssistantTurn against the clock", () => {
     expect(llm.calls[0].system).toContain(ANSWER_NOW_NOTE);
     expect(lookup.run).not.toHaveBeenCalled();
     expect(r.reply).toBe(OUT_OF_TIME_REPLY);
+  });
+
+  it("never says a change happened when its call was dropped", async () => {
+    const add = tool("create_grocery_item", "run");
+    const claim = { text: "Added milk to your list.", toolCalls: [{ id: "1", name: "create_grocery_item", args: { name: "Milk" } }] };
+    const late = { answerBy: Date.now() - 1, giveUpAt: Date.now() + 10_000 };
+    const r = await runAssistantTurn({ ...base, llm: scripted(claim), tools: [add], deadline: late });
+    expect(add.run).not.toHaveBeenCalled();
+    expect(r.reply).toBe(OUT_OF_TIME_REPLY);
+  });
+
+  it("names what did happen when time runs out after a change", async () => {
+    const add = tool("create_grocery_item", "run");
+    const llm = scripted({ toolCalls: [{ id: "1", name: "create_grocery_item", args: { name: "Milk" } }] }, { text: "Added eggs too.", toolCalls: [{ id: "2", name: "create_grocery_item", args: { name: "Eggs" } }] });
+    const deadline = { answerBy: Infinity, giveUpAt: Date.now() + 10_000 };
+    vi.mocked(add.run).mockImplementation(async () => {
+      deadline.answerBy = 0;
+      return { content: [{ type: "text" as const, text: "{}" }] };
+    });
+    const r = await runAssistantTurn({ ...base, llm, tools: [add], deadline });
+    expect(add.run).toHaveBeenCalledTimes(1);
+    expect(r.reply).toMatch(/^Done: Add "Milk" to Groceries\. Then I ran out of time/);
+    expect(r.reply).not.toMatch(/eggs/i);
   });
 
   it("gives up on a model call still running at the limit", async () => {
@@ -125,11 +148,94 @@ describe("runAssistantTurn", () => {
   });
 
   it("stops at the step cap", async () => {
-    const get = tool("get_tasks", "run");
+    const get = { ...tool("get_tasks", "run"), lookup: true };
     const llm = scripted({ toolCalls: [{ id: "c", name: "get_tasks", args: {} }] });
     const r = await runAssistantTurn({ ...base, llm, tools: [get], maxSteps: 3 });
     expect(r.steps).toBe(3);
     expect(r.reply).toBe(STEP_LIMIT_REPLY);
+  });
+});
+
+describe("an answer cut at the provider's limit", () => {
+  it("asks for room for a long recipe, and never runs a call that came unfinished", async () => {
+    const save = tool("save_recipe", "run");
+    const llm = scripted(
+      { cut: true, toolCalls: [{ id: "c1", name: "save_recipe", args: {}, broken: true }] },
+      { toolCalls: [{ id: "c2", name: "save_recipe", args: { title: "Tikka" } }] },
+      { text: "Saved." }
+    );
+    const r = await runAssistantTurn({ ...base, llm, tools: [save] });
+    expect(llm.calls[0].maxTokens).toBe(TURN_MAX_TOKENS);
+    expect(vi.mocked(save.run).mock.calls).toEqual([[{ title: "Tikka" }]]);
+    expect(llm.calls[1].messages.at(-1)).toMatchObject({ role: "tool", content: expect.stringMatching(/cut off before it was complete, so nothing was done/) });
+    expect(r.reply).toBe("Saved.");
+  });
+
+  it("says so under a long answer, without the memory it was still writing", async () => {
+    const r = await runAssistantTurn({ ...base, llm: scripted({ cut: true, text: "Monday: tacos. Tuesday: soup. <remember>Ava lik" }), tools: [] });
+    expect(r.reply).toBe(`Monday: tacos. Tuesday: soup.\n\n${CUT_OFF_NOTE}`);
+    expect(r.messages.at(-1)!.content).toBe(r.reply);
+    expect(r.memories).toEqual([]);
+  });
+});
+
+describe("a model that fails part way", () => {
+  const add = () => tool("create_grocery_item", "run");
+  const milk = { toolCalls: [{ id: "1", name: "create_grocery_item", args: { name: "Milk" } }] };
+  const failing = (first: Partial<LlmStep>, error: Error): LlmClient => {
+    const llm = scripted(first);
+    return async (req) => {
+      if (llm.calls.length) throw error;
+      return llm(req);
+    };
+  };
+
+  it("keeps the changes it made, and says so", async () => {
+    const error = new Error("503 overloaded");
+    const r = await runAssistantTurn({ ...base, llm: failing(milk, error), tools: [add()] });
+    expect(r.reply).toMatch(/^Done: Add "Milk" to Groceries\. Then the AI model stopped answering/);
+    expect(r).toMatchObject({ failure: error, ran: [{ tool: "create_grocery_item", ok: true }] });
+  });
+
+  it("says it can't tell when a change got no answer, and warns the model off a second try", async () => {
+    for (const lost of [
+      async () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+      async () => ({ content: [{ type: "text" as const, text: '{"error":"Home Assistant didn\'t answer in time"}' }], isError: true, unsure: true }),
+    ]) {
+      const slow = add();
+      vi.mocked(slow.run).mockImplementation(lost);
+      const r = await runAssistantTurn({ ...base, llm: failing(milk, new Error("503")), tools: [slow] });
+      expect(r.reply).toMatch(/^I can't tell if this went through, so check before you ask again: Add "Milk" to Groceries\./);
+      expect(r.ran[0].ok).toBeUndefined();
+      expect(r.messages[1].content).toContain("Don't do it again");
+    }
+  });
+
+  it("fails as before when it had only looked things up or changed nothing", async () => {
+    const get = { ...tool("get_tasks", "run"), lookup: true };
+    await expect(runAssistantTurn({ ...base, llm: failing({ toolCalls: [{ id: "1", name: "get_tasks", args: {} }] }, new Error("503")), tools: [get] })).rejects.toThrow("503");
+    const refused = add();
+    vi.mocked(refused.run).mockResolvedValue({ content: [{ type: "text", text: "no" }], isError: true });
+    await expect(runAssistantTurn({ ...base, llm: failing(milk, new Error("503")), tools: [refused] })).rejects.toThrow("503");
+  });
+
+  it("changes nothing before the change is written down", async () => {
+    const order: string[] = [];
+    const tracked = add();
+    vi.mocked(tracked.run).mockImplementation(async () => {
+      order.push("change");
+      return { content: [{ type: "text" as const, text: "{}" }] };
+    });
+    const journal = {
+      begin: async (calls: { tool: string }[]) => void order.push(`begin ${calls.map((c) => c.tool)}`),
+      ended: () => void order.push("ended"),
+      settled: async () => void order.push("settled"),
+    };
+    await runAssistantTurn({ ...base, llm: scripted(milk, { text: "Done." }), tools: [tracked], journal });
+    expect(order).toEqual(["begin create_grocery_item", "change", "ended", "settled"]);
+    const refused = add();
+    await expect(runAssistantTurn({ ...base, llm: scripted(milk), tools: [refused], journal: { ...journal, begin: () => Promise.reject(new Error("taken")) } })).rejects.toThrow("taken");
+    expect(refused.run).not.toHaveBeenCalled();
   });
 });
 

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import { apartmentChecklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded } from "@homeup/core";
+import { apartmentChecklistItems$, useNothingSaved, useReconnectSync, useStoreHelpers, useStoreLoaded } from "@homeup/core";
 import type { ChecklistItem } from '@homeup/core';
 import { compareStrings, pageReady } from '@homeup/core';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NotSavedPage } from "@/components/ui/page-loading";
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
   useReconnectSync(items$);
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(items$, null);
   const storeLoaded = useStoreLoaded(items$);
+  const nothingSaved = useNothingSaved();
 
   const items = useRows(items$);
 
@@ -313,6 +315,7 @@ export function ChecklistPanel({ groupId }: { groupId: string }) {
   // ─── Render ──────────────────────────────────────────────────────────────────
 
   if (!pageReady(storeLoaded, items)) {
+    if (nothingSaved) return <NotSavedPage />;
     return (
       <div className="space-y-4 animate-pulse">
         <div className="h-8 w-48 rounded-lg bg-muted" />

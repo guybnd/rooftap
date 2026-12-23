@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assignTabSlot, getModuleIdForPath, getSectionByPath, splitTabBar } from "./sections";
+import { ALL_MODULE_IDS } from "./modules";
+import { assignTabSlot, getModuleIdForPath, getSectionByPath, launchSection, splitTabBar } from "./sections";
 
 describe("getSectionByPath", () => {
   it("resolves /homesearch to Home Search, not Home (prefix collision)", () => {
@@ -21,7 +22,7 @@ describe("getSectionByPath", () => {
     expect(getSectionByPath("/settings").id).toBe("profile");
   });
 
-  it("resolves /checklist (singular, apartment scoring) to Home Search default", () => {
+  it("resolves /checklist (singular, apartment scoring) to Home Search", () => {
     expect(getSectionByPath("/checklist").id).toBe("search");
   });
 
@@ -40,8 +41,37 @@ describe("getSectionByPath", () => {
     expect(getSectionByPath("/documents").id).toBe("documents");
   });
 
-  it("falls through to Home Search for unrecognized paths", () => {
-    expect(getSectionByPath("/unknown-path").id).toBe("search");
+  it("gives Home Search its own pages and nothing else", () => {
+    for (const p of ["/apartment/new", "/map", "/appointments", "/checklist"]) expect(getSectionByPath(p).id).toBe("search");
+  });
+
+  it("reads a page with no section of its own as Home, never Home Search", () => {
+    for (const p of ["/invite", "/unknown-path", "/admin/backfill-pois"]) expect(getSectionByPath(p).id).toBe("home");
+  });
+});
+
+describe("launchSection", () => {
+  const all = new Set<string>(ALL_MODULE_IDS);
+
+  it("opens what was picked in Open on launch, over the last one used", () => {
+    expect(launchSection({ chosen: "recipes", lastUsed: "search", enabled: all }).basePath).toBe("/recipes");
+  });
+
+  it("opens the last one used when nothing was picked", () => {
+    expect(launchSection({ chosen: null, lastUsed: "costs", enabled: all }).basePath).toBe("/costs");
+  });
+
+  it("opens Home for a new person, who picked and used nothing yet", () => {
+    expect(launchSection({ chosen: null, lastUsed: null, enabled: all }).basePath).toBe("/home");
+  });
+
+  it("opens Home when the section is switched off or gone, or was last used and is hidden now", () => {
+    const without = new Set(all);
+    without.delete("recipes");
+    expect(launchSection({ chosen: "recipes", lastUsed: "costs", enabled: without }).id).toBe("home");
+    expect(launchSection({ chosen: null, lastUsed: "recipes", hidden: ["recipes"], enabled: all }).id).toBe("home");
+    expect(launchSection({ chosen: "recipes", hidden: ["recipes"], enabled: all }).id).toBe("recipes");
+    expect(launchSection({ chosen: null, lastUsed: "warranties", enabled: all }).id).toBe("home");
   });
 });
 

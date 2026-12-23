@@ -11,10 +11,15 @@ import { wasDueLabel } from './waiting-on';
 import { feedGroupTone, type FeedRowTone } from './pop-theme';
 import { formatDate } from './locale';
 
-/** Whether a feed item is for `userId`: one of its people, or its one person. */
+/** Everyone a feed item is for. */
+export function heroPeople(item: Pick<HeroItem, 'assignedTo' | 'assignees'>): string[] {
+  if (item.assignees && item.assignees.length > 0) return item.assignees;
+  return item.assignedTo ? [item.assignedTo] : [];
+}
+
+/** Whether a feed item is for `userId`: one of its people. */
 export function isMine(item: Pick<HeroItem, 'assignedTo' | 'assignees'>, userId: string | null): boolean {
-  if (!userId) return false;
-  return item.assignees && item.assignees.length > 0 ? item.assignees.includes(userId) : item.assignedTo === userId;
+  return !!userId && heroPeople(item).includes(userId);
 }
 
 /**

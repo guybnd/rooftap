@@ -14,12 +14,10 @@
 // Now card opens this panel in place for a dated checklist.
 
 import { useMemo, useRef } from 'react';
-import { checkedToastLabel, createUndoBatchTracker, useChecklistItemActions, useChecklistViewPrefs } from '@homeup/core';
+import { checkedToastLabel, useChecklistItemActions, useChecklistViewPrefs } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem } from '@homeup/core';
 import { ChecklistItemList } from '@/components/checklist-item-list';
-import { toastUndoAction, toastUndoDelete } from '@/lib/undo-toast';
-
-const TICK_UNDO_MS = 4000;
+import { createUndoToastPresenter, deletedLabel } from '@/lib/undo-toast';
 
 interface TaskChecklistPanelProps {
   checklist: Checklist;
@@ -41,33 +39,35 @@ export function TaskChecklistPanel({ checklist, items, currentUserId, autoFocusA
     collapsed: false,
   });
 
-  // HOUP-332 review fix: coalesce rapid deletes into one pill, mirroring the
-  // detail page's removeItems (apps/web/src/app/checklists/[id]/page.tsx) —
-  // without a shared tracker, a second delete within the 4s window replaces
-  // toastUndoDelete's fixed-id pill (and its Undo closure), stranding the
-  // first item soft-deleted with no way back.
-  const undoBatchTracker = useMemo(() => createUndoBatchTracker<ChecklistTaskItem>(() => {}), []);
-
   // The tick pill's Undo can fire after this panel has unmounted (Home's Now
   // card leaves when its checklist completes), so it calls the latest actions
   // through a ref; uncheckItems reads the rows fresh from the store.
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
-  const tickTracker = useMemo(() => createUndoBatchTracker<string>(() => {}, TICK_UNDO_MS), []);
+  const ticks = useMemo(
+    () =>
+      createUndoToastPresenter<string>({
+        message: checkedToastLabel,
+        restoreAll: (ids) => actionsRef.current.uncheckItems(ids),
+        keyOf: (id) => id,
+      }),
+    [],
+  );
+  const deletes = useMemo(
+    () => createUndoToastPresenter<ChecklistTaskItem>({ message: deletedLabel, restoreAll: (rows) => actionsRef.current.restoreItems(rows) }),
+    [],
+  );
 
   const handleToggle = (item: ChecklistTaskItem) => {
     // Read before the write: the store patches this same row object in place.
     const ticking = !item.is_done;
     actions.toggleItem(item);
-    if (!ticking) return;
-    tickTracker.add(item.id);
-    toastUndoAction(checkedToastLabel(tickTracker.count()), () => actionsRef.current.uncheckItems(tickTracker.restoreAll()));
+    if (ticking) ticks.addAndShow(item.id);
   };
 
   const handleDelete = (item: ChecklistTaskItem) => {
     actions.deleteItem(item);
-    undoBatchTracker.add(item);
-    toastUndoDelete(undoBatchTracker.count(), () => actions.restoreItems(undoBatchTracker.restoreAll()));
+    deletes.addAndShow(item);
   };
 
   return (

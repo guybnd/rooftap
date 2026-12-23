@@ -12,12 +12,12 @@ import { Check, X } from "@/components/ui/icons";
 import {
   dialog,
   firstWeekWidgetHelp,
-  todayISO,
   useFirstWeek,
   useModules,
   useTonightMeal,
   webDevice,
   type WebDevice,
+  useToday,
 } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
@@ -58,7 +58,7 @@ export function FirstWeek({
 }) {
   const modules = useModules();
   const dinnerOn = modules.feature('hub.meals');
-  const tonight = useTonightMeal(groupId, dinnerOn, todayISO(), modules.server('meals.multi-dish'));
+  const tonight = useTonightMeal(groupId, dinnerOn, useToday(), modules.server('meals.multi-dish'));
   const here = useThisDevice();
   const week = useFirstWeek({
     groupId,

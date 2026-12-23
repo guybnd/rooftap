@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setHouseholdCurrency } from '../../currency';
+import { parsePriceInput, parseWholeDollarsInput } from '../../money-format';
 import {
   buildShopperWant,
   cleanKeepFrom,
@@ -9,7 +11,6 @@ import {
   formatDistance,
   buildPlanToBuyTask,
   buildPlanToBuyCost,
-  parsePriceInput,
   priceStats,
   pricePosition,
   sortOffers,
@@ -254,10 +255,62 @@ describe('sources', () => {
   });
 
   it('reads price text into cents', () => {
-    expect(priceTextToCents('$1,799.00')).toBe(179900);
-    expect(priceTextToCents('A$ 899')).toBe(89900);
-    expect(priceTextToCents(12.5)).toBe(1250);
-    expect(priceTextToCents('call us')).toBeNull();
+    expect(priceTextToCents('$1,799.00', 'AUD')).toBe(179900);
+    expect(priceTextToCents('A$ 899', 'AUD')).toBe(89900);
+    expect(priceTextToCents(12.5, 'AUD')).toBe(1250);
+    expect(priceTextToCents('call us', 'AUD')).toBeNull();
+  });
+
+  it('reads European, Swiss and spaced prices as what they cost', () => {
+    const cases: [string, number][] = [
+      ['1.799,00 €', 179900],
+      ['1.799 €', 179900],
+      ['12,50 €', 1250],
+      ['1\u202f799,00 €', 179900],
+      ["CHF 1'799.00", 179900],
+      ['1.234.567 €', 123456700],
+      ['$1,79,900.00', 17990000],
+      ['Rs.500', 50000],
+      ['$.99', 99],
+      ['0.999', 100],
+      ['from $1,299, was $1,799', 129900],
+    ];
+    expect(cases.map(([text]) => [text, priceTextToCents(text, 'AUD')])).toEqual(cases);
+    // The price a person types is read by the same rule.
+    expect(parsePriceInput('1.799,00')).toBe(179900);
+    expect(parsePriceInput('12,50')).toBe(1250);
+  });
+});
+
+describe('a dot before three digits', () => {
+  afterEach(() => setHouseholdCurrency('AUD'));
+
+  it('is a decimal one in a price from a shop, unless its currency has a decimal comma', () => {
+    const cases: [string, string, number][] = [
+      ['129.000', 'AUD', 12900],
+      ['$12.995', 'USD', 1300],
+      ['KWD 1.250', 'AUD', 125],
+      ['1.250', 'KWD', 125],
+      ['£1.799', 'EUR', 180],
+      ['1.799', 'EUR', 179900],
+      ['$ 129.000', 'CLP', 12900000],
+      ['Rp 129.000', 'IDR', 12900000],
+      ['1.799 kr', 'SEK', 179900],
+      ['1.799 EUR', 'AUD', 179900],
+      ['R$ 1.799', 'AUD', 179900],
+      // A comma before three digits is thousands everywhere, and so are two dots.
+      ['KWD 1,250', 'KWD', 125000],
+      ['1.234.567', 'AUD', 123456700],
+      ['1,234.567', 'AUD', 123457],
+    ];
+    expect(cases.map(([text, currency]) => [text, currency, priceTextToCents(text, currency)])).toEqual(cases);
+  });
+
+  it("follows the household's currency in a price someone types", () => {
+    expect(parsePriceInput('129.000')).toBe(12900);
+    expect(parseWholeDollarsInput('12.995')).toBe(13);
+    setHouseholdCurrency('EUR');
+    expect(parsePriceInput('129.000')).toBe(12900000);
   });
 });
 

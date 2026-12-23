@@ -39,6 +39,11 @@ function fixture(): Record<string, Row[]> {
       { group_id: G, user_id: ME, role: "owner" },
       { group_id: G, user_id: OTHER, role: "member" },
     ],
+    // The rows' days and clock times below are UTC, so the people live there.
+    user_settings: [
+      { user_id: ME, timezone: "UTC" },
+      { user_id: OTHER, timezone: "UTC" },
+    ],
     household_tasks: [
       // Waits on someone else's Just me contact: the name must never show.
       { ...base, id: "t1", title: "Open task", private: false, assigned_to: null, created_by: ME, due_date: today, completed: false, priority: "medium", waiting_on_contact_id: "c2", waiting_since: "2026-12-01T00:00:00Z" },

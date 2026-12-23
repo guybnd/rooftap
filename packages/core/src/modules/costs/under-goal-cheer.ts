@@ -7,9 +7,10 @@
 
 import { useEffect, useState } from 'react';
 import { deviceKeyValue } from '../../data/store-environment';
+import { localPrefKey, onLocalPrefsPersonChange } from '../../local-prefs';
 import type { CostMonth } from './cost-month';
 
-const CHEERED_KEY = 'homeup-under-goal-cheered';
+const CHEERED_KEY = localPrefKey('costs.cheered');
 /** How many months to remember. */
 const KEEP = 36;
 
@@ -19,6 +20,11 @@ let cache: string[] | null = null;
 export function finishedUnderGoal(month: Pick<CostMonth, 'when' | 'paidCents'>, goalCents: number | null): boolean {
   return month.when === 'past' && !!goalCents && goalCents > 0 && month.paidCents > 0 && month.paidCents <= goalCents;
 }
+
+// Someone else signed in: their own cheers.
+onLocalPrefsPersonChange(() => {
+  cache = null;
+});
 
 function cheered(): string[] {
   if (cache) return cache;

@@ -417,15 +417,6 @@ export function buildPlanToBuyCost(input: {
   };
 }
 
-/** Parses a typed price ("1,799", "$1799.95") into cents; null when blank or not a price. */
-export function parsePriceInput(raw: string): number | null {
-  const cleaned = raw.replace(/[^0-9.]/g, '');
-  if (!cleaned) return null;
-  const n = Number(cleaned);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return Math.round(n * 100);
-}
-
 function shiftDay(day: string, delta: number): string {
   const [y, m, d] = day.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + delta));

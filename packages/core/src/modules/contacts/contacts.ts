@@ -5,6 +5,7 @@
 // screens and the Assistant's tools use. Sorting, labels, the Hero, the links
 // and each row's menu live here, never in a screen, so web and the phone
 // can't drift. Hooks that read and write the stores are in use-contacts.ts.
+import { recordRowMenu, type RecordListKind, type RecordRowHandlers } from '../../record-list';
 import type { RowMenu } from '../../row-actions';
 import { compareStrings } from '../../sort';
 import { countryName } from '../insurance/insurance';
@@ -155,26 +156,12 @@ export function contactRowValue(linked: readonly Contact[]): string {
   return linked.length === 1 ? first : `${linked[0]!.name} +${linked.length - 1}`;
 }
 
-export interface ContactRowHandlers {
-  onOpen?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}
-
 /**
  * The row's menu (Hearth §13.7): web draws it on a right-click
  * (useRowContextMenu), the phone on a long press (useRowMenuSheet).
  */
-export function contactRowMenu(c: Contact, h: ContactRowHandlers): RowMenu {
-  return {
-    title: c.name,
-    kind: 'Contact',
-    actions: [
-      h.onOpen && { id: 'open', label: 'Open', group: 'open', icon: 'open', run: h.onOpen },
-      h.onEdit && { id: 'edit', label: 'Edit', group: 'edit', icon: 'edit', run: h.onEdit },
-      h.onDelete && { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', run: h.onDelete },
-    ],
-  };
+export function contactRowMenu(c: Contact, h: RecordRowHandlers): RowMenu {
+  return recordRowMenu(c.name, 'Contact', h);
 }
 
 /** A new contact's fields from a form; null when it has no name. */
@@ -308,3 +295,14 @@ export function contactPickerChoices(candidates: readonly Contact[], query: stri
   const hits = q ? candidates.filter((c) => [c.name, c.role, c.office].some((v) => v?.toLowerCase().includes(q))) : candidates;
   return hits.slice(0, limit);
 }
+
+/** What the Contacts page says. */
+export const CONTACTS_LIST: RecordListKind<Contact> = {
+  sectionId: 'contacts',
+  title: 'Contacts',
+  lede: contactsLede,
+  empty: { title: 'No contacts yet', description: 'Add the broker, agent or provider you call, then link them from a policy or a to-do.', add: 'Add a contact' },
+  meta: contactMeta,
+  isPrivate: (c) => c.private,
+  menu: contactRowMenu,
+};

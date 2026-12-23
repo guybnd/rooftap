@@ -9,11 +9,20 @@ const pills = new Map<string, string>();
 function show(kind: 'message' | 'success' | 'error') {
   return (text: string, o?: AppToastOptions) => {
     if (!o) return toast[kind](text);
-    const { action, pill, ...rest } = o;
+    const { action, pill, onClosed, ...rest } = o;
     const last = pill ? pills.get(pill) : undefined;
-    if (last) dismissToast(last);
-    const id = toast[kind](text, { ...rest, ...(action && { action: { label: action.label, onPress: action.run } }) });
+    const id: string = toast[kind](text, {
+      ...rest,
+      ...(action && { action: { label: action.label, onPress: action.run } }),
+      onDismiss: () => {
+        // A newer one of the same pill took its place: replaced, not closed.
+        if (pill && pills.get(pill) !== id) return;
+        if (pill) pills.delete(pill);
+        onClosed?.();
+      },
+    });
     if (pill) pills.set(pill, id);
+    if (last) dismissToast(last);
     return id;
   };
 }

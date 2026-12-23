@@ -12,6 +12,7 @@ import type { AssistantShown } from './modules/assistant/assistant-api';
 import { useModules } from './modules-store';
 import { useGroceriesHelper } from './modules/groceries/use-groceries-helper';
 import { useDinnersHelper, useGiftsHelper, useMoneyHelper, useWeekHelper } from './use-module-briefs';
+import { useToday } from './hooks/use-today';
 
 export function useHelperBrief(input: {
   helper: string | null | undefined;
@@ -19,7 +20,7 @@ export function useHelperBrief(input: {
   currentUserId: string | null | undefined;
 }): HelperBriefState | null {
   const modules = useModules();
-  const today = todayISO();
+  const today = useToday();
   const groceries = useGroceriesHelper({
     groupId: input.helper === 'groceries' ? input.groupId : undefined,
     currentUserId: input.currentUserId,

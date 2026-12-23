@@ -135,29 +135,16 @@ function matchesBase(pathname: string, base: string): boolean {
 }
 
 export function getSectionByPath(pathname: string): Section {
-  // The bare root is the cold-boot redirect target (src/app/page.tsx) — it has no
-  // section of its own, so resolve it to Home directly rather than falling through
-  // to the Home Search default below, which used to make the sidebar/tab bar flash
-  // Home Search as active for the instant the URL is still "/" before the redirect fires.
-  if (pathname === "/") {
-    return getSection("home") || sections[0];
-  }
-  // The share sheet and the offline fallback span every section; they read
-  // as Home (its title and glow), not as the Home Search default.
-  if (matchesBase(pathname, "/share-target") || matchesBase(pathname, "/~offline")) {
-    return getSection("home") || sections[0];
-  }
   // Settings is its own standalone context, not nested under any app section.
   if (matchesBase(pathname, "/settings")) {
     return profileSection;
   }
-  // Each section owns its base path. Home Search's listing routes (/apartment,
-  // /map, /checklist...) have no base of their own and land on the default.
   for (const section of sections) {
     if (matchesBase(pathname, section.basePath)) return section;
   }
-  // Default to Home Search
-  return getSection("search") || sections[0];
+  // A module's other pages, such as Home Search's /apartment and /map. A page
+  // no module owns (the root, sharing, invites, an unknown address) reads as Home.
+  return getSection(getModuleIdForPath(pathname) ?? "home") ?? sections[0];
 }
 
 /**
@@ -169,6 +156,23 @@ export function getEnabledSections(enabledModules?: ReadonlySet<string>): Sectio
   return sections.filter(
     (s) => s.enabled && (!enabledModules || isSectionEnabled(s.id, enabledModules))
   );
+}
+
+/**
+ * The section the app opens on: the person's "Open on launch" choice, else the
+ * last one they used, else Home. A section that is switched off or gone, or
+ * was only the last used and is hidden since, opens Home instead.
+ */
+export function launchSection(input: {
+  chosen: string | null | undefined;
+  lastUsed?: string | null;
+  hidden?: readonly string[] | null;
+  enabled: ReadonlySet<string>;
+}): Section {
+  const id = input.chosen || input.lastUsed;
+  const section = getEnabledSections(input.enabled).find((s) => s.id === id);
+  if (!section || (!input.chosen && input.hidden?.includes(section.id))) return sections[0];
+  return section;
 }
 
 /**
@@ -224,7 +228,7 @@ export function assignTabSlot(
 /**
  * The module that owns a route, or null for platform routes (home, settings,
  * auth, share target, admin). Unlike getSectionByPath this never falls back to
- * Home Search: only the top-level path segments a module's own section and nav
+ * Home: only the top-level path segments a module's own section and nav
  * items live under count, so a route guard can't bounce someone off /admin.
  */
 export function getModuleIdForPath(pathname: string): string | null {

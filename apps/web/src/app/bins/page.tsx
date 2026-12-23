@@ -17,7 +17,7 @@ import {
   binCollectionMeta,
   binCollectionWhen,
   binNamesPhrase,
-  binTurn,
+  binCollectionTurn,
   dialog,
   useBins,
   useBinsScreen,
@@ -34,7 +34,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { Hop } from '@/components/ui/hop';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { BinLids, BinLidMark } from '@/components/bin-lids';
 import { AvatarBubble } from '@/app/home/hub-shared';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -43,7 +43,7 @@ import { BinSetupSheet } from './setup-sheet';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function BinsPage() {
-  const { group, currentUserId, groupMembers, memberProfiles, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, currentUserId, groupMembers, memberProfiles, loading: cacheLoading } = useDataCache();
   const bins = useBins(group?.id, currentUserId);
   const wide = useWideLayout();
   const [setupOpen, setSetupOpen] = useState(false);
@@ -56,7 +56,7 @@ export default function BinsPage() {
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
 
-  const collection = night.collection;
+  const { collection, goesOut } = night;
   const markOut = () => screen.markOut((undo) => undoToast('Bins out', undo));
 
   return (
@@ -69,7 +69,7 @@ export default function BinsPage() {
         caption={lede.caption}
         actions={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote />
             {streams.length > 0 && (
               <button
                 type="button"
@@ -112,13 +112,13 @@ export default function BinsPage() {
       ) : (
         <div className={cn(wide ? 'grid grid-cols-2 items-start gap-5' : 'space-y-4')}>
           <div className="space-y-4">
-            {collection && night.tonight && (
+            {goesOut && night.tonight && (
               <ListGroup>
                 <ListItem className="gap-3 py-3">
                   <ListItemLeading>
                     {/* Hearth §8 "Hop": the lids hop as the bins go out. */}
                     <Hop when={night.out}>
-                      <BinLids lids={collection.streams.map((s) => s.lid)} />
+                      <BinLids lids={goesOut.streams.map((s) => s.lid)} />
                     </Hop>
                   </ListItemLeading>
                   <ListItemContent>
@@ -127,7 +127,7 @@ export default function BinsPage() {
                       <span className="truncate">
                         {night.out && plan?.out_by
                           ? `${who(plan.out_by)} put them out`
-                          : `${binNamesPhrase(collection.streams)}, collected tomorrow morning`}
+                          : `${binNamesPhrase(goesOut.streams)}, collected tomorrow morning`}
                       </span>
                     </ListItemMeta>
                   </ListItemContent>
@@ -180,7 +180,7 @@ export default function BinsPage() {
                     key={c.date}
                     collection={c}
                     today={today}
-                    turn={binTurn(plan, c.date)}
+                    turn={binCollectionTurn(plan, c)}
                     profiles={memberProfiles}
                     turnLabel={who}
                   />

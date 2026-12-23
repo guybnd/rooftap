@@ -19,11 +19,13 @@ vi.mock('./legend/environment', () => ({
       getItem: (key: string) => kv.get(key) ?? null,
       setItem: (key: string, value: string) => void kv.set(key, value),
       removeItem: (key: string) => void kv.delete(key),
+      keys: () => [...kv.keys()],
     },
   },
 }));
 
 const prefs = await import('./local-prefs');
+const { settleLocalPrefs } = await import('@homeup/core');
 
 beforeEach(() => {
   kv.clear();
@@ -38,6 +40,18 @@ describe('phone local prefs', () => {
     expect(prefs.readLocalPref('groceries.show')).toBe('have');
     prefs.removeLocalPref('groceries.show');
     expect(kv.has('homeup-grocery-show')).toBe(false);
+  });
+
+  it('puts one person\'s choices away when someone else signs in on the phone', () => {
+    settleLocalPrefs('ann', null);
+    prefs.writeLocalPref('groceries.show', 'have');
+    kv.set('homeup-home-hidden-events', '["e1"]');
+    settleLocalPrefs('kim', null);
+    expect(prefs.readLocalPref('groceries.show')).toBeNull();
+    expect(kv.has('homeup-home-hidden-events')).toBe(false);
+    settleLocalPrefs('ann', null);
+    expect(prefs.readLocalPref('groceries.show')).toBe('have');
+    expect(kv.get('homeup-home-hidden-events')).toBe('["e1"]');
   });
 
   it('moves a flag out of SecureStore once, then deletes it there', async () => {

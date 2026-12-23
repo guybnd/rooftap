@@ -10,6 +10,8 @@ import {
   costCategoryFromUp,
   normaliseBankMatch,
   readAllRows,
+  paymentDay,
+  shopName,
   vendorPlan,
   bankRowCountsOnLine,
   bankRowVisible,
@@ -31,6 +33,7 @@ import {
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
 import { canStoreHouseholdKeys, decryptHouseholdKey } from "@/lib/ai/household-keys";
+import { peopleTimeZones } from "@/lib/person-time-zone";
 import { guardedRoute, memberCaller, type Handler, type MemberCaller, type RouteHandler, type RouteParams } from "@/lib/api-route";
 import { saveBankAccounts, saveBankTransactions } from "@/lib/connectors/bank-feed";
 
@@ -302,9 +305,25 @@ export interface BankLinkRow {
   created_at: string;
 }
 
+/**
+ * The household's rules, oldest first, with those of deleted cost lines
+ * apart. A deleted line's rule stays stored, so undoing the delete brings it
+ * back, but it files nothing: the oldest rule that fits wins, and it would
+ * keep its payee from every line made later.
+ */
+async function bankLinkRules(admin: SupabaseClient, groupId: string): Promise<{ live: BankLinkRow[]; ofDeletedLines: BankLinkRow[] }> {
+  const { data } = await admin.from("bank_links").select("*, cost_items(deleted)").eq("group_id", groupId).order("created_at");
+  const live: BankLinkRow[] = [];
+  const ofDeletedLines: BankLinkRow[] = [];
+  for (const { cost_items: line, ...rule } of (data ?? []) as (BankLinkRow & { cost_items?: { deleted?: boolean } | null })[]) {
+    (line?.deleted ? ofDeletedLines : live).push(rule);
+  }
+  return { live, ofDeletedLines };
+}
+
+/** The household's rules that file payments, oldest first. */
 export async function bankLinkRows(admin: SupabaseClient, groupId: string): Promise<BankLinkRow[]> {
-  const { data } = await admin.from("bank_links").select("*").eq("group_id", groupId).order("created_at");
-  return (data ?? []) as BankLinkRow[];
+  return (await bankLinkRules(admin, groupId)).live;
 }
 
 /**
@@ -321,11 +340,12 @@ export async function applyBankLinks(
   groupId: string,
   scope: { userId?: string; since?: string } = {},
 ): Promise<void> {
-  let rules = await bankLinkRows(admin, groupId);
+  const { live, ofDeletedLines } = await bankLinkRules(admin, groupId);
+  let rules = live;
   // Joint accounts per person don't depend on who's looking.
   const sharing = await bankSharing(admin, "", groupId);
   if (!(await linkPass(admin, groupId, rules, sharing, scope))) return;
-  if (await autoFileJointPayments(admin, groupId, rules, sharing)) {
+  if (await autoFileJointPayments(admin, groupId, rules, ofDeletedLines, sharing)) {
     rules = await bankLinkRows(admin, groupId);
     await linkPass(admin, groupId, rules, sharing, { since: new Date(Date.now() - AUTO_FILE_DAYS * DAY_MS).toISOString() });
   }
@@ -395,7 +415,7 @@ function squashName(text: string | null | undefined): string {
   return (text ?? "").trim().replace(/\s+/g, " ").toUpperCase();
 }
 
-type FileRow = LinkRow & Pick<BankTransaction, "external_id" | "category" | "occurred_at">;
+type FileRow = LinkRow & Pick<BankTransaction, "external_id" | "category" | "occurred_at" | "source">;
 
 /**
  * Files payments from joint accounts that no rule fits under a cost line for
@@ -403,12 +423,14 @@ type FileRow = LinkRow & Pick<BankTransaction, "external_id" | "category" | "occ
  * accounts. A payee with a line of the same name (or provider) joins it;
  * any other gets a new line, marked as the bank's, in the category Up gave
  * its payments. Each gets a rule for joint payments, so later ones follow
- * and a move to another category is remembered. True when anything changed.
+ * and a move to another category is remembered. A payee whose line a person
+ * deleted gets no new one. True when anything changed.
  */
 async function autoFileJointPayments(
   admin: SupabaseClient,
   groupId: string,
   rules: BankLinkRow[],
+  ofDeletedLines: BankLinkRow[],
   sharing: BankSharing,
 ): Promise<boolean> {
   const [{ data: conns }, feeds] = await Promise.all([
@@ -429,7 +451,7 @@ async function autoFileJointPayments(
     () =>
       admin
         .from("bank_transactions")
-        .select("id, external_id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, category, occurred_at, cost_item_id, link_kind")
+        .select("id, external_id, user_id, account_id, account_name, description, raw_text, tags, amount_cents, is_transfer, category, occurred_at, cost_item_id, link_kind, source")
         .eq("group_id", groupId)
         .in("user_id", people)
         .is("cost_item_id", null)
@@ -468,21 +490,22 @@ async function autoFileJointPayments(
   const newLineKeys: string[] = [];
   const joined: { lineId: string; key: string }[] = [];
   const now = new Date();
+  const zoneOf = await peopleTimeZones(admin, people);
   for (const [key, payee] of payees) {
     const existing = lineFor.get(key);
     if (existing) {
       joined.push({ lineId: existing, key });
       continue;
     }
+    if (linkedCostItem(payee.rows[0], ofDeletedLines, true)) continue;
     const unique = payee.rows.filter((r, i, all) => all.findIndex((o) => o.external_id === r.external_id) === i);
-    const plan = vendorPlan(unique, now);
+    const plan = vendorPlan(unique, now, (p) => paymentDay(p, zoneOf(p.user_id)));
     if (!plan) continue;
     const upCategory = mostCommon(unique.map((r) => r.category).filter((c): c is string => !!c));
     const category = costCategoryFromUp(upCategory);
     newLines.push({
       group_id: groupId,
-      // Up's raw text can end in a stray backslash ("LUNE FITZROY\\").
-      name: payee.name.replace(/[\\\s]+$/, "").slice(0, 200) || payee.name.slice(0, 200),
+      name: shopName(payee.name).slice(0, 200),
       category,
       amount: plan.amountCents,
       cadence: plan.cadence,
@@ -746,19 +769,19 @@ async function refreshBankLines(admin: SupabaseClient, groupId: string, rules: r
   const since = new Date(Date.now() - 400 * DAY_MS).toISOString();
   type PaidRow = Pick<
     BankTransaction,
-    "external_id" | "user_id" | "account_id" | "account_name" | "link_kind" | "cost_item_id" | "amount_cents" | "occurred_at" | "is_transfer"
+    "external_id" | "user_id" | "account_id" | "account_name" | "link_kind" | "cost_item_id" | "amount_cents" | "occurred_at" | "is_transfer" | "source"
   >;
   const { data: paid, error: paidError } = await readAllRows<PaidRow>(() =>
     admin
       .from("bank_transactions")
-      .select("id, external_id, user_id, account_id, account_name, link_kind, cost_item_id, amount_cents, occurred_at, is_transfer")
+      .select("id, external_id, user_id, account_id, account_name, link_kind, cost_item_id, amount_cents, occurred_at, is_transfer, source")
       .eq("group_id", groupId)
       .not("cost_item_id", "is", null)
       .eq("hidden", false)
       .gte("occurred_at", since),
   );
   if (paidError) return;
-  const byLine = new Map<string, Map<string, { amount_cents: number; occurred_at: string }>>();
+  const byLine = new Map<string, Map<string, PaidRow>>();
   const authors = new Map(rules.map((r) => [r.cost_item_id, r.created_by]));
   for (const p of paid ?? []) {
     if (!p.cost_item_id || p.is_transfer || !bankRowCountsOnLine(p, sharing, authors.get(p.cost_item_id))) continue;
@@ -767,8 +790,9 @@ async function refreshBankLines(admin: SupabaseClient, groupId: string, rules: r
     m.set(p.external_id, p);
   }
   const now = new Date();
+  const zoneOf = await peopleTimeZones(admin, (paid ?? []).map((p) => p.user_id));
   for (const line of lines as { id: string; amount: number; cadence: string; is_estimate: boolean; category: string; start_date: string | null }[]) {
-    const plan = vendorPlan([...(byLine.get(line.id)?.values() ?? [])], now);
+    const plan = vendorPlan([...(byLine.get(line.id)?.values() ?? [])], now, (p) => paymentDay(p, zoneOf(p.user_id)));
     if (!plan) continue;
     const estimate = bankLineEstimate(plan.estimate, line.category);
     // A one-off sits on its latest payment's day; a regular line keeps its start.

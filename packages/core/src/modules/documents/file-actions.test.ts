@@ -10,13 +10,13 @@ const session = { id: 's1', tracking: 'on', closed_at: null, receipt_total_cents
 const readTodaySession = vi.fn(async (): Promise<unknown> => session);
 const ensureSession = vi.fn(async () => session);
 const updateSession = vi.fn(async (_s: unknown, _id: string, patch: object) => ({ ...session, ...patch }));
-const syncSession = vi.fn(async (..._a: unknown[]) => session);
+const syncTripLine = vi.fn(async (..._a: unknown[]) => ({ session, saved: true }));
 const syncCostLine = vi.fn(async (..._a: unknown[]) => null);
 vi.mock('../groceries/grocery-sessions', () => ({
   readTodaySession,
   ensureSession,
   updateSession,
-  syncSession,
+  syncTripLine,
   syncCostLine,
   applyReceiptLearning: vi.fn(async () => undefined),
   fetchGroceryItemsFromServer: async () => [{ status: 'bought', last_price: 300 }, { status: 'needed', last_price: 900 }],
@@ -174,7 +174,7 @@ describe('addFileToTodaysShop', () => {
 
   it('keeps the sum Groceries worked out, so an unread bill never lowers the cost line', async () => {
     await add(null, null);
-    expect(syncSession.mock.calls[0][3]).toBe(500);
+    expect(syncTripLine.mock.calls[0][1]).toMatchObject({ summed_total_cents: 500 });
   });
 
   it('Undo of a shop that was skipped skips it again and leaves no cost line', async () => {

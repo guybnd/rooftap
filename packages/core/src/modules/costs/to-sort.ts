@@ -8,6 +8,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { deviceKeyValue } from '../../data/store-environment';
+import { localPrefKey, onLocalPrefsPersonChange } from '../../local-prefs';
 import { squashVendor } from './up-bank';
 import type { CostMonth, CostMonthLine } from './cost-month';
 import type { CostCategory } from '../../types';
@@ -33,7 +34,7 @@ export function costShopsToSort(month: Pick<CostMonth, 'categories'>, skipped: r
   return out.sort((a, b) => b.line.paidCents - a.line.paidCents);
 }
 
-const SKIPPED_KEY = 'homeup-costs-sort-skipped';
+const SKIPPED_KEY = localPrefKey('costs.sortSkipped');
 const NONE: readonly string[] = [];
 
 interface Skipped {
@@ -58,6 +59,12 @@ function read(): Skipped {
   if (deviceKeyValue()) cache = stored;
   return stored;
 }
+
+// Someone else signed in: their own skips.
+onLocalPrefsPersonChange(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
 
 /** The shops skipped in `month` on this device. */
 export function getSkippedShops(month: string): readonly string[] {

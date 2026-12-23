@@ -129,6 +129,8 @@ export interface AssistantChange {
   summary: string;
   /** The app route that opens the item (the tool result's `link`), e.g. `/tasks?focus=<id>`. Missing from older replies: the app falls back to the module. */
   href?: string | null;
+  /** The item was there already and nothing about it changed: said so, and never taken off by Undo. */
+  already?: boolean;
   /** The opposite change, for tools Undo can take back (changeUndo); kept on the stored reply, run only by the server. */
   undo?: { tool: string; args: Record<string, unknown> } | null;
   /** Set once Undo took this change back. */
@@ -139,7 +141,8 @@ export interface AssistantChange {
  * The tool and arguments that take a change back: an item a tool added is
  * removed by the module's own delete tool (only with the id the tool
  * returned, never one from the arguments), and a link is taken off by its
- * unlink tool with the same arguments. Other changes have no Undo yet, so the
+ * unlink tool with the same arguments. A grocery that was there before goes
+ * back to what it was (groceryOutcome). Other changes have no Undo yet, so the
  * person asks for the opposite change. The server runs it only from a
  * person's own stored reply (POST /api/assistant/messages/<id>/undo).
  */
@@ -164,6 +167,7 @@ export const UNDO_TOOLS: ReadonlySet<string> = new Set([
   ...UNDO_OWN,
   ...Object.values(UNDO_DELETE).map((v) => v.split(':')[0]),
   ...Object.values(UNDO_LINK),
+  'update_grocery_item',
 ]);
 
 export function changeUndo(tool: string, args: Record<string, unknown>, returnedId: string | null, own?: unknown): AssistantChange['undo'] {
@@ -176,6 +180,32 @@ export function changeUndo(tool: string, args: Record<string, unknown>, returned
   }
   const unlink = UNDO_LINK[tool];
   return unlink ? { tool: unlink, args: { ...args } } : null;
+}
+
+/**
+ * What became of one item a tool says it added. Groceries keeps every item, so
+ * an "add" can find it there: untouched (`already`), or changed, with what it
+ * was (`was`) for Undo to put back. Only an item that is really new is ever
+ * deleted by Undo; one whose old state the server did not say has no Undo.
+ */
+function itemChange(
+  tool: string,
+  args: Record<string, unknown>,
+  id: string | null,
+  result: Record<string, unknown> | null,
+): Pick<AssistantChange, 'verb'> & Partial<Pick<AssistantChange, 'already' | 'undo'>> {
+  const verb = changeVerb(tool);
+  const outcome = result?.outcome;
+  if (result?.already_linked) return { verb };
+  if (outcome === 'already_needed' || outcome === 'already_there') return { verb, already: true };
+  if (outcome === 'back_on_list' || outcome === 'updated') {
+    const was = result?.was;
+    const undo = id && was && typeof was === 'object' ? { tool: 'update_grocery_item', args: { grocery_item_id: id, ...was } } : null;
+    return { verb: outcome === 'updated' ? 'changed' : verb, ...(undo ? { undo } : {}) };
+  }
+  // A recipe's ingredients are groceries, taken off like any added one.
+  const undo = changeUndo(tool === 'add_recipe_to_groceries' && outcome === 'added' ? 'create_grocery_item' : tool, args, id, result?.undo);
+  return { verb, ...(undo ? { undo } : {}) };
 }
 
 /** Whether a tool adds, changes or removes, from its name. */
@@ -253,24 +283,20 @@ export function changesFromRun(tool: string, module: AssistantScope, args: Recor
   const summary = describeProposal(tool, module, args);
   const many = Array.isArray(parsed?.items)
     ? (parsed.items as unknown[]).filter(
-        (it): it is { id: string; link?: unknown; module?: unknown; undo?: unknown } =>
+        (it): it is { id: string; link?: unknown; module?: unknown; undo?: unknown } & Record<string, unknown> =>
           !!it && typeof it === 'object' && typeof (it as { id?: unknown }).id === 'string'
       )
     : [];
   // An item can sit in another module than the tool's (a recipe's ingredients go to Groceries).
   if (many.length)
-    return many.map((it) => {
-      const undo = changeUndo(tool, args, it.id, it.undo);
-      return {
-        tool,
-        module: typeof it.module === 'string' && it.module ? (it.module as AssistantScope) : module,
-        verb,
-        id: it.id,
-        summary: (tool === 'update_documents' && documentChangeLine(args, it.id)) || summary,
-        href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
-        ...(undo ? { undo } : {}),
-      };
-    });
+    return many.map((it) => ({
+      tool,
+      module: typeof it.module === 'string' && it.module ? (it.module as AssistantScope) : module,
+      id: it.id,
+      summary: (tool === 'update_documents' && documentChangeLine(args, it.id)) || summary,
+      href: appRoute(it.link) ?? defaultRoute(tool, module, args, it.id),
+      ...itemChange(tool, args, it.id, it),
+    }));
   // Every file was already as asked, or the folder was there: nothing changed, so nothing to show or undo.
   if ((UNDO_OWN.has(tool) && Array.isArray(parsed?.items)) || parsed?.already_there) return [];
   const returnedId = typeof parsed?.id === 'string' ? parsed.id : null;
@@ -281,21 +307,25 @@ export function changesFromRun(tool: string, module: AssistantScope, args: Recor
   }
   // A removed item has nothing left to open.
   const href = verb === 'removed' ? null : appRoute(parsed?.link) ?? defaultRoute(tool, module, args, id);
-  // A link or a grocery item that was already there is not this change's to take off.
-  const before = !!parsed?.already_linked || parsed?.outcome === 'already_needed' || parsed?.outcome === 'back_on_list';
-  const undo = before ? null : changeUndo(tool, args, returnedId);
-  return [{ tool, module, verb, id, summary, href, ...(undo ? { undo } : {}) }];
+  return [{ tool, module, id, summary, href, ...itemChange(tool, args, returnedId, parsed) }];
 }
 
 const VERB_LABEL: Record<AssistantChange['verb'], string> = { added: 'Added to', changed: 'Changed in', removed: 'Removed from' };
 
-/** The caption over a reply's changes in one module: "Added to Tasks", "3 added to Groceries". */
-export function changeCaption(changes: AssistantChange[], moduleLabel: string): string {
+/** The caption over a reply's changes in one module: "Added to Tasks", "3 added to Groceries", "Already in Groceries". */
+export function changeCaption(all: AssistantChange[], moduleLabel: string): string {
+  const changes = all.filter((c) => !c.already);
+  const already = all.length - changes.length;
+  if (already && !changes.length) return already === 1 ? `Already in ${moduleLabel}` : `${already} already in ${moduleLabel}`;
   const verbs = new Set(changes.map((c) => c.verb));
-  if (verbs.size > 1) return `${changes.length} changes in ${moduleLabel}`;
   const verb = changes[0]?.verb ?? 'changed';
-  if (changes.length === 1) return `${VERB_LABEL[verb]} ${moduleLabel}`;
-  return `${changes.length} ${verb === 'added' ? 'added to' : verb === 'removed' ? 'removed from' : 'changed in'} ${moduleLabel}`;
+  const done =
+    verbs.size > 1
+      ? `${changes.length} changes in ${moduleLabel}`
+      : changes.length === 1
+        ? `${VERB_LABEL[verb]} ${moduleLabel}`
+        : `${changes.length} ${verb === 'added' ? 'added to' : verb === 'removed' ? 'removed from' : 'changed in'} ${moduleLabel}`;
+  return already ? `${done}, ${already} already there` : done;
 }
 
 export interface AssistantMemory {
@@ -499,9 +529,14 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
     /** Only the chats this person archived. */
     archivedConversations: async () =>
       (await call<{ conversations: AssistantConversation[] }>('/api/assistant/conversations?archived=1')).conversations,
-    messages: (conversationId: string) =>
-      call<{ conversation: AssistantConversation; messages: AssistantMessage[] }>(
-        `/api/assistant/conversations/${encodeURIComponent(conversationId)}`
+    /**
+     * A chat's newest messages, or with `before` (a message's created_at) the
+     * ones up to it. `more` says older ones are left; servers from before
+     * pages never say so.
+     */
+    messages: (conversationId: string, { before }: { before?: string } = {}) =>
+      call<{ conversation: AssistantConversation; messages: AssistantMessage[]; more?: boolean }>(
+        `/api/assistant/conversations/${encodeURIComponent(conversationId)}${before ? `?before=${encodeURIComponent(before)}` : ''}`
       ),
     /** `seen`: the app showed a banner for the reply, so no push; it stays unread. */
     markRead: (conversationId: string, opts: { seen?: boolean } = {}) =>
@@ -535,6 +570,8 @@ export function createAssistantApi(call: AssistantCall, stream?: AssistantStream
         photos?: string[];
         /** A module helper's chat (module-helpers.ts): the server finds or starts this person's chat with it. */
         helper?: string;
+        /** This message's id, the same when it is sent again after an error, so it is answered once; older servers ignore it. */
+        messageId?: string;
       },
       onEvent?: (event: AssistantProgressEvent) => void
     ) => {

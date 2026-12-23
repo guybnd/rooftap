@@ -66,11 +66,11 @@ import {
   haptics,
   useHoldFill,
   useRowExit,
+  useRowState,
   ScratchOff,
   DoneStamp,
   DoneTick,
   DonePop,
-  leadingTileShape,
   type PortalChipDef,
   type PeelCommand,
   type SwipeConfig,
@@ -86,7 +86,9 @@ import {
   feedRowWhen,
   heroItemSectionId,
   rowSourceLabel,
-  parseReminderKey,
+  isMovingListTask,
+  onLocalPrefsPersonChange,
+  taskReminderOrigin,
   useToday,
   useModules,
   repeatValueLabel,
@@ -95,14 +97,12 @@ import {
   type GroupMember,
   type HeroItem,
   type HouseholdTask,
-  type ModuleFeatureId,
   type TaskRepeatFields,
   assigneesOf,
   canTogglePrivate,
   isWaitingHeld,
   wasDueLabel,
   openCommentsSheet,
-  openCommentsSheetForPush,
   commentLineParts,
   useCommentsUnread,
   type LatestComment,
@@ -110,11 +110,12 @@ import {
   type TaskPriority,
   TASK_PRIORITY_LABEL,
   TASK_PRIORITY_CLASS,
+  leadingTileShape,
 } from '@homeup/core';
 import { SNOOZE_PRESETS, SnoozeDatePicker, type SnoozeDuration } from './task-snooze';
 import { sectionIconFor } from '@/lib/section-icons';
 import { WaitingSticker } from '@/components/waiting/waiting-sticker';
-import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
+import { migrateFromSecureStore, readLocalPref, writeLocalPref } from '@/lib/local-prefs';
 import { displayLocale } from '@homeup/core';
 
 // HOUP-144: mirrors apps/web/src/hooks/use-long-press.ts's trackProgress fill —
@@ -122,16 +123,6 @@ import { displayLocale } from '@homeup/core';
 // 500ms long-press fires. Driven by `useHoldFill` (packages/ui), fed by
 // SwipeActions' onHoldStart/onHoldEnd (HOUP-198).
 const LONG_PRESS_MS = 500;
-
-// Origin backlink for reminder tasks (FLUX-116 on web). `tracked_item` has no
-// mobile destination yet (no warranties route exists under apps/mobile/src/app)
-// so it's intentionally omitted — those tasks fall through to no badge.
-// Modules: each link needs Tasks and its origin module (module-features.ts);
-// the reminder task itself stays.
-const REMINDER_ORIGIN: Partial<Record<string, { label: string; route: Href; feature: ModuleFeatureId }>> = {
-  cost: { label: 'Costs', route: '/costs' as Href, feature: 'tasks.from-cost' },
-  document: { label: 'Documents', route: '/documents' as Href, feature: 'tasks.from-document' },
-};
 
 // The Home row's icon tile is its tick: the done face covers it (theme kit `done: 'flare'`).
 const TILE_FACE = leadingTileShape('lg');
@@ -181,6 +172,10 @@ function ensureDateDisplayModeLoaded() {
     if (stored === 'relative' || stored === 'absolute') dateDisplayMode$.set(stored);
   });
 }
+// Someone else signed in on this phone: their own choice, or the default.
+onLocalPrefsPersonChange(() => {
+  dateDisplayMode$.set(readLocalPref('tasks.dateDisplay') === 'absolute' ? 'absolute' : 'relative');
+});
 function toggleDateDisplayMode() {
   const next: DateDisplayMode = dateDisplayMode$.get() === 'relative' ? 'absolute' : 'relative';
   dateDisplayMode$.set(next);
@@ -208,8 +203,6 @@ interface TaskRowProps {
   currentUserId: string | null;
   /** HOUP-121: deep-linked via /tasks?focus=<id> — briefly highlights the row. */
   focused?: boolean;
-  /** HOUP-876: a comment a push opened on the focused row: comments open and it glows. */
-  focusComment?: string | null;
   onToggleComplete: (task: HouseholdTask) => void;
   onEdit: (task: HouseholdTask) => void;
   onDelete: (task: HouseholdTask) => void;
@@ -243,7 +236,6 @@ function TaskRowView({
   memberProfiles,
   currentUserId,
   focused = false,
-  focusComment = null,
   onToggleComplete,
   onEdit,
   onDelete,
@@ -266,26 +258,20 @@ function TaskRowView({
   const due = !task.done && task.due_date ? dueMeta(task.due_date, today, isWaitingHeld(task)) : null;
 
   // HOUP-892 (peek A): comments open in the one sheet over the list.
-  const commentsTarget = () => ({
+  const openComments = () => openCommentsSheet({
     kind: 'task' as const,
     entityId: task.id,
     title: task.title,
     privacy: { private: task.private, owner: task.assigned_to },
     onChanged: onCommentsChanged,
   });
-  const openComments = () => openCommentsSheet(commentsTarget());
   const commentsUnread = useCommentsUnread(getCurrentSupabaseClient(), task.group_id, 'task', task.id, latestComment?.created_at);
   const commentLine = commentLineParts({ count: commentCount, latest: latestComment ?? null }, currentUserId, memberProfiles, commentsUnread);
-  // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
-  React.useEffect(() => {
-    if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focused, focusComment]);
-  const [showChecklist, setShowChecklist] = React.useState(false);
+  const [showChecklist, setShowChecklist] = useRowState(task.id, false);
   // HOUP-175: swipe-left reveals this inline undercard instead of escalating
   // straight to the quick-menu sheet (mirrors web's SnoozePicker).
-  const [showSnooze, setShowSnooze] = React.useState(false);
-  const [snoozeDateOpen, setSnoozeDateOpen] = React.useState(false);
+  const [showSnooze, setShowSnooze] = useRowState(task.id, false);
+  const [snoozeDateOpen, setSnoozeDateOpen] = useRowState(task.id, false);
 
   // HOUP-283: load the persisted relative/absolute preference once per app
   // session (idempotent — see `ensureDateDisplayModeLoaded`), then subscribe
@@ -309,6 +295,7 @@ function TaskRowView({
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
 
   const exit = useRowExit<SnoozeDuration>(
+    task.id,
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
@@ -339,9 +326,8 @@ function TaskRowView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.due_date, task.due_time]);
 
-  const reminder = parseReminderKey(task.template_key);
-  const origin = reminder ? REMINDER_ORIGIN[reminder.kind] : undefined;
-  const reminderOrigin = origin && modules.feature(origin.feature) ? origin : undefined;
+  // Where a reminder came from (core reminder-sources.ts), while that module is on.
+  const reminderOrigin = taskReminderOrigin(task, modules.enabled);
 
   // Comments + (when linked) Checklist portal chips. Portal budget stays ≤3
   // (PC4). PC7: an empty thread prints nothing (it would cost every row a
@@ -366,7 +352,7 @@ function TaskRowView({
       ),
       tone: 'neutral',
       onOpen: () => {
-        setShowChecklist((v) => !v);
+        setShowChecklist(!showChecklist);
       },
     });
   }
@@ -387,7 +373,7 @@ function TaskRowView({
       // checklist opens just its checklist in place instead (as before, Guy
       // Dec 14). Only Done, the swipes and the lift's moves change the to-do,
       // so a stray tap changes nothing.
-      onPress={checklist ? () => setShowChecklist((v) => !v) : openSheet}
+      onPress={checklist ? () => setShowChecklist(!showChecklist) : openSheet}
       accessibilityRole="button"
       accessibilityHint={checklist ? 'Opens the checklist' : 'Opens the to-do'}
       className={cn(focused && 'bg-primary/10')}
@@ -466,13 +452,12 @@ function TaskRowView({
             <Text className={`text-caption font-medium ${TASK_PRIORITY_CLASS[priority]}`}>{TASK_PRIORITY_LABEL[priority]}</Text>
           ) : null}
           {reminderOrigin ? (
-            <Pressable onPress={() => router.push(reminderOrigin.route)} className="flex-row items-center gap-1">
+            <Pressable onPress={() => router.push(reminderOrigin.href as Href)} className="flex-row items-center gap-1">
               <ChevronRight size={11} className={blockInk ? undefined : 'text-muted-foreground'} {...(blockInk ? { color: blockInk } : null)} />
               <Text className="text-caption text-muted-foreground">from {reminderOrigin.label}</Text>
             </Pressable>
           ) : (
-            task.template_key &&
-            !reminder && (
+            isMovingListTask(task) && (
               <View className="flex-row items-center gap-1">
                 <Sparkles size={11} className={blockInk ? undefined : 'text-muted-foreground'} {...(blockInk ? { color: blockInk } : null)} />
                 <Text className="text-caption text-muted-foreground">Moving</Text>
@@ -486,7 +471,7 @@ function TaskRowView({
             the row's "nouns with a destination" — tappable chips opening an
             expandable panel under the row. Both neutral-tone: they open in
             place rather than navigating away (Hearth PC5). */}
-        <PortalChipRow chips={portalChips} />
+        <PortalChipRow rowId={task.id} chips={portalChips} />
 
         {!!task.notes && (
           <Text numberOfLines={2} className="text-caption text-muted-foreground">
@@ -502,7 +487,9 @@ function TaskRowView({
         {exit.phase === 'done-settling' ? <DoneStamp quiet /> : null}
         <PopMineIn id={task.id} who={task.assigned_to}>
           <AssigneePicker
+            rowId={task.id}
             value={task.assigned_to}
+            people={assigneesOf(task)}
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
@@ -544,7 +531,7 @@ function TaskRowView({
             ]}
             leftLine={[
               { label: 'Tomorrow', kind: 'tomorrow', icon: (c) => <CornerUpRight size={16} strokeWidth={2.5} color={c} />, onPress: () => exit.startSnooze('1d') },
-              { label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
+              { id: 'later', label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
             ]}
             liftActs={liftActs}
             liftId={task.id}
@@ -568,7 +555,7 @@ function TaskRowView({
           onClose={() => setShowSnooze(false)}
         />
       )}
-      <SnoozeDatePicker open={snoozeDateOpen} onClose={() => setSnoozeDateOpen(false)} onPick={(dur) => exit.startSnooze(dur)} />
+      <SnoozeDatePicker key={task.id} open={snoozeDateOpen} onClose={() => setSnoozeDateOpen(false)} onPick={(dur) => exit.startSnooze(dur)} />
 
       {checklist && showChecklist && (
         <ListItemBody expanded={showChecklist}>
@@ -646,9 +633,9 @@ function HeroTaskRowView({
   const task = item.task!;
   const priority = (task.priority ?? 'medium') as TaskPriority;
 
-  const [showChecklist, setShowChecklist] = React.useState(false);
-  const [showSnooze, setShowSnooze] = React.useState(false);
-  const [snoozeDateOpen, setSnoozeDateOpen] = React.useState(false);
+  const [showChecklist, setShowChecklist] = useRowState(task.id, false);
+  const [showSnooze, setShowSnooze] = useRowState(task.id, false);
+  const [snoozeDateOpen, setSnoozeDateOpen] = useRowState(task.id, false);
 
   const holdFill = useHoldFill(LONG_PRESS_MS);
   // Modules: a bill or document reminder shown while Tasks isn't (task-modules.ts).
@@ -664,6 +651,7 @@ function HeroTaskRowView({
   const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
 
   const exit = useRowExit<SnoozeDuration>(
+    task.id,
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
@@ -709,7 +697,7 @@ function HeroTaskRowView({
       return;
     }
     if (checklist) {
-      setShowChecklist((v) => !v);
+      setShowChecklist(!showChecklist);
       return;
     }
     openSheet();
@@ -752,7 +740,7 @@ function HeroTaskRowView({
               {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
               {checklistsOn && item.completionLabel && (
                 <Pressable
-                  onPress={checklist ? () => setShowChecklist((v) => !v) : undefined}
+                  onPress={checklist ? () => setShowChecklist(!showChecklist) : undefined}
                   disabled={!checklist}
                   accessibilityRole={checklist ? 'button' : undefined}
                   accessibilityLabel={checklist ? 'Open the checklist' : undefined}
@@ -785,6 +773,7 @@ function HeroTaskRowView({
             ) : null
           ) : (
             <AssigneePicker
+              rowId={task.id}
               value={task.assigned_to}
               people={assigneesOf(task)}
               groupMembers={groupMembers}
@@ -830,7 +819,7 @@ function HeroTaskRowView({
                 ? undefined
                 : [
                     { label: 'Tomorrow', kind: 'tomorrow', icon: (c) => <CornerUpRight size={16} strokeWidth={2.5} color={c} />, onPress: () => exit.startSnooze('1d') },
-                    { label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
+                    { id: 'later', label: 'Later', kind: 'more', icon: (c) => <Clock size={16} strokeWidth={2.5} color={c} />, onPress: () => setShowSnooze(true) },
                   ]
             }
             liftActs={opensElsewhere ? undefined : liftActs}
@@ -855,7 +844,7 @@ function HeroTaskRowView({
           onClose={() => setShowSnooze(false)}
         />
       )}
-      <SnoozeDatePicker open={snoozeDateOpen} onClose={() => setSnoozeDateOpen(false)} onPick={(dur) => exit.startSnooze(dur)} />
+      <SnoozeDatePicker key={task.id} open={snoozeDateOpen} onClose={() => setSnoozeDateOpen(false)} onPick={(dur) => exit.startSnooze(dur)} />
 
       {checklist && showChecklist && (
         <ListItemBody expanded={showChecklist}>

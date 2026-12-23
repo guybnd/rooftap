@@ -44,6 +44,7 @@ import {
   type GroupMember,
   type MemberProfiles,
   CARE_MODES,
+  useToday,
 } from '@homeup/core';
 import { PageScroll } from '@/components/page-scroll';
 import { sectionIconFor } from '@/lib/section-icons';

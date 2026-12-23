@@ -5,8 +5,9 @@
 // household-tasks.ts.
 
 import type { Checklist, ChecklistTaskItem, HouseholdTask } from '../../types';
-import { daysBetweenISO, taskSnoozePatch, taskSnoozeUndoLabel, todayISO, type TaskSnooze } from '../../date-utils';
+import { daysBetweenISO, taskSnoozeUndoLabel, todayISO, type TaskSnooze } from '../../date-utils';
 import { formatDate } from '../../locale';
+import { snoozeTaskPatch } from './household-tasks';
 
 /** The list order: date ascending, all-day before timed, then time, then the user's own order. Undated last. */
 export function compareTasksByDueDateTimeOrder(a: HouseholdTask, b: HouseholdTask): number {
@@ -106,5 +107,5 @@ export function createTaskSnoozeUndo(
   apply: (id: string, patch: Partial<HouseholdTask>) => void
 ) {
   const presenter = createPresenter({ message: (count) => taskSnoozeUndoLabel(count), apply });
-  return (task: HouseholdTask, dur: TaskSnooze, today?: string) => presenter.run(task, taskSnoozePatch(task, dur, today));
+  return (task: HouseholdTask, dur: TaskSnooze, today?: string) => presenter.run(task, snoozeTaskPatch(task, dur, today));
 }

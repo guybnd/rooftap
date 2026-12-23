@@ -43,6 +43,7 @@ import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
 import { ListSlice, type RowPos } from '@homeup/ui';
 import { SetupHead, SetupListHeader, SetupBudgetFooter } from '@/features/setup/list-header';
+import { CommentLink } from '@/components/comment-link';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 // HOUP-207: the browse-path flattened row union — one room produces a
@@ -83,6 +84,8 @@ export default function SetupSectionScreen() {
   const viewParam = useLocalSearchParams<{ view?: string }>().view;
   const focusId = useFocusId();
   const listRef = React.useRef<FlashListRef<SetupRow>>(null);
+  // Each room's quick-add text, kept while FlashList reuses its cell (QuickAddRow).
+  const [quickAddDrafts] = React.useState(() => new Map<string, string>());
   const [view, setView] = React.useState<SetupPageView>(viewParam === 'care' ? 'care' : 'setup');
   React.useEffect(() => {
     if (viewParam === 'care') setView('care');
@@ -201,7 +204,7 @@ export default function SetupSectionScreen() {
       // quick-add
       return (
         <ListSlice card={row.room} className={spacing}>
-          <QuickAddRow groupId={group?.id ?? ''} room={row.room} onCreated={(item) => writeRow(item)} />
+          <QuickAddRow groupId={group?.id ?? ''} room={row.room} drafts={quickAddDrafts} onCreated={(item) => writeRow(item)} />
         </ListSlice>
       );
     },
@@ -224,6 +227,7 @@ export default function SetupSectionScreen() {
       supabase,
       toggleRoomCollapsed,
       group?.id,
+      quickAddDrafts,
       writeRow,
     ]
   );
@@ -251,6 +255,7 @@ export default function SetupSectionScreen() {
   if (page.careOn && view === 'care') {
     return (
       <ScreenBackground>
+        <CommentLink kind="setup" items={allSetupItems} />
         <CareView
           header={viewSwitch}
           groupId={group.id}
@@ -315,6 +320,7 @@ export default function SetupSectionScreen() {
 
   return (
     <ScreenBackground>
+      <CommentLink kind="setup" items={allSetupItems} />
       {reorderMode ? (
         <PageScroll head={head} contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}>
           {listHeaderElement}

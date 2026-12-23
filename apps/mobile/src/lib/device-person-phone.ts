@@ -12,4 +12,4 @@ configureDevicePerson({
   },
 });
 
-export { arriveOnDevice, sessionStarted } from '@homeup/core';
+export { arriveOnDevice, hasLeftDevice, sessionStarted } from '@homeup/core';

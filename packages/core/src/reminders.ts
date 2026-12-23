@@ -7,31 +7,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllRows } from './data/read-all-rows';
 import { addDaysISO, todayISO } from './date-utils';
+import { reminderSourceByPrefix, reminderSourceOf, type ReminderOriginKind } from './reminder-sources';
 
 export const REMINDER_LEAD_DAYS = 14;
 
-export type ReminderOriginKind = 'cost' | 'document' | 'tracked_item' | 'lease' | 'care';
-
-const PREFIX: Record<ReminderOriginKind, string> = {
-  cost: 'cost-reminder',
-  document: 'doc-reminder',
-  tracked_item: 'tracked-item-reminder',
-  lease: 'lease-reminder',
-  // Home care jobs: the database keeps these in step (20261023120000_home_care.sql).
-  care: 'care-reminder',
-};
-
-const KIND_BY_PREFIX: Record<string, ReminderOriginKind> = {
-  'cost-reminder': 'cost',
-  'doc-reminder': 'document',
-  'tracked-item-reminder': 'tracked_item',
-  'lease-reminder': 'lease',
-  'care-reminder': 'care',
-};
+export type { ReminderOriginKind };
 
 /** Stable template_key for a reminder: `<prefix>:<originId>:<sub>` (sub e.g. expiry|contract|discount). */
 export function reminderKey(kind: ReminderOriginKind, originId: string, sub = 'expiry'): string {
-  return `${PREFIX[kind]}:${originId}:${sub}`;
+  return `${reminderSourceOf(kind).prefix}:${originId}:${sub}`;
 }
 
 /** Reverse a template_key into its origin, or null if it isn't a reminder key. */
@@ -42,7 +26,7 @@ export function parseReminderKey(
   const idx = templateKey.indexOf(':');
   if (idx < 0) return null;
   const prefix = templateKey.slice(0, idx);
-  const kind = KIND_BY_PREFIX[prefix];
+  const kind = reminderSourceByPrefix(prefix)?.kind;
   if (!kind) return null;
   const rest = templateKey.slice(idx + 1);
   const lastColon = rest.lastIndexOf(':');
@@ -59,68 +43,157 @@ export function reminderLeadDate(expiryISO: string, today = todayISO()): string 
   return lead < today ? today : lead;
 }
 
+/**
+ * What a reminder is made from. `previous` in a sync is the same facts before
+ * the edit: only what differs reaches the to-do, so renaming a file never
+ * takes the to-do off the person it was given to, or back from the day it was
+ * moved to.
+ */
+export interface ReminderFacts {
+  title?: string;
+  assignedTo?: string | null;
+  /** The date the reminder is about (YYYY-MM-DD). */
+  date?: string | null;
+  /** What the due day is worked out from, when that is more than `date`. */
+  dueFrom?: string | null;
+}
+
 export interface SyncReminderArgs {
   groupId: string;
   templateKey: string;
-  /** Expiry date (YYYY-MM-DD). Null/empty removes the reminder. */
+  /** The date the reminder is about (YYYY-MM-DD). Null/empty removes the reminder. */
   date: string | null;
   title: string;
   assignedTo?: string | null;
   notes?: string;
-  /** When true, use `date` as the due date directly (manual reminder), not lead-adjusted. */
-  dueOnDate?: boolean;
+  /** The day the to-do is due. Unset: REMINDER_LEAD_DAYS before `date`. */
+  due?: string;
+  /** What the due day is worked out from, when that is more than `date` (a lease's notice deadline). */
+  dueFrom?: string | null;
+  /** The facts before this edit. */
+  previous?: ReminderFacts;
+  /** The person asked for a reminder: one they finished or deleted for this same date comes back as a new one. */
+  asked?: boolean;
 }
 
-/**
- * Create / update / remove a single reminder task to match an origin's date.
- * Idempotent via `templateKey`. Returns the task id (or null when removed).
- */
-export async function syncReminder(
+interface ReminderRow {
+  id: string;
+  done: boolean;
+  deleted?: boolean | null;
+  assigned_to: string | null;
+  assignees?: string[] | null;
+  notes: string | null;
+}
+
+/** A finished or deleted reminder's key once a newer one took its place. It still names where the to-do came from. */
+const PAST = '.past';
+
+/** The date an automatic reminder says it is about: "Auto-reminder from Documents. Expires: 2027-06-20." */
+function dateInNotes(notes: string | null): string | null {
+  return /^Auto-reminder from [^:]*:\s*(\d{4}-\d{2}-\d{2})/.exec(notes ?? '')?.[1] ?? null;
+}
+
+const isOpen = (row: ReminderRow) => !row.done && !row.deleted;
+
+/** The to-do holding a key: the open one when there is one, else the newest finished or deleted. */
+async function reminderRow(supabase: SupabaseClient, groupId: string, templateKey: string): Promise<ReminderRow | null> {
+  const { data, error } = await readAllRows<ReminderRow>(
+    () =>
+      supabase
+        .from('household_tasks')
+        .select('*') // "*": assignees is there only on servers that have it
+        .eq('group_id', groupId)
+        .eq('template_key', templateKey),
+    { by: 'updated_at', descending: true },
+  );
+  if (error) throw error;
+  const rows = data ?? [];
+  return rows.find(isOpen) ?? rows[0] ?? null;
+}
+
+/** Adds a reminder. A finished or deleted one under the same key stays as it was (its tick still counts) and gives the key up. */
+async function addReminder(
   supabase: SupabaseClient,
-  { groupId, templateKey, date, title, assignedTo = null, notes, dueOnDate = false }: SyncReminderArgs
+  groupId: string,
+  templateKey: string,
+  old: ReminderRow | null,
+  fields: { title: string; due_date: string | null; assigned_to: string | null; notes: string | null },
 ): Promise<string | null> {
-  const { data: existing } = await supabase
-    .from('household_tasks')
-    .select('id')
-    .eq('group_id', groupId)
-    .eq('template_key', templateKey)
-    .maybeSingle();
-
-  if (!date) {
-    if (existing) await supabase.from('household_tasks').delete().eq('id', existing.id);
-    return null;
+  if (old) {
+    const { error } = await supabase.from('household_tasks').update({ template_key: `${templateKey}${PAST}` }).eq('id', old.id);
+    if (error) throw error;
   }
-
-  const due_date = dueOnDate ? date : reminderLeadDate(date);
-
-  if (existing) {
-    await supabase
-      .from('household_tasks')
-      .update({ title, due_date, assigned_to: assignedTo, notes: notes ?? null })
-      .eq('id', existing.id);
-    return existing.id as string;
-  }
-
-  const { data: inserted } = await supabase
+  const { data, error } = await supabase
     .from('household_tasks')
     .insert({
       group_id: groupId,
-      title,
-      due_date,
+      ...fields,
       recurrence_days: null,
       done: false,
-      assigned_to: assignedTo,
       private: false,
       template_key: templateKey,
-      notes: notes ?? null,
       sort_order: 0,
     })
     .select('id')
     .single();
-  return (inserted?.id as string) ?? null;
+  if (error) throw error;
+  return (data?.id as string) ?? null;
 }
 
-/** Manually create a reminder if one doesn't already exist (fallback for items without an expiry). */
+/**
+ * Keeps one reminder in step with the thing it is about. The rule, for files,
+ * bills and the lease alike:
+ * - its date moved: a new reminder is due. An open one moves to it; a finished
+ *   or deleted one is left alone and a new to-do is added.
+ * - anything else changed: only that part of an open reminder follows. A
+ *   finished or deleted one stays that way.
+ * Returns the to-do's id, or null when there is none. Throws when the server
+ * refuses.
+ */
+export async function syncReminder(
+  supabase: SupabaseClient,
+  { groupId, templateKey, date, title, assignedTo = null, notes, due, dueFrom = date, previous, asked = false }: SyncReminderArgs,
+): Promise<string | null> {
+  const existing = await reminderRow(supabase, groupId, templateKey);
+
+  if (!date) {
+    // A finished one is history, not a reminder: it stays.
+    if (existing && isOpen(existing)) {
+      const { error } = await supabase.from('household_tasks').delete().eq('id', existing.id);
+      if (error) throw error;
+    }
+    return null;
+  }
+
+  const due_date = due ?? reminderLeadDate(date);
+  // The to-do says itself which date it is about, so an edit made offline or by
+  // the Assistant is still seen as a move on the next save.
+  const moved = !existing || (dateInNotes(existing.notes) ?? previous?.date ?? null) !== date;
+
+  if (!existing || (!isOpen(existing) && (moved || asked))) {
+    return addReminder(supabase, groupId, templateKey, existing, { title, due_date, assigned_to: assignedTo, notes: notes ?? null });
+  }
+  if (!isOpen(existing)) return existing.id;
+
+  const patch: Record<string, unknown> = {};
+  if (moved || (previous?.dueFrom !== undefined && previous.dueFrom !== dueFrom)) {
+    patch.due_date = due_date;
+    patch.notes = notes ?? null;
+  }
+  if (previous?.title !== undefined && previous.title !== title) patch.title = title;
+  // Someone picked in Tasks stays: only the person the origin gave it to follows the origin.
+  if (assignedTo && previous?.assignedTo !== undefined && previous.assignedTo !== assignedTo && existing.assigned_to === previous.assignedTo) {
+    patch.assigned_to = assignedTo;
+    if (existing.assignees) patch.assignees = null;
+  }
+  if (Object.keys(patch).length > 0) {
+    const { error } = await supabase.from('household_tasks').update(patch).eq('id', existing.id);
+    if (error) throw error;
+  }
+  return existing.id;
+}
+
+/** Adds a reminder the person asked for, unless an open one is there already (fallback for items without an expiry). */
 export async function createManualReminder(
   supabase: SupabaseClient,
   { groupId, templateKey, title, dueDate = null, assignedTo = null, notes }: {
@@ -128,46 +201,34 @@ export async function createManualReminder(
     dueDate?: string | null; assignedTo?: string | null; notes?: string;
   }
 ): Promise<string | null> {
-  const existing = await findReminderTaskId(supabase, groupId, templateKey);
-  if (existing) return existing;
-  const { data } = await supabase
-    .from('household_tasks')
-    .insert({
-      group_id: groupId, title, due_date: dueDate, recurrence_days: null, done: false,
-      assigned_to: assignedTo, private: false, template_key: templateKey, notes: notes ?? null, sort_order: 0,
-    })
-    .select('id')
-    .single();
-  return (data?.id as string) ?? null;
+  const existing = await reminderRow(supabase, groupId, templateKey);
+  if (existing && isOpen(existing)) return existing.id;
+  return addReminder(supabase, groupId, templateKey, existing, { title, due_date: dueDate, assigned_to: assignedTo, notes: notes ?? null });
 }
 
-/** Find the id of the reminder task for a template_key, or null if none exists. */
+/** The open reminder to-do for a template_key, or null when there is none to open. */
 export async function findReminderTaskId(
   supabase: SupabaseClient,
   groupId: string,
   templateKey: string
 ): Promise<string | null> {
-  const { data } = await supabase
-    .from('household_tasks')
-    .select('id')
-    .eq('group_id', groupId)
-    .eq('template_key', templateKey)
-    .maybeSingle();
-  return (data?.id as string) ?? null;
+  const row = await reminderRow(supabase, groupId, templateKey);
+  return row && isOpen(row) ? row.id : null;
 }
 
-/** Delete reminders by template_key (e.g. when the origin is deleted). */
+/** Delete reminders by template_key (e.g. when the origin is deleted). Throws when the server refuses. */
 export async function deleteReminders(
   supabase: SupabaseClient,
   groupId: string,
   templateKeys: string[]
 ): Promise<void> {
   if (templateKeys.length === 0) return;
-  await supabase
+  const { error } = await supabase
     .from('household_tasks')
     .delete()
     .eq('group_id', groupId)
     .in('template_key', templateKeys);
+  if (error) throw error;
 }
 
 // ── Document reminders ───────────────────────────────────────────────────────
@@ -197,17 +258,21 @@ export function documentReminderChange(
   return Object.keys(change).length ? change : null;
 }
 
-/** Auto-sync a document's expiry reminder. Removes it when expiry is cleared. */
+/**
+ * Auto-sync a document's expiry reminder. Removes it when expiry is cleared.
+ * `was` is the file before an edit, `asked` a tap on Remind me.
+ */
 export async function syncDocumentReminder(
   supabase: SupabaseClient,
-  doc: { id: string; groupId: string; name: string; expiryDate: string | null; assignedTo?: string | null }
+  doc: { id: string; groupId: string; name: string; expiryDate: string | null; was?: { name: string; expiryDate: string | null }; asked?: boolean }
 ): Promise<string | null> {
   return syncReminder(supabase, {
     groupId: doc.groupId,
     templateKey: reminderKey('document', doc.id, 'expiry'),
     date: doc.expiryDate,
     title: documentReminderTitle(doc.name),
-    assignedTo: doc.assignedTo ?? null,
+    previous: doc.was && { title: documentReminderTitle(doc.was.name), date: doc.was.expiryDate },
+    asked: doc.asked,
     notes: doc.expiryDate ? documentReminderNotes(doc.expiryDate) : undefined,
   });
 }
@@ -230,13 +295,19 @@ export function readReminderKey(documentId: string, suggestionIndex: number): st
   return reminderKey('document', documentId, `read-${suggestionIndex}`);
 }
 
-/** The household's document reminder to-dos (id and template key), for documentReminderMap. HOUP-908. */
+/** The household's open document reminder to-dos (id and template key), for documentReminderMap. HOUP-908. */
 export async function listDocumentReminderTasks(
   supabase: SupabaseClient,
   groupId: string,
 ): Promise<{ id: string; template_key: string | null }[]> {
   const { data } = await readAllRows<{ id: string; template_key: string | null }>(() =>
-    supabase.from('household_tasks').select('id, template_key').eq('group_id', groupId).like('template_key', 'doc-reminder:%'),
+    supabase
+      .from('household_tasks')
+      .select('id, template_key')
+      .eq('group_id', groupId)
+      .eq('done', false)
+      .eq('deleted', false)
+      .like('template_key', 'doc-reminder:%'),
   );
   return data ?? [];
 }

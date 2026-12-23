@@ -39,6 +39,7 @@ import {
 } from './insurance';
 import { insuranceCostLede, insuranceKpis, monthlyOutgoings, policyTimeline, spendByKind } from './dashboard';
 import { visibleTo } from '../../privacy';
+import { useToday } from '../../hooks/use-today';
 
 /** `groupId` undefined opens the inert store (the module is off). `region` picks the compare sites and cover notes. */
 export function useInsurance(groupId: string | undefined, currentUserId: string | null | undefined, region?: string | null) {
@@ -49,7 +50,7 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
   // keeps a row cached before it went private off the screen too.
   const rows = useRows(store$, visibleTo('insurance_policies', currentUserId));
   const helpers = useStoreHelpers(store$, currentUserId);
-  const today = todayISO();
+  const today = useToday();
   // Country, currency, review statuses and who it covers need
   // 20261130030000_insurance_two_countries; an older server gets none of them.
   const extended = useModules().server('insurance.two-countries');

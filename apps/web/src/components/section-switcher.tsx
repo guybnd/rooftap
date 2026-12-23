@@ -638,11 +638,11 @@ export function SectionTabBar({
         }}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex min-w-11 select-none flex-col [-webkit-touch-callout:none] items-center gap-0.5 pt-1.5 pb-2 transition-[color,scale] duration-[var(--motion-base)] ease-[var(--motion-ease-out)] active:scale-[0.94]",
+          "relative flex min-w-0 flex-1 select-none flex-col [-webkit-touch-callout:none] items-center gap-0.5 pt-1.5 pb-2 transition-[color,scale] duration-[var(--motion-base)] ease-[var(--motion-ease-out)] active:scale-[0.94]",
           active ? "text-[var(--hue-glyph)]" : "text-muted-foreground"
         )}
       >
-        <span className="relative flex items-center justify-center h-7 w-12">
+        <span className="relative flex items-center justify-center h-7 w-12 max-w-full">
           <Icon
             className={cn("h-5 w-5 text-[var(--hue-glyph)]", arrival.popped === section.id && "tab-arrive")}
           />
@@ -666,11 +666,11 @@ export function SectionTabBar({
       onClick={() => setMoreOpen(true)}
       aria-current={moreActive ? "page" : undefined}
       className={cn(
-        "relative flex min-w-11 flex-col items-center gap-0.5 pt-1.5 pb-2 transition-[color,scale] duration-[var(--motion-base)] ease-[var(--motion-ease-out)] active:scale-[0.94]",
+        "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 pb-2 transition-[color,scale] duration-[var(--motion-base)] ease-[var(--motion-ease-out)] active:scale-[0.94]",
         moreActive ? "text-[var(--hue-glyph)]" : "text-muted-foreground"
       )}
     >
-      <span className="relative flex items-center justify-center h-7 w-12">
+      <span className="relative flex items-center justify-center h-7 w-12 max-w-full">
         <MoreHorizontal className={cn("h-5 w-5", arrival.popped === "more" && "tab-arrive")} />
         {overdueCount > 0 && overflowHasOverdueTasks && (
           <span className="absolute -top-0.5 right-1 inline-flex min-w-[1rem] h-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-none text-white">
@@ -696,14 +696,15 @@ export function SectionTabBar({
             target={glideTarget}
             hue={activeOverflow ? sectionHue(activeOverflow.id) : sectionHue(currentSectionId)}
           />
-          {/* Left group: first 2 primary tabs */}
-          <div className="flex flex-1 justify-around">{leftTabs.map(renderTab)}</div>
+          {/* Left group: first 2 primary tabs. The tabs share the bar's width,
+              so none leaves the screen when the browser's text is large. */}
+          <div className="flex min-w-0 flex-1">{leftTabs.map(renderTab)}</div>
           {/* Dedicated, always-centered slot the raised "+" lives in. */}
           <div className="relative w-16 shrink-0">
             <MobileCaptureFab />
           </div>
           {/* Right group: 3rd primary tab + More (if overflow exists) */}
-          <div className="flex flex-1 justify-around">
+          <div className="flex min-w-0 flex-1">
             {rightPrimary.map(renderTab)}
             {moreTab}
           </div>

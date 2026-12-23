@@ -28,6 +28,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { createClient } from '@/lib/supabase/client';
 import { LoadFailed } from '@/components/load-failed';
 import { Button } from '@/components/ui/button';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { cn } from '@/lib/utils';
 import { Composer, MessageBubble, Thinking } from './assistant-parts';
 import { AssistantNotice } from './assistant-notice';
@@ -138,11 +139,11 @@ function LookingAt({ path }: { path: string }) {
 }
 
 export function ThreadMessages({ thread, className, offline = false }: { thread: AssistantThread; className?: string; offline?: boolean }) {
-  const { loading, loadError, reload, messages, sending, thinking, draft, kind, showCost, deciding, decide, send, blocked, helper } = thread;
+  const { loading, loadError, reload, messages, sending, thinking, draft, kind, showCost, deciding, decide, send, blocked, helper, more, loadEarlier } = thread;
   // A helper chat opens on today's brief, kept above what this visit asked (useBriefSlot).
   const briefSlot = useBriefSlot(helper, messages);
   // A long chat opens on its latest messages; older ones wait behind Show earlier, so it paints at once.
-  const { start, showEarlier } = useThreadWindow(messages.length, briefSlot);
+  const { start, showEarlier, hasEarlier } = useThreadWindow(messages.length, briefSlot, { more, load: loadEarlier });
   // The replies on show read the stores their changed rows need once, for the whole thread.
   const needs = useMemo(() => liveNeeds(messages.slice(start)), [messages, start]);
   const { group, currentUserId } = useDataCache();
@@ -157,10 +158,12 @@ export function ThreadMessages({ thread, className, offline = false }: { thread:
   // The brief is the last thing on show (nothing asked this visit): the chat opens at its top, not its end.
   const briefLast = useBriefOnShow(thread);
   const endRef = useRef<HTMLDivElement>(null);
+  // Follows the newest message, so older ones loaded at the top don't move the chat to its end.
+  const newest = messages[messages.length - 1]?.id;
   useEffect(() => {
     if (briefLast) briefRef.current?.scrollIntoView({ block: 'start' });
     else endRef.current?.scrollIntoView({ block: 'end' });
-  }, [briefLast, messages.length, sending, loading, draft?.text.length, draft?.status]);
+  }, [briefLast, newest, sending, loading, draft?.text.length, draft?.status]);
   return (
     <LiveStoresProvider needs={needs} groupId={group?.id} currentUserId={currentUserId} getClient={createClient}>
       <div className={cn('space-y-5 py-4', className)}>
@@ -179,7 +182,7 @@ export function ThreadMessages({ thread, className, offline = false }: { thread:
           )
         ) : (
           [
-            start > 0 ? (
+            hasEarlier ? (
               <div key="earlier" className="flex justify-center">
                 <button type="button" onClick={showEarlier} className="h-9 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted">
                   Show earlier
@@ -264,6 +267,7 @@ export function ThreadFooter({
         <>
           {lookingAt && footer.fresh && <LookingAt path={lookingAt} />}
           {footer.asks && <HelperAskChips helper={footer.asks} onAsk={(text) => void send(text)} disabled={footer.asksDisabled} />}
+          <OfflineNote about="assistant" />
           <Composer
             placeholder={footer.placeholder}
             disabled={footer.disabled}

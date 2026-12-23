@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reminderVisibility } from './reminder-sources';
 import { buildHeroItems, buildTodayItems } from './hero';
 import { todayProgress } from './feed';
 import {
@@ -270,19 +271,21 @@ describe('widget module gating', () => {
   }
 
   it('maps the enabled modules to the snapshot flags', () => {
-    expect(widgetModuleFlags(allOn)).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, documentsOn: true });
-    expect(widgetModuleFlags(new Set())).toEqual({ tasksOn: false, groceriesOn: false, costsOn: false, documentsOn: false });
+    expect(widgetModuleFlags(allOn)).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, remindersOn: reminderVisibility(() => true) });
+    expect(widgetModuleFlags(new Set())).toEqual({ tasksOn: false, groceriesOn: false, costsOn: false, remindersOn: reminderVisibility(() => false) });
   });
 
   it('reads a snapshot without flags (an older app) as every module on, and keeps explicit ones', () => {
-    expect(readWidgetModuleFlags(summary())).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, documentsOn: true });
-    expect(readWidgetModuleFlags(null)).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, documentsOn: true });
+    expect(readWidgetModuleFlags(summary())).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, remindersOn: reminderVisibility(() => true) });
+    expect(readWidgetModuleFlags(null)).toEqual({ tasksOn: true, groceriesOn: true, costsOn: true, remindersOn: reminderVisibility(() => true) });
     expect(readWidgetModuleFlags(summary({ groceriesOn: false }))).toEqual({
       tasksOn: true,
       groceriesOn: false,
       costsOn: true,
-      documentsOn: true,
+      remindersOn: reminderVisibility(() => true),
     });
+    // An app from before remindersOn wrote documentsOn.
+    expect(readWidgetModuleFlags(summary({ documentsOn: false })).remindersOn).toEqual(reminderVisibility((o) => o !== 'documents'));
   });
 
   it('renders an older snapshot exactly as before modules', () => {

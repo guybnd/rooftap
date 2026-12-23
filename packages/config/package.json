@@ -7,6 +7,7 @@
     "tsconfig.base.json",
     "eslint-preset.js",
     "vitest-limits.mjs",
-    "vitest-limits.d.mts"
+    "vitest-limits.d.mts",
+    "vitest-unmount.mjs"
   ]
 }

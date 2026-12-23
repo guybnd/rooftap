@@ -23,7 +23,7 @@ import { kitFaceStyle } from '../lib/kit-face';
 import { EdgeLight } from './edge-light';
 import { flattenMetaChildren } from '../lib/flatten-meta-children';
 import { shouldWrapTitleChildren } from '../lib/list-item-title';
-import { LIST_ROWS, LIST_TITLE_LINES, POP_LIFT, POP_PRESS, capRows, listShowMoreLabel, useFocusReveal, useLatched } from '@homeup/core';
+import { LIST_ROWS, LIST_TITLE_LINES, POP_LIFT, POP_PRESS, capRows, keptChild, listShowMoreLabel, useFocusReveal, useLatched } from '@homeup/core';
 import { HoldFillOverlay } from '../primitives/hold-fill-overlay';
 import { PopPressContext, PopSinkBox, usePopPress, usePopPressScope } from '../primitives/pop-press';
 import { notePopGrowSource } from '../primitives/pop-grow-source';
@@ -160,6 +160,8 @@ export interface ListGroupProps extends ViewProps {
    * virtual list instead).
    */
   cap?: number | false;
+  /** Row keys that show wherever they fall in a cut list: the rows the person just added (useAddedRows). */
+  keep?: ReadonlySet<string>;
 }
 
 /**
@@ -177,13 +179,13 @@ const popDivider = cacheByLook((look) => ({ height: 2, backgroundColor: look.rul
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
-function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, cap = LIST_ROWS, ...props }: ListGroupProps) {
+function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, cap = LIST_ROWS, keep, ...props }: ListGroupProps) {
   const all = React.Children.toArray(children);
   // A long list shows its first rows and a Show more row (core capped-list.ts, HOUP-1030).
   const [showAll, setShowAll] = React.useState(false);
   // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
   const revealed = useLatched(useFocusReveal());
-  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed);
+  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed, keep?.size ? (child) => keptChild(child, keep) : undefined);
   const items = hidden > 0 ? [...shown, <ShowMoreRow key="show-more" label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />] : shown;
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at

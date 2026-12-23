@@ -32,8 +32,8 @@ import {
   dateChipValue,
   pickerDayLabel,
   type CalendarMode,
-  todayISO,
   type DatePickerProps,
+  useToday,
 } from "@homeup/core";
 import { PickerChips } from "@/components/time-picker";
 import { tick } from "@/lib/haptics";
@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 const C = PICKER_CALENDAR;
 
 export function DatePicker({ value, onChange, label, min, max, minYear, maxYear, emptyLabel, chips = true, hasItems, className }: DatePickerProps) {
-  const today = todayISO();
+  const today = useToday();
   const lo = min ?? (minYear ? `${minYear}-01-01` : null);
   const hi = max ?? (maxYear ? `${maxYear}-12-31` : null);
   const [view, setView] = React.useState(() => calendarMonthOf(value, today));

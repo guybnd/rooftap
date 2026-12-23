@@ -21,11 +21,17 @@ export const householdModule = defineModule({
     hue: 'lilac',
   },
   tables: {
-    // Bill and document reminders are household tasks that belong to Costs and
-    // Documents (task-modules.ts), so the table syncs while any of the three is on.
-    household_tasks: { reach: { tools: ['get_tasks', 'create_task', 'update_task', 'complete_task', 'delete_task', 'get_agenda'] }, sync: ['household', 'costs', 'documents'] },
+    // Reminders are household tasks that belong to the module that wrote them
+    // (`reminders` in its manifest), so the table syncs while any of them is on.
+    household_tasks: { reach: { tools: ['get_tasks', 'create_task', 'update_task', 'complete_task', 'delete_task', 'get_agenda'] }, sync: ['household', 'costs', 'documents', 'home-care', 'insurance'] },
     household_task_comments: { reach: { tools: ['get_tasks', 'add_update'] } },
   },
+  reminders: [
+    // Tracked items have no screen of their own yet, and the lease lives in the
+    // home profile (platform), so both stay plain Tasks to-dos.
+    { kind: 'tracked_item', prefix: 'tracked-item-reminder' },
+    { kind: 'lease', prefix: 'lease-reminder' },
+  ],
   tools: [
     { name: 'get_tasks', kind: 'read' },
     { name: 'create_task', kind: 'write' },

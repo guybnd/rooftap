@@ -14,10 +14,7 @@ import { ListChecks } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
 import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem } from '@homeup/core';
-import {
-  cloneRun,
-  buildLinkedTask,
-} from '@homeup/core';
+import { deleteChecklist, startChecklistAgain } from '@homeup/core';
 import { PageHead } from '@/components/ui/page-head';
 import { ChecklistRow } from './checklist-row';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -44,17 +41,14 @@ export default function ChecklistsPage() {
   useReconnectSync(items$);
   useReconnectSync(tasks$);
 
-  const { writeRow: writeList, patchRow: patchList, softDeleteRow: softDeleteList } = useStoreHelpers(lists$, currentUserId);
-  const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
-  const { writeRow: writeTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
+  const { patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
 
-  // The row menu's Delete, as the list's own page does it: confirm, then take
-  // the linked to-do with it (logged costs stay as real spend).
+  // The row menu's Delete, as the list's own page does it: confirm, then
+  // delete it (logged costs stay as real spend).
   const deleteList = async (list: Checklist) => {
     const confirmed = await dialog.confirm({ title: `Delete "${list.title}"?`, message: 'This removes the whole list.', destructive: true });
     if (!confirmed) return;
-    if (list.linked_task_id) softDeleteTask(list.linked_task_id);
-    softDeleteList(list.id);
+    deleteChecklist(list);
   };
   const setDone = (list: Checklist, done: boolean) =>
     patchList(list.id, { completed_at: done ? new Date().toISOString() : null } as Partial<Checklist>);
@@ -83,24 +77,8 @@ export default function ChecklistsPage() {
 
   // "Start again": clone a completed list into a fresh unchecked run, archive the
   // source, re-link a dashboard to-do if it had one, and open the new run.
-  const startAgain = (source: Checklist) => {
-    const items = itemsByList.get(source.id) ?? [];
-    const { checklist, items: freshItems } = cloneRun({
-      source,
-      items,
-      scheduledDate: source.scheduled_date,
-      createdBy: currentUserId,
-    });
-    writeList(checklist);
-    freshItems.forEach(writeItem);
-    if (syncTask && checklist.scheduled_date) {
-      const task = buildLinkedTask({ checklist, createdBy: currentUserId });
-      writeTask(task);
-      patchList(checklist.id, { linked_task_id: task.id } as Partial<Checklist>);
-    }
-    patchList(source.id, { completed_at: new Date().toISOString() } as Partial<Checklist>);
-    router.push(`/checklists/${checklist.id}`);
-  };
+  const startAgain = (source: Checklist) =>
+    router.push(`/checklists/${startChecklistAgain(source, { linkTasks: syncTask, userId: currentUserId }).id}`);
 
   if (cacheLoading || !pageReady(storeLoaded, lists)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;

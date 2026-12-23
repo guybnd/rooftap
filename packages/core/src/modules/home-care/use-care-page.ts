@@ -4,15 +4,15 @@
 // its two sheets, and the message after a job is done. The screens draw it.
 
 import { useMemo, useState } from 'react';
-import { todayISO } from '../../date-utils';
 import { useLocalPref } from '../../data/use-local-pref';
 import { feel } from '../../feel';
+import { useToday } from '../../hooks/use-today';
 import type { MemberProfiles } from '../../household-people';
 import { personFirstName } from '../../item-sheet';
 import { undoToast } from '../../undo-toast';
 import { careKpis, careYearStrip } from './care-dashboard';
 import type { CareMode } from './care-parts';
-import { careDateLabel, careDueGroups, careOverview, careRoomGroups, careRoomOptions, careSeasonGroups, nextDueAfter, type CareJob } from './home-care';
+import { careDueGroups, careOverview, careRoomGroups, careRoomOptions, careSeasonGroups, type CareJob } from './home-care';
 import { useCareJobs, type CareJobEdit } from './use-care-jobs';
 import { useCarePicker } from './use-care-picker';
 
@@ -38,7 +38,7 @@ export function useCarePage({
 }) {
   const care = useCareJobs(groupId, currentUserId, region);
   const { jobs, loaded, southern } = care;
-  const today = todayISO();
+  const today = useToday();
   const [mode, setMode] = useLocalPref('care.mode', careMode);
 
   const [editing, setEditing] = useState<CareJob | null>(null);
@@ -99,9 +99,10 @@ export function useCarePage({
     suggest: () => setSuggesting(true),
     suggestions: { open: suggesting, setOpen: setSuggesting },
     finish: (job: CareJob) => {
+      const done = care.markDone(job.id);
+      if (!done) return;
       feel('success');
-      care.markDone(job.id);
-      undoToast(`Done. Next: ${careDateLabel(nextDueAfter(job, today), today)}`, () => care.undoDone(job.id), { ms: 5000 });
+      undoToast(done.message, done.undo, { ms: 5000 });
     },
     /** The jobs that are off the schedule, folded until opened. */
     offLists: [

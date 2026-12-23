@@ -27,7 +27,6 @@ import {
   wordPopKeys,
   TIME_QUICK_CHOICES,
   timeChoiceLabel,
-  todayISO,
   toISODate,
   weekStrip,
   weekStripMonth,
@@ -37,6 +36,7 @@ import {
   type PropertyRowProps,
   type ChoiceOption,
   type PersonOption,
+  useToday,
 } from "@homeup/core";
 
 import { cn } from "@/lib/utils";
@@ -339,7 +339,7 @@ export function ItemSheet({
               }}
               onFocus={() => setTray(null)}
               className={cn(
-                "field-sizing-content relative block w-full resize-none overflow-hidden bg-transparent px-4 pb-3 pt-1 font-heading text-2xl font-bold leading-tight outline-none placeholder:text-muted-foreground/80",
+                "field-sizing-content relative block w-full resize-none overflow-hidden bg-transparent px-4 pb-3 pt-1 font-heading text-2xl font-bold leading-tight outline-none placeholder:text-muted-foreground",
                 popping ? "text-transparent caret-foreground" : "text-foreground"
               )}
             />
@@ -807,7 +807,7 @@ export function ChoiceChips<T extends string>({
 
 /** The Due editor: quick choices, a week strip that steps by weeks, and Month. */
 export function DueEditor({ value, onChange, allowNone = true }: { value: string; onChange: (value: string) => void; allowNone?: boolean }) {
-  const today = todayISO();
+  const today = useToday();
   const [offset, setOffset] = React.useState(() => weekStripOffsetFor(value, today));
   const [monthOpen, setMonthOpen] = React.useState(false);
   const days = weekStrip(today, offset);

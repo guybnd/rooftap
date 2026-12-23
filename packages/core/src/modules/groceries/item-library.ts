@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllRows } from '../../data/read-all-rows';
-import { lookupDefaultShelfLife, lookupDefaultPriceCents, canonicalizeItemName } from './shelf-life-defaults';
+import { lookupDefault, lookupDefaultShelfLife, lookupDefaultPriceCents, canonicalizeItemName } from './shelf-life-defaults';
 
 /** A per-group override row from the grocery_item_library table. */
 export interface LibraryOverride {
@@ -56,6 +56,37 @@ export function resolveItemDefaults(name: string, library?: Map<string, LibraryO
     priceCents: override?.typical_price_cents ?? lookupDefaultPriceCents(name),
     aisle: override?.aisle ?? null,
   };
+}
+
+// The item library each open household read last, so a grocery item made where
+// the library is not at hand (a recipe, the meal plan) still lands in the aisle
+// the household taught. Screens hold it; the server passes its own.
+const heldLibraries = new Map<string, Map<string, LibraryOverride>>();
+
+/** Remembers the household's item library for groceryAisleFor's callers. */
+export function holdItemLibrary(groupId: string, library: LibraryOverride[]): void {
+  heldLibraries.set(groupId, buildLibraryMap(library));
+}
+
+/** Reads the household's item library and holds it: how every screen reads it. */
+export async function readItemLibrary(supabase: SupabaseClient, groupId: string): Promise<LibraryOverride[]> {
+  const library = await fetchItemLibrary(supabase, groupId);
+  holdItemLibrary(groupId, library);
+  return library;
+}
+
+/** The library a screen of this household read last, if any did. */
+export function heldItemLibrary(groupId: string): Map<string, LibraryOverride> | undefined {
+  return heldLibraries.get(groupId);
+}
+
+/**
+ * The aisle a new grocery item goes in, from its name: the household's own
+ * library, else the built-in catalog, else Other. The one guess for quick add,
+ * recipes, the meal plan, Home and the Assistant.
+ */
+export function groceryAisleFor(name: string, library?: Map<string, LibraryOverride>): string {
+  return resolveItemDefaults(name, library).aisle || lookupDefault(name)?.aisle || 'other';
 }
 
 /** Upserts one library row for the item without touching its other fields (Shelf life edits, learn-on-edit). */

@@ -10,18 +10,11 @@
 // in either layout.
 // `data-head-part` marks the pieces a page's folding header moves (page-head.tsx).
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments, themeKit } from "@homeup/core";
+import { GRAPHITE_HEAD, HERO_ROLL_MS, HERO_TONE_CLASS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments, themeKit } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { cn } from "@/lib/utils";
 import { PopShrinkPart } from "./pop-shrink-header";
-
-const TONE_CLASS = {
-  neutral: "text-foreground",
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-destructive",
-} as const;
 
 export interface HeroLedeProps {
   value: ReactNode;
@@ -32,7 +25,7 @@ export interface HeroLedeProps {
   size?: "home" | "section";
   /** H3: the lede's own segmented meter. */
   meter?: { done: number; total: number };
-  tone?: keyof typeof TONE_CLASS;
+  tone?: keyof typeof HERO_TONE_CLASS;
   /** "inline": label over caption beside the number, one row. Default "stacked". */
   layout?: "stacked" | "inline";
   /** Inline only: the head's actions, right-aligned on the lede's row. */
@@ -65,7 +58,7 @@ export function HeroLede({
           <PopShrinkPart as="span" part="num" fontPx={H.number.size} className="pointer-events-none">
             <HeroValue
               value={value}
-              className={TONE_CLASS[tone]}
+              className={HERO_TONE_CLASS[tone]}
               style={{ fontSize: H.number.size, lineHeight: `${H.number.lineHeight}px`, fontWeight: Number(H.number.weight), letterSpacing: `${H.number.tracking}em` }}
             />
           </PopShrinkPart>
@@ -120,7 +113,7 @@ export function HeroLede({
             {/* A word ("Tomorrow") is far wider than a number: it scales with the head's width so the label keeps its room. */}
             <HeroValue
               value={value}
-              className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])}
+              className={cn("row-span-2 self-center", size === "home" ? "text-hero" : "text-hero-section", HERO_TONE_CLASS[tone])}
               style={word ? wordValueStyle(value as string) : undefined}
             />
             {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
@@ -143,7 +136,7 @@ export function HeroLede({
       <h1 className="flex flex-wrap items-baseline gap-x-2.5">
         <HeroValue
           value={value}
-          className={cn(size === "home" ? "text-hero" : "text-hero-section", TONE_CLASS[tone])}
+          className={cn(size === "home" ? "text-hero" : "text-hero-section", HERO_TONE_CLASS[tone])}
           // The section step's line height to size ratio (62 / 64), kept at a size of the layout's own.
           style={valuePx ? { fontSize: valuePx, lineHeight: `${Math.round((valuePx * 62) / 64)}px` } : undefined}
         />

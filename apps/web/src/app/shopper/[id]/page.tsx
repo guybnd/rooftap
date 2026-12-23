@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { use$ } from '@legendapp/state/react';
 import { toast } from '@/lib/toast';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, ExternalLink, Pencil, RefreshCw, X } from "@/components/ui/icons";
 import {
@@ -40,17 +41,17 @@ import {
   hitTarget,
   parsePriceInput,
   timeAgo,
-  todayISO,
   buildPlanToBuyTask,
   buildPlanToBuyCost,
   DEAL_WINDOW_DAYS,
   type ShopperOffer,
-  type ShopperPriceSnapshot,
   type ShopperWant,
   type SourceDeal,
   type PriceRange,
   PRICE_RANGES,
-  type ShopperSourceInfo, undoToast
+  type ShopperSourceInfo,
+  undoToast,
+  useToday,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { addManualPrice, lookupWhenSynced, removeManualPrice, shopperSources, wantDeals } from '@/lib/shopper-api';
@@ -93,7 +94,7 @@ export default function ShopperItemPage() {
   const offers = useRows(offers$, (o) => o.want_id === id);
   const snapshots = useRows(snaps$, (s) => s.want_id === id);
 
-  const today = todayISO();
+  const today = useToday();
   const series = useMemo(() => dailyLows(snapshots), [snapshots]);
   const verdict = useMemo(() => dealVerdict(want?.best_cents ?? null, series, today), [want?.best_cents, series, today]);
   const sortedOffers = useMemo(() => sortOffers(offers), [offers]);
@@ -210,6 +211,7 @@ export default function ShopperItemPage() {
           <Pencil className="h-5 w-5" />
         </button>
       </div>
+      <OfflineNote about="prices" />
 
       <div className="space-y-1.5">
         <HeroLede
@@ -245,6 +247,7 @@ export default function ShopperItemPage() {
             {priceFormOpen ? 'Cancel' : 'Add a price'}
           </button>
         </div>
+        {priceFormOpen && <OfflineNote about="control" />}
         {priceFormOpen && (
           <ManualPriceForm
             currency={currency}

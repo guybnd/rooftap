@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHOW_ITEMS_TOOL, changeCaption, changeFromRun, changesFromRun, changeVerb, describeProposal, toolStatus } from './assistant-api';
+import { changeGroupUndo } from '../../assistant-undo';
 import { focusLink, focusParam } from './assistant-links';
 import { SHOWABLE_MODULES, changeGroups, shownGroups } from './assistant-view';
 
@@ -143,6 +144,47 @@ describe('changeUndo', () => {
 
   it('has no Undo for other changes', () => {
     expect(changeFromRun('update_task', 'household', { task_id: 't1' }, '{"ok":true}').undo).toBeUndefined();
+  });
+});
+
+describe('Undo on groceries that were there before', () => {
+  const add = (name: string, result: object) => changeFromRun('create_grocery_item', 'groceries', { name }, JSON.stringify(result));
+  const milk = add('Milk', { outcome: 'already_needed', id: 'milk' });
+  const butter = add('Butter', { outcome: 'back_on_list', id: 'butter', was: { status: 'have', since: '2026-12-01T03:00:00.000Z', quantity: 1 } });
+  const jam = add('Jam', { outcome: 'added', id: 'jam' });
+  const undo = (...changes: ReturnType<typeof add>[]) => changeGroupUndo(changeGroups(changes)[0]);
+
+  it('never touches an item that was already on the list, and says so', () => {
+    expect(undo(milk)).toBeNull();
+    expect(changeCaption([milk], 'Groceries')).toBe('Already in Groceries');
+    expect(undo(milk, jam)).toEqual([{ id: 'jam', restore: null }]);
+    expect(changeCaption([milk, jam], 'Groceries')).toBe('Added to Groceries, 1 already there');
+  });
+
+  it('puts a stocked item back as it was instead of deleting it', () => {
+    expect(undo(milk, butter)).toEqual([
+      { id: 'butter', restore: { quantity: 1, status: 'have', status_changed_at: '2026-12-01T03:00:00.000Z', last_purchased_at: null, recipe_note: null, recipe_source_id: null } },
+    ]);
+    expect(butter.undo).toEqual({ tool: 'update_grocery_item', args: { grocery_item_id: 'butter', status: 'have', since: '2026-12-01T03:00:00.000Z', quantity: 1 } });
+  });
+
+  it('offers no Undo when the server did not say what an item was', () => {
+    expect(undo(add('Butter', { outcome: 'back_on_list', id: 'butter' }), jam)).toBeNull();
+  });
+
+  it('follows each item of a recipe', () => {
+    const items = [{ id: 'new', module: 'groceries', outcome: 'added' }, { id: 'old', module: 'groceries', outcome: 'back_on_list', was: { status: 'have' } }];
+    const steps = changeGroupUndo(changeGroups(changesFromRun('add_recipe_to_groceries', 'recipes', { recipe_id: 'r' }, JSON.stringify({ items })))[0]);
+    expect(steps?.map((s) => [s.id, s.restore?.status ?? 'removed'])).toEqual([['new', 'removed'], ['old', 'have']]);
+    // An older server's items say nothing of the kind.
+    const old = changesFromRun('add_recipe_to_groceries', 'recipes', {}, JSON.stringify({ items: [{ id: 'x', module: 'groceries' }] }));
+    expect(changeGroupUndo(changeGroups(old)[0])).toBeNull();
+  });
+
+  it('still takes back a to-do, and items whose tool has no undo of its own', () => {
+    expect(changeGroupUndo(changeGroups([changeFromRun('create_task', 'household', {}, '{"id":"t"}')])[0])).toEqual([{ id: 't', restore: null }]);
+    expect(changeGroupUndo(changeGroups([changeFromRun('create_setup_item', 'setup', {}, '{"id":"s"}')])[0])).toEqual([{ id: 's', restore: null }]);
+    expect(changeGroupUndo(changeGroups([changeFromRun('update_task', 'household', { task_id: 't' }, '{"ok":true}')])[0])).toBeNull();
   });
 });
 

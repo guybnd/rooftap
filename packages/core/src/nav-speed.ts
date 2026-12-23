@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { MOTION_DURATIONS_MS } from './tokens';
 import { deviceKeyValue } from './data/store-environment';
+import { localPrefKey } from './local-prefs';
 
 export type NavSpeed = 'fast' | 'smooth' | 'plain';
 
@@ -18,7 +19,7 @@ export const NAV_SPEED_MS: Record<NavSpeed, number> = { fast: MOTION_DURATIONS_M
 
 export const DEFAULT_NAV_SPEED: NavSpeed = 'fast';
 
-const NAV_SPEED_KEY = 'homeup-nav-speed';
+const NAV_SPEED_KEY = localPrefKey('nav.speed');
 
 let current: NavSpeed | null = null;
 const listeners = new Set<() => void>();

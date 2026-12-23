@@ -148,7 +148,7 @@ export function MealNightSheet(props: MealNightSheetProps) {
           )}
 
           <div ref={contentRef} className="max-h-[45vh] overflow-y-auto px-1.5">
-            <ListGroup className="border-0 bg-transparent shadow-none" role="list" aria-label="Recipes">
+            <ListGroup bordered={false} role="list" aria-label="Recipes">
               {shown.map((r) => {
                 const on = stacking ? !!dishFor(r.id) : current.recipeId === r.id;
                 const time = formatMealMinutes(recipeMinutes(r));

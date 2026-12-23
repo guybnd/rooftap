@@ -49,8 +49,6 @@ vi.mock('../lib/supabase-client', () => ({ getSupabaseClient }));
 const readDataCacheSnapshot = vi.fn();
 vi.mock('../lib/legend/data-cache-snapshot', () => ({ readDataCacheSnapshot }));
 
-vi.mock('../lib/uuid', () => ({ randomUUID: vi.fn(() => 'next-occurrence-id') }));
-
 vi.mock('../lib/legend/environment', () => ({}));
 
 const readWidgetSnapshot = vi.fn();
@@ -63,7 +61,10 @@ const groceryItems$ = vi.fn();
 vi.mock('@homeup/core', async () => {
   const actual = await vi.importActual<typeof import('@homeup/core')>('@homeup/core');
   // No Undo wait in tests: the handler's redraw that takes the line away runs straight after the tick.
-  return { ...actual, householdTasks$, groceryItems$, WIDGET_UNDO_WINDOW_MS: 0 };
+  // The tick itself is core's own test (set-task-done.test.tsx), and the real one runs in widget-undo.test.ts.
+  const setTaskDone = (row: HouseholdTask, done: boolean) =>
+    householdTasks$(row.group_id)[row.id].assign({ done, completed_at: done ? new Date().toISOString() : null });
+  return { ...actual, householdTasks$, groceryItems$, setTaskDone, whenTaskListsReady: async () => {}, WIDGET_UNDO_WINDOW_MS: 0 };
 });
 
 // Bare in-memory store double: `store$.peek()` returns the whole rows map
@@ -281,6 +282,12 @@ describe('pure guard decisions', () => {
       expect(
         mod.checkTaskHydratedGuard(task({ updated_at: '2026-08-02T00:00:00.000Z' }), 'group-1', taskPayload),
       ).toBeNull();
+    });
+
+    it('accepts an un-tick of a row that saved since, as the tick it undoes always has', () => {
+      const saved = task({ done: true, updated_at: '2026-08-03T10:00:00.000Z' });
+      const payload = { ...taskPayload, snapshotDone: true };
+      expect(mod.checkTaskHydratedGuard(saved, 'group-1', payload)).toBe(saved);
     });
 
     it('accepts a matching hydrated row (happy path)', () => {
@@ -506,7 +513,8 @@ describe('widgetTaskHandler end-to-end (mocked store + headless context)', () =>
     releaseServer({ origin: 'https://example.test', isOfficial: false, config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' } });
     await first;
     expect(store['task-1'].peek()!.done).toBe(true);
-    expect(householdTasks$).toHaveBeenCalledTimes(1);
+    // The dropped tap never got as far as the store.
+    expect(getStoredServer).toHaveBeenCalledTimes(1);
   });
 
   it('repaints in the theme picked in the app', async () => {

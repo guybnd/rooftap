@@ -10,6 +10,7 @@
 // core's useMealWeek and meal-plan.ts.
 
 import { useMemo, type ReactNode } from 'react';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from "@/components/ui/icons";
 import {
   cookName,
@@ -86,13 +87,14 @@ export function MealWeek({
           type="button"
           onClick={() => void runDraft()}
           disabled={drafting || !isOnline}
-          title={isOnline ? undefined : 'Needs a connection'}
           className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted px-3.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
         >
           {drafting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {drafting ? 'Drafting your week' : 'Draft my week'}
         </button>
       )}
+
+      {(page.canDraft || draft) && <OfflineNote about="control" />}
 
       {draft ? (
         <>

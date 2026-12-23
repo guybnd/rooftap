@@ -12,6 +12,8 @@ import type { GroupRecord } from '../../data/create-group-store';
 import { monthKeys } from './cost-month';
 import { monthLongName } from './cost-month-view';
 import { useCostMonths } from './up-overview';
+import { parseLocalISODate } from '../../hero';
+import { usePickedPeriod, useToday } from '../../hooks/use-today';
 
 /** The chart's months: this one plus the nine before it and the two after. */
 export const COST_CHART_BACK = 9;
@@ -35,10 +37,10 @@ export function useCostItems(items$: Observable<GroupRecord<CostItem>>): CostIte
  * Assistant's rows), so its category opens in the month it shows in.
  */
 export function useCostsOverview(items: readonly CostItem[], focusItemId: string | null = null) {
-  const now = useMemo(() => new Date(), []);
-  const keys = useMemo(() => monthKeys(now, -COST_CHART_BACK, COST_CHART_MONTHS), [now]);
+  const thisMonth = useToday().slice(0, 7);
+  const keys = useMemo(() => monthKeys(parseLocalISODate(`${thisMonth}-01`), -COST_CHART_BACK, COST_CHART_MONTHS), [thisMonth]);
   const months = useCostMonths(items, keys);
-  const [picked, setPicked] = useState(keys[COST_CHART_BACK]);
+  const [picked, setPicked] = usePickedPeriod(thisMonth);
   const month = months.find((m) => m.month === picked) ?? months[COST_CHART_BACK];
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function useCostsOverview(items: readonly CostItem[], focusItemId: string
       setOpen((cur) => new Set(cur).add(id));
       return;
     }
-  }, [focusItemId, months]);
+  }, [focusItemId, months, setPicked]);
 
   return {
     months,

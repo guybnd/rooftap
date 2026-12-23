@@ -7,57 +7,14 @@
 // time (folder-ui.tsx).
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ChevronRight,
-  Clock,
-  Files,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  Lock,
-  MoreHorizontal,
-  TriangleAlert,
-} from "@/components/ui/icons";
-import { documentCountLabel, folderAncestorIds, folderContentsLabel, folderTreeRows, MY_FILES_VIEW, type DocumentFolder } from '@homeup/core';
-import { ListItem, ListItemContent, ListItemLeading, ListItemTitle } from '@/components/ui/list-item';
-import { DOC_TABLE_COLUMNS } from '@/app/documents/document-card';
-import { rowMotionClass, type RowMotion } from './folder-browser';
-import { dialog } from '@homeup/core';
-import { useRowContextMenu } from '@/components/ui/row-context-menu';
+import { ChevronRight, Clock, Files, FolderPlus, Lock, TriangleAlert } from "@/components/ui/icons";
+import { folderAncestorIds, folderFace, folderTreeRows, MY_FILES_VIEW, type DocumentFolder } from '@homeup/core';
+import { FolderPicture } from '@/components/ui/folder-picture';
+import { useDocumentDrop } from './document-drop';
+import { useFolderMenu } from './folder-cards';
 import { cn } from '@/lib/utils';
 
-/** The drag payload type a document row carries: its list key. */
-export const DOC_DRAG_TYPE = 'application/x-rooftap-document';
-
 export type ExplorerView = 'folder' | 'soon' | 'expired';
-
-function acceptsDocument(e: React.DragEvent) {
-  return e.dataTransfer.types.includes(DOC_DRAG_TYPE);
-}
-
-/** Drop handlers that file a dragged document into `folderId`, and whether one is over it now. */
-function useDocumentDrop(folderId: string | null, onDrop: (docKey: string, folderId: string | null) => void) {
-  const [over, setOver] = useState(false);
-  return {
-    over,
-    handlers: {
-      onDragOver: (e: React.DragEvent) => {
-        if (!acceptsDocument(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        setOver(true);
-      },
-      onDragLeave: () => setOver(false),
-      onDrop: (e: React.DragEvent) => {
-        setOver(false);
-        const key = e.dataTransfer.getData(DOC_DRAG_TYPE);
-        if (!key) return;
-        e.preventDefault();
-        onDrop(key, folderId);
-      },
-    },
-  };
-}
 
 const NODE =
   'group flex h-9 w-full min-w-0 items-center gap-2 rounded-xl pr-2.5 text-left text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50';
@@ -74,8 +31,8 @@ export function FolderTree({
   myFilesCount = 0,
   onOpenFolder,
   onView,
-  onCreateFolder,
-  onRenameFolder,
+  onNewFolder,
+  onEditFolder,
   onMoveFolder,
   onDeleteFolder,
   onDropDocument,
@@ -93,8 +50,8 @@ export function FolderTree({
   myFilesCount?: number;
   onOpenFolder: (id: string | null) => void;
   onView: (view: 'soon' | 'expired') => void;
-  onCreateFolder: (name: string) => void;
-  onRenameFolder: (id: string, name: string) => void;
+  onNewFolder: () => void;
+  onEditFolder: (folder: DocumentFolder) => void;
   onMoveFolder: (folder: DocumentFolder) => void;
   onDeleteFolder: (id: string) => void;
   onDropDocument: (docKey: string, folderId: string | null) => void;
@@ -115,6 +72,7 @@ export function FolderTree({
       return next;
     });
 
+  const menu = useFolderMenu({ onOpen: onOpenFolder, onEdit: onEditFolder, onMove: onMoveFolder, onDelete: onDeleteFolder });
   const rootDrop = useDocumentDrop(null, onDropDocument);
   const allOn = view === 'folder' && folderId === null;
 
@@ -179,23 +137,19 @@ export function FolderTree({
           receiving={receivingFolderId === row.folder.id}
           onOpen={() => onOpenFolder(row.folder.id)}
           onToggle={() => toggle(row.folder.id)}
-          onRename={(name) => onRenameFolder(row.folder.id, name)}
-          onMove={() => onMoveFolder(row.folder)}
-          onDelete={() => onDeleteFolder(row.folder.id)}
+          onContextMenu={menu.onContextMenu(row.folder)}
           onDropDocument={onDropDocument}
         />
       ))}
       <button
         type="button"
-        onClick={async () => {
-          const name = await dialog.prompt({ title: 'New folder', placeholder: 'Folder name', confirmLabel: 'Create' });
-          if (name?.trim()) onCreateFolder(name.trim());
-        }}
+        onClick={onNewFolder}
         className={cn(NODE, 'pl-2.5 text-muted-foreground hover:text-foreground')}
       >
         <FolderPlus className="h-4 w-4 shrink-0" />
         New folder
       </button>
+      {menu.menu}
     </nav>
   );
 }
@@ -210,9 +164,7 @@ function FolderTreeNode({
   receiving,
   onOpen,
   onToggle,
-  onRename,
-  onMove,
-  onDelete,
+  onContextMenu,
   onDropDocument,
 }: {
   folder: DocumentFolder;
@@ -224,32 +176,14 @@ function FolderTreeNode({
   receiving: boolean;
   onOpen: () => void;
   onToggle: () => void;
-  onRename: (name: string) => void;
-  onMove: () => void;
-  onDelete: () => void;
+  onContextMenu: (e: React.MouseEvent) => void;
   onDropDocument: (docKey: string, folderId: string | null) => void;
 }) {
   const drop = useDocumentDrop(folder.id, onDropDocument);
-  const rename = async () => {
-    const name = await dialog.prompt({ title: 'Rename folder', defaultValue: folder.name, confirmLabel: 'Rename' });
-    if (name?.trim() && name.trim() !== folder.name) onRename(name.trim());
-  };
-  // Hearth §13.7 "Row menu": the folder tile's actions, on a right-click.
-  const rowMenu = useRowContextMenu(() => ({
-    title: folder.name,
-    kind: 'Folder',
-    actions: [
-      { id: 'open', label: 'Open', group: 'open', icon: 'open', run: onOpen },
-      { id: 'move', label: 'Move to folder', group: 'set', icon: 'move', run: onMove },
-      { id: 'rename', label: 'Rename', group: 'edit', icon: 'edit', run: () => void rename() },
-      { id: 'delete', label: 'Delete folder', group: 'danger', icon: 'delete', danger: true, run: onDelete },
-    ],
-  }));
-  const Glyph = open ? FolderOpen : Folder;
 
   return (
     <div
-      onContextMenu={rowMenu.onContextMenu}
+      onContextMenu={onContextMenu}
       {...drop.handlers}
       className={cn(
         'flex items-center rounded-xl transition-[background-color,transform] duration-[var(--motion-fast)]',
@@ -259,7 +193,6 @@ function FolderTreeNode({
       )}
       style={{ paddingLeft: depth * 16 }}
     >
-      {rowMenu.menu}
       {hasChildren ? (
         <button
           type="button"
@@ -279,152 +212,10 @@ function FolderTreeNode({
         aria-current={open ? 'page' : undefined}
         className={cn(NODE, 'pl-1 hover:bg-transparent')}
       >
-        <Glyph className={cn('h-4 w-4 shrink-0', open ? 'text-primary' : 'text-muted-foreground')} />
+        <FolderPicture {...folderFace(folder)} size={32} filled={count > 0} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-foreground">{folder.name}</span>
         {count > 0 && <span className="text-xs tabular-nums text-muted-foreground">{count}</span>}
       </button>
     </div>
-  );
-}
-
-/**
- * A sub-folder as a row above the files: in the explorer's file table, or in
- * the narrow list's folders card. Click opens it, a right-click or the more
- * button gives its menu, and a document dropped on it is filed inside.
- */
-/**
- * HOUP-851: "My files", the first row of the folders card at the top level.
- * It opens a view of your own "Just me" files from every folder. It is not a
- * folder: no menu, and nothing is dropped into it. Phone twin: MyFilesRow in
- * folder-ui.tsx.
- */
-export function MyFilesRow({ layout = 'table', count, onOpen }: { layout?: 'table' | 'list'; count: number; onOpen: () => void }) {
-  const contents = documentCountLabel(count);
-  return (
-    <ListItem onClick={onOpen} className={cn('cursor-pointer gap-3', layout === 'table' ? 'px-3 py-2.5' : 'px-3.5 py-3')}>
-      <ListItemLeading>
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-          <Lock />
-        </span>
-      </ListItemLeading>
-      <ListItemContent className="gap-0.5">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen();
-          }}
-          aria-label={`My files, only you can see them, ${contents}`}
-          className="block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <ListItemTitle>My files</ListItemTitle>
-        </button>
-        <p className="truncate text-xs tabular-nums text-muted-foreground">{contents}</p>
-      </ListItemContent>
-      {layout === 'table' && (
-        <>
-          <span className={cn(DOC_TABLE_COLUMNS.type, 'text-xs text-muted-foreground')}>Just me</span>
-          <span className={DOC_TABLE_COLUMNS.expires} />
-          <span className={DOC_TABLE_COLUMNS.added} />
-          <span className={DOC_TABLE_COLUMNS.menu} />
-        </>
-      )}
-      {layout === 'list' && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-    </ListItem>
-  );
-}
-
-export function FolderTableRow({
-  layout = 'table',
-  folder,
-  folders,
-  documents,
-  motion,
-  onOpen,
-  onRename,
-  onMove,
-  onDelete,
-  onDropDocument,
-}: {
-  layout?: 'table' | 'list';
-  folder: DocumentFolder;
-  folders: DocumentFolder[];
-  documents: Array<{ folderId?: string | null }>;
-  motion: RowMotion;
-  onOpen: () => void;
-  onRename: (name: string) => void;
-  onMove: () => void;
-  onDelete: () => void;
-  onDropDocument: (docKey: string, folderId: string | null) => void;
-}) {
-  const drop = useDocumentDrop(folder.id, onDropDocument);
-  const rename = async () => {
-    const name = await dialog.prompt({ title: 'Rename folder', defaultValue: folder.name, confirmLabel: 'Rename' });
-    if (name?.trim() && name.trim() !== folder.name) onRename(name.trim());
-  };
-  const rowMenu = useRowContextMenu(() => ({
-    title: folder.name,
-    kind: 'Folder',
-    actions: [
-      { id: 'open', label: 'Open', group: 'open', icon: 'open', run: onOpen },
-      { id: 'move', label: 'Move to folder', group: 'set', icon: 'move', run: onMove },
-      { id: 'rename', label: 'Rename', group: 'edit', icon: 'edit', run: () => void rename() },
-      { id: 'delete', label: 'Delete folder', group: 'danger', icon: 'delete', danger: true, run: onDelete },
-    ],
-  }));
-
-  return (
-    <ListItem
-      onClick={(e) => {
-        if (e.currentTarget.contains(e.target as Node)) onOpen();
-      }}
-      onContextMenu={rowMenu.onContextMenu}
-      {...drop.handlers}
-      className={cn('cursor-pointer gap-3', layout === 'table' ? 'px-3 py-2.5' : 'px-3.5 py-3', drop.over && 'bg-accent', rowMotionClass(motion))}
-    >
-      {rowMenu.menu}
-      <ListItemLeading>
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-          <Folder />
-        </span>
-      </ListItemLeading>
-      <ListItemContent className="gap-0.5">
-        <span
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onOpen();
-            }
-          }}
-          className="block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <ListItemTitle>{folder.name}</ListItemTitle>
-        </span>
-        <p className="truncate text-xs tabular-nums text-muted-foreground">{folderContentsLabel(folders, documents, folder.id)}</p>
-      </ListItemContent>
-      {layout === 'table' && (
-        <>
-          <span className={cn(DOC_TABLE_COLUMNS.type, 'text-xs text-muted-foreground')}>Folder</span>
-          <span className={DOC_TABLE_COLUMNS.expires} />
-          <span className={DOC_TABLE_COLUMNS.added} />
-        </>
-      )}
-      <span className={cn(DOC_TABLE_COLUMNS.menu, 'flex')}>
-        <button
-          type="button"
-          aria-label={`${folder.name} actions`}
-          onClick={(e) => {
-            e.stopPropagation();
-            const r = e.currentTarget.getBoundingClientRect();
-            rowMenu.openAt(r.right, r.bottom);
-          }}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-      </span>
-    </ListItem>
   );
 }

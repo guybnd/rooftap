@@ -19,18 +19,23 @@
 
 export type UpViewScope = Exclude<BankScope, 'all'>;
 
-import { createContext, createElement, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { costTargets, type BankActuals } from './costs';
 import { bankActualsOf, monthTotals, type MonthTotals } from './money-insights';
 import { costMonths, type CostMonth } from './cost-month';
 import type { CostItem } from '../../types';
+import { onReachAgain } from '../../data/reach';
 import { bankDataOn, bankShareModeOf, ownBankData, monthStartOf, upReadable, type BankScope, type BankShareMode, type CostBankLink, type UpBankApi, type UpBankStatus, type UpOverview, type UpSpending } from './up-bank';
+import { parseLocalISODate } from '../../hero';
+import { usePickedPeriod, useToday } from '../../hooks/use-today';
 
 export interface UpOverviewState {
   status: UpBankStatus | null;
   /** The spending, plus balances and links on newer servers. */
   data: (UpSpending & Partial<UpOverview>) | null;
   error: string | null;
+  /** This person has bank data here, as far as this device knows: also with no connection. */
+  connected: boolean;
   /**
    * The first read has settled: bank data is in, or there is none to wait
    * for (off, not connected, or it failed). Totals drawn before this would
@@ -155,6 +160,7 @@ const UpOverviewContext = createContext<UpOverviewState>({
   status: null,
   data: null,
   error: null,
+  connected: false,
   ready: true,
   linking: false,
   reload: () => {},
@@ -190,9 +196,12 @@ export function UpOverviewProvider({
   // below always hands readers the new read.
   const setStatus = (next: UpBankStatus) => setStatusRaw((cur) => (sameRead(cur, next) ? cur : next));
   const setData = (next: UpOverviewState['data']) => setDataRaw((cur) => (sameRead(cur, next) ? cur : next));
-  const [error, setError] = useState<string | null>(null);
+  /** The opening (status, first read, Up's own sync) and the month on screen fail and recover apart. */
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const error = openError ?? readError;
   const [round, setRound] = useState(0);
-  const [month, setMonth] = useState(() => monthStartOf(new Date()));
+  const [month, setMonth] = usePickedPeriod(`${useToday().slice(0, 7)}-01`);
   const [picked, setScope] = useState<UpViewScope | null>(null);
   // Someone who shares nothing starts on Mine: Household would leave them out.
   const scope: UpViewScope | null = !sharing || !ownBankData(status) ? null : picked ?? openingScope(status, sharing);
@@ -214,11 +223,51 @@ export function UpOverviewProvider({
     openingChanged();
   };
   const opened = bankDataOn(status);
+  // What is on screen, for an answer that lands after the person moved on, and whose payments `data` holds.
+  const screen = useRef({ month, picked, held: scope });
+  screen.current.month = month;
+  screen.current.picked = picked;
+
+  // A read that failed runs again once the server is back, or Costs stays without its payments until the
+  // next visit. Subscribed for as long as this is on: a slow read can fail after the server is already back.
+  const [again, setAgain] = useState(0);
+  const reach = useRef({ returns: 0, missedOpen: false, missedRead: false, lateRetry: true });
+  const retry = (what: 'open' | 'read') => (what === 'open' ? setAgain((n) => n + 1) : setRound((r) => r + 1));
+  useEffect(() => {
+    if (!enabled) return;
+    return onReachAgain(() => {
+      const r = reach.current;
+      r.returns++;
+      if (r.missedOpen) retry('open');
+      if (r.missedRead) retry('read');
+      r.missedOpen = r.missedRead = false;
+    });
+  }, [enabled]);
+  /**
+   * Note a failed read that began after `returns` returns of the server. If it came back during the read,
+   * try once more now, but once only: a slow server's own error counts as a return, so more would never end.
+   */
+  const missed = (what: 'open' | 'read', returns: number) => {
+    const r = reach.current;
+    if (r.returns > returns && r.lateRetry) {
+      r.lateRetry = false;
+      retry(what);
+    } else if (what === 'open') r.missedOpen = true;
+    else r.missedRead = true;
+  };
+  const why = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
   useEffect(() => {
     if (!enabled) return;
     let live = true;
+    const returns = reach.current.returns;
     const month = monthStartOf(new Date());
+    // The person may have picked another month or scope by now: the effect below reads that one.
+    const show = (scope: UpViewScope | null, next: UpOverviewState['data']) => {
+      if (!live || screen.current.month !== month || (screen.current.picked ?? scope) !== scope) return;
+      screen.current.held = scope;
+      setData(next);
+    };
     void (async () => {
       try {
         // Seen connected before (this session, or kept from the last one):
@@ -237,16 +286,23 @@ export function UpOverviewProvider({
         keepStatus(s);
         if (!bankDataOn(s)) {
           setData(null);
+          setOpenError(null);
           return;
         }
         const opening = openingScope(s, sharing);
         const first = early && opening === guess ? await early : await read(month, opening);
         keepOpening(month, first);
-        if (live) setData(first);
+        show(opening, first);
         // Only Up is read on open; an imported statement is already all stored.
-        if (!upReadable(s)) return;
+        if (!upReadable(s)) {
+          if (live) setOpenError(null);
+          return;
+        }
         const synced = await api.sync().catch((err: unknown) => {
-          if (live) setError(err instanceof Error ? err.message : "Couldn't reach Up.");
+          if (live) {
+            setOpenError(why(err, "Couldn't reach Up."));
+            missed('open', returns);
+          }
           return null;
         });
         if (synced && live) {
@@ -254,46 +310,66 @@ export function UpOverviewProvider({
           if (synced.saved > 0) {
             const next = await read(month, opening);
             keepOpening(month, next);
-            if (live) setData(next);
+            show(opening, next);
+          }
+          if (live) {
+            setOpenError(null);
+            reach.current.lateRetry = true;
           }
         }
       } catch (err) {
-        if (live) setError(err instanceof Error ? err.message : "Couldn't load your bank spending.");
+        if (live) {
+          setOpenError(why(err, "Couldn't load your bank spending."));
+          missed('open', returns);
+        }
       }
     })();
     return () => {
       live = false;
     };
     // The opening read shows this month; the next effect follows changes.
-  }, [api, enabled, linking, sharing]);
+  }, [api, enabled, linking, sharing, again]);
 
   // A reload, another month or another scope reads only what's stored: Up
   // was just read on open.
-  const [shown, setShown] = useState<string | null>(null);
+  const asked = useRef<string | null>(null);
   const key = `${month}|${scope ?? ''}|${round}`;
   useEffect(() => {
     if (!enabled || !opened) return;
-    if (shown === null) {
-      setShown(key);
-      return;
-    }
-    if (shown === key) return;
+    // The opening effect reads this one.
+    asked.current ??= `${monthStartOf(new Date())}|${openingScope(status, sharing) ?? ''}|0`;
+    if (asked.current === key) return;
+    asked.current = key;
     // Seen this month and scope before: show it while the read runs.
     // This path sets the data as read, same or not: a reload after a move is
     // a signal readers follow (useRecentSpend reads its list again on it).
+    const show = (next: UpOverviewState['data']) => {
+      screen.current.held = scope;
+      setDataRaw(next);
+    };
     const seen = lastReads.get(readKey(month, scope));
-    if (seen) setDataRaw(seen);
+    if (seen) show(seen);
     let live = true;
+    const returns = reach.current.returns;
     read(month, scope)
       .then((next) => {
         // A reload of the opening month and scope (after a payment moved) is the new opening figure.
         if (month === monthStartOf(new Date()) && scope === openingScope(lastStatus, sharing)) keepOpening(month, next);
         if (live) {
-          setDataRaw(next);
-          setShown(key);
+          show(next);
+          setReadError(null);
+          reach.current.lateRetry = true;
+          reach.current.missedRead = false;
         }
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (!live) return;
+        // Never the household's payments under Mine, or the other way round. Another month's read stays:
+        // it holds every month's payments, and says which month its own totals are for (data.month).
+        if (screen.current.held !== scope) show(null);
+        setReadError(why(err, "Couldn't load your bank spending."));
+        missed('read', returns);
+      });
     return () => {
       live = false;
     };
@@ -304,6 +380,7 @@ export function UpOverviewProvider({
       status,
       data,
       error,
+      connected: enabled && (status ? bankDataOn(status) : !!kept?.connected),
       ready: !enabled || !!error || !!data || (status !== null && !bankDataOn(status)),
       linking: enabled && linking,
       reload: () => setRound((r) => r + 1),
@@ -354,9 +431,10 @@ export function useBankActuals(): BankActuals | undefined {
 export function useMonthTotals(items: readonly CostItem[]): MonthTotals | null {
   const { data, month, scope } = useUpOverview();
   const bank = useBankActuals();
-  const [current] = useCostMonths(items, useMemo(() => [monthKeyOf(new Date())], []));
+  const [current] = useCostMonths(items, useThisMonthKeys());
+  const today = useToday();
   return useMemo(() => {
-    const now = new Date();
+    const now = parseLocalISODate(today);
     if (scope === 'mine' || month !== monthStartOf(now)) return null;
     // Servers that send the ledger: the same month the Costs screen shows.
     if (data?.ledger) {
@@ -367,7 +445,7 @@ export function useMonthTotals(items: readonly CostItem[]): MonthTotals | null {
     if (!data || !bank || bank.linked.size === 0) return null;
     const targets = costTargets(items);
     return monthTotals(items.filter((i) => !i.deleted && !targets.has(i.id)), bank, data.spentCents, now);
-  }, [data, bank, scope, month, items, current]);
+  }, [data, bank, scope, month, items, current, today]);
 }
 
 /**
@@ -379,7 +457,7 @@ export function useMonthTotals(items: readonly CostItem[]): MonthTotals | null {
  */
 export function useCurrentCostMonth(items: readonly CostItem[]): CostMonth | null {
   const { ready } = useUpOverview();
-  const [current] = useCostMonths(items, useMemo(() => [monthKeyOf(new Date())], []));
+  const [current] = useCostMonths(items, useThisMonthKeys());
   useEffect(() => {
     if (ready) keepMonth(current);
   }, [ready, current]);
@@ -402,8 +480,9 @@ export function useOpeningCostMonth(items: readonly CostItem[], bankOn: boolean)
     () => openingVersion,
     () => openingVersion,
   );
+  const today = useToday();
   return useMemo(() => {
-    const now = new Date();
+    const now = parseLocalISODate(today);
     const key = monthKeyOf(now);
     const month = (data: UpOverviewState['data']) => monthsOf(items, data, now, [key])[0];
     if (!bankOn) return month(null);
@@ -412,7 +491,7 @@ export function useOpeningCostMonth(items: readonly CostItem[], bankOn: boolean)
     if (!openingRead?.data || openingRead.month !== monthStartOf(now)) return keptMonth(now);
     return month(openingRead.data);
     // version: a new read or status.
-  }, [items, bankOn, version]);
+  }, [items, bankOn, version, today]);
 }
 
 function monthsOf(items: readonly CostItem[], data: UpOverviewState['data'], now: Date, keys: readonly string[]): CostMonth[] {
@@ -427,7 +506,14 @@ function monthsOf(items: readonly CostItem[], data: UpOverviewState['data'], now
  */
 export function useCostMonths(items: readonly CostItem[], keys: readonly string[]): CostMonth[] {
   const { data } = useUpOverview();
-  return useMemo(() => monthsOf(items, data, new Date(), keys), [data, items, keys]);
+  const today = useToday(); // "29 days to go" and what is still to come count from it
+  return useMemo(() => monthsOf(items, data, parseLocalISODate(today), keys), [data, items, keys, today]);
+}
+
+/** This month's key, as the list useCostMonths takes. */
+function useThisMonthKeys(): string[] {
+  const month = useToday().slice(0, 7);
+  return useMemo(() => [month], [month]);
 }
 
 function monthKeyOf(d: Date): string {

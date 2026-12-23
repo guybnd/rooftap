@@ -70,6 +70,7 @@ export function IdeaFormSheet({
     notes,
     setNotes,
     hidden,
+    lockedFrom,
     keepFrom,
     hints,
     hasWant,
@@ -149,6 +150,7 @@ export function IdeaFormSheet({
                   checked={hidden.includes(m.user_id)}
                   label={`Keep it from ${name}`}
                   onChange={(next) => keepFrom(m.user_id, next)}
+                  disabled={lockedFrom.includes(m.user_id)}
                 />
               </View>
             );

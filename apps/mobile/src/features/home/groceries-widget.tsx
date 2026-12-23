@@ -13,10 +13,10 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, Plus, ShoppingCart, Star } from '@homeup/ui/src/icons';
 import { Text, Card, IngredientNameInput, LeadingTile, PopFillScope, haptics, stickerStyle, useSearchPill, useThemeMaterial, usePopInk } from '@homeup/ui';
 import {
+  addSuggestedGrocery,
   countNeeded,
-  findGroceryByName,
-  groceryNeededAgainPatch,
   homeGroceryRows,
+  matchGrocery,
   resolveItemDefaults,
   suggestReAdd,
   groceryItems$,
@@ -27,7 +27,6 @@ import {
   type GroceryItem,
   type Group,
 } from '@homeup/core';
-import { randomUUID } from '@/lib/uuid';
 import { useGroceryAux } from '@/features/groceries/use-grocery-aux';
 import { GroceryItemCard } from '@/features/groceries/grocery-item-card';
 import { ReAddSuggestions } from '@/features/groceries/re-add-suggestions';
@@ -98,7 +97,7 @@ export function GroceriesWidget({
 
   const annotateQuickAdd = React.useCallback(
     (name: string) => {
-      const match = allItems.find((i) => i.name?.toLowerCase() === name.toLowerCase());
+      const match = matchGrocery(name, allItems);
       if (match && (match.status === 'have' || match.status === 'bought')) {
         return { label: match.status, className: 'text-muted-foreground' };
       }
@@ -112,46 +111,11 @@ export function GroceriesWidget({
     if (!name) return;
     haptics.commit();
     setQuickAddDraft('');
-    const existing = findGroceryByName(allItems, name);
-    if (existing) {
-      if (existing.status !== 'needed') {
-        patchRow(existing.id, groceryNeededAgainPatch(new Date().toISOString()));
-      }
-      return;
-    }
-    const now = new Date().toISOString();
-    writeRow({
-      id: randomUUID(),
-      group_id: group.id,
-      name,
-      aisle: 'other',
-      quantity: null,
-      unit: null,
-      status: 'needed',
-      notes: null,
-      assigned_to: null,
-      private: false,
-      template_key: null,
-      sort_order: 0,
-      created_by: currentUserId,
-      updated_by: currentUserId,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-      deleted: false,
-      recurrence_days: null,
-      status_changed_at: now,
-      last_purchased_at: null,
-      last_price: null,
-      lowest_price: null,
-      expiry_date: null,
-      shelf_life_days: null,
-      price_cents: null,
-      is_essential: false,
-      recipe_note: null,
-      recipe_source_id: null,
-      re_add_snoozed_until: null,
-      re_add_dismissed_at: null,
-    });
+    // One match and one new row for every quick add (core): "egg" finds Eggs, and a new item gets its aisle.
+    const add = addSuggestedGrocery({ groupId: group.id, suggestion: { name }, items: allItems, createdBy: currentUserId });
+    if (!add) return;
+    if ('patch' in add) patchRow(add.patch.id, add.patch.changes);
+    else writeRow(add.write);
   };
 
   // Pop: rows and chips are white stickers with ink text (also on the

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { configureStoreEnvironment, type StoreEnvironment } from '../../data/store-environment';
 import type { SetupItem, SetupStore } from '../../types';
+import { noteCommentsChanged } from '../../comments-sheet';
 import { useSeedSetupTemplates, useSetupFilters, useSetupListModes, useSetupNotice, useSetupRowPortals, useSetupStores } from './use-setup-list';
 
 const seedTemplateItems = vi.hoisted(() => vi.fn());
@@ -146,7 +147,7 @@ describe('useSetupRowPortals', () => {
     document_links: [{ entity_id: 'b', documents: { storage_path: 'p', source: 'other' } }],
   };
 
-  it('waits for the store and for items, then fetches comments once', async () => {
+  it('waits for the store and for items, then fetches comments, and again only when an item joins', async () => {
     const calls: string[] = [];
     const getClient = fakeClient(tables, calls);
     const { result, rerender } = renderHook((p: { loaded: boolean; items: SetupItem[] }) =>
@@ -157,10 +158,22 @@ describe('useSetupRowPortals', () => {
     expect(calls).toEqual([]);
     rerender({ loaded: true, items });
     await waitFor(() => expect(result.current.commentSummaries.a?.count).toBe(1));
-    rerender({ loaded: true, items: [...items, { id: 'c' } as SetupItem] });
+    rerender({ loaded: true, items: [...items].reverse() });
     // One fetch: an id-only count query and one newest-comments query.
     expect(calls).toEqual(['setup_item_comments', 'setup_item_comments']);
+    rerender({ loaded: true, items: [...items, { id: 'c' } as SetupItem] });
+    await waitFor(() => expect(calls).toHaveLength(4));
     expect(result.current.docLinks).toEqual({});
+  });
+
+  it('shows a comment written from a tag link, whose sheet this list did not open', async () => {
+    const live = { ...tables, setup_item_comments: [...tables.setup_item_comments] };
+    const getClient = fakeClient(live);
+    const { result } = renderHook(() => useSetupRowPortals({ groupId: 'g1', getClient, loaded: true, items, docsOn: false }));
+    await waitFor(() => expect(result.current.commentSummaries.a?.count).toBe(1));
+    live.setup_item_comments.push({ setup_item_id: 'b', content: 'new', user_id: 'u1', created_at: '2026-10-02' });
+    act(() => noteCommentsChanged('b'));
+    await waitFor(() => expect(result.current.commentSummaries.b?.count).toBe(1));
   });
 
   it('fetches doc links once Documents is on', async () => {

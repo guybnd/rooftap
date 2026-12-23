@@ -28,6 +28,7 @@ import {
   currencySymbol,
   useScratchHold,
   type ChecklistItemListViewPrefs,
+  useAddedRows,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, tick } from '../lib/haptics';
@@ -234,6 +235,13 @@ export function ChecklistItemList({
     onToggle(item);
   };
   const { done, total } = React.useMemo(() => completion(orderedItems), [orderedItems]);
+  // Items added here show at once, also past a long list's "Show more" cut.
+  const [added, noteAdded] = useAddedRows();
+  const add: ChecklistItemListProps['onAdd'] = (labels, opts) => {
+    const rows = onAdd(labels, opts);
+    noteAdded(...rows.map((row) => row.id));
+    return rows;
+  };
 
   const popBox = usePopCheckbox();
   const popInk = usePopInk();
@@ -305,7 +313,7 @@ export function ChecklistItemList({
   // The add well sits right after the open items, above the Completed band,
   // so new items land where you typed however long the done list grows.
   const addWell = (
-    <ChecklistAddWell checklist={checklist} orderedItems={orderedItems} onAdd={onAdd} autoFocusAdd={autoFocusAdd} />
+    <ChecklistAddWell checklist={checklist} orderedItems={orderedItems} onAdd={add} autoFocusAdd={autoFocusAdd} />
   );
   const bandDone = viewPrefs.completedToBottom && doneItems.length > 0;
   const inlineFrame = popBox && variant === 'inline' ? { ...POP_INLINE_FRAME, borderColor: popInk } : undefined;
@@ -317,7 +325,7 @@ export function ChecklistItemList({
           {viewPrefs.completedToBottom ? (
             <>
               {openItems.length > 0 && (
-                <ListGroup bordered={variant === 'detail'} style={inlineFrame}>{openItems.map(renderItemRow)}</ListGroup>
+                <ListGroup bordered={variant === 'detail'} style={inlineFrame} keep={added}>{openItems.map(renderItemRow)}</ListGroup>
               )}
               {bandDone && addWell}
               {bandDone && (
@@ -350,7 +358,7 @@ export function ChecklistItemList({
               )}
             </>
           ) : (
-            <ListGroup bordered={variant === 'detail'} style={inlineFrame}>{sortedItems.map(renderItemRow)}</ListGroup>
+            <ListGroup bordered={variant === 'detail'} style={inlineFrame} keep={added}>{sortedItems.map(renderItemRow)}</ListGroup>
           )}
         </View>
       )}

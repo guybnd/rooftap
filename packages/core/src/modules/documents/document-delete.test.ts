@@ -12,6 +12,7 @@ const { steps, gate, rows } = vi.hoisted(() => ({
 vi.mock('../../data/stores', () => ({ documents$: () => rows.current }));
 
 import { configureDocumentStorage } from './document-storage';
+import { deleteCostDocument } from '../costs/cost-documents';
 import { deleteDocument, deleteLegacyDocument, type UnifiedDocument } from './documents';
 
 type Answer = { data: { id: string }[] | null; error: { message: string; code?: string } | null; status: number };
@@ -83,24 +84,70 @@ describe('deleteDocument', () => {
     expect(store$.peek().d1).toBeUndefined();
     warn.mockRestore();
   });
-
-  it("leaves another table's file to that table", async () => {
-    await deleteDocument(server(ok), { ...doc, source: 'cost' });
-    expect(steps).toEqual(['update documents']);
-  });
 });
 
-describe('deleteLegacyDocument', () => {
-  const legacy = (key: string) => ({ key, bucket: 'cost-documents', storagePath: 'g/c1/bill.pdf' }) as UnifiedDocument;
+/** A household where one receipt has every row it can have: its document, the trip's receipt and two cost lines. */
+function household(refuse?: string) {
+  const path = 'g/c1/bill.pdf';
+  type Row = Record<string, unknown>;
+  const tables: Record<string, Row[]> = {
+    documents: [{ id: 'd1', group_id: 'g', source: 'cost', storage_path: path, deleted: false }],
+    cost_documents: [{ id: 'c1', storage_path: path }, { id: 'c2', storage_path: path }, { id: 'other', storage_path: 'g/c1/lease.pdf' }],
+    grocery_sessions: [{ id: 's1', receipt_path: path, receipt_name: 'bill.pdf' }],
+    household_tasks: [],
+  };
+  const from = (table: string) => {
+    const tests: ((r: Row) => boolean)[] = [];
+    let write: ((r: Row) => void) | null = null;
+    let drops = false;
+    const run = () => {
+      const hit = refuse === table && (write || drops) ? [] : tables[table].filter((r) => tests.every((t) => t(r)));
+      if (drops) tables[table] = tables[table].filter((r) => !hit.includes(r));
+      if (write) hit.forEach(write);
+      return { data: hit, error: null, status: 200 };
+    };
+    const q = {
+      select: () => q,
+      update: (patch: Row) => ((write = (r) => void Object.assign(r, patch)), q),
+      delete: () => ((drops = true), q),
+      eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
+      in: (k: string, v: unknown[]) => (tests.push((r) => v.includes(r[k])), q),
+      like: () => q,
+      order: () => q,
+      limit: () => q,
+      maybeSingle: async () => ({ data: run().data[0] ?? null, error: null }),
+      then: (done: (v: unknown) => unknown) => Promise.resolve(run()).then(done),
+    };
+    return q;
+  };
+  const left = () => ({
+    documents: tables.documents.filter((r) => !r.deleted).length,
+    bills: tables.cost_documents.map((r) => r.id),
+    trip: tables.grocery_sessions[0].receipt_path,
+  });
+  return { supabase: { from } as never, path, left };
+}
 
-  it('clears the row that names the file first, then removes the file', async () => {
-    await deleteLegacyDocument(server(ok), legacy('cost_documents:c1'));
-    await deleteLegacyDocument(server(ok), legacy('grocery_sessions:s1'));
-    expect(steps).toEqual(['delete cost_documents', 'file g/c1/bill.pdf', 'update grocery_sessions', 'file g/c1/bill.pdf']);
+describe('a bill or receipt', () => {
+  const nothing = { documents: 0, bills: ['other'], trip: null };
+
+  it.each([
+    ['Documents', (h: ReturnType<typeof household>) => deleteDocument(h.supabase, { ...doc, source: 'cost', storage_path: h.path })],
+    ['its Costs line', (h: ReturnType<typeof household>) => deleteCostDocument(h.supabase, { storage_path: h.path })],
+    ['an old file in Documents', (h: ReturnType<typeof household>) => deleteLegacyDocument(h.supabase, { key: 'cost_documents:c1', storagePath: h.path } as UnifiedDocument)],
+  ])('deleted from %s goes from every place that lists it, with its file', async (_from, remove) => {
+    const home = household();
+    await remove(home);
+    expect(home.left()).toEqual(nothing);
+    expect(steps).toContain(`file ${home.path}`);
+    expect(store$.peek().d1).toBeUndefined();
   });
 
-  it('a refused delete throws and leaves the file alone', async () => {
-    await expect(deleteLegacyDocument(server({ data: [], error: null, status: 200 }), legacy('cost_documents:c1'))).rejects.toThrow();
-    expect(steps).toEqual(['delete cost_documents']);
+  it('a refused delete says so and leaves the file', async () => {
+    const trip = household('grocery_sessions');
+    await expect(deleteDocument(trip.supabase, { ...doc, source: 'grocery', storage_path: trip.path })).rejects.toThrow('did not delete');
+    const bill = household('cost_documents');
+    expect(await deleteCostDocument(bill.supabase, { storage_path: bill.path })).toBe(false);
+    expect(steps).toEqual([]);
   });
 });

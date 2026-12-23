@@ -1,0 +1,388 @@
+'use client';
+
+// Today's shop, for the web and phone Groceries screens: what was marked Got it
+// today, the day's session (the Track answer, override and receipt) and the
+// total it keeps in Costs.
+//
+// - A session belongs to one day. When the day turns the screen drops
+//   yesterday's and reads today's, so a list left open overnight never writes
+//   today's shop over yesterday's cost.
+// - The total written is always the server's: the rows marked Got it today, read
+//   right before the write. This device's copy only says when to look. It can be
+//   hours old (an app left open overnight), and it lacks what someone else is
+//   ticking right now.
+// - It goes over the total it was read with and no other, so of two phones that
+//   write at once one reads again, and a total never lands over a newer one.
+// - Whoever changed the cart writes the total at once, when the change itself is
+//   saved. A total that still differs from the cart a moment later is written by
+//   any open screen.
+// - A shop that is done (`closed_at`) is frozen: its items turning into Have it
+//   must not take the total, and the Costs line built from it, down to zero.
+// - Every write to the session goes through one queue.
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { GroceryItem, GrocerySession } from '../../types';
+import type { Observable } from '@legendapp/state';
+import { waitingRows, whenSaved, type GroupRecord } from '../../data/create-group-store';
+import { useGroupTableRealtime } from '../../data/group-realtime';
+import { getStoreEnvironment, storeEnvironmentReady } from '../../data/store-environment';
+import { readableRows } from '../../data/use-rows';
+import { useDebounce } from '../../hooks/use-debounce';
+import { useToday } from '../../hooks/use-today';
+import { reportError } from '../../report';
+import { groceryTripTotals } from './grocery-list-view';
+import { applyGroceryDisposition } from './grocery-items';
+import { isBoughtToday, readGotItems, readTodaySession, saveTripTotal, syncTripLine, updateSession } from './grocery-sessions';
+
+/** How long the total and the cart may differ before a screen that did not change the cart looks into it. */
+export const TRIP_SETTLE_MS = 2000;
+/** How often one run starts over because someone else wrote the total meanwhile. */
+const MAX_TRIES = 5;
+
+/** The day's session per household and day: a screen that mounts again starts from it. No entry means not read yet. */
+const sessions = new Map<string, GrocerySession | null>();
+
+/** Forgets every held session (tests). */
+export function clearGroceryTripsForTests(): void {
+  sessions.clear();
+}
+
+/** What one item adds to the trip, and who touched it last. */
+interface Counted {
+  cents: number;
+  updatedAt: string | null;
+}
+
+const countTrip = (items: readonly GroceryItem[], priceFor: (name: string) => number | null, today: string): Map<string, Counted> =>
+  new Map(items.map((i) => [i.id, { cents: groceryTripTotals([i], priceFor, today).cents, updatedAt: i.updated_at ?? null }]));
+
+/**
+ * Whether this person changed what the trip adds up to since `before`: a row
+ * changed here (its server time has not moved yet), one the server says they
+ * changed last (the home screen widget), or one that is gone. A row the server
+ * changed itself (the Assistant) names nobody, so any open screen writes it. A
+ * row someone else changed is theirs to write first.
+ */
+export function tripChangedByMe(
+  before: ReadonlyMap<string, Counted>,
+  after: ReadonlyMap<string, Counted>,
+  items: readonly GroceryItem[],
+  userId: string | null,
+): boolean {
+  for (const item of items) {
+    const was = before.get(item.id);
+    const is = after.get(item.id)!;
+    if ((was?.cents ?? 0) === is.cents) continue;
+    if (is.updatedAt === (was?.updatedAt ?? null)) return true;
+    if (!item.updated_by || item.updated_by === userId) return true;
+  }
+  for (const [id, was] of before) if (was.cents !== 0 && !after.has(id)) return true;
+  return false;
+}
+
+export interface GroceryTrip {
+  /** Today's session; null when there is none (or none is known yet). */
+  session: GrocerySession | null;
+  /** False until today's session was read: a null session then only means "not read yet". */
+  sessionKnown: boolean;
+  /** What was marked Got it today, its total and how many have no price. */
+  trip: ReturnType<typeof groceryTripTotals>;
+  /** Shows a session this screen just wrote itself (the Track answer), and brings its cost up to date. */
+  setSession: (session: GrocerySession | null) => void;
+  /** Changes today's session: shown at once, put back when the save fails (then null). */
+  saveSession: (patch: Partial<GrocerySession>) => Promise<GrocerySession | null>;
+  /** Writes the trip's total and its line in Costs now, and returns the session as it then is. */
+  syncNow: () => Promise<GrocerySession | null>;
+}
+
+const isOpen = (s: GrocerySession | null | undefined): s is GrocerySession => !!s && s.tracking === 'on' && !s.closed_at;
+
+export function useGroceryTrip(input: {
+  /** Must be stable (a module function). */
+  getClient: () => SupabaseClient;
+  groupId: string | null | undefined;
+  userId: string | null;
+  /** The list's store. */
+  items$: Observable<GroupRecord<GroceryItem>>;
+  /** Its rows as the screen shows them. */
+  items: readonly GroceryItem[];
+  priceFor: (name: string) => number | null;
+  /** The list and its prices are loaded: before then the total is not the trip's. */
+  ready: boolean;
+  patchRow: (id: string, patch: Partial<GroceryItem>) => void;
+}): GroceryTrip {
+  const { getClient, groupId, userId, items$, items, priceFor, ready, patchRow } = input;
+  const today = useToday();
+  const key = groupId ? `${groupId}:${today}` : null;
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+
+  const session = (key && sessions.get(key)) || null;
+  const sessionKnown = !!key && sessions.has(key);
+  const trip = useMemo(() => groceryTripTotals(items as GroceryItem[], priceFor, today), [items, priceFor, today]);
+
+  // What the queued writes go by, always as of the last draw.
+  const live = useRef({ key, groupId, today, priceFor, items$, ready: false });
+  /** Counts every session held, so a read that started before one is dropped. */
+  const version = useRef(0);
+  /** What still has to reach the server. `line`: the Costs line too, whatever the total. `mine`: this person changed the cart. */
+  const due = useRef<{ line: boolean; mine: boolean } | null>(null);
+  /** The rows and total this screen wrote last. Two devices can price one item differently, and must not take turns. */
+  const wrote = useRef('');
+  /** Changes of the session that are shown and still being saved. */
+  const saving = useRef<Partial<GrocerySession>[]>([]);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const hold = useCallback((day: string, next: GrocerySession | null) => {
+    version.current += 1;
+    const shown = next && Object.assign({}, next, ...saving.current);
+    if (sessions.has(day) && JSON.stringify(sessions.get(day)) === JSON.stringify(shown)) return;
+    sessions.set(day, shown);
+    redraw();
+  }, []);
+
+  const enqueue = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+    const run = queue.current.then(work, work);
+    queue.current = run.catch(() => {
+      // Whoever asked for this work hears of it (`run`). The next in line only waits for its end.
+    });
+    return run;
+  }, []);
+
+  /**
+   * Works the total out from the server's rows and saves it. Only ever inside
+   * the queue. `unsaved`: count what was changed here and is still on its way
+   * too. Null when others kept writing. Throws when the server can't be reached.
+   */
+  const writeTotal = useCallback(async (opts: { mine: boolean; unsaved?: boolean }): Promise<{ session: GrocerySession | null; changed: boolean } | null> => {
+    const { key: day, groupId: group, today: date, priceFor: price, items$: list } = live.current;
+    const client = getClient();
+    // Each try reads what the last one missed.
+    /* eslint-disable no-await-in-loop */
+    for (let tries = 0; day && group && tries < MAX_TRIES; tries++) {
+      // The session first: a total saved after this read is never written over.
+      const stored = await readTodaySession(client, group);
+      if (stored && stored.session_date !== date) break;
+      if (!isOpen(stored)) return { session: stored, changed: false };
+      const cart = new Map((await readGotItems(client, group)).map((row) => [row.id, row]));
+      if (opts.unsaved) {
+        const here = list.peek() ?? {};
+        for (const id of waitingRows(list)) {
+          if (here[id]?.name && !here[id].deleted) cart.set(id, here[id]);
+          else cart.delete(id);
+        }
+      }
+      const { items: got, cents } = groceryTripTotals([...cart.values()], price, date);
+      const mark = `${day} ${cents} ${got.map((row) => `${row.id}@${row.updated_at}`).sort().join()}`;
+      if (!opts.mine && stored.summed_total_cents !== cents && wrote.current === mark) return { session: stored, changed: false };
+      const saved = await saveTripTotal(client, stored, cents);
+      if (!saved) continue;
+      if (saved !== stored) wrote.current = mark;
+      return { session: saved, changed: saved !== stored };
+    }
+    /* eslint-enable no-await-in-loop */
+    return null;
+  }, [getClient]);
+
+  /** Writes what is due. Only ever inside the queue. */
+  const writeDue = useCallback(async (): Promise<GrocerySession | null> => {
+    const { key: day, groupId: group, ready: loaded } = live.current;
+    const held = day ? sessions.get(day) : null;
+    const what = due.current;
+    if (!day || !group || !loaded || !what || !isOpen(held)) return held ?? null;
+    due.current = null;
+    // Not saved: stays due, and the next change or return tries again.
+    const again = (line: boolean) => {
+      due.current = { line: line || !!due.current?.line, mine: what.mine || !!due.current?.mine };
+    };
+    try {
+      const total = await writeTotal(what);
+      if (!total) again(what.line);
+      else {
+        let now = total.session;
+        if (isOpen(now) && (total.changed || what.line)) {
+          const line = await syncTripLine(getClient(), now, group);
+          if (!line.saved) again(true);
+          now = line.session;
+        }
+        hold(day, now);
+      }
+    } catch (err) {
+      reportError('grocery session sync failed:', err);
+      again(what.line);
+    }
+    return sessions.get(day) ?? null;
+  }, [getClient, hold, writeTotal]);
+
+  /** Writes what is due as soon as the changes made here are saved: until then the server's rows lack them. */
+  const waitingFor = useRef<unknown>(null);
+  const writeSoon = useCallback(() => {
+    const list = live.current.items$;
+    if (waitingFor.current === list) return;
+    waitingFor.current = list;
+    void whenSaved(list).then(() => {
+      if (waitingFor.current === list) waitingFor.current = null;
+      return enqueue(writeDue);
+    });
+  }, [enqueue, writeDue]);
+
+  // Today's session: read once per household and day, and after a return to
+  // the app or the network. Realtime keeps it in between.
+  const readSession = useCallback((): (() => void) => {
+    const { key: day, groupId: group, today: date } = live.current;
+    let left = false;
+    if (day && group) {
+      const started = version.current;
+      const land = (next: GrocerySession | null) => {
+        if (!left && version.current === started && (!next || next.session_date === date)) hold(day, next);
+      };
+      readTodaySession(getClient(), group).then(land, () => {
+        // Offline: the last session stays; with none held the day has no known shop.
+        if (!sessions.has(day)) land(null);
+      });
+    }
+    return () => {
+      left = true;
+    };
+  }, [getClient, hold]);
+
+  useGroupTableRealtime({
+    table: 'grocery_sessions',
+    groupId: groupId ?? undefined,
+    onChange: (payload) => {
+      if (!key) return;
+      if (payload.eventType === 'DELETE') {
+        if ((payload.old as { id?: string })?.id === sessions.get(key)?.id) hold(key, null);
+        return;
+      }
+      const row = payload.new as unknown as GrocerySession;
+      if (row.session_date === today) hold(key, row);
+    },
+  });
+
+  // Keeps the session's total, and its line in Costs, in step with the cart.
+  // By the store's rows: one the screen hides while its Undo shows still counts.
+  const counted = useRef<{ key: string | null; rows: Map<string, Counted> } | null>(null);
+  useEffect(() => {
+    live.current = { key, groupId, today, priceFor, items$, ready };
+    if (!ready) return;
+    const now = readableRows(items$.peek());
+    const rows = countTrip(now, priceFor, today);
+    const before = counted.current;
+    counted.current = { key, rows };
+    if (before?.key !== key || !tripChangedByMe(before.rows, rows, now, userId)) return;
+    due.current = { line: !!due.current?.line, mine: true };
+    writeSoon();
+  }, [key, groupId, today, items$, items, priceFor, ready, userId, writeSoon]);
+
+  // What came due before the session was known, or while the shop was not open.
+  const openId = ready && isOpen(session) ? session.id : null;
+  useEffect(() => {
+    if (openId && due.current) writeSoon();
+  }, [openId, writeSoon]);
+
+  useEffect(() => readSession(), [key, readSession]);
+
+  // Someone else's tick, one made with every screen closed, or a write that got lost.
+  const apart = ready && isOpen(session) && session.summed_total_cents !== trip.cents ? `${key} ${session.summed_total_cents} ${trip.cents}` : null;
+  const stillApart = useDebounce(apart, TRIP_SETTLE_MS);
+  useEffect(() => {
+    if (!stillApart || stillApart !== apart) return;
+    due.current ??= { line: false, mine: false };
+    writeSoon();
+  }, [stillApart, apart, writeSoon]);
+
+  // What was got on an earlier day is at home by now: on the first look at each
+  // day it turns into Have it, so the list never gathers old Got it rows. Which
+  // rows those are the server says: here a row can still say so that was put
+  // back on the list, or got again, since.
+  const tidied = useRef<string | null>(null);
+  const old = useRef(new Map<string, string | null>());
+  const tidy = useCallback(() => {
+    const here = live.current.items$.peek() ?? {};
+    for (const [id, day] of old.current) {
+      const row = here[id];
+      if (row?.status !== 'bought' || (row.last_purchased_at ?? null) !== day) continue;
+      old.current.delete(id);
+      patchRow(id, applyGroceryDisposition(row, 'have'));
+    }
+  }, [patchRow]);
+  const lookForOld = useCallback(async () => {
+    const { key: day, groupId: group, today: date, ready: loaded } = live.current;
+    if (!day || !group || !loaded || tidied.current === day) return;
+    tidied.current = day;
+    try {
+      const got = await readGotItems(getClient(), group);
+      if (live.current.key !== day) return;
+      old.current = new Map(got.filter((row) => !isBoughtToday(row, date)).map((row) => [row.id, row.last_purchased_at ?? null]));
+      tidy();
+    } catch {
+      // Offline: the next return asks again.
+      if (tidied.current === day) tidied.current = null;
+    }
+  }, [getClient, tidy]);
+  useEffect(() => void lookForOld(), [key, ready, lookForOld]);
+  useEffect(() => {
+    if (old.current.size) tidy();
+  }, [items, tidy]);
+
+  useEffect(() => {
+    if (!storeEnvironmentReady()) return;
+    let stop = () => {};
+    const off = getStoreEnvironment().subscribeReconnect(() => {
+      stop();
+      stop = readSession();
+      void lookForOld();
+      if (due.current) writeSoon();
+    }, 'grocery_items');
+    return () => {
+      off();
+      stop();
+    };
+  }, [readSession, lookForOld, writeSoon]);
+
+  const setSession = useCallback((next: GrocerySession | null) => {
+    const day = live.current.key;
+    if (!day || !next || !day.endsWith(`:${next.session_date}`)) return;
+    due.current = { line: true, mine: true };
+    hold(day, next);
+    writeSoon();
+  }, [hold, writeSoon]);
+
+  const saveSession = useCallback((patch: Partial<GrocerySession>) => {
+    const day = live.current.key;
+    const before = day ? sessions.get(day) : null;
+    if (!day || !before) return Promise.resolve(null);
+    saving.current.push(patch);
+    hold(day, before);
+    return enqueue(async () => {
+      let saved: GrocerySession | null = null;
+      try {
+        // A shop that is done keeps its total for good, so the last ticks go in first.
+        if (!patch.closed_at || !isOpen(before) || (await writeTotal({ mine: true, unsaved: true }))) saved = await updateSession(getClient(), before.id, patch);
+      } catch (err) {
+        reportError('grocery session save failed:', err);
+      }
+      saving.current = saving.current.filter((p) => p !== patch);
+      if (!saved) {
+        const shown = sessions.get(day);
+        const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof GrocerySession]]));
+        if (shown) hold(day, { ...shown, ...undo });
+        return null;
+      }
+      const line = isOpen(saved) || patch.closed_at ? await syncTripLine(getClient(), saved, saved.group_id) : { session: saved, saved: true };
+      if (!line.saved) due.current = { line: true, mine: !!due.current?.mine };
+      hold(day, line.session);
+      return sessions.get(day) ?? null;
+    });
+  }, [enqueue, getClient, hold, writeTotal]);
+
+  const syncNow = useCallback(() => {
+    due.current = { line: true, mine: true };
+    return enqueue(writeDue);
+  }, [enqueue, writeDue]);
+
+  return useMemo(
+    () => ({ session, sessionKnown, trip, setSession, saveSession, syncNow }),
+    [session, sessionKnown, trip, setSession, saveSession, syncNow],
+  );
+}

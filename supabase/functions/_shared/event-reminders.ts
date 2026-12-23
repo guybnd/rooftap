@@ -1,6 +1,8 @@
 // Calendar event reminders: which reminder an event is due for today, and the
-// push text. Pure and import-free so core's vitest suite can check it
+// push text. Pure (imports only the other pure twins) so core's vitest suite can check it
 // (packages/core/src/modules/calendar/event-reminders.test.ts) next to core's own defaults.
+
+import { eventDays } from "./event-days.ts";
 
 /** Days before an event a reminder goes out when the event doesn't choose. */
 export const DEFAULT_EVENT_REMINDER_DAYS = [7, 1];
@@ -34,12 +36,11 @@ function dayNumber(dateKey: string): number {
 
 /**
  * How many days before the event `now` is, on the reader's wall clock, when
- * that matches one of the event's reminder days; otherwise null. The daily run
- * calls this once per reader, so each reminder fires on exactly one run.
+ * that matches one of the event's reminder days; otherwise null. Each reader is
+ * asked about once a day (morning-reminders.ts), so each reminder fires once.
  */
 export function dueReminderDays(event: ReminderEvent, now: Date, timeZone: string): number | null {
-  const daysBefore =
-    dayNumber(localDateKey(new Date(event.starts_at), timeZone)) - dayNumber(localDateKey(now, timeZone));
+  const daysBefore = dayNumber(eventDays(event, timeZone).first) - dayNumber(localDateKey(now, timeZone));
   return reminderDaysFor(event).includes(daysBefore) ? daysBefore : null;
 }
 
@@ -70,7 +71,9 @@ export function eventReminderPayload(
       ? "Today"
       : daysBefore === 1
         ? "Tomorrow"
-        : shortDate(start, timeZone);
+        : event.is_all_day
+          ? shortDate(new Date(`${eventDays(event, timeZone).first}T00:00:00Z`), "UTC")
+          : shortDate(start, timeZone);
   const at = event.is_all_day ? "" : ` at ${clock(start, timeZone)}`;
   const where = event.location?.trim() ? `, ${event.location.trim()}` : "";
   return {

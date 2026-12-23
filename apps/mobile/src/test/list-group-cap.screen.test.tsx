@@ -5,8 +5,9 @@ import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { LIST_ROWS, setFocusReveal } from '@homeup/core';
+import { row } from './rows';
 
-const { ListGroup, ListItem, ListItemContent, ListItemTitle, ThemeProvider } = await import('@homeup/ui');
+const { ChecklistItemList, ListGroup, ListItem, ListItemContent, ListItemTitle, ThemeProvider } = await import('@homeup/ui');
 
 afterEach(cleanup);
 
@@ -50,6 +51,38 @@ describe('the list card cap (HOUP-1030)', () => {
     cleanup();
     const all = render(list(LIST_ROWS + 5, false));
     expect(shown(all.container.textContent)).toBe(LIST_ROWS + 5);
+  });
+
+  it('shows a checklist item just added past the cut, and still offers the rest', async () => {
+    const item = (i: number, label = `Row ${i}`) => row('checklist_task_items', { id: `i${i}`, checklist_id: 'c1', label, order: i, is_done: false });
+    function Checklist() {
+      const [items, setItems] = React.useState(() => Array.from({ length: LIST_ROWS + 3 }, (_, i) => item(i)));
+      return (
+        <ThemeProvider themeId="pop-day">
+          <ChecklistItemList
+            checklist={row('checklists', { id: 'c1', title: 'Packing', type: 'packing' }) as never}
+            orderedItems={items as never}
+            variant="detail"
+            viewPrefs={{ sortMode: 'manual', completedToBottom: true, collapsed: false, setCollapsed: () => {} } as never}
+            onToggle={() => {}}
+            onRename={() => {}}
+            onReprice={() => {}}
+            onDelete={() => {}}
+            onAdd={(labels) => {
+              const added = labels.map((label, k) => item(100 + k, label));
+              setItems((v) => [...v, ...added]);
+              return added as never;
+            }}
+          />
+        </ThemeProvider>
+      );
+    }
+    const r = render(<Checklist />);
+    const box = r.container.querySelector('input, textarea')!;
+    await act(async () => void fireEvent.change(box, { target: { value: 'Passport\n' } }));
+    expect(r.container.textContent).toContain('Passport');
+    expect(shown(r.container.textContent)).toBe(LIST_ROWS);
+    expect(r.getByText('Show 3 more items')).toBeTruthy();
   });
 
   it('shows every row while a focus link opens, and keeps them after', () => {

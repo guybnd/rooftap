@@ -102,6 +102,25 @@ describe("the connection to Home Assistant", () => {
     expect(connect).toHaveBeenCalledTimes(2);
   });
 
+  it("says a change that got no answer may have happened, and one that was never sent did not", async () => {
+    const ha = (await homeAssistantTools(adminWith(row({ trust: "act" })), "g1"))!;
+    callTool.mockRejectedValueOnce(Object.assign(new Error("MCP error -32001: Request timed out"), { code: -32001 }));
+    expect(await ha.tools[1].run({ name: "Kitchen light" })).toMatchObject({ isError: true, unsure: true });
+    callTool.mockRejectedValueOnce(Object.assign(new Error("MCP error -32602: Invalid params"), { code: -32602 }));
+    expect((await ha.tools[1].run({ name: "Kitchen light" })).unsure).toBeUndefined();
+    connect.mockRejectedValueOnce(new Error("fetch failed"));
+    expect((await ha.tools[1].run({ name: "Kitchen light" })).unsure).toBeUndefined();
+    vi.useFakeTimers();
+    try {
+      callTool.mockReturnValueOnce(new Promise(() => {}));
+      const slow = ha.tools[1].run({ name: "Kitchen light" });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await slow).toMatchObject({ isError: true, unsure: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("doesn't repeat a change that failed some other way", async () => {
     const ha = (await homeAssistantTools(adminWith(row({ trust: "act" })), "g1"))!;
     callTool.mockRejectedValueOnce(new Error("fetch failed"));

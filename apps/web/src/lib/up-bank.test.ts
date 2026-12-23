@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyBankLinks, emptyBankLineCopies, insertBankLines, upSignatureValid, upWebhookUrl } from "./up-bank";
+import { applyBankLinks, bankLinkRows, emptyBankLineCopies, insertBankLines, upSignatureValid, upWebhookUrl } from "./up-bank";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fakeCappedServer } from "@homeup/core/src/data/fake-capped-server";
 
 describe("upSignatureValid", () => {
   const body = JSON.stringify({ data: { attributes: { eventType: "PING" } } });
@@ -176,5 +177,42 @@ describe("applyBankLinks (HOUP-1070)", () => {
   it("still follows the person's own rule, and payments they share", async () => {
     expect(await run("alice", "none")).toBe(43210);
     expect(await run("bob", "all")).toBe(43210);
+  });
+
+  describe("after a cost line was deleted", () => {
+    const at = new Date(Date.now() - 86_400_000).toISOString();
+    const line = { group_id: "g1", amount: 1000, cadence: "monthly", is_estimate: false, category: "subscription", start_date: "2026-10-01", bank_source: null, provider: "Netflix" };
+    const payment = { id: "t1", group_id: "g1", user_id: "alice", source: "up", external_id: "e1", account_id: "a1", account_name: "2Up Spending", description: "NETFLIX", raw_text: null, tags: [], amount_cents: -1000, is_transfer: false, hidden: false, status: "SETTLED", cost_item_id: "old", link_kind: "rule", occurred_at: at };
+    const rule = (id: string, deleted: boolean) => ({ cost_item_id: id, group_id: "g1", match: "NETFLIX", keep_amount: false, created_by: "alice", created_at: deleted ? "2026-10-01T00:00:00Z" : "2026-12-01T00:00:00Z", cost_items: { deleted } });
+    const connection = { user_id: "alice", group_id: "g1", share_mode: "all", auto_costs: true };
+    const household = (over: Record<string, Row[]>) =>
+      fakeCappedServer({
+        bank_links: [rule("old", true)],
+        bank_transactions: [{ ...payment }],
+        cost_items: [{ ...line, id: "old", name: "Netflix", deleted: true }],
+        up_bank_connections: [connection],
+        bank_accounts: [{ user_id: "alice", group_id: "g1", source: "up", external_id: "a1", name: "2Up Spending", ownership: "JOINT" }],
+        ...over,
+      });
+
+    it("gives the payee's payments to the line that has the rule now", async () => {
+      const server = household({ bank_links: [rule("old", true), rule("new", false)], cost_items: [{ ...line, id: "old", name: "Netflix", deleted: true }, { ...line, id: "new", name: "Streaming", deleted: false }] });
+      await applyBankLinks(server.client as never, "g1");
+      expect(server.tables.bank_transactions[0].cost_item_id).toBe("new");
+      // Kept for Undo, and out of what the app reads.
+      expect(server.tables.bank_links).toHaveLength(2);
+      expect((await bankLinkRows(server.client as never, "g1")).map((r) => r.cost_item_id)).toEqual(["new"]);
+    });
+
+    it("does not file the payee under a new line of its own", async () => {
+      const server = household({});
+      await applyBankLinks(server.client as never, "g1");
+      expect(server.tables.bank_transactions[0].cost_item_id).toBeNull();
+      expect(server.tables.cost_items).toHaveLength(1);
+      // The same payment with no such rule does get a line, so the check above means something.
+      const other = household({ bank_links: [], bank_transactions: [{ ...payment, cost_item_id: null, link_kind: null }] });
+      await applyBankLinks(other.client as never, "g1");
+      expect(other.tables.cost_items).toHaveLength(2);
+    });
   });
 });

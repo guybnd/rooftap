@@ -9,13 +9,14 @@ import { Pressable, ScrollView, View } from 'react-native';
 import {
   computeDayOverlapLayout,
   getEventsForDay,
-  isEventStartDay,
+  isAllDayOn,
   formatHourLabel,
   isSameLocalDay,
   type Apartment,
   type Appointment,
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
+  useToday,
 } from '@homeup/core';
 import { PopOnBlock, Text, cn, haptics, useThemeMaterial } from '@homeup/ui';
 import { calendarEventClasses, calendarEventTextClasses, calendarStickerKind, groupEventClasses, usePopEventSticker } from './day-grid';
@@ -66,6 +67,7 @@ export function WeekView({
   onLongPressSlot,
   focusId = null,
 }: WeekViewProps) {
+  useToday(); // the today marks move on when the day turns
   const today = new Date();
   const sticker = usePopEventSticker();
   const { look } = useThemeMaterial();
@@ -73,20 +75,20 @@ export function WeekView({
   // renders again for things that do not change the week (a sheet opening).
   const columns = React.useMemo(() => days.map((day) => {
     const dayEvents = getEventsForDay(groupEvents, day);
-    const dayCalendar = calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), day));
+    const dayCalendar = getEventsForDay(calendarEvents, day);
     return {
       day,
       allDay: [
-        ...dayCalendar.filter((ev) => ev.is_all_day).map((ev) => ({ kind: 'calendar' as const, ev })),
-        ...dayEvents.filter((ev) => ev.is_all_day || !isEventStartDay(ev, day)).map((ev) => ({ kind: 'event' as const, ev })),
+        ...dayCalendar.filter((ev) => isAllDayOn(ev, day)).map((ev) => ({ kind: 'calendar' as const, ev })),
+        ...dayEvents.filter((ev) => isAllDayOn(ev, day)).map((ev) => ({ kind: 'event' as const, ev })),
       ],
       // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
       ...(() => {
         const l = computeDayOverlapLayout({
           appointments: appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), day)),
           durationMinutes,
-          calendar: dayCalendar.filter((ev) => !ev.is_all_day),
-          events: dayEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day)),
+          calendar: dayCalendar.filter((ev) => !isAllDayOn(ev, day)),
+          events: dayEvents.filter((ev) => !isAllDayOn(ev, day)),
         });
         return { events: l.events, calendar: l.calendar, viewings: l.appointments };
       })(),

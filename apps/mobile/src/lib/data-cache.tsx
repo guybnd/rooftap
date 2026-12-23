@@ -35,17 +35,16 @@ import {
   type GroupMember,
   type GroupInvitation,
   type UserSettings,
+  createFetchRetry,
 } from '@homeup/core';
 import { redirectToLogin } from './auth-redirect';
-import { arriveOnDevice, sessionStarted } from './device-person-phone';
+import { arriveOnDevice, hasLeftDevice, sessionStarted } from './device-person-phone';
 import { fetchPublicConfig, getStoredServer } from './server-config';
 import { markServerReleaseFresh } from './server-release-refresh';
 import { getSupabaseClient, onSupabaseClientChange } from './supabase-client';
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from './legend/data-cache-snapshot';
 import { useGroupTableRealtime } from '@homeup/core';
 
-// Quiet retries after a failed household fetch, before the banner shows.
-const FETCH_RETRY_DELAYS_MS = [2_000, 6_000, 15_000];
 /** How long a sign-in event waits on the same user's running fetch before it fetches anyway. */
 export const SIGN_IN_FETCH_WAIT_MS = 10_000;
 
@@ -150,9 +149,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   // A failed household fetch is usually a dropped request (the phone woke up,
   // switched networks, or the radio was still waking). Try again quietly a few
   // times before showing the banner, so one blip does not leave it up for good.
-  const failedFetches = React.useRef(0);
-  const retryTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const fetchAllRef = React.useRef<(() => Promise<void>) | null>(null);
+  const [retry] = React.useState(() => createFetchRetry());
   const router = useRouter();
 
   // Nobody's household on screen: signed out, or about to be someone else's.
@@ -238,6 +235,17 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // Signed out while this ran: showing or keeping it would undo the clean-up.
+    const dropped = () => {
+      if (!result.currentUserId || !hasLeftDevice(result.currentUserId)) return false;
+      retry.reset();
+      // Their next sign-in fetches again.
+      fetchedFor.current = null;
+      setLoading(false);
+      return true;
+    };
+    if (dropped()) return;
+
     fetchedFor.current = result.currentUserId;
     if (result.currentUserId === null) {
       // Unauthenticated — nothing to render for this user. useAuthGuard's
@@ -260,6 +268,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       // sign-out here): draw once with no household, so every list is let go.
       await clearHousehold();
     }
+    if (dropped()) return;
 
     if (result.fetchError) {
       // A query genuinely failed (membership lookup, group auto-create, or
@@ -268,26 +277,14 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       // a Retry instead of silently collapsing to group: null, which would
       // look identical to a real "no group" state.
       setLoading(false);
-      const attempt = failedFetches.current++;
-      const delay = FETCH_RETRY_DELAYS_MS[attempt];
-      if (retryTimer.current) clearTimeout(retryTimer.current);
-      if (delay !== undefined) {
-        retryTimer.current = setTimeout(() => {
-          retryTimer.current = null;
-          fetchAllRef.current?.();
-        }, delay);
-      } else {
+      if (!retry.failed()) {
         console.warn('[data-cache] household fetch failed:', result.fetchError);
         setError(result.fetchError);
       }
       return;
     }
 
-    failedFetches.current = 0;
-    if (retryTimer.current) {
-      clearTimeout(retryTimer.current);
-      retryTimer.current = null;
-    }
+    retry.reset();
     setError(null);
     setCurrentUserId(result.currentUserId);
     const nextGroup = result.hasMembership ? result.group : null;
@@ -314,7 +311,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       availableModules: getModulesSnapshot().available,
       serverSchema: getModulesSnapshot().schema,
     });
-  }, [router, snapshot, clearHousehold, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
+  }, [router, snapshot, retry, clearHousehold, setGroup, setGroupMembers, setMemberProfiles, setPendingInvitations, setPreliminaryScores, setSentInvitations, setUserSettings]);
   // The fetch that is running now, if any: a sign-in event that lands during it
   // waits for it and then fetches only if it was for someone else (HOUP-965).
   const inFlight = React.useRef<Promise<void> | null>(null);
@@ -333,15 +330,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
     [fetchAllOnce]
   );
   const fetchAll = React.useCallback(() => runFetch(fetchedFor.current), [runFetch]);
-  React.useEffect(() => {
-    fetchAllRef.current = fetchAll;
-  }, [fetchAll]);
-  React.useEffect(
-    () => () => {
-      if (retryTimer.current) clearTimeout(retryTimer.current);
-    },
-    []
-  );
+  React.useEffect(() => retry.use(fetchAll), [retry, fetchAll]);
+  React.useEffect(() => () => retry.reset(), [retry]);
 
   // Back from the background with the banner up: try again, since the
   // network the failed fetch ran on is likely back.
@@ -352,11 +342,11 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active' || !errorRef.current) return;
-      failedFetches.current = 0;
+      retry.reset();
       fetchAll();
     });
     return () => sub.remove();
-  }, [fetchAll]);
+  }, [fetchAll, retry]);
 
   const userSettingsRef = React.useRef(userSettings);
   React.useEffect(() => {
@@ -456,7 +446,7 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
           void clearHousehold();
         }
         // Their lists stop syncing for the last person at once; the fetch below draws the screens anew.
-        if (session) sessionStarted(session.user.id);
+        if (session) sessionStarted(session.user.id, event);
         // A sign-in as someone new (or after a sign-out) fetches; the same user's session coming back does not.
         // Session recovery on a cold start fires SIGNED_IN while the first fetch still runs: wait for that
         // fetch to say whom it was for before deciding.

@@ -13,30 +13,31 @@ import { PopOnBlock } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { boxLine } from '../lib/ink-line';
 import { inkClassName } from '../lib/pop-ink-class';
-import { hardDropOf, popDropShadow } from '@homeup/core';
+import { BUTTON_TONES as T, hardDropOf, popDropShadow, type PopLook } from '@homeup/core';
 import { cacheByLook } from '../lib/key-cache';
 import { useThemeMaterial } from '../theme/theme-provider';
 
 /** An icon child of a lit Pop sticker, recoloured to ink (a Text child gets ink from PopOnBlock). */
-function inkIcon(child: React.ReactElement, ink: string): React.ReactElement {
+function inkIcon(child: React.ReactElement, look: PopLook): React.ReactElement {
   if (child.type === Text || child.type === UiText) return child;
-  const className = inkClassName((child.props as { className?: unknown }).className);
-  if (className === null) return child;
-  return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className, color: ink });
+  const light = inkClassName((child.props as { className?: unknown }).className);
+  if (!light) return child;
+  return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className: light.className, color: light.soft ? look.inkSoft : look.ink });
 }
 
 const popPrimaryText = cacheByLook((look) => ({ ...POP_FACE, color: look.ink, fontWeight: '400' }) as const);
 
+// The tones are core part-looks.ts, shared with the web; the press is here.
 const buttonVariants = cva(
   'flex-row shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent active:translate-y-px disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary active:bg-primary/80',
-        outline: 'border-border bg-background active:bg-muted',
-        secondary: 'bg-secondary active:bg-secondary/80',
+        default: [T.default.box, 'active:bg-primary/80'],
+        outline: [T.outline.box, 'active:bg-muted'],
+        secondary: [T.secondary.box, 'active:bg-secondary/80'],
         ghost: 'active:bg-muted',
-        destructive: 'bg-destructive/10 active:bg-destructive/20',
+        destructive: [T.destructive.box, 'active:bg-destructive/20'],
         link: '',
       },
       size: {
@@ -60,12 +61,12 @@ const buttonVariants = cva(
 const buttonTextVariants = cva('text-sm font-medium', {
   variants: {
     variant: {
-      default: 'text-primary-foreground',
-      outline: 'text-foreground',
-      secondary: 'text-secondary-foreground',
-      ghost: 'text-foreground',
-      destructive: 'text-destructive',
-      link: 'text-primary underline',
+      default: T.default.text,
+      outline: T.outline.text,
+      secondary: T.secondary.text,
+      ghost: T.ghost.text,
+      destructive: T.destructive.text,
+      link: [T.link.text, 'underline'],
     },
     size: {
       default: '',
@@ -133,7 +134,6 @@ function Button({
   // icon through its colour. Callers often pass text-primary-foreground (white),
   // which could not be read on lime or yellow (Guy's Start cooking shot, Dec 6).
   const popLit = material.pop && sketchKind && !popOff && (look.dark || sketchKind === 'primary');
-  const popIconInk = popLit ? look.ink : null;
   const popFill = sketchKind === 'primary' ? page.tints.main : quietInDarkBlock ? look.onBlock : page.tints.buttonFill;
   // Kept between draws (same values, same object), so the sticker press does
   // not flatten and fingerprint a new style on every draw.
@@ -202,8 +202,8 @@ function Button({
         return kids.map((child, i) =>
           typeof child === 'string' || typeof child === 'number' ? (
             <Text key={i} className={textCls} style={popText}>{child}</Text>
-          ) : popIconInk && React.isValidElement(child) ? (
-            inkIcon(child, popIconInk)
+          ) : popLit && React.isValidElement(child) ? (
+            inkIcon(child, look)
           ) : (
             child
           )

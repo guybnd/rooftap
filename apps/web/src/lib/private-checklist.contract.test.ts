@@ -107,7 +107,7 @@ describe.skipIf(!admin)("a checklist on a Just me to-do", () => {
 
     // A shared list with a date: its to-do arrives second and opens it.
     const shared = buildChecklist({ groupId, title: "Clean", scheduledDate: "2026-12-24", createdBy: ann.id });
-    const reminder = buildLinkedTask({ checklist: shared, createdBy: ann.id });
+    const reminder = buildLinkedTask({ checklist: shared });
     await save(ann, "checklists", { ...shared, linked_task_id: reminder.id });
     await save(ann, "household_tasks", reminder);
     expect(await sees(ben)).toEqual(["Clean"]);
@@ -116,7 +116,7 @@ describe.skipIf(!admin)("a checklist on a Just me to-do", () => {
   it("is shared when it and its shared to-do arrive at the same moment", async () => {
     const pairs = Array.from({ length: 12 }, () => {
       const list = buildChecklist({ groupId, title: "Clean", scheduledDate: "2026-12-24", createdBy: ann.id });
-      const reminder = buildLinkedTask({ checklist: list, createdBy: ann.id });
+      const reminder = buildLinkedTask({ checklist: list });
       return [save(ann, "checklists", { ...list, linked_task_id: reminder.id }), save(ann, "household_tasks", reminder)];
     });
     expect(await Promise.all(pairs.flat())).toEqual(Array(24).fill(null));
@@ -160,12 +160,13 @@ describe.skipIf(!admin)("a checklist on a Just me to-do", () => {
     const source = await stored(list.id);
     const items: ChecklistTaskItem[] = [];
     const next = cloneRun({ source, items, scheduledDate: "2026-12-30", createdBy: ann.id }).checklist;
-    const reminder = buildLinkedTask({ checklist: next, createdBy: ann.id });
+    const reminder = buildLinkedTask({ checklist: next });
     expect(reminder).toMatchObject({ private: true, assigned_to: ann.id });
     await save(ann, "checklists", next);
     await save(ann, "household_tasks", reminder);
     await save(ann, "checklists", { ...next, linked_task_id: reminder.id });
-    const old = cloneRun({ source: { ...source, private: undefined, private_to: undefined }, items, createdBy: ann.id }).checklist;
+    const unaware = Object.fromEntries(Object.entries(source).filter(([column]) => !["private", "private_to"].includes(column))) as typeof source;
+    const old = cloneRun({ source: unaware, items, createdBy: ann.id }).checklist;
     expect(old).not.toHaveProperty("private");
     await save(ann, "checklists", old);
     expect(await sees(ben)).toEqual([]);

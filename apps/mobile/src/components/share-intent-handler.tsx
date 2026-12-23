@@ -26,8 +26,11 @@ export function ShareIntentHandler() {
   const router = useRouter();
   const openRoute = useOpenRoute();
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
-  const { group } = useDataCache();
+  const { group, loading } = useDataCache();
   const groupId = group?.id ?? null;
+  // A share can open the app cold: the household, and the modules it has on, arrive a
+  // moment later. Until then nobody is known to be signed out.
+  const waiting = loading && !groupId;
 
   // The shared file(s) <CaptureFlow/> saves as soon as it opens. Held as plain component
   // state (not a share-ingest module slot) since CaptureFlow is mounted
@@ -37,7 +40,7 @@ export function ShareIntentHandler() {
   const [shareFiles, setShareFiles] = useState<ShareIntentFileLike[] | null>(null);
 
   useEffect(() => {
-    if (!hasShareIntent) return;
+    if (!hasShareIntent || waiting) return;
 
     let cancelled = false;
 
@@ -48,10 +51,7 @@ export function ShareIntentHandler() {
       if (decision.kind === 'weburl') {
         openRoute(decision.href);
       } else if (decision.kind === 'media') {
-        // Pre-login share race (ticket Risks): a group isn't guaranteed yet
-        // when this fires, and saving
-        // the file needs one — default to a sign-in prompt rather than a
-        // silent drop or deferring the intent across renders.
+        // Signed out, or in no household: saving the file needs one.
         if (!groupId) {
           toast.message('Sign in first, then reopen the share to add this.');
         } else {
@@ -78,7 +78,7 @@ export function ShareIntentHandler() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasShareIntent]);
+  }, [hasShareIntent, waiting]);
 
   // Memoized on `shareFiles`: CaptureFlow saves each new initialShare object
   // once, so a new one on every render would save the files again.

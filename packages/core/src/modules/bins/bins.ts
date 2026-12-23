@@ -130,6 +130,8 @@ export function streamCollectsOn(stream: Pick<BinStream, 'weekday' | 'every_week
 /** One collection day: the bins collected that date. */
 export interface BinCollection {
   date: string;
+  /** The day it is due on the usual pattern: `date`, or the day everything here moved from. */
+  dueDate: string;
   streams: BinStream[];
   /** Streams whose collection moved here, with the date they were due. */
   moved: { streamId: string; from: string }[];
@@ -165,11 +167,13 @@ export function binCollections(
 
   const add = (date: string, stream: BinStream, movedFrom: string | null, note: string | null) => {
     if (date < fromISO || date > toISO) return;
+    const due = movedFrom ?? date;
     let day = byDate.get(date);
     if (!day) {
-      day = { date, streams: [], moved: [], notes: [] };
+      day = { date, dueDate: due, streams: [], moved: [], notes: [] };
       byDate.set(date, day);
     }
+    if (due === date || (day.dueDate !== date && due < day.dueDate)) day.dueDate = due;
     if (!day.streams.some((s) => s.id === stream.id)) day.streams.push(stream);
     if (movedFrom && movedFrom !== date) day.moved.push({ streamId: stream.id, from: movedFrom });
     if (note && !day.notes.includes(note)) day.notes.push(note);
@@ -224,7 +228,11 @@ export function upcomingBinCollections(
   return binCollections(streams, changes, fromISO, addDaysISO(fromISO, NEXT_HORIZON_DAYS)).slice(0, count);
 }
 
-/** Whose turn a collection is: rotation members take a week each from rotation_anchor. */
+/**
+ * Whose turn a week is: rotation members take a week each from
+ * rotation_anchor. For a collection use binCollectionTurn, which reads the
+ * week from its usual day.
+ */
 export function binTurn(plan: Pick<BinPlan, 'rotation' | 'rotation_anchor'> | null | undefined, dateISO: string): string | null {
   const rotation = plan?.rotation ?? [];
   if (rotation.length === 0) return null;
@@ -233,17 +241,53 @@ export function binTurn(plan: Pick<BinPlan, 'rotation' | 'rotation_anchor'> | nu
   return rotation[mod(weeks, rotation.length)];
 }
 
+/** Whose turn a collection is. A holiday move never hands it to the next week's person. */
+export function binCollectionTurn(plan: Pick<BinPlan, 'rotation' | 'rotation_anchor'> | null | undefined, collection: Pick<BinCollection, 'dueDate'>): string | null {
+  return binTurn(plan, collection.dueDate);
+}
+
+/**
+ * The anchor for an edited rotation, counted from `dueISO` (the coming
+ * collection's usual day). A new first person starts now. Otherwise, also when
+ * the first person left, whoever has the turn keeps it, or it goes to the next
+ * person when they left. The database does the same for someone who leaves the
+ * household (bin_rotation_drop).
+ */
+export function binRotationAnchor(
+  plan: Pick<BinPlan, 'rotation' | 'rotation_anchor'> | null | undefined,
+  rotation: readonly string[],
+  todayISO: string,
+  dueISO: string = todayISO,
+): string | null {
+  if (rotation.length < 2) return null;
+  const before = plan?.rotation ?? [];
+  // A collection moved to today was due before today: its week counts too.
+  const start = dueISO < todayISO ? dueISO : todayISO;
+  const first = before.find((id) => rotation.includes(id));
+  if (!plan?.rotation_anchor || before.length < 2 || first !== rotation[0]) return start;
+  if (before.length === rotation.length && before.every((id, i) => id === rotation[i])) return plan.rotation_anchor;
+  const at = before.indexOf(binTurn(plan, dueISO) ?? before[0]);
+  const holder = [...before.slice(at), ...before.slice(0, at)].find((id) => rotation.includes(id)) ?? rotation[0];
+  const week = Math.floor(daysBetweenISO(plan.rotation_anchor, dueISO) / 7) - rotation.indexOf(holder);
+  return addDaysISO(plan.rotation_anchor, week * 7);
+}
+
 /** Where bin night stands right now. */
 export interface BinNightState {
   /** The next collection (today's counts until the day is over). */
   collection: BinCollection | null;
+  /**
+   * The collection to put bins out for: tomorrow's when there is one, even
+   * while today's is still `collection`, else the next. Everything below is about it.
+   */
+  goesOut: BinCollection | null;
   /** The evening the bins go out: the day before the collection. */
   nightOf: string | null;
   /** Tonight is bin night. */
   tonight: boolean;
-  /** The next collection's bins are marked out. */
+  /** Its bins are marked out. */
   out: boolean;
-  /** Whose turn the next collection is (a member id). */
+  /** Whose turn it is (a member id). */
   turn: string | null;
 }
 
@@ -253,15 +297,17 @@ export function binNightState(
   plan: BinPlan | null | undefined,
   todayISO: string,
 ): BinNightState {
-  const collection = nextBinCollection(streams, changes, todayISO);
-  if (!collection) return { collection: null, nightOf: null, tonight: false, out: false, turn: null };
-  const nightOf = addDaysISO(collection.date, -1);
+  const [collection, second] = upcomingBinCollections(streams, changes, todayISO, 2);
+  if (!collection) return { collection: null, goesOut: null, nightOf: null, tonight: false, out: false, turn: null };
+  const goesOut = second?.date === addDaysISO(todayISO, 1) ? second : collection;
+  const nightOf = addDaysISO(goesOut.date, -1);
   return {
     collection,
+    goesOut,
     nightOf,
     tonight: nightOf === todayISO,
-    out: !!plan?.out_for && plan.out_for === collection.date,
-    turn: binTurn(plan, collection.date),
+    out: !!plan?.out_for && plan.out_for === goesOut.date,
+    turn: binCollectionTurn(plan, goesOut),
   };
 }
 
@@ -280,8 +326,8 @@ export function binNightDue(state: BinNightState, plan: BinPlan | null | undefin
  * task). Null on any other day.
  */
 export function binNightHeroItem(state: BinNightState, plan: BinPlan | null | undefined, todayISO: string): HeroItem | null {
-  if (!state.tonight || !state.collection) return null;
-  const { collection } = state;
+  if (!state.tonight || !state.goesOut) return null;
+  const collection = state.goesOut;
   return {
     id: `bins-${collection.date}`,
     type: 'module',
@@ -462,8 +508,8 @@ function nameKey(name: string): string {
   return name.toLowerCase().replace(/\bbins?\b/g, '').replace(/[^a-z0-9]/g, '');
 }
 
-/** The draft a free-text bin name points at, by name or lid colour. */
-function matchStreamKey(name: unknown, drafts: readonly BinStreamDraft[]): string | null {
+/** The draft a free-text bin name points at, by name or lid colour: null for every bin, undefined for one that isn't there. */
+function matchStreamKey(name: unknown, drafts: readonly BinStreamDraft[]): string | null | undefined {
   if (typeof name !== 'string' || !name.trim()) return null;
   const key = nameKey(name);
   if (!key || /^(all|every|allbins|everything)$/.test(key)) return null;
@@ -472,7 +518,7 @@ function matchStreamKey(name: unknown, drafts: readonly BinStreamDraft[]): strin
   const loose = drafts.find((d) => nameKey(d.name).includes(key) || key.includes(nameKey(d.name)));
   if (loose) return loose.key;
   const lid = guessBinLid(name);
-  return drafts.find((d) => d.lid === lid)?.key ?? null;
+  return lid === 'other' ? undefined : drafts.find((d) => d.lid === lid)?.key;
 }
 
 /** What an AI read of a council calendar (or anything else) gives, before review. */
@@ -512,8 +558,10 @@ export function normalizeParsedBins(raw: unknown, todayISO: string): ParsedBinSe
     const moved = c.moved_to === null || c.moved_to === undefined ? null : isISODate(c.moved_to) ? c.moved_to : undefined;
     if (moved === undefined) continue;
     if ((moved ?? c.date) < addDaysISO(todayISO, -1)) continue;
+    const streamKey = matchStreamKey(c.bin, streams);
+    if (streamKey === undefined) continue;
     const note = typeof c.note === 'string' && c.note.trim() ? c.note.trim().slice(0, 80) : null;
-    changes.push({ key: `c${i}`, streamKey: matchStreamKey(c.bin, streams), on_date: c.date, moved_to: moved, note });
+    changes.push({ key: `c${i}`, streamKey, on_date: c.date, moved_to: moved, note });
   }
   return { streams, changes };
 }

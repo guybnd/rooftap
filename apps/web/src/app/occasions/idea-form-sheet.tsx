@@ -74,6 +74,7 @@ export function IdeaFormSheet({
     notes,
     setNotes,
     hidden,
+    lockedFrom,
     keepFrom,
     hints,
     hasWant,
@@ -166,6 +167,7 @@ export function IdeaFormSheet({
                   checked={on}
                   label={`Keep it from ${memberFirstName(m.user_id, profiles)}`}
                   onChange={(next) => keepFrom(m.user_id, next)}
+                  disabled={lockedFrom.includes(m.user_id)}
                 />
               </div>
             );

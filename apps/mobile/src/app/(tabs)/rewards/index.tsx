@@ -23,7 +23,7 @@ import {
   GroupLabel,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   REWARDS_PANELS,
@@ -60,7 +60,7 @@ import { Chip } from '@/features/rewards/chip';
 import { FirstSteps } from '@/components/first-steps';
 
 export default function RewardsScreen() {
-  const { group, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { group, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
@@ -97,7 +97,7 @@ export default function RewardsScreen() {
             title="Rewards"
             actions={
               <>
-                {!isOnline && <OfflineHint />}
+                <OfflineNote />
                 {cards.length > 0 && (
                   <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                     <LayoutDashboard size={18} className="text-muted-foreground" />

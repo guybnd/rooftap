@@ -1,9 +1,11 @@
 // HOUP-327 review follow-up: locks in the restoreAll branch added to fix the
 // checklist screen's per-item-sync bug (a batched restore synced completion
 // against a stale projection when `restore` fired once per item).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { setAppToast, type AppToastOptions } from './app-toast';
-import { createUndoPatchPresenter, createUndoToastPresenter, undoDeleteToast, undoToast } from './undo-toast';
+import type { HouseholdTask } from './types';
+import { createTaskSnoozeUndo } from './index';
+import { createUndoPatchPresenter, createUndoToastPresenter, undoToast } from './undo-toast';
 
 const toastMessage = vi.fn((_message: string, _options?: AppToastOptions) => undefined);
 beforeEach(() => {
@@ -11,20 +13,22 @@ beforeEach(() => {
   setAppToast({ message: toastMessage, success: () => {}, error: () => {} });
 });
 afterEach(() => setAppToast(null));
+const lastShown = () => toastMessage.mock.calls.at(-1)![0];
 
+/** A tap on the pill's Undo, as the toast does it: the action, then the pill goes. */
 function pressUndo(): void {
-  toastMessage.mock.calls.at(-1)![1]!.action!.run();
+  const o = toastMessage.mock.calls.at(-1)![1]!;
+  o.action!.run();
+  o.onClosed?.();
 }
 
 describe('undoToast', () => {
-  it('each one keeps its own Undo, and a batch shares one pill', () => {
+  it('each one keeps its own Undo unless it names a shared one', () => {
     undoToast('Deleted Mia', () => {});
-    undoDeleteToast(1, () => {});
-    undoDeleteToast(2, () => {});
+    undoToast('Checklist added', () => {}, { pill: 'added' });
     expect(toastMessage.mock.calls.map(([text, o]) => [text, o?.pill, o?.action?.label])).toEqual([
       ['Deleted Mia', undefined, 'Undo'],
-      ['Item deleted', 'undo-delete', 'Undo'],
-      ['2 items deleted', 'undo-delete', 'Undo'],
+      ['Checklist added', 'added', 'Undo'],
     ]);
   });
 
@@ -89,7 +93,7 @@ describe('createUndoPatchPresenter', () => {
 
     presenter.run({ id: 'a', name: 'Milk', status: 'have' }, { status: 'needed' });
     expect(apply).toHaveBeenLastCalledWith('a', { status: 'needed' });
-    expect(toastMessage.mock.calls.at(-1)![0]).toBe('Milk added');
+    expect(lastShown()).toBe('Milk added');
 
     pressUndo();
     expect(apply).toHaveBeenLastCalledWith('a', { status: 'have' });
@@ -106,7 +110,7 @@ describe('createUndoPatchPresenter', () => {
       ],
       { status: 'needed' },
     );
-    expect(toastMessage.mock.calls.at(-1)![0]).toBe('2 added');
+    expect(lastShown()).toBe('2 added');
 
     apply.mockClear();
     pressUndo();
@@ -114,5 +118,16 @@ describe('createUndoPatchPresenter', () => {
       ['a', { status: 'have' }],
       ['b', { status: 'bought' }],
     ]);
+  });
+
+  it('a to-do snoozed twice goes back to its first date', () => {
+    let task = { id: 'a', title: 'Bins', due_date: '2026-12-23', due_time: null, done: false } as HouseholdTask;
+    const snooze = createTaskSnoozeUndo(createUndoPatchPresenter, (_id, patch) => {
+      task = { ...task, ...patch };
+    });
+    snooze(task, '1d', '2026-12-23');
+    snooze(task, '1w', '2026-12-23');
+    pressUndo();
+    expect(task.due_date).toBe('2026-12-23');
   });
 });

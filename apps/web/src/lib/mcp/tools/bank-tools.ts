@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, costCategoryFromUp, utcDayKey, type BankScope } from "@homeup/core";
+import { listCostItems, CATEGORY_META, summariseAccounts, summariseSpending, bankRowJoint, addDaysISO, ledgerRows, ownCostCategory, paymentCategory, paymentDay, shopCategories, localDateTime, type BankScope } from "@homeup/core";
 import { bankSharing, visibleBankAccounts, visibleBankTransactions } from "@/lib/up-bank";
 import {
   changeBankTransaction,
@@ -10,6 +10,8 @@ import {
   setBankLinkRule,
   type BankCaller,
 } from "@/lib/bank-actions";
+import { personTimeZone } from "@/lib/person-time-zone";
+import { zonedInstant } from "../event-times";
 import { fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { CATEGORY_CHOICES, costCategoryFrom } from "./costs-tools";
 import { compareStrings } from '@homeup/core';
@@ -42,7 +44,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
           .optional()
-          .describe("First day, YYYY-MM-DD."),
+          .describe("First day, YYYY-MM-DD, in the person's time zone."),
         to: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -59,8 +61,12 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       },
     },
     async ({ from, to, search, category, accounts, unfiled, limit }) => {
-      const end = to ? new Date(`${to}T00:00:00Z`).getTime() + 86_400_000 : Date.now();
-      const start = from ? new Date(`${from}T00:00:00Z`).getTime() : end - 30 * 86_400_000;
+      // Days are the person's own: a payment at 8 am in Sydney is on that day, not the UTC one before.
+      const timeZone = await personTimeZone(admin, userId);
+      const midnight = (day: string) => zonedInstant(day, "00:00", timeZone).getTime();
+      const dayOf = (at: number | string) => localDateTime(new Date(at).toISOString(), timeZone).date;
+      const end = to ? midnight(addDaysISO(to, 1)) : Date.now();
+      const start = from ? midnight(from) : to ? midnight(addDaysISO(to, -29)) : end - 30 * 86_400_000;
       if (!(end > start) || end - start > 400 * 86_400_000) return fail("Pick a range of up to about a year.");
       let rows = await visibleBankTransactions(admin, {
         userId,
@@ -76,8 +82,9 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         const sharing = await bankSharing(admin, userId, groupId);
         rows = rows.filter((r) => bankRowJoint(r, sharing) === (accounts === "joint"));
       }
-      if (unfiled) rows = rows.filter((r) => !r.cost_item_id);
-      const summary = summariseSpending(rows, from ?? utcDayKey(new Date(start)), { recent: 0 });
+      const lines = new Map((await listCostItems(admin, groupId)).map((i) => [i.id, i]));
+      if (unfiled) rows = rows.filter((r) => !r.cost_item_id || !lines.has(r.cost_item_id));
+      const summary = summariseSpending(rows, from ?? dayOf(start), { recent: 0 });
       // A joint payment arrives once per partner who shares it; keep the
       // caller's own copy, the one they can change.
       const byPayment = new Map<string, (typeof rows)[number]>();
@@ -89,12 +96,14 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const listed = Array.from(byPayment.values())
         .sort((a, b) => compareStrings(b.occurred_at, a.occurred_at))
         .slice(0, limit ?? 30);
-      // Totals in the Costs categories: the cost line's when it is filed, else from Up's.
-      const lines = new Map((await listCostItems(admin, groupId)).map((i) => [i.id, i]));
-      const lineCategory = new Map([...lines].map(([id, i]) => [id, i.category]));
+      // Totals in the Costs categories, the ones the Costs page shows. A payment
+      // nobody filed follows its shop's others, so read a year of them, as the page does.
+      const follows = [...byPayment.values()].some((r) => r.amount_cents < 0 && !ownCostCategory(r.cost_category) && !(r.cost_item_id && lines.has(r.cost_item_id)));
+      const year = follows ? await visibleBankTransactions(admin, { userId, groupId, from: new Date(Date.now() - 396 * 86_400_000).toISOString(), scope }) : [];
+      const shops = shopCategories(ledgerRows(year, timeZone), lines);
       const costLabel = (t: (typeof rows)[number]) => {
-        const c = (t.cost_item_id && lineCategory.get(t.cost_item_id)) || costCategoryFromUp(t.category ?? t.parent_category);
-        return CATEGORY_META[c as keyof typeof CATEGORY_META]?.label ?? c;
+        const c = paymentCategory({ category: t.category, costItemId: t.cost_item_id, costCategory: ownCostCategory(t.cost_category), description: t.description }, lines, shops);
+        return c ? CATEGORY_META[c].label : "No category yet";
       };
       const byCost = new Map<string, number>();
       let payments = 0;
@@ -113,8 +122,8 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
           joint: a.joint,
           balance_cents: a.balanceCents,
         })),
-        from: utcDayKey(new Date(start)),
-        to: utcDayKey(new Date(end - 1)),
+        from: dayOf(start),
+        to: dayOf(end - 1),
         spent_cents: summary.spentCents,
         received_cents: summary.receivedCents,
         payments_out: payments,
@@ -127,7 +136,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
         listed: `${listed.length} newest of ${byPayment.size}`,
         transactions: listed.map((t) => ({
           id: t.id,
-          date: t.occurred_at.slice(0, 10),
+          date: paymentDay(t, timeZone),
           description: t.description,
           amount_cents: t.amount_cents,
           category: t.category ?? t.parent_category,
@@ -148,7 +157,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_bank_payment",
     {
       description:
-        "Up Bank: change one of this person's own bank payments (ids from get_bank_spending). To put it in another Costs category (\"file it under Going out\"), pass category: no line id is needed. A payment on its shop's own line moves the whole shop to that category; any other payment gets a line of its own there. Or file it under a cost line by hand (cost_item_id, from get_budget_summary's cost_lines), give it back to the link rules (cost_item_id: null), hide it from spending or count it again (hidden), or set a note (note; null clears it). To file every payment from this payee under a line, also call set_bank_link_rule. Payments a household member shares can't be changed.",
+        "Up Bank: change one of this person's own bank payments (ids from get_bank_spending). To put it in another Costs category (\"file it under Going out\"), pass category: no line id is needed. A payment on its shop's own line moves the whole shop to that category; one moved on its own before moves alone; any other payment gets a line of its own there. Or file it under a cost line by hand (cost_item_id, from get_budget_summary's cost_lines), give it back to the link rules (cost_item_id: null), hide it from spending or count it again (hidden), or set a note (note; null clears it). To file every payment from this payee under a line, also call set_bank_link_rule. Payments a household member shares can't be changed.",
       inputSchema: {
         payment_id: z.string(),
         category: z.string().max(40).optional().describe(`A Costs category, by name or id: ${CATEGORY_CHOICES}.`),
@@ -159,7 +168,7 @@ export function bankTools(ctx: HouseholdToolContext): HouseholdTool[] {
     },
     async ({ payment_id, category, cost_item_id, hidden, note }) => {
       let filed: {
-        cost_item_id: string;
+        cost_item_id: string | null;
         line: string;
         category: string;
         moved_whole_shop: boolean;

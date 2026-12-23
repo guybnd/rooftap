@@ -5,7 +5,9 @@
 // (HOUP-820). The fill and the ink text go on the row itself.
 import fs from "node:fs";
 import path from "node:path";
+import { POP_LOOKS } from "@homeup/core";
 import { describe, expect, it } from "vitest";
+import { popCss } from "./pop-css";
 
 const css = fs.readFileSync(path.join(__dirname, "../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -30,5 +32,15 @@ describe("Pop due row fill", () => {
     expect(rule('[data-look] .pop-row[data-due]')).not.toContain("--foreground");
     const night = rule('[data-look="dark"] .pop-row[data-due] [data-slot="list-item"]');
     for (const role of ["--foreground", "--card-foreground", "--muted-foreground", "--pop-warn-text", "--pop-muted-in"]) expect(night).toContain(role);
+  });
+
+  // HOUP-1155: the newest comment under a due to-do was ink on its own dark pill.
+  it("a piece with its own fill keeps the night's own letters on a filled row", () => {
+    const night = POP_LOOKS.night;
+    const own = /[^}]*\[data-own-fill\]\{([^}]*)\}/.exec(popCss([]))?.[1] ?? "";
+    for (const part of [`--foreground:${night.text}`, `--muted-foreground:${night.textSoft}`, `--own-fill-under:${night.panel}`]) expect(own).toContain(part);
+    const line = fs.readFileSync(path.join(__dirname, "../components/comment-line.tsx"), "utf8");
+    expect(line).toContain("data-own-fill");
+    expect(line).toContain("var(--own-fill-under, transparent)");
   });
 });

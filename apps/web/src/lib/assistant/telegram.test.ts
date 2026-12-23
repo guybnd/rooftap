@@ -10,7 +10,7 @@ vi.mock("./service", () => ({
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assistantContextFor, decideProposal, listConversations } from "./service";
-import { createLinkCode, handleTelegramUpdate, telegramConfig, type TelegramApi, type TelegramDeps, type TgUpdate } from "./telegram";
+import { TelegramRefusedError, createLinkCode, handleTelegramUpdate, telegramApi, telegramConfig, type TelegramApi, type TelegramDeps, type TgUpdate } from "./telegram";
 
 // ── A tiny in-memory stand-in for the Supabase tables the bot touches ──
 
@@ -137,7 +137,7 @@ describe("conversation", () => {
   it("answers a private message in the household thread, as HTML", async () => {
     linked();
     await handleTelegramUpdate(message("what's on today?"), deps);
-    expect(run).toHaveBeenCalledWith(ctx, { text: "what's on today?", conversationId: null, kind: "household", channel: "telegram" });
+    expect(run).toHaveBeenCalledWith(ctx, { text: "what's on today?", conversationId: null, kind: "household", channel: "telegram", messageId: expect.any(String) });
     expect(tg.sent()).toEqual(["Hello <b>there</b>"]);
   });
 
@@ -151,10 +151,10 @@ describe("conversation", () => {
   it("starts a chat with /new and keeps talking in it", async () => {
     linked();
     await handleTelegramUpdate(message("/new plan the week"), deps);
-    expect(run).toHaveBeenLastCalledWith(ctx, { text: "plan the week", conversationId: null, kind: "chat", channel: "telegram" });
+    expect(run).toHaveBeenLastCalledWith(ctx, { text: "plan the week", conversationId: null, kind: "chat", channel: "telegram", messageId: expect.any(String) });
     expect(tables.assistant_telegram_links[0].conversation_id).toBe("conv-new");
     await handleTelegramUpdate(message("and next week?", {}, 2), deps);
-    expect(run).toHaveBeenLastCalledWith(ctx, { text: "and next week?", conversationId: "conv-new", kind: "chat", channel: "telegram" });
+    expect(run).toHaveBeenLastCalledWith(ctx, { text: "and next week?", conversationId: "conv-new", kind: "chat", channel: "telegram", messageId: expect.any(String) });
   });
 
   it("falls back to the household thread when the chat is gone", async () => {
@@ -162,7 +162,7 @@ describe("conversation", () => {
     tables.assistant_telegram_links[0].conversation_id = "gone";
     run.mockResolvedValueOnce({ ok: false, status: 404, error: "Not found" });
     await handleTelegramUpdate(message("hi"), deps);
-    expect(run).toHaveBeenLastCalledWith(ctx, { text: "hi", conversationId: null, kind: "household", channel: "telegram" });
+    expect(run).toHaveBeenLastCalledWith(ctx, { text: "hi", conversationId: null, kind: "household", channel: "telegram", messageId: expect.any(String) });
     expect(tables.assistant_telegram_links[0].conversation_id).toBeNull();
   });
 
@@ -172,7 +172,7 @@ describe("conversation", () => {
     await handleTelegramUpdate(message("dinner plans anyone?", group), deps);
     expect(run).not.toHaveBeenCalled();
     await handleTelegramUpdate(message("@RooftapBot add milk", group, 2), deps);
-    expect(run).toHaveBeenCalledWith(ctx, { text: "add milk", conversationId: null, kind: "household", channel: "telegram" });
+    expect(run).toHaveBeenCalledWith(ctx, { text: "add milk", conversationId: null, kind: "household", channel: "telegram", messageId: expect.any(String) });
   });
 
   it("puts Do it / Not now buttons under a proposal", async () => {
@@ -201,7 +201,7 @@ describe("conversation", () => {
     const api: TelegramApi = {
       call: async <T,>(method: string, body: Record<string, unknown>) => {
         const done = await call<T>(method, body);
-        if (body.parse_mode === "HTML") throw new Error("can't parse entities");
+        if (body.parse_mode === "HTML") throw new TelegramRefusedError("can't parse entities");
         return done;
       },
     };
@@ -209,6 +209,42 @@ describe("conversation", () => {
     const sends = tg.calls.filter((c) => c.method === "sendMessage");
     expect(sends).toHaveLength(2);
     for (const s of sends) expect(s.body.link_preview_options).toEqual({ is_disabled: true });
+  });
+
+  it("gives each message an id of its own, also when the words are the same", async () => {
+    linked();
+    await handleTelegramUpdate(message("add milk"), deps);
+    await handleTelegramUpdate(message("add milk", { message_id: 11 }, 2), deps);
+    const ids = run.mock.calls.map(([, input]) => (input as { messageId: string }).messageId);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    // Telegram delivers one update twice: the same id.
+    tables.assistant_telegram_updates = [];
+    await handleTelegramUpdate(message("add milk"), deps);
+    expect((run.mock.calls.at(-1)![1] as { messageId: string }).messageId).toBe(ids[0]);
+  });
+
+  it("posts a reply once: not for an answer given before, nor after a send that got no answer", async () => {
+    linked();
+    run.mockResolvedValueOnce(reply({ replayed: true }));
+    await handleTelegramUpdate(message("hello"), deps);
+    expect(tg.sent()).toEqual([]);
+    const sends = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (String(init?.body).includes("parse_mode")) throw new TypeError("fetch failed");
+      return new Response('{"ok":true,"result":{}}');
+    });
+    const api = telegramApi("t", sends as unknown as typeof fetch);
+    await expect(handleTelegramUpdate(message("hello", {}, 2), { ...deps, api })).rejects.toThrow("fetch failed");
+    expect(sends.mock.calls.filter(([url]) => String(url).endsWith("/sendMessage"))).toHaveLength(1);
+  });
+
+  it("sends the plain words when Telegram refuses the HTML", async () => {
+    linked();
+    const sends = vi.fn(async (_url: unknown, init?: RequestInit) =>
+      String(init?.body).includes("parse_mode") ? new Response('{"ok":false,"description":"can\'t parse entities"}', { status: 400 }) : new Response('{"ok":true,"result":{}}')
+    );
+    await handleTelegramUpdate(message("hello"), { ...deps, api: telegramApi("t", sends as unknown as typeof fetch) });
+    expect(sends.mock.calls.filter(([url]) => String(url).endsWith("/sendMessage"))).toHaveLength(2);
   });
 
   it("lists and switches chats", async () => {

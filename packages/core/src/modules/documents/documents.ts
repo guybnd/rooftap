@@ -33,11 +33,13 @@ import { writeErrorAction } from '../../data/create-group-store';
 import { documents$ } from '../../data/stores';
 import { envRandomUUID } from '../../data/store-environment';
 import { readAllRows } from '../../data/read-all-rows';
+import { deleteDocumentReminder } from '../../reminders';
 import type { ModuleFeatureId } from '../../module-features';
 import { getDocumentStorage, requestDocumentStorage } from './document-storage';
 import { deleteCostReceipt, gateFileUrl, gateRemoveFile, gateUpload, putToUploadLink, removeStoredFile } from '../../data/file-gate-client';
 import { DOCUMENT_FILE_LIMITS } from '../../entitlements';
 import type { SectionHue } from '../../section-hues';
+import { daysUntilISO } from '../../date-utils';
 import { formatDate } from '../../locale';
 import type { PopPair } from '../../pop-look';
 import { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, normalizeTags } from './doc-kinds';
@@ -560,7 +562,8 @@ export async function listLegacyDocuments(
   // Modules: legacy bill files need documents and costs (module-features.ts).
   // Legacy grocery receipts (grocery_sessions.receipt_path, cost-documents bucket).
   // Modules: grocery receipts as documents need documents and groceries (module-features.ts).
-  const [{ data: costDocs }, { data: sessions }] = await Promise.all([
+  if (legacy.costs === false && legacy.groceries === false) return [];
+  const [{ data: costDocs }, { data: sessions }, { data: deleted }] = await Promise.all([
     legacy.costs === false
       ? Promise.resolve({ data: [] })
       : readAllRows<LegacyCostDocument>(() =>
@@ -578,9 +581,16 @@ export async function listLegacyDocuments(
             .eq('group_id', groupId)
             .not('receipt_path', 'is', null),
         ),
+    // A file deleted here whose bill or receipt row is still there (deleted
+    // offline, or by an older app) stays deleted.
+    readAllRows<{ id: string; storage_path: string }>(() =>
+      supabase.from('documents').select('id, storage_path').eq('group_id', groupId).eq('deleted', true).in('source', RECEIPT_SOURCES),
+    ),
   ]);
+  const gone = new Set((deleted ?? []).map((d) => d.storage_path));
   const out: UnifiedDocument[] = [];
   for (const r of costDocs ?? []) {
+    if (gone.has(r.storage_path)) continue;
     out.push({
       key: `cost_documents:${r.id}`, storeId: null, title: null, filename: r.filename,
       docType: r.doc_type, source: 'cost', createdAt: r.created_at,
@@ -590,6 +600,7 @@ export async function listLegacyDocuments(
     });
   }
   for (const r of sessions ?? []) {
+    if (gone.has(r.receipt_path)) continue;
     out.push({
       key: `grocery_sessions:${r.id}`, storeId: null, title: null, filename: r.receipt_name ?? 'Receipt',
       docType: 'receipt', source: 'grocery', createdAt: r.created_at,
@@ -647,15 +658,12 @@ export async function listUnifiedDocuments(
 // use it to resolve the right bucket.
 const COST_DOCUMENTS_BUCKET = 'cost-documents';
 
+/** Documents whose file is a bill or a grocery receipt, stored by Costs or Groceries. */
+const RECEIPT_SOURCES: DocumentSource[] = ['cost', 'grocery'];
+
 /** The storage bucket a document's object actually lives in. */
 export function documentBucket(source: DocumentSource): string {
-  switch (source) {
-    case 'grocery':
-    case 'cost':
-      return COST_DOCUMENTS_BUCKET;
-    default:
-      return DOCUMENTS_BUCKET;
-  }
+  return RECEIPT_SOURCES.includes(source) ? COST_DOCUMENTS_BUCKET : DOCUMENTS_BUCKET;
 }
 
 // HOUP-291: URLs are minted fresh on every view and consumed once (an
@@ -803,8 +811,8 @@ export async function updateDocumentMetadata(
  * so nothing may touch it until the server has agreed to the delete. A refused
  * delete throws and leaves both in place. Offline the row's delete waits in
  * the store like any other change, and the file is left alone.
- * Only a file in the `documents` bucket is removed: objects in legacy buckets
- * (grocery/cost/warranty) are owned by their legacy tables.
+ * A bill or grocery receipt goes with the rows Costs and Groceries keep for it
+ * (removeReceipt), or the list would show it again from those.
  */
 export async function deleteDocument(
   supabase: SupabaseClient,
@@ -821,11 +829,64 @@ export async function deleteDocument(
   onChangeRemote(() => {
     store$[doc.id].delete();
   });
-  if (documentBucket(doc.source) !== DOCUMENTS_BUCKET) return;
+  if (documentBucket(doc.source) !== DOCUMENTS_BUCKET) {
+    const failed = await removeReceipt(supabase, doc.storage_path);
+    if (failed) throw new Error(failed);
+    return;
+  }
   // Before the file gate, the R2 copy had its own delete (a no-op elsewhere).
   await removeStoredFile(supabase, DOCUMENTS_BUCKET, doc.storage_path, () =>
     requestDocumentStorage({ op: 'delete', bucket: DOCUMENTS_BUCKET, path: doc.storage_path }),
   );
+}
+
+/**
+ * Removes a bill or grocery receipt where Costs and Groceries keep it: the
+ * trip's receipt, every cost line's row, then the stored file. Answers what
+ * went wrong, or null.
+ */
+async function removeReceipt(supabase: SupabaseClient, path: string): Promise<string | null> {
+  const [{ data: trips, error: noTrips }, { data: bills, error: noBills }] = await Promise.all([
+    readAllRows<{ id: string }>(() => supabase.from('grocery_sessions').select('id').eq('receipt_path', path)),
+    readAllRows<{ id: string }>(() => supabase.from('cost_documents').select('id').eq('storage_path', path)),
+  ]);
+  const unread = noTrips ?? noBills;
+  if (unread) return unread.message;
+  for (const { id } of trips ?? []) {
+    const { data, error } = await supabase.from('grocery_sessions').update({ receipt_path: null, receipt_name: null }).eq('id', id).select('id');
+    if (error) return error.message;
+    if (!data?.length) return 'The server did not delete the document';
+  }
+  for (const { id } of bills ?? []) {
+    const failed = await deleteCostReceipt(supabase, id, COST_DOCUMENTS_BUCKET, path);
+    if (failed) return failed;
+  }
+  if (!bills?.length) await removeStoredFile(supabase, COST_DOCUMENTS_BUCKET, path);
+  return null;
+}
+
+/**
+ * Deletes a bill or grocery receipt from Costs or Groceries: its document and
+ * that one's reminders, then the rest (removeReceipt). Answers what went
+ * wrong, or null.
+ */
+export async function deleteReceiptFile(supabase: SupabaseClient, path: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('documents')
+    .update({ deleted: true })
+    .eq('storage_path', path)
+    .eq('deleted', false)
+    .in('source', RECEIPT_SOURCES)
+    .select('id, group_id');
+  if (error) return error.message;
+  for (const { id, group_id } of (data ?? []) as Pick<Document, 'id' | 'group_id'>[]) {
+    const store$ = documents$(group_id) as unknown as Record<string, Observable<Document>>;
+    onChangeRemote(() => {
+      store$[id].delete();
+    });
+    await deleteDocumentReminder(supabase, group_id, id);
+  }
+  return removeReceipt(supabase, path);
 }
 
 // ── Legacy file management (FLUX-138) ────────────────────────────────────────
@@ -868,29 +929,13 @@ export async function adoptLegacyDocument(
   return row;
 }
 
-/**
- * Delete a legacy file from its owning origin (the store doesn't own it): clears
- * or deletes the origin's reference per legacy kind, then removes the stored
- * file, in that order for the reason deleteDocument gives (a Just me receipt
- * the other way round, see deleteCostReceipt).
- */
+/** Delete a legacy file (the store has no row for it) from every place that keeps it. */
 export async function deleteLegacyDocument(
   supabase: SupabaseClient,
   doc: UnifiedDocument
 ): Promise<void> {
-  const sep = doc.key.indexOf(':');
-  const table = doc.key.slice(0, sep);
-  const id = doc.key.slice(sep + 1);
-
-  if (table === 'cost_documents') {
-    const failed = await deleteCostReceipt(supabase, id, doc.bucket, doc.storagePath);
-    if (failed) throw new Error(failed);
-    return;
-  }
-  const { data, error } = await supabase.from('grocery_sessions').update({ receipt_path: null, receipt_name: null }).eq('id', id).select('id');
-  if (error) throw new Error(error.message);
-  if (!data?.length) throw new Error('The server did not delete the document');
-  await removeStoredFile(supabase, doc.bucket, doc.storagePath);
+  const failed = await deleteReceiptFile(supabase, doc.storagePath);
+  if (failed) throw new Error(failed);
 }
 
 // ── Browse-view pure helpers (HOUP-83) ──────────────────────────────────────
@@ -971,7 +1016,7 @@ export const DOCUMENT_EXPIRY_BAND_COLOR: Record<DocumentExpiryBand, PopPair> = {
 
 /** Whole days until a doc's expiry (negative = expired), or null when no expiry. */
 export function expiryDaysOf(d: Pick<UnifiedDocument, 'expiryDate'>): number | null {
-  return d.expiryDate ? Math.ceil((new Date(d.expiryDate).getTime() - Date.now()) / 86_400_000) : null;
+  return d.expiryDate ? daysUntilISO(d.expiryDate.slice(0, 10)) : null;
 }
 
 /**

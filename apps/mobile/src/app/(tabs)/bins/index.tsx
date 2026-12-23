@@ -28,7 +28,7 @@ import {
   GroupLabel,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   BIN_DAY_LETTERS,
@@ -39,7 +39,7 @@ import {
   binCollectionWhen,
   binNamesPhrase,
   binShortDate,
-  binTurn,
+  binCollectionTurn,
   dialog,
   MOTION_DURATIONS_MS,
   useBins,
@@ -67,7 +67,7 @@ function MicroLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function BinsScreen() {
-  const { group, currentUserId, groupMembers, memberProfiles, isOnline, loading: cacheLoading } = useDataCache();
+  const { group, currentUserId, groupMembers, memberProfiles, loading: cacheLoading } = useDataCache();
   const bins = useBins(group?.id, currentUserId);
   const [setupOpen, setSetupOpen] = React.useState(false);
   const [setupMounted, setSetupMounted] = React.useState(false);
@@ -94,7 +94,7 @@ export default function BinsScreen() {
   };
 
 
-  const collection = night.collection;
+  const { collection, goesOut } = night;
   const markOut = () => screen.markOut((undo) => undoToast('Bins out', undo));
 
   return (
@@ -105,7 +105,7 @@ export default function BinsScreen() {
             title="Bin night"
             actions={
               <>
-                {!isOnline && <OfflineHint />}
+                <OfflineNote />
                 {streams.length > 0 && (
                   <Button size="sm" variant="secondary" onPress={openSetup}>
                     <Pencil size={14} className="text-foreground" />
@@ -149,20 +149,20 @@ export default function BinsScreen() {
           </EmptyState>
         ) : (
           <>
-            {collection && night.tonight && (
+            {goesOut && night.tonight && (
               <ListGroup>
                 <ListItem>
                   <ListItemLeading>
                     {/* Hearth §8 "Hop": the lids hop as the bins go out. */}
                     <Hop when={night.out}>
-                      <BinLids lids={collection.streams.map((s) => s.lid)} />
+                      <BinLids lids={goesOut.streams.map((s) => s.lid)} />
                     </Hop>
                   </ListItemLeading>
                   <ListItemContent>
                     <ListItemTitle>{night.out ? 'Bins are out' : 'Bins out tonight'}</ListItemTitle>
                     <ListItemMeta>
                       <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                        {night.out && plan?.out_by ? `${who(plan.out_by)} put them out` : `${binNamesPhrase(collection.streams)}, collected tomorrow`}
+                        {night.out && plan?.out_by ? `${who(plan.out_by)} put them out` : `${binNamesPhrase(goesOut.streams)}, collected tomorrow`}
                       </Text>
                     </ListItemMeta>
                   </ListItemContent>
@@ -212,7 +212,7 @@ export default function BinsScreen() {
               <MicroLabel>Coming up</MicroLabel>
               <ListGroup>
                 {upcoming.map((c) => (
-                  <CollectionRow key={c.date} collection={c} today={today} turn={binTurn(plan, c.date)} who={who} />
+                  <CollectionRow key={c.date} collection={c} today={today} turn={binCollectionTurn(plan, c)} who={who} />
                 ))}
               </ListGroup>
             </View>

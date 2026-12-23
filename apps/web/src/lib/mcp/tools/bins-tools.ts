@@ -34,7 +34,7 @@ export function binsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_bin_night",
     {
       description:
-        "Bin night: which bins go out next, whether tonight is bin night, whether they are already out, and whose turn it is, then the collections after that. Collections are the mornings the truck comes; the bins go out the night before (night_of). Changes such as a public holiday move are already applied. stream ids are for change_bin_collection.",
+        "Bin night: which bins go out next (tomorrow's collection when bins are collected two days in a row), whether tonight is bin night, whether they are already out, and whose turn it is, then the collections after that. Collections are the mornings the truck comes; the bins go out the night before (night_of). Changes such as a public holiday move are already applied. stream ids are for change_bin_collection.",
       inputSchema: {
         weeks: z.number().int().min(1).max(8).optional().describe("How many weeks of collections to list; 3 when left out."),
       },
@@ -50,16 +50,16 @@ export function binsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const upcoming = binCollections(streams, changes, today, addDaysISO(today, (weeks ?? 3) * 7));
       return ok({
         set_up: true,
-        next: state.collection
+        next: state.goesOut
           ? compact({
-              collection: state.collection.date,
+              collection: state.goesOut.date,
               night_of: state.nightOf,
               tonight: state.tonight,
-              bins: binNamesPhrase(state.collection.streams),
+              bins: binNamesPhrase(state.goesOut.streams),
               out: state.out,
               out_by: state.out ? who(plan?.out_by, userId, members) : null,
               turn: who(state.turn, userId, members),
-              notes: state.collection.notes,
+              notes: state.goesOut.notes,
             })
           : null,
         upcoming: upcoming.map((c) =>
@@ -88,10 +88,10 @@ export function binsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async ({ out }) => {
       const [{ streams, changes, plan }, today] = await Promise.all([binData(db), personToday(admin, userId)]);
       const state = binNightState(streams, changes, plan, today);
-      if (!plan || !state.collection) return fail("Bin night isn't set up yet.");
-      const patch = out === false ? { out_for: null, out_by: null } : { out_for: state.collection.date, out_by: userId };
+      if (!plan || !state.goesOut) return fail("Bin night isn't set up yet.");
+      const patch = out === false ? { out_for: null, out_by: null } : { out_for: state.goesOut.date, out_by: userId };
       await db.update("bin_plans", plan.id, patch);
-      return ok({ ok: true, out: out !== false, collection: state.collection.date, bins: binNamesPhrase(state.collection.streams) });
+      return ok({ ok: true, out: out !== false, collection: state.goesOut.date, bins: binNamesPhrase(state.goesOut.streams) });
     },
     null,
   );

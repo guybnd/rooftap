@@ -43,6 +43,7 @@ import {
   agents$,
   apartments$,
   appointments$,
+  useViewings,
   MOTION_DURATIONS_MS,
   useReconnectSync,
   useStoreHelpers,
@@ -99,8 +100,8 @@ export default function AppointmentsSectionScreen() {
   useReconnectSync(agentsStore$);
   const { writeRow: writeAgent } = useStoreHelpers(agentsStore$, currentUserId);
 
-  const appointments = useRows(appts$);
   const apartments = useRows(apartmentsStore$);
+  const appointments = useViewings(useRows(appts$), apartments);
   const agents = useRows(agentsStore$);
 
   const storeLoaded = useStoreLoaded(appts$, apartmentsStore$, agentsStore$);

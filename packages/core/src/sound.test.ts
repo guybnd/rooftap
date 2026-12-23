@@ -18,7 +18,7 @@ describe('sound door (HOUP-921)', () => {
 
   it('the Sounds switch silences every sound and is kept on the device', () => {
     const kept = new Map<string, string>();
-    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) });
+    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k), keys: () => [...kept.keys()] });
     const play = vi.fn();
     setSoundPlayer(play);
     setSoundsEnabled(false);

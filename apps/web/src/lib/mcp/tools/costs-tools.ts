@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  costStartDate,
   withPriceChange,
   CATEGORY_META,
   type CostMonthCategory,
@@ -12,6 +13,7 @@ import {
   monthKeys,
 } from "@homeup/core";
 import { householdCostMonth, householdCostMonths } from "@/lib/cost-month-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Costs: the month's budget, cost lines and the "Worth a look" insights.
@@ -34,12 +36,13 @@ export const CATEGORY_CHOICES = COST_CATEGORIES.filter((c) => c !== "income")
 export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId, enabled } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
+  const personToday = async () => todayIn(await personTimeZone(admin, userId));
 
   tool(
     "get_budget_summary",
     {
       description:
-        "Costs for one month, exactly as the Costs page shows it: spent (paid_cents), still to come (to_come_cents: recurring costs not paid yet, planned costs, and what is left of each category's usual shop spend), expected_cents (paid plus to come), the monthly goal, and income. categories lists each category with its lines: kind shop (a shop's bank payments summed), recurring (a recurring cost, paid or due), cost (added by hand), usual (usual spend left) or target (a plan the bank's payments replaced, not counted). source is up (a bank connector), csv or manual. cost_lines lists every cost line (recurring ones, ones added by hand, the bank's line for each shop, and archived ones) with its id for update_cost_item and update_bank_payment. To move a payment to another category, use update_bank_payment with category instead of looking for a line. Amounts in cents. Defaults to this month. When you talk about a month's spending, say how it stands against goal_cents (spent so far and expected by month end), when there is a goal.",
+        "Costs for one month, exactly as the Costs page shows it: spent (paid_cents), still to come (to_come_cents: recurring costs not paid yet, planned costs, and what is left of each category's usual shop spend), expected_cents (paid plus to come), the monthly goal, and income. categories lists each category with its lines: kind shop (a shop's bank payments summed), recurring (a recurring cost, paid or due), cost (added by hand), usual (usual spend left) or target (a plan the bank's payments replaced, not counted). needs_date marks a one-off with no date: it counts in no month until update_cost_item gives it a start_date. source is up (a bank connector), csv or manual. cost_lines lists every cost line (recurring ones, ones added by hand, the bank's line for each shop, and archived ones) with its id for update_cost_item and update_bank_payment. To move a payment to another category, use update_bank_payment with category instead of looking for a line. Amounts in cents. Defaults to this month. When you talk about a month's spending, say how it stands against goal_cents (spent so far and expected by month end), when there is a goal.",
       inputSchema: {
         month: z
           .string()
@@ -59,6 +62,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ...(l.toComeCents ? { to_come_cents: l.toComeCents } : {}),
         ...(l.count ? { payments: l.count } : {}),
         ...(l.date ? { date: l.date } : {}),
+        ...(l.undated ? { needs_date: true } : {}),
         ...(l.source ? { source: l.source } : {}),
         ...(l.item ? { cost_item_id: l.item.id } : {}),
       });
@@ -107,7 +111,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       // that helper can't be called directly here since it expects an
       // auth'd browser client (supabase.auth.getUser()), not the admin client.
       description:
-        "Create a household cost line: a one-off purchase or bill by default, or a recurring cost with cadence. Category income records money in (pay), which never counts as a cost. For a recurring cost, set cadence and start_date (the first payment, YYYY-MM-DD) and name both in your one-line summary, so the person can check them in one go.",
+        "Create a household cost line: a one-off purchase or bill by default (start_date is the day it was paid or is due, today when left out), or a recurring cost with cadence. Category income records money in (pay), which never counts as a cost. For a recurring cost, set cadence and start_date (the first payment, YYYY-MM-DD) and name both in your one-line summary, so the person can check them in one go.",
       inputSchema: {
         name: z.string().min(1),
         amount: z.number().int().nonnegative().optional(),
@@ -128,7 +132,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         amount: amount ?? 0,
         cadence: cadence ?? "one_off",
         is_estimate: is_estimate ?? false,
-        start_date: start_date ?? null,
+        start_date: costStartDate(cadence ?? "one_off", start_date, await personToday()),
         end_date: null,
         discount_end_date: null,
         provider: provider ?? null,
@@ -197,6 +201,9 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       ] as const) {
         if (patch[key] !== undefined) updates[key] = patch[key];
       }
+      // Never leaves a one-off with no date, which would count in no month.
+      const next = { ...item, ...updates } as CostItem;
+      if (next.cadence === "one_off" && !next.start_date) updates.start_date = await personToday();
       if (Object.keys(updates).length > 0) {
         await db.update("cost_items", cost_item_id, updates);
       }

@@ -4,7 +4,7 @@
 // the thread (LiveStoresProvider), so two replies that changed setup items
 // fetch the setup stores once, not once each.
 import * as React from 'react';
-import { act } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantMessage } from '@homeup/core';
 import { renderScreen } from './render-screen';
@@ -91,6 +91,18 @@ describe('Assistant thread while a reply streams', () => {
     // One parse per chunk, the draft's: the five bubbles above it draw nothing again.
     expect(calls.parsed).toEqual(['Checking the', 'Checking the house', 'Checking the house for']);
     expect(calls.setupStores).toBe(1);
+    r.unmount();
+  });
+});
+
+describe('a chat longer than one page of messages', () => {
+  it('offers Show earlier while the server has older messages, and asks for them', async () => {
+    const { ThreadMessages } = await import('@/features/assistant/thread-body');
+    const loadEarlier = vi.fn();
+    const long = { ...thread(''), sending: false, thinking: false, draft: null, more: true, loadEarlier };
+    const r = await renderScreen(() => <ThreadMessages thread={long as never} />, { modules: ['setup', 'assistant'] });
+    await act(async () => void fireEvent.click(screen.getByText('Show earlier')));
+    expect(loadEarlier).toHaveBeenCalledTimes(1);
     r.unmount();
   });
 });

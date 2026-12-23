@@ -6,7 +6,7 @@ import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import type { PickerOption } from '../../types';
-import { CATEGORY_META, CATEGORY_COLOR } from './costs';
+import { CATEGORY_META, CATEGORY_COLOR, costStartDate } from './costs';
 import { formatMoney } from '../../money-format';
 
 /**
@@ -62,7 +62,7 @@ export async function createOneOffCostItem(
       amount: fields.amount ?? 0,
       cadence,
       is_estimate: false,
-      start_date: fields.start_date ?? null,
+      start_date: costStartDate(cadence, fields.start_date),
       provider: fields.provider ?? null,
       notes: fields.notes ?? null,
       created_by: user.id,

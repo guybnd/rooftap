@@ -9,6 +9,8 @@ import {
   giftCostName,
   giftCostsToReveal,
   hidesFromSomeoneNew,
+  ideaKeptFrom,
+  keepFromHints,
   keptFromLabel,
   nextOccasionDay,
   occasionSpend,
@@ -149,6 +151,33 @@ describe('keep it from', () => {
     expect(occasionSubtitle(o, [idea()], GUY, profiles)).toBe('15 Nov · 1 idea, kept from Tegan');
     const shared = occasion({ id: 'o2', title: 'Our anniversary', kind: 'anniversary', person_id: null, date: '2019-02-14' });
     expect(occasionSubtitle(shared, [], GUY, profiles)).toBe('14 Feb · shared');
+  });
+
+  it('says who a surprise is kept from, with or without ideas', () => {
+    const party = occasion({ id: 'o3', title: 'Party', kind: 'other', person_id: null, date: '2026-12-30', hidden_from: [TEGAN] });
+    expect(occasionSubtitle(party, [], GUY, profiles)).toBe('30 Dec · kept from Tegan');
+    expect(occasionSubtitle(party, [idea({ occasion_id: 'o3' })], GUY, profiles)).toBe('30 Dec · 1 idea, kept from Tegan');
+  });
+});
+
+describe('who an idea is kept from', () => {
+  const party = { hidden_from: [TEGAN] };
+
+  it('adds everyone the occasion is kept from', () => {
+    expect(ideaKeptFrom({ chosen: [], occasion: party, me: GUY, createdBy: GUY })).toEqual([TEGAN]);
+    expect(ideaKeptFrom({ chosen: ['u-sam', TEGAN], occasion: party, me: GUY, createdBy: GUY })).toEqual(['u-sam', TEGAN]);
+    expect(ideaKeptFrom({ chosen: ['u-sam'], occasion: null, me: GUY })).toEqual(['u-sam']);
+  });
+
+  it('never hides an idea from the person saving it, nor one from its author because of the occasion', () => {
+    expect(ideaKeptFrom({ chosen: [GUY], occasion: { hidden_from: [GUY, TEGAN] }, me: GUY })).toEqual([TEGAN]);
+    expect(ideaKeptFrom({ chosen: [], occasion: party, me: GUY, createdBy: TEGAN })).toEqual([]);
+  });
+
+  it('says why the switch stays on', () => {
+    expect(keepFromHints({ names: ['Tegan'], occasionNames: ['Tegan'], revealOn: null, budget: false })[0]).toBe(
+      'The occasion is kept from Tegan, so its ideas are too',
+    );
   });
 });
 

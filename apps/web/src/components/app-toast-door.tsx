@@ -5,11 +5,14 @@
 import { setAppToast, type AppToastOptions } from "@homeup/core";
 import { toast } from "@/lib/toast";
 
-/** The door's words in the web toast's own: a toast with the same id takes the place of the last one. */
+/**
+ * The door's words in the web toast's own: a toast with the same id takes the place of the last one.
+ * Sonner keeps a toast up while the pointer is on it, so it reports its own closing.
+ */
 function options(o?: AppToastOptions) {
   if (!o) return undefined;
-  const { action, pill, ...rest } = o;
-  return { ...rest, ...(pill && { id: pill }), ...(action && { action: { label: action.label, onClick: action.run } }) };
+  const { action, pill, onClosed, placement: _placement, ...rest } = o;
+  return { ...rest, ...(pill && { id: pill }), ...(onClosed && { onDismiss: onClosed, onAutoClose: onClosed }), ...(action && { action: { label: action.label, onClick: action.run } }) };
 }
 
 setAppToast({

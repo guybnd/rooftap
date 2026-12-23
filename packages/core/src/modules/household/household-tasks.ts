@@ -1,87 +1,33 @@
 // HOUP-81: pure household-task derivation shared by apps/web/src/app/tasks
 // (via moving-tasks.ts's re-export) and apps/mobile/src/app/tasks. Extracted
-// from apps/web/src/app/tasks/page.tsx + moving-tasks.ts's nextOccurrenceISO —
-// no behavior change on web, native's Tasks screen is the first new consumer.
+// from apps/web/src/app/tasks/page.tsx. Finishing and reopening a task live in
+// finish-task.ts.
 
-import { addDaysISO, todayISO } from '../../date-utils';
+import { addDaysISO, taskSnoozePatch, todayISO, type TaskSnooze } from '../../date-utils';
 import type { HouseholdTask } from '../../types';
 import { isWaiting, sortByWaited } from '../../waiting-on';
-import { formatRepeatRule, nextRepeat, parseRepeatRule } from './repeat-rule';
 
 /**
- * Compute the next occurrence date for a recurring task on completion. Bases
- * off the task's due_date when set (else today), advances by
- * recurrence_days, and rolls forward so the next occurrence is never in the
- * past.
+ * What a new due date does to the day a repeating task counts from. A snooze
+ * keeps the day the repeat gave, so the next one still lands on the usual
+ * day; a date picked by hand starts the rhythm again from there. Empty when
+ * the row has no repeat_anchor (an older server).
  */
-export function nextOccurrenceISO(dueDate: string | null, recurrenceDays: number): string {
-  const today = todayISO();
-  let next = addDaysISO(dueDate ?? today, recurrenceDays);
-  // Guard against pathological input and avoid an infinite loop.
-  if (recurrenceDays > 0) {
-    while (next < today) next = addDaysISO(next, recurrenceDays);
-  }
-  return next;
-}
-
-export interface TaskCompletionResult {
-  /** Patch to apply to the source task via patchRow/`.assign()`. */
-  update: Pick<HouseholdTask, 'done' | 'completed_at'>;
-  /** Full row to create via writeRow when the source task recurs; null otherwise. */
-  createNextOccurrence: HouseholdTask | null;
-}
-
-/**
- * HOUP-110: single explicit-target completion helper shared by every toggle
- * call site (mobile Tasks screen, mobile Home hero, the Android widget's
- * headless handler) — takes the target state the caller already decided on,
- * never infers an inverse from the task's current state. `nextId` must be
- * caller-supplied (not generated here) so a replayed durable event reuses the
- * same id instead of creating a second occurrence.
- */
-export function applyTaskCompletion(
+export function repeatAnchorPatch(
   task: HouseholdTask,
-  targetDone: boolean,
-  opts: { nextId: string; now?: Date },
-): TaskCompletionResult {
-  if (!targetDone) {
-    return { update: { done: false, completed_at: null }, createNextOccurrence: null };
-  }
+  dueDate: string | null,
+  how: 'snoozed' | 'picked',
+): Pick<HouseholdTask, 'repeat_anchor'> | Record<string, never> {
+  if (!('repeat_anchor' in task) || dueDate === task.due_date) return {};
+  if (how === 'picked') return task.repeat_anchor ? { repeat_anchor: null } : {};
+  if (!task.repeat_rule && !task.recurrence_days) return {};
+  return { repeat_anchor: task.repeat_anchor ?? task.due_date };
+}
 
-  const now = opts.now ?? new Date();
-  let createNextOccurrence: HouseholdTask | null = null;
-  // A calendar rule wins over the day count; a rule that has run out (its
-  // last time, or past its end date) makes no next one.
-  const rule = parseRepeatRule(task.repeat_rule);
-  const ruled = rule ? nextRepeat(rule, task.due_date, todayISO()) : null;
-  const repeats = rule ? !!ruled : !!(task.recurrence_days && task.recurrence_days > 0);
-  if (repeats) {
-    const next = ruled ? ruled.dueDate : nextOccurrenceISO(task.due_date, task.recurrence_days!);
-    createNextOccurrence = {
-      id: opts.nextId,
-      group_id: task.group_id,
-      title: task.title,
-      due_date: next,
-      due_time: task.due_time,
-      offset_days: null,
-      recurrence_days: task.recurrence_days,
-      done: false,
-      completed_at: null,
-      assigned_to: task.assigned_to,
-      private: task.private,
-      template_key: null,
-      notes: task.notes,
-      sort_order: task.sort_order,
-      priority: task.priority,
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    };
-    // Only rows that have a rule carry the field, so a server without the
-    // column never sees it.
-    if (ruled) createNextOccurrence.repeat_rule = formatRepeatRule(ruled.rule);
-  }
-  return { update: { done: true, completed_at: now.toISOString() }, createNextOccurrence };
+/** The whole patch a snooze writes to a task: its new date or time, and the anchor above. */
+export function snoozeTaskPatch(task: HouseholdTask, dur: TaskSnooze, today?: string): Partial<HouseholdTask> {
+  const patch = taskSnoozePatch(task, dur, today);
+  return patch.due_date === undefined ? patch : { ...patch, ...repeatAnchorPatch(task, patch.due_date, 'snoozed') };
 }
 
 /** A task row's inline-editable fields (title, due date, notes). */
@@ -108,7 +54,7 @@ export function taskFieldPatch(task: HouseholdTask, field: TaskEditableField, va
       patch.template_key = null;
       patch.offset_days = null;
     }
-    return patch;
+    return { ...patch, ...repeatAnchorPatch(task, patch.due_date!, 'picked') };
   }
   return { notes: value.trim() || null };
 }

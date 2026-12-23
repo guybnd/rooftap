@@ -67,6 +67,9 @@ interface MockSupabaseOpts {
   profileError?: unknown;
   groupModules?: unknown[];
   groupModulesError?: unknown;
+  userSettings?: Record<string, unknown> | null;
+  userSettingsError?: unknown;
+  onSettingsSave?: (row: Record<string, unknown>) => void;
 }
 
 function makeSupabaseMock(opts: MockSupabaseOpts) {
@@ -86,12 +89,18 @@ function makeSupabaseMock(opts: MockSupabaseOpts) {
     profileError = null,
     groupModules = [],
     groupModulesError = null,
+    userSettings = null,
+    userSettingsError = null,
+    onSettingsSave,
   } = opts;
 
   const tableBuilders: Record<string, () => unknown> = {
     apartment_preliminary_scores: () =>
       makeQueryBuilder(prelimScoresError ? { data: null, error: prelimScoresError } : { data: [], error: null }),
-    user_settings: () => makeQueryBuilder(EMPTY, undefined, { data: null, error: null }),
+    user_settings: () => ({
+      ...makeQueryBuilder(EMPTY, undefined, { data: userSettings, error: userSettingsError }),
+      upsert: vi.fn((row: Record<string, unknown>) => (onSettingsSave?.(row), Promise.resolve({ error: null }))),
+    }),
     group_members: () =>
       makeQueryBuilder(
         memberInsertError ? { data: null, error: memberInsertError } : { data: members, error: null },
@@ -149,6 +158,30 @@ function makeSupabaseMock(opts: MockSupabaseOpts) {
 }
 
 describe("fetchGroupData", () => {
+  it("saves this device's time zone for someone who never picked one, and leaves a picked one", async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ timeZone: "America/New_York" } as Intl.ResolvedDateTimeFormatOptions);
+    const load = async (timezone_chosen: boolean) => {
+      const saves: Record<string, unknown>[] = [];
+      const result = await fetchGroupData(
+        makeSupabaseMock({
+          getUser: () => Promise.resolve({ data: { user: { id: "noa" } }, error: null }),
+          membership: { group_id: "g", role: "member" },
+          userSettings: { user_id: "noa", timezone: "Australia/Sydney", timezone_chosen },
+          onSettingsSave: (row) => saves.push(row),
+        }),
+      );
+      return { shown: result.userSettings?.timezone, saves };
+    };
+    const followed = await load(false);
+    const picked = await load(true);
+    vi.restoreAllMocks();
+
+    expect(followed.saves).toMatchObject([{ user_id: "noa", timezone: "America/New_York" }]);
+    expect(followed.saves[0]).not.toHaveProperty("timezone_chosen");
+    expect(followed.shown).toBe("America/New_York");
+    expect(picked).toEqual({ shown: "Australia/Sydney", saves: [] });
+  });
+
   it("auto-creates a group for a signed-in user with no existing membership", async () => {
     const supabase = makeSupabaseMock({
       getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
@@ -311,6 +344,18 @@ describe("fetchGroupData", () => {
     expect(result.fetchError).toBe("group select failed");
     expect(result.hasMembership).toBe(true);
     expect(result.group).toBeNull();
+  });
+
+  it("surfaces fetchError when the person's settings could not be read, instead of answering that they have none", async () => {
+    const result = await fetchGroupData(
+      makeSupabaseMock({
+        getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
+        membership: { group_id: "group-1", role: "owner" },
+        userSettingsError: { message: "settings failed" },
+      })
+    );
+    expect(result.fetchError).toBe("settings failed");
+    expect(result.hasMembership).toBe(true);
   });
 
   it("surfaces fetchError from a failing get_member_profiles RPC while still returning group data", async () => {

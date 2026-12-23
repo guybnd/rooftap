@@ -27,6 +27,7 @@ export const documentsModule = defineModule({
     pending_uploads: { reach: { tools: ['start_upload', 'finish_upload'] } },
     cost_documents: { reach: { none: 'Receipt files from before Documents; new receipts are documents.' } },
   },
+  reminders: [{ kind: 'document', prefix: 'doc-reminder', href: '/documents' }],
   tools: [
     { name: 'find_documents', kind: 'read', outside: 'names' },
     { name: 'read_document', kind: 'read', outside: 'text' },

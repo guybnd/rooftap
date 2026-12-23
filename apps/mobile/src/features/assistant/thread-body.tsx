@@ -20,6 +20,7 @@ import {
   Text,
   cn,
   haptics,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   LiveStoresProvider,
@@ -156,11 +157,11 @@ export function ThreadMessages({
   /** How far the messages are scrolled (the pop-up closes on a drag down only from the top). */
   onScrollY?: (y: number) => void;
 }) {
-  const { loading, loadError, reload, messages, sending, thinking, draft, kind, showCost, deciding, decide, send, blocked, helper } = thread;
+  const { loading, loadError, reload, messages, sending, thinking, draft, kind, showCost, deciding, decide, send, blocked, helper, more, loadEarlier } = thread;
   // A helper chat opens on today's brief, kept above what this visit asked (useBriefSlot).
   const briefSlot = useBriefSlot(helper, messages);
   // A long chat opens on its latest messages; older ones wait behind Show earlier, so it paints at once.
-  const { start, showEarlier } = useThreadWindow(messages.length, briefSlot);
+  const { start, showEarlier, hasEarlier } = useThreadWindow(messages.length, briefSlot, { more, load: loadEarlier });
   // One bubble's decide, the same function on every render, so a streamed chunk leaves the bubbles alone (MessageBubble is memoised).
   const decideRef = React.useRef(decide);
   React.useEffect(() => {
@@ -171,8 +172,11 @@ export function ThreadMessages({
   const needs = React.useMemo(() => liveNeeds(messages.slice(start)), [messages, start]);
   const { group, currentUserId } = useDataCache();
   React.useEffect(() => perfMark('helper:messages', `${helper ?? 'rooftap'} n=${messages.length} start=${start} loading=${loading}`), [helper, messages.length, start, loading]);
-  // Showing earlier messages grows the chat at the top: it stays where it is, not jumping to the end.
-  const keepPlace = React.useRef(false);
+  // Showing earlier messages grows the chat at the top, now and as a page of
+  // them lands: it stays where it is, not jumping to the end, until something
+  // is added below. Holds the newest message there was.
+  const keepPlace = React.useRef<string | null>(null);
+  const newest = messages[messages.length - 1]?.id ?? null;
   const scrollRef = React.useRef<ScrollView>(null);
   // The brief is the last thing on show (nothing asked this visit): the chat
   // opens at its top, not its end, and stays put while its rows load. Once
@@ -186,7 +190,7 @@ export function ThreadMessages({
   if (shownKey.current !== chatKey) {
     shownKey.current = chatKey;
     briefTop.current = null;
-    keepPlace.current = false;
+    keepPlace.current = null;
     jumping.current = true;
   }
   React.useEffect(() => {
@@ -221,10 +225,8 @@ export function ThreadMessages({
         contentContainerClassName="gap-5 px-4 py-4"
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => {
-          if (keepPlace.current) {
-            keepPlace.current = false;
-            return;
-          }
+          if (keepPlace.current && keepPlace.current === newest && !thinking) return;
+          keepPlace.current = null;
           if (!briefLast) scrollRef.current?.scrollToEnd({ animated: !loading && !jumping.current });
         }}
         // The keyboard shortens the chat: keep the newest message in sight.
@@ -249,11 +251,11 @@ export function ThreadMessages({
           )
         ) : (
           [
-            start > 0 ? (
+            hasEarlier ? (
               <Pressable
                 key="earlier"
                 onPress={() => {
-                  keepPlace.current = true;
+                  keepPlace.current = newest;
                   showEarlier();
                 }}
                 accessibilityRole="button"
@@ -342,6 +344,7 @@ export function ThreadFooter({
         <>
           {lookingAt && footer.fresh && <LookingAt path={lookingAt} />}
           {footer.asks && <HelperAskChips helper={footer.asks} onAsk={(text) => void send(text)} disabled={footer.asksDisabled} />}
+          <OfflineNote about="assistant" />
           <Composer
             key={chatKey}
             placeholder={footer.placeholder}

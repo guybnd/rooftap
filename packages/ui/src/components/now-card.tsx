@@ -29,7 +29,7 @@ import { Pressable, View, type LayoutChangeEvent, type StyleProp, type ViewStyle
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type AnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { ChevronDown, ChevronLeft, ChevronRight } from '../icons';
-import { MOTION_DURATIONS_MS, createNowCardLink, nowQueueIndex, type NowCardLink, type NowCardPagerHandle } from '@homeup/core';
+import { MOTION_DURATIONS_MS, NOW_EYEBROW_CLASS, createNowCardLink, nowQueueIndex, type NowCardLink, type NowCardPagerHandle } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { kitFaceStyle } from '../lib/kit-face';
 import { useLatestCallback } from '../lib/use-latest-callback';
@@ -109,12 +109,6 @@ export interface NowCardInternalProps extends NowCardProps {
    */
   box?: { onContentHeight: (height: number) => void };
 }
-
-const EYEBROW_TONE: Record<NonNullable<NowCardProps['eyebrowTone']>, string> = {
-  muted: 'text-muted-foreground',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-};
 
 /** The fold chevron: muted, or soft ink on a Vapor block (an icon is not Text, so it reads the block itself). */
 function FoldChevron() {
@@ -216,7 +210,7 @@ export function NowCardFrame({
       <View className="flex-row items-center gap-3">
         <LeadingTile sectionId={sectionId} Icon={Icon} size="lg" keyword={title} glow="art" />
         <View className="min-w-0 flex-1 gap-0.5">
-          <Text className={cn('text-micro-label uppercase', EYEBROW_TONE[eyebrowTone])}>{eyebrow}</Text>
+          <Text className={cn('text-micro-label uppercase', NOW_EYEBROW_CLASS[eyebrowTone])}>{eyebrow}</Text>
           <Text numberOfLines={2} className="text-display text-foreground" style={headingFace}>
             {title}
           </Text>

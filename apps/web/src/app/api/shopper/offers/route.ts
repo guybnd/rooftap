@@ -1,4 +1,4 @@
-import { addManualOffer } from "@/lib/shopper/lookup";
+import { addManualOffer, removeManualOffer } from "@/lib/shopper/lookup";
 import { errorText, refuse } from "@/lib/api-route";
 import { wantRoute } from "@/lib/shopper/route-helpers";
 
@@ -28,11 +28,6 @@ export const POST = wantRoute({ wantId: async ({ json }) => (await json()).wantI
 export const DELETE = wantRoute({ wantId: async ({ query }) => query.get("wantId") }, async (req) => {
   const offerId = req.query.get("offerId");
   if (!offerId) return refuse(400, "wantId and offerId are required");
-  await req.admin
-    .from("shopper_offers")
-    .update({ deleted: true })
-    .eq("id", offerId)
-    .eq("want_id", req.want.id)
-    .eq("source_id", "manual");
+  await removeManualOffer(req.admin, req.want, offerId);
   return { ok: true };
 });

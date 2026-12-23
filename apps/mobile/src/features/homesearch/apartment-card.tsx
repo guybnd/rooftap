@@ -87,6 +87,7 @@ import {
   dialog,
   rentTone,
   bookingDay,
+  deleteListing,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -170,7 +171,7 @@ function ApartmentCardView({
 
   const apts$ = apartments$(group?.id);
   useReconnectSync(apts$);
-  const { patchRow: patchApartment, softDeleteRow: softDeleteApartment } = useStoreHelpers(apts$, currentUserId);
+  const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
 
   const commentsStore$ = apartmentComments$(group?.id);
   useReconnectSync(commentsStore$);
@@ -217,7 +218,7 @@ function ApartmentCardView({
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          softDeleteApartment(apartment.id);
+          deleteListing(group?.id, apartment.id);
           onDelete?.(apartment.id);
         },
       },

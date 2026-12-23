@@ -18,6 +18,14 @@ export function PopOnBlock({ look, children }: { look: PopLook | null; children?
   return <PopOnBlockContext.Provider value={look ? blockInk(look) : null}>{children}</PopOnBlockContext.Provider>;
 }
 
+/**
+ * A piece with a fill of its own (a chip, a comment line) that can stand on a bright block. Its words sit on that
+ * fill, not on the block, so they keep the look's own colours (HOUP-1155: "Checklist 0/5" was ink on a dark pill).
+ */
+export function PopOffBlock({ children }: { children?: React.ReactNode }) {
+  return <PopOnBlock look={null}>{children}</PopOnBlock>;
+}
+
 /** The ink colour for a Text's classes on a bright block, or null off one. */
 export function usePopBlockInk(className: string | undefined): { color: string } | null {
   const block = React.useContext(PopOnBlockContext);

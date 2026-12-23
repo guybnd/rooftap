@@ -11,6 +11,8 @@
 // original web signatures (computeOverlapLayout keeps a `durationMinutes`
 // param — the only one of the three whose item has no intrinsic end time).
 import type { Appointment, GoogleCalendarEventWithAttribution, GroupEvent } from "../../types";
+import { toISODate } from "../../date-utils";
+import { eventCoversDay, eventDays, type EventSpan } from "../../event-days";
 
 export interface OverlapLayoutEntry<T> {
   start: number;
@@ -167,46 +169,29 @@ export function computeDayOverlapLayout(input: {
 }
 
 /** Calendar-day (not timestamp) bounds an event spans — [startDay, endDay]
- *  inclusive. A null/same-day ends_at collapses to a single-day range. */
-export function getEventDayBounds(ev: { starts_at: string; ends_at: string | null }): { startDay: Date; endDay: Date } {
-  const start = new Date(ev.starts_at);
-  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  let end = ev.ends_at ? new Date(ev.ends_at) : start;
-  // An end landing exactly on local midnight doesn't occupy any part of that
-  // calendar day (e.g. a 20:00->00:00 event) — back it up an instant so the
-  // day-bounds don't spuriously include the following day (HOUP-104).
-  if (
-    end.getTime() > start.getTime() &&
-    end.getHours() === 0 &&
-    end.getMinutes() === 0 &&
-    end.getSeconds() === 0 &&
-    end.getMilliseconds() === 0
-  ) {
-    end = new Date(end.getTime() - 1);
-  }
-  const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  return endDay < startDay ? { startDay, endDay: startDay } : { startDay, endDay };
+ *  inclusive, as local dates (core event-days.ts holds the rule). */
+export function getEventDayBounds(ev: EventSpan): { startDay: Date; endDay: Date } {
+  const { first, last } = eventDays(ev);
+  return { startDay: new Date(`${first}T00:00:00`), endDay: new Date(`${last}T00:00:00`) };
 }
 
 /** Is `date` the first day this event appears on? Later spanned days render in
  *  an all-day band/row instead of a timed block (FLUX-259). */
-export function isEventStartDay(ev: { starts_at: string; ends_at: string | null }, date: Date): boolean {
-  const { startDay } = getEventDayBounds(ev);
-  return (
-    startDay.getFullYear() === date.getFullYear() &&
-    startDay.getMonth() === date.getMonth() &&
-    startDay.getDate() === date.getDate()
-  );
+export function isEventStartDay(ev: EventSpan, date: Date): boolean {
+  return eventDays(ev).first === toISODate(date);
+}
+
+/** Does this event belong in the day's all-day band: an all-day event, or a later day of a timed one? */
+export function isAllDayOn(ev: EventSpan, date: Date): boolean {
+  return !!ev.is_all_day || !isEventStartDay(ev, date);
 }
 
 /** Matches any day within an event's [starts_at, ends_at] range, not just the
- *  start day, so multi-day events render on every day they span (FLUX-259). */
-export function getEventsForDay<T extends { starts_at: string; ends_at: string | null }>(events: T[], date: Date): T[] {
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return events.filter((ev) => {
-    const { startDay, endDay } = getEventDayBounds(ev);
-    return day >= startDay && day <= endDay;
-  });
+ *  start day, so multi-day events render on every day they span (FLUX-259).
+ *  Household and Google events alike. */
+export function getEventsForDay<T extends EventSpan>(events: readonly T[], date: Date): T[] {
+  const day = toISODate(date);
+  return events.filter((ev) => eventCoversDay(ev, day));
 }
 
 /** Stable color pool for auto-created agents — assigns an unused color where

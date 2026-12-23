@@ -5,6 +5,8 @@
 // reminder push adds the same text (supabase/functions/_shared/event-forecast.ts
 // is this file's Deno twin, checked by event-forecast.test.ts).
 
+import { daysBetweenISO, toISODate } from '../../date-utils';
+import { eventDays } from '../../event-days';
 import { conditionForWeatherCode, openMeteoForecastUrl } from '../../weather-tips';
 
 /** How far ahead a forecast is worth showing; Open-Meteo forecasts 16 days. */
@@ -20,9 +22,6 @@ export interface EventForecast {
   precipProbability: number | null;
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
 
 /** The local day (and hour, for a timed event) to forecast, or null when it's past or too far off. */
 export function eventForecastRequest(
@@ -30,13 +29,12 @@ export function eventForecastRequest(
   now: Date = new Date()
 ): { date: string; hour: number | null } | null {
   const start = new Date(event.starts_at);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const daysAhead = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+  const date = eventDays(event).first;
+  const daysAhead = daysBetweenISO(toISODate(now), date);
   if (daysAhead < 0 || daysAhead > EVENT_FORECAST_DAYS) return null;
   if (!event.is_all_day && start.getTime() < now.getTime() - 3_600_000) return null;
   return {
-    date: `${start.getFullYear()}-${pad2(start.getMonth() + 1)}-${pad2(start.getDate())}`,
+    date,
     hour: event.is_all_day ? null : start.getHours(),
   };
 }

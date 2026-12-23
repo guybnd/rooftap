@@ -5,6 +5,7 @@
 
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import { formatDateTime } from '../../locale';
+import { todayISO } from '../../date-utils';
 
 export type Period = "weekly" | "monthly" | "yearly";
 
@@ -40,6 +41,11 @@ export function amountForPeriod(
 
 export function isOneOff(item: Pick<CostItem, "cadence">): boolean {
   return item.cadence === "one_off";
+}
+
+/** The start date to save: a one-off with none is dated today, since one with no date belongs to no month and would count nowhere. */
+export function costStartDate(cadence: CostCadence, date: string | null | undefined, today: string = todayISO()): string | null {
+  return date || (cadence === 'one_off' ? today : null);
 }
 
 /** Sum of recurring items in the given period (minor units). */
@@ -277,7 +283,7 @@ export function monthlyProjection(
   };
 
   const monthIndex = (dateStr: string) => {
-    const d = new Date(dateStr);
+    const d = parseLocalDateOnly(dateStr);
     return (d.getFullYear() - from.getFullYear()) * 12 + (d.getMonth() - from.getMonth());
   };
 
@@ -387,13 +393,33 @@ export function daysBetweenDates(a: Date, b: Date): number {
   return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-const CADENCE_STEP: Record<Exclude<CostCadence, "one_off">, (d: Date) => void> = {
-  weekly: (d) => d.setDate(d.getDate() + 7),
-  fortnightly: (d) => d.setDate(d.getDate() + 14),
-  monthly: (d) => d.setMonth(d.getMonth() + 1),
-  quarterly: (d) => d.setMonth(d.getMonth() + 3),
-  yearly: (d) => d.setFullYear(d.getFullYear() + 1),
+/** How far apart a cadence's dates are: a number of days, or of months. */
+const CADENCE_STEP: Record<Exclude<CostCadence, "one_off">, { days: number } | { months: number }> = {
+  weekly: { days: 7 },
+  fortnightly: { days: 14 },
+  monthly: { months: 1 },
+  quarterly: { months: 3 },
+  yearly: { months: 12 },
 };
+
+/**
+ * The date `n` steps after `start`: the one rule for when a recurring cost
+ * falls. Every step counts from `start`, never from the date before it, and
+ * a month without that day takes its last one. So a cost from the 31st falls
+ * on 28 Feb and then on 31 Mar, not on 3 Mar and the 3rd from then on.
+ */
+export function cadenceDate(start: Date, cadence: Exclude<CostCadence, "one_off">, n: number): Date {
+  const step = CADENCE_STEP[cadence];
+  if ("days" in step) return addCalendarDays(start, step.days * n);
+  const month = start.getMonth() + step.months * n;
+  const lastDay = new Date(start.getFullYear(), month + 1, 0).getDate();
+  return new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay));
+}
+
+/** The local midnight `n` calendar days after a date. A day can last 23 or 25 hours, so days never add up as hours. */
+export function addCalendarDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
 
 /**
  * Next occurrence on/after `from` (compared at local-midnight granularity) for
@@ -413,9 +439,8 @@ export function nextOccurrence(
   if (item.cadence === "one_off") {
     return start >= fromMidnight ? start : null;
   }
-  const occurrence = new Date(start);
-  const step = CADENCE_STEP[item.cadence];
-  while (occurrence < fromMidnight) step(occurrence);
+  let occurrence = start;
+  for (let n = 1; occurrence < fromMidnight; n++) occurrence = cadenceDate(start, item.cadence, n);
   if (item.end_date && occurrence > parseLocalDateOnly(item.end_date)) return null;
   return occurrence;
 }

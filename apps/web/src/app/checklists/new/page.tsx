@@ -13,20 +13,16 @@ import { use$ } from '@legendapp/state/react';
 import { LoadingPage } from "@/components/ui/page-loading";
 import { ArrowLeft, CalendarDays, ChevronRight, Plus } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
 import {
   checklists$,
-  checklistItems$,
   checklistTemplates$,
   checklistTemplateItems$,
   householdTasks$,
   useReconnectSync,
-  useStoreHelpers,
   useStoreLoaded,
   compareStrings,
   useModules,
   pageReady,
-  type Checklist,
   type ChecklistTemplate,
   type ChecklistTemplateItem,
   type ChecklistType,
@@ -34,7 +30,7 @@ import {
   typeMeta,
   typeDescription,
   buildChecklist,
-  buildLinkedTask,
+  saveNewChecklist,
   instantiateTemplate,
   useStarterTemplates,
   liveItems,
@@ -65,7 +61,6 @@ function NewChecklist() {
   const logCostsOn = modules.feature('costs.from-checklists');
 
   const lists$ = checklists$(group?.id);
-  const items$ = checklistItems$(group?.id);
   const templates$ = checklistTemplates$(group?.id);
   const templateItems$ = checklistTemplateItems$(group?.id);
   const tasks$ = householdTasks$(syncTask ? group?.id : undefined);
@@ -74,9 +69,6 @@ function NewChecklist() {
   useReconnectSync(templateItems$);
   useReconnectSync(tasks$);
 
-  const { writeRow: writeList, patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
-  const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
-  const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
   const storeLoaded = useStoreLoaded(templates$);
 
   const templates = use$(() =>
@@ -91,7 +83,7 @@ function NewChecklist() {
   );
 
   // The starters are offered here too, before anyone has opened the templates page.
-  useStarterTemplates(group?.id, currentUserId, createClient);
+  useStarterTemplates(group?.id, currentUserId);
 
   // ── from-scratch form state ──────────────────────────────────────────────────
   const [title, setTitle] = useState('');
@@ -100,13 +92,6 @@ function NewChecklist() {
   const presetDate = useSearchParams().get('date')?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? '';
   const [dated, setDated] = useState(!!presetDate);
   const [date, setDate] = useState(presetDate);
-
-  const linkTaskIfDated = (checklist: Checklist) => {
-    if (!syncTask || !checklist.scheduled_date) return;
-    const task = buildLinkedTask({ checklist, createdBy: currentUserId });
-    writeTask(task);
-    patchList(checklist.id, { linked_task_id: task.id } as Partial<Checklist>);
-  };
 
   const createFromScratch = () => {
     if (!group?.id || !title.trim()) return;
@@ -117,8 +102,7 @@ function NewChecklist() {
       scheduledDate: dated && date ? date : null,
       createdBy: currentUserId,
     });
-    writeList(checklist);
-    linkTaskIfDated(checklist);
+    saveNewChecklist(checklist, [], { linkTasks: syncTask });
     router.push(`/checklists/${checklist.id}`);
   };
 
@@ -131,9 +115,7 @@ function NewChecklist() {
       scheduledDate: dated && date ? date : null,
       createdBy: currentUserId,
     });
-    writeList(checklist);
-    items.forEach(writeItem);
-    linkTaskIfDated(checklist);
+    saveNewChecklist(checklist, items, { linkTasks: syncTask });
     router.push(`/checklists/${checklist.id}`);
   };
 

@@ -2,6 +2,8 @@ import { reportError } from '../../report';
 import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { learnItemPrice } from './item-library';
+import { matchGrocery } from './grocery-match';
+import { isCatalogName } from './shelf-life-defaults';
 import type { GrocerySession, GroceryItem } from '../../types';
 import type { DocumentUploadInput } from '../documents/documents';
 import { gateUpload } from '../../data/file-gate-client';
@@ -9,14 +11,12 @@ import { readAllRows } from '../../data/read-all-rows';
 import { isFeatureEnabled } from '../../module-features';
 import { getEnabledModules } from '../../modules-store';
 import { formatDate } from '../../locale';
+import { todayISO } from '../../date-utils';
 
 const BUCKET = 'cost-documents';
 
 /** Local calendar day as YYYY-MM-DD. */
-export function todayStr(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+export const todayStr = todayISO;
 
 /** "13 Jun" style label for a YYYY-MM-DD string. */
 export function formatDateLabel(date: string): string {
@@ -50,20 +50,27 @@ export async function fetchGroceryItemsFromServer(supabase: SupabaseClient, grou
 const todaySessionQuery = (supabase: SupabaseClient, groupId: string) =>
   supabase.from('grocery_sessions').select('*').eq('group_id', groupId).eq('session_date', todayStr()).maybeSingle();
 
-/** Today's shop, or null when there is none or it could not be read. */
-export async function fetchTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
-  const { data } = await todaySessionQuery(supabase, groupId);
-  return (data as GrocerySession) ?? null;
-}
-
-/** The same, but throws when it could not be read, for a caller that must tell the two apart. */
+/** Today's shop, or null when there is none. Throws when it could not be read. */
 export async function readTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
   const { data, error } = await todaySessionQuery(supabase, groupId);
   if (error) throw new Error(error.message);
   return (data as GrocerySession) ?? null;
 }
 
-/** Create (or update tracking on) today's session. */
+/**
+ * Everything on the list that is marked Got it, as the server has it now: what
+ * a trip's total and the tidy-up of an earlier day's rows go by. This device's
+ * own copy can be hours old. Throws when it could not be read.
+ */
+export async function readGotItems(supabase: SupabaseClient, groupId: string): Promise<GroceryItem[]> {
+  const { data, error } = await readAllRows<GroceryItem>(() =>
+    supabase.from('grocery_items').select('*').eq('group_id', groupId).eq('status', 'bought').eq('deleted', false),
+  );
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Start today's session with this total, or give the one already there this answer. Its total stays: it may be newer. */
 export async function ensureSession(
   supabase: SupabaseClient,
   groupId: string,
@@ -74,26 +81,46 @@ export async function ensureSession(
   // in front of the upsert, on the Track tap's critical path. created_by is
   // attribution only (RLS checks the group, not this field).
   const { data: { session } } = await authGateway.getSession(supabase);
-  const { data, error } = await supabase
+  const day = todayStr();
+  const { data: made, error } = await supabase
     .from('grocery_sessions')
     .upsert(
-      { group_id: groupId, session_date: todayStr(), tracking, summed_total_cents: summedCents, created_by: session?.user.id },
-      { onConflict: 'group_id,session_date' }
+      { group_id: groupId, session_date: day, tracking, summed_total_cents: summedCents, created_by: session?.user.id },
+      { onConflict: 'group_id,session_date', ignoreDuplicates: true }
     )
     .select()
-    .single();
+    .maybeSingle();
   if (error) { reportError('ensureSession failed:', error.message ?? error); return null; }
-  return data as GrocerySession;
+  if (made) return made as GrocerySession;
+  const { data: there, error: refused } = await supabase
+    .from('grocery_sessions')
+    .update({ tracking, updated_at: new Date().toISOString() })
+    .eq('group_id', groupId)
+    .eq('session_date', day)
+    .select()
+    .single();
+  if (refused) { reportError('ensureSession failed:', refused.message ?? refused); return null; }
+  return there as GrocerySession;
 }
 
 /**
- * Freeze a session before converting its "Got it" items to "Have it" (FLUX-1559
- * "Done shopping"). Stamping `closed_at` makes the session-sync effect skip its
- * recompute (mirroring the existing `tracking !== 'on'` early-return), so
- * `summed_total_cents` — and the Costs line built from it — survive the flip.
+ * Saves the total of an open trip, over the total it was read with. Null when
+ * someone changed that total or ended the trip meanwhile: read again and work
+ * it out again. Throws when it could not be saved.
  */
-export async function closeSession(supabase: SupabaseClient, id: string): Promise<GrocerySession | null> {
-  return updateSession(supabase, id, { closed_at: new Date().toISOString() });
+export async function saveTripTotal(supabase: SupabaseClient, session: GrocerySession, cents: number): Promise<GrocerySession | null> {
+  if (session.summed_total_cents === cents) return session;
+  const { data, error } = await supabase
+    .from('grocery_sessions')
+    .update({ summed_total_cents: cents, updated_at: new Date().toISOString() })
+    .eq('id', session.id)
+    .eq('summed_total_cents', session.summed_total_cents)
+    .eq('tracking', 'on')
+    .is('closed_at', null)
+    .select()
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as GrocerySession) ?? null;
 }
 
 export async function updateSession(
@@ -125,6 +152,17 @@ export async function syncCostLine(
   /** False keeps an existing line in sync but never inserts one (Costs off). */
   createLine = true,
 ): Promise<string | null> {
+  return (await writeCostLine(supabase, session, groupId, createLine)).id;
+}
+
+/** syncCostLine, and whether everything it had to write was saved. */
+async function writeCostLine(
+  supabase: SupabaseClient,
+  session: GrocerySession,
+  groupId: string,
+  createLine: boolean,
+): Promise<{ id: string | null; saved: boolean }> {
+  let saved = true;
   const { data: { user } } = await authGateway.getUser(supabase);
   const amount = effectiveSessionTotal(session);
 
@@ -141,9 +179,12 @@ export async function syncCostLine(
   if (amount <= 0) {
     if (costItemId) {
       const { error } = await supabase.from('cost_items').delete().eq('id', costItemId);
-      if (error) reportError('cost line delete failed:', error.message ?? error);
+      if (error) {
+        reportError('cost line delete failed:', error.message ?? error);
+        return { id: costItemId, saved: false };
+      }
     }
-    return null;
+    return { id: null, saved };
   }
 
   const name = `Groceries · ${formatDateLabel(session.session_date)}${session.retailer ? ` · ${session.retailer}` : ''}`;
@@ -162,9 +203,12 @@ export async function syncCostLine(
 
   if (costItemId) {
     const { error } = await supabase.from('cost_items').update(payload).eq('id', costItemId);
-    if (error) reportError('cost line update failed:', error.message ?? error);
+    if (error) {
+      reportError('cost line update failed:', error.message ?? error);
+      saved = false;
+    }
   } else if (!createLine) {
-    return null;
+    return { id: null, saved };
   } else {
     const { data, error } = await supabase.from('cost_items').insert(payload).select('id').single();
     if (!error) {
@@ -179,23 +223,25 @@ export async function syncCostLine(
         .eq('start_date', session.session_date)
         .eq('category', 'grocery_estimate')
         .eq('is_estimate', false)
+        // Only a trip's own line: another cost of that day belongs to whoever added it.
+        .eq('linked_section', 'groceries')
         .maybeSingle();
       if (existing?.id) {
         await supabase.from('cost_items').update(payload).eq('id', existing.id);
         costItemId = existing.id as string;
       } else {
         reportError('cost line insert failed:', error.message ?? error);
-        return null;
+        return { id: null, saved: false };
       }
     } else {
       reportError('cost line insert failed:', error.message ?? error);
-      return null;
+      return { id: null, saved: false };
     }
   }
 
   // Mirror the session's receipt photo onto the cost line so it's viewable in Costs.
   if (costItemId) await syncReceiptDocument(supabase, costItemId, session, user?.id ?? null);
-  return costItemId;
+  return { id: costItemId, saved };
 }
 
 /**
@@ -232,36 +278,50 @@ async function syncReceiptDocument(
   }
 }
 
+/** What the Costs line shows of a session. */
+const lineOf = (s: GrocerySession) => `${effectiveSessionTotal(s)}|${s.retailer ?? ''}|${s.receipt_path ?? ''}`;
+
 /**
- * Recompute the summed total, persist it, ensure a Costs line exists, and link it.
- * Returns the up-to-date session (with cost_item_id set).
+ * Brings the session's Costs line in step with the session as it is stored:
+ * makes it, changes it or removes it, and links it. Someone else can change the
+ * session while this writes, and the older line could then land last, so it
+ * looks again afterwards. `saved` is false when the line could not be written.
  *
- * `writeCostLine` defaults to the household's switches right now, so callers
- * that don't pass it (capture flows) are covered too.
+ * `createLine` defaults to the household's switches right now, so callers that
+ * don't pass it are covered too.
  */
-export async function syncSession(
+export async function syncTripLine(
   supabase: SupabaseClient,
   session: GrocerySession,
   groupId: string,
-  summedCents: number,
   // Modules: a shopping trip writing its cost line needs costs and groceries (module-features.ts).
-  writeCostLine: boolean = isFeatureEnabled('costs.from-groceries', getEnabledModules()),
-): Promise<GrocerySession> {
-  const withSummed: GrocerySession = { ...session, summed_total_cents: summedCents };
-  if (!writeCostLine && !session.cost_item_id) {
-    // Costs is off and this trip has no cost line: keep the trip's own total
-    // and write nothing into Costs.
-    const updated = await updateSession(supabase, session.id, { summed_total_cents: summedCents });
-    return updated ?? withSummed;
+  createLine: boolean = isFeatureEnabled('costs.from-groceries', getEnabledModules()),
+): Promise<{ session: GrocerySession; saved: boolean }> {
+  // Costs is off and this trip has no cost line: nothing to write.
+  if (!createLine && !session.cost_item_id) return { session, saved: true };
+  let now = session;
+  for (let tries = 0; tries < 3; tries++) {
+    // Costs off with a line already linked: keep that line in sync (or remove
+    // it at $0) so Costs is right when it comes back, but never insert a new one.
+    // One write after the other: each look is at what the last one left.
+    // eslint-disable-next-line no-await-in-loop
+    const { id, saved } = await writeCostLine(supabase, now, groupId, createLine);
+    if (!saved) return { session: now, saved };
+    // eslint-disable-next-line no-await-in-loop
+    const { data, error } = await supabase.from('grocery_sessions').select('*').eq('id', session.id).maybeSingle();
+    if (error || !data) return { session: { ...now, cost_item_id: id }, saved: !error };
+    const then = now;
+    now = data as GrocerySession;
+    // Link changes go both ways: a new line links, a removed one unlinks.
+    if ((now.cost_item_id ?? null) !== id) {
+      // eslint-disable-next-line no-await-in-loop
+      const linked = await updateSession(supabase, session.id, { cost_item_id: id });
+      if (!linked) return { session: now, saved: false };
+      now = linked;
+    }
+    if (lineOf(now) === lineOf(then)) return { session: now, saved: true };
   }
-  // Costs off with a line already linked: keep that line in sync (or remove it
-  // at $0) so Costs is right when it comes back, but never insert a new one.
-  const costItemId = await syncCostLine(supabase, withSummed, groupId, writeCostLine);
-  const patch: Partial<GrocerySession> = { summed_total_cents: summedCents };
-  // Persist link changes in both directions: a new line links, a removed one unlinks.
-  if (costItemId !== (session.cost_item_id ?? null)) patch.cost_item_id = costItemId;
-  const updated = await updateSession(supabase, session.id, patch);
-  return updated ?? { ...withSummed, cost_item_id: costItemId };
+  return { session: now, saved: false };
 }
 
 /**
@@ -303,11 +363,35 @@ export interface ParsedReceipt {
   line_items?: Array<{ name?: string; quantity?: number | null; unit_price?: number | null; total_price?: number | null }>;
 }
 
-const norm = (s: string) => s.toLowerCase().trim();
+// What a till prints around a product's name: sizes and counts ("3L", "180g",
+// "12pk", "x2"), and "full cream", which is a kind of milk and not cream.
+const RECEIPT_NOISE = /\b\d+(?:[.,]\d+)?\s*(?:kg|g|mg|ml|l|lt|litres?|pk|pack|ea|each|x|cm|m)?\b|\bx\s*\d+\b|\bfull cream\b|[^\p{L}\p{N}\s'&-]/giu;
 
 /**
- * Learn prices from a parsed receipt: write each line item's unit price into the
- * shared library, and update the matching on-list item's price where we can.
+ * The list item a receipt line is, or null. A product's name ends with what it
+ * is ("WW Full Cream Milk 3L" is milk), so the line must end with the item's
+ * whole name: Shampoo is not Ham. The longest known name decides, from the
+ * list or the built-in catalog, so "Peanut butter" is never Butter. No match
+ * leaves the price alone: a wrong price is worse than an old one.
+ */
+export function receiptLineItem(line: string, items: readonly GroceryItem[]): GroceryItem | null {
+  const whole = matchGrocery(line, items);
+  if (whole) return whole;
+  const words = line.replace(RECEIPT_NOISE, ' ').trim().split(/\s+/).filter(Boolean);
+  for (let from = 0; from < words.length; from++) {
+    const name = words.slice(from).join(' ');
+    const item = matchGrocery(name, items);
+    if (item) return item;
+    if (isCatalogName(name)) return null;
+  }
+  return null;
+}
+
+/**
+ * Learn prices from a parsed receipt: for each line that is an item on the
+ * list, its price now, and the household's typical price under the item's own
+ * name. A till's own wording never goes into the library, where it would show
+ * up as a suggestion.
  */
 export async function applyReceiptLearning(
   supabase: SupabaseClient,
@@ -315,25 +399,15 @@ export async function applyReceiptLearning(
   parsed: ParsedReceipt,
   items: GroceryItem[]
 ): Promise<void> {
-  const lines = parsed.line_items ?? [];
-  if (!lines.length) return;
-
-  for (const line of lines) {
+  for (const line of parsed.line_items ?? []) {
     const name = (line.name ?? '').trim();
     const unit = line.unit_price ?? (line.total_price != null && line.quantity ? line.total_price / line.quantity : null);
     if (!name || unit == null || unit <= 0) continue;
+    const item = receiptLineItem(name, items);
+    if (!item) continue;
     const cents = Math.round(unit * 100);
-    await learnItemPrice(supabase, groupId, name, cents);
-
-    // Update a matching list item's price (fuzzy by name).
-    const l = norm(name);
-    const match = items.find((i) => {
-      const n = norm(i.name);
-      return n === l || n.includes(l) || l.includes(n);
-    });
-    if (match) {
-      await supabase.from('grocery_items').update({ price_cents: cents, last_price: cents }).eq('id', match.id);
-    }
+    await learnItemPrice(supabase, groupId, item.name, cents);
+    await supabase.from('grocery_items').update({ price_cents: cents, last_price: cents }).eq('id', item.id);
   }
 }
 

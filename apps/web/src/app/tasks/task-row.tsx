@@ -17,9 +17,9 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, parseReminderKey, useEntityCommentCount, openCommentsSheet, openCommentsSheetForPush, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type ModuleFeatureId, type TaskRepeatFields, type RowExitPhase, TASK_PRIORITY_CLASS, memberLabel, TASK_PRIORITY_LABEL, type TaskPriority, type MemberProfiles } from '@homeup/core';
+import { feedRowWhen, heroItemSectionId, rowSourceLabel, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, createPendingWrite, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskFieldPatch, taskRepeatFields, type TaskEditableField, type TaskRepeatFields, isMovingListTask, taskReminderOrigin, useToday, type RowExitPhase, TASK_PRIORITY_CLASS, memberLabel, TASK_PRIORITY_LABEL, type TaskPriority, type MemberProfiles } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
-import { LeadingTile, leadingTileShape } from '@/components/ui/leading-tile';
+import { LeadingTile } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
@@ -50,9 +50,9 @@ import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu 
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
 import { TaskChecklistPanel } from './task-checklist-panel';
-import { completion, isWaitingHeld } from '@homeup/core';
+import { completion, heroPeople, isWaitingHeld } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
-import { GRAPHITE_DONE, blockBandCss, memberColors, popDueFill, taskDueTone } from '@homeup/core';
+import { GRAPHITE_DONE, blockBandCss, leadingTileShape, memberColors, popDueFill, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
 import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
@@ -112,36 +112,47 @@ function useRowExit(onComplete: () => void, onSnoozed: (dur: SnoozeDuration) => 
     timers.current = [];
   }, []);
 
-  useEffect(() => clearTimers, [clearTimers]);
+  // Leaving the page mid-animation still saves the tick or the snooze.
+  const [pending] = useState(createPendingWrite);
+  useEffect(
+    () => () => {
+      clearTimers();
+      pending.flush();
+    },
+    [clearTimers, pending]
+  );
 
   const startComplete = useCallback(() => {
     setPhase((p) => {
       if (p !== 'idle') return p;
       success();
+      pending.hold(onComplete);
       timers.current.push(
         setTimeout(() => {
           setPhase('collapsing');
-          timers.current.push(setTimeout(onComplete, ROW_EXIT_MS));
+          timers.current.push(setTimeout(pending.flush, ROW_EXIT_MS));
         }, beatMs)
       );
       return 'done-settling';
     });
-  }, [onComplete, beatMs]);
+  }, [onComplete, beatMs, pending]);
 
   const cancelComplete = useCallback(() => {
     clearTimers();
+    pending.cancel();
     setPhase('idle');
-  }, [clearTimers]);
+  }, [clearTimers, pending]);
 
   const startSnooze = useCallback(
     (dur: SnoozeDuration) => {
       setPhase((p) => {
         if (p !== 'idle') return p;
-        timers.current.push(setTimeout(() => onSnoozed(dur), ROW_EXIT_MS));
+        pending.hold(() => onSnoozed(dur));
+        timers.current.push(setTimeout(pending.flush, ROW_EXIT_MS));
         return 'snoozing';
       });
     },
-    [onSnoozed]
+    [onSnoozed, pending]
   );
 
   // Row-exit inline style — grid-rows collapse for Complete, slide+fade for
@@ -247,15 +258,6 @@ export function useRowLongPress(onFire: () => void) {
     handlers: { onPointerDown, onContextMenu, onClickCapture },
   };
 }
-
-// Origin backlink for reminder tasks (FLUX-116) — where the reminder came from.
-// Modules: each link needs Tasks and its origin module (module-features.ts);
-// the reminder task itself stays. `tracked_item` has no destination yet (no
-// /warranties route exists), so those reminders show no backlink, same as mobile.
-const REMINDER_ORIGIN: Partial<Record<string, { label: string; href: string; feature: ModuleFeatureId }>> = {
-  cost: { label: 'Costs', href: '/costs', feature: 'tasks.from-cost' },
-  document: { label: 'Documents', href: '/documents', feature: 'tasks.from-document' },
-};
 
 // Format a wall-clock "HH:MM[:SS]" as a compact 12h label (FLUX-144).
 // One time format across rows, the feed and the Now card ("10:00 AM").
@@ -426,8 +428,6 @@ interface TaskRowProps {
   currentUserId?: string | null;
   /** When true, scroll into view + briefly highlight (deep-linked via /tasks?focus=). */
   focused?: boolean;
-  /** HOUP-876: a comment a push opened on the focused row: comments open and it glows. */
-  focusComment?: string | null;
   onToggleComplete: (task: HouseholdTask) => void;
   onUpdate: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
@@ -447,7 +447,6 @@ export function TaskRow({
   memberProfiles,
   currentUserId,
   focused = false,
-  focusComment = null,
   onToggleComplete,
   onUpdate,
   onSnooze,
@@ -456,6 +455,7 @@ export function TaskRow({
   checklistsById,
   checklistItemsByChecklistId,
 }: TaskRowProps) {
+  const today = useToday();
   const look = usePopLook();
   const [showChecklist, setShowChecklist] = useState(false);
   const supabase = createClient();
@@ -465,27 +465,21 @@ export function TaskRow({
     entityId: task.id,
   });
   // HOUP-892 (peek A): comments open in the one sheet over the list.
-  const commentsTarget = () => ({
+  const openComments = () => openCommentsSheet({
     kind: 'task' as const,
     entityId: task.id,
     title: task.title,
     privacy: { private: task.private, owner: task.assigned_to },
     onChanged: commentCount.refresh,
   });
-  const openComments = () => openCommentsSheet(commentsTarget());
   const commentsUnread = useCommentsUnread(supabase, task.group_id, 'task', task.id, commentCount.latest?.created_at);
   const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
-  // HOUP-876: a push for a tag opens the sheet on that comment, which glows.
-  useEffect(() => {
-    if (focused && focusComment) openCommentsSheetForPush({ ...commentsTarget(), highlightId: focusComment });
-  }, [focused, focusComment]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editingDueDate, setEditingDueDate] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const modules = useModules();
-  const reminder = parseReminderKey(task.template_key);
-  const origin = reminder ? REMINDER_ORIGIN[reminder.kind] : undefined;
-  const reminderOrigin = origin && modules.feature(origin.feature) ? origin : undefined;
+  // Where a reminder came from (core reminder-sources.ts), while that module is on.
+  const reminderOrigin = taskReminderOrigin(task, modules.enabled);
 
   // FLUX-1558: the linked checklist (if any) — drives the "Checklist N/M"
   // portal chip and its inline expanding panel.
@@ -516,30 +510,13 @@ export function TaskRow({
     }
   }, [focused]);
 
-  // Persist a single field; null clears it (for optional date/notes)
-  const handleFieldChange = (field: string, value: string) => {
-    const payload: Record<string, unknown> = {};
-    if (field === 'title') {
-      if (!value.trim()) return; // don't allow empty title
-      payload.title = value.trim();
-    } else if (field === 'due_date') {
-      payload.due_date = value || null;
-      // Detach from the moving template once the user sets the date by hand —
-      // it's now their date, so it should never be re-flagged as "out of sync"
-      // with the move-in date (FLUX-142). Only moving-template tasks carry an
-      // offset_days; reminder tasks (offset_days null) keep their template_key
-      // so their origin backlink survives.
-      if (task.template_key && task.offset_days != null) {
-        payload.template_key = null;
-        payload.offset_days = null;
-      }
-    } else if (field === 'notes') {
-      payload.notes = value.trim() || null;
-    }
-
+  // Persist a single field (core taskFieldPatch: an empty title is a no-op,
+  // and a hand-set date detaches a moving task from its template).
+  const handleFieldChange = (field: TaskEditableField, value: string) => {
+    const patch = taskFieldPatch(task, field, value);
     // Offline-safe: route through the store (onUpdate → writeRow) instead of a
     // direct Supabase update, which throws offline.
-    onUpdate({ ...task, ...payload } as HouseholdTask);
+    if (patch) onUpdate({ ...task, ...patch });
   };
 
   // A private to-do moved to someone else becomes shared: the server only
@@ -765,7 +742,7 @@ export function TaskRow({
               <CalendarClock className="h-3 w-3" />
               from {reminderOrigin.label}
             </Link>
-          ) : task.template_key && !reminder ? (
+          ) : isMovingListTask(task) ? (
             <span className="flex items-center gap-1 text-primary/80" title="Generated from the moving template">
               <Sparkles className="h-3 w-3" />
               Moving
@@ -816,7 +793,7 @@ export function TaskRow({
 
   // Pop (Guy's pick, Dec 7): Tasks rows match Home. Late and today's rows
   // fill, and the person it is for wears a band on the left.
-  const tone = task.done || isWaitingHeld(task) ? null : taskDueTone(task.due_date, todayISO());
+  const tone = task.done || isWaitingHeld(task) ? null : taskDueTone(task.due_date, today);
   const memberIds = groupMembers.map((m) => m.user_id);
   const people = { assignees: assigneesOf(task) };
   const band = blockBandCss(memberColors(people, memberIds), look.ink);
@@ -952,6 +929,7 @@ export function HeroTaskRow({
   /** FLUX-1565: checklist id → its live items, for the same inline panel. */
   checklistItemsByChecklistId?: Record<string, ChecklistTaskItem[]>;
 }) {
+  const today = useToday();
   const [showSnooze, setShowSnooze] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
   // FLUX-1565: the linked checklist (if any) — drives the row's inline
@@ -1047,7 +1025,7 @@ export function HeroTaskRow({
       // A reminder for a module Tasks can't show opens its own screen.
       onOpen: opensElsewhere ? () => onEdit(item) : undefined,
       onToggleDone: item.done ? () => onToggle(item) : exit.startComplete,
-      onDateChange: !opensElsewhere && onUpdate ? (v) => onUpdate(item, { due_date: v || null }) : undefined,
+      onDateChange: !opensElsewhere && onUpdate ? (v) => onUpdate(item, task ? taskFieldPatch(task, 'due_date', v)! : { due_date: v || null }) : undefined,
       onPickDate: opensElsewhere ? undefined : () => onEdit(item),
       onSnooze: opensElsewhere ? undefined : exit.startSnooze,
       onRecurrenceChange: onUpdate && task && !opensElsewhere ? (repeat) => onUpdate(item, repeat) : undefined,
@@ -1088,7 +1066,7 @@ export function HeroTaskRow({
 
   // Hearth v2 (Feed): the day header names the day, so the row only adds a
   // time or how late it is (core feedRowWhen).
-  const when = feedRowWhen(item, todayISO());
+  const when = feedRowWhen(item, today);
   // The icon already says "Task", "Reminder" or "Event"; the row only names a source that adds something.
   const source = rowSourceLabel(item);
   const showCompletion = checklistsOn && !!item.completionLabel;
@@ -1182,6 +1160,7 @@ export function HeroTaskRow({
           <span {...stopNav} data-no-swipe>
             <AssigneePicker
               value={item.assignedTo}
+              people={heroPeople(item)}
               groupMembers={groupMembers}
               memberProfiles={profiles}
               currentUserId={currentUserId}

@@ -95,6 +95,22 @@ describe('eventFromForm', () => {
     expect(result?.event).toMatchObject({ starts_at: localDateTimeToISO('2026-11-02', '00:00'), ends_at: null, travel_mode: null, travel_minutes: null });
   });
 
+  it('keeps the days of an all-day event, and moves its end along with its start', () => {
+    const at = (day: string) => localDateTimeToISO(day, '00:00');
+    const trip = { ...saved, title: 'Beach', is_all_day: true, starts_at: at('2026-12-24'), ends_at: at('2026-12-28') };
+    const editing = initialEventForm(trip, { hasHome: false });
+    const span = (over: Partial<EventForm>, event = trip) => {
+      const e = eventFromForm({ ...editing, ...over }, { ...ctx, event })!.event;
+      return [e.starts_at, e.ends_at];
+    };
+    expect(span({ title: 'Beach house' })).toEqual([trip.starts_at, trip.ends_at]);
+    expect(span({ start_date: '2026-12-30' })).toEqual([at('2026-12-30'), at('2027-01-03')]);
+    // Google's midnights are UTC, and stay the same dates.
+    expect(span({}, { ...trip, starts_at: '2026-12-24T00:00:00Z', ends_at: '2026-12-28T00:00:00Z' })).toEqual([trip.starts_at, trip.ends_at]);
+    expect(span({ is_all_day: false, end_date: '', end_time: '' })[1]).toBeNull();
+    expect(span({}, { ...trip, ends_at: null as unknown as string })[1]).toBeNull();
+  });
+
   it('keeps the saved trip while the lookup loads on an unchanged place', () => {
     const editing = initialEventForm(saved, { hasHome: true });
     const keep = eventFromForm(editing, { ...ctx, event: saved, travelMinutes: undefined });

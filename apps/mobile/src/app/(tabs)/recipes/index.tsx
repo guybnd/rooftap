@@ -33,7 +33,7 @@ import {
   useRowMenuSheet,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import { useModules, MOTION_DURATIONS_MS, type Recipe, pageReady, useRecipesPage } from '@homeup/core';
 import { PageList, PageListTop } from '@/components/page-scroll';
@@ -152,7 +152,7 @@ export default function RecipesSectionScreen() {
       tabs={tabs}
       actions={
         <>
-          {!isOnline && <OfflineHint label="Requires connection" />}
+          <OfflineNote about="control" />
           {/* HOUP-231: scan/gallery stay visible while the list is empty (web
               parity). They no longer compete with the empty state's CTA because
               that one's `secondaryAction` renders as a text link, not a button —

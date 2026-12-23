@@ -20,7 +20,7 @@ import {
   Switch,
   toast,
 } from '@homeup/ui';
-import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, useModules, type ModuleId } from '@homeup/core';
+import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, switchedOnNote, switchedOnWith, useModules, type ModuleId } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { sectionIcons } from '@/lib/section-icons';
@@ -36,11 +36,14 @@ export function ModulesSettings() {
 
   const flip = async (id: ModuleId, label: string, on: boolean) => {
     if (!group) return;
+    const others = on ? switchedOnWith(id) : [];
     const error = await saveModuleSwitch(getCurrentSupabaseClient(), group.id, id, on, currentUserId);
     if (error) {
       toast.error(`Couldn't change ${label}. Try again.`);
       return;
     }
+    const note = switchedOnNote(label, others);
+    if (note) toast.message(note);
     if (!on) {
       toast.message(`${label} turned off`, {
         action: {

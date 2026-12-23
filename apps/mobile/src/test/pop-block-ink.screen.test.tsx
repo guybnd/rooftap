@@ -6,9 +6,9 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { ListChecks, ShoppingCart } from '@homeup/ui/src/icons';
+import { FolderPlus, ListChecks, ShoppingCart } from '@homeup/ui/src/icons';
 import { POP_LOOKS, type ThemeId } from '@homeup/core';
-import { LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
+import { Button, CommentLine, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PopOnBlock, PortalChipRow, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
 
 // Icons draw a mark carrying the colour they were given, so a test can read it.
 vi.mock('lucide-react-native', async () => {
@@ -17,7 +17,7 @@ vi.mock('lucide-react-native', async () => {
     function Icon({ color }: { color?: string }) {
       return <i data-icon={name} data-color={color ?? ''} />;
     };
-  return stubModule({ ChevronDown: icon('ChevronDown'), ShoppingCart: icon('ShoppingCart') });
+  return stubModule({ ChevronDown: icon('ChevronDown'), FolderPlus: icon('FolderPlus'), ShoppingCart: icon('ShoppingCart') });
 });
 
 afterEach(cleanup);
@@ -51,6 +51,18 @@ describe('Vapor: text on a bright block is ink', () => {
     expect(colorOf(r.getByText('$1,340'))).toBe(INK);
   });
 
+  it('a muted icon on a quiet button takes the soft ink of its label', () => {
+    const r = inTheme(
+      'pop-night',
+      <Button variant="outline">
+        <FolderPlus size={14} className="text-muted-foreground" />
+        <Text className="text-muted-foreground">New folder</Text>
+      </Button>,
+    );
+    expect(colorOf(r.getByText('New folder'))).toBe(SOFT);
+    expect(r.container.querySelector('[data-icon=FolderPlus]')?.getAttribute('data-color')).toBe(POP_LOOKS.night.inkSoft);
+  });
+
   it('its icons take soft ink too: the fold chevron and the tile glyph', () => {
     const r = inTheme(
       'pop-night',
@@ -77,6 +89,21 @@ describe('Vapor: text on a bright block is ink', () => {
       </ListGroup>,
     );
     expect(colorOf(r.getByText('Steak and potatoes'))).toBe(INK);
+  });
+
+  it('a chip or a comment line on a block has a fill of its own, so its words are not ink (HOUP-1155)', () => {
+    const noop = () => {};
+    const r = inTheme(
+      'pop-night',
+      <PopOnBlock look={POP_LOOKS.night}>
+        <Text>Trip</Text>
+        <PortalChipRow rowId="trip" chips={[{ key: 'checklist', label: <Text className="text-muted-foreground">Checklist 0/5</Text>, onOpen: noop }]} />
+        <CommentLine name="Noa" text="Monday works" more={3} unread={false} onOpen={noop} />
+        <CommentLine name="Dana" text="On it" more={0} unread onOpen={noop} />
+      </PopOnBlock>,
+    );
+    expect(colorOf(r.getByText('Trip'))).toBe(INK);
+    for (const words of ['Checklist 0/5', '+3', 'Noa:', 'Dana:']) expect(r.getByText(words).style.color, words).toBe('');
   });
 
   it('by day no block ink is set: the text keeps its theme colours', () => {

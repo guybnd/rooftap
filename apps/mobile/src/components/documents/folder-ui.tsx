@@ -1,11 +1,8 @@
 // Folder chrome for the native Documents screen: the folder path that heads
-// the screen, folder rows, a name prompt, and the move sheet.
-//
-// Web asks for a folder name through the themed dialog.prompt; here the name
-// prompt is a real sheet (Hearth M4: contextual input arrives as a sheet).
-// Folders are rows in their own card under a "Folders" label, and documents
-// follow in one card under "Files", the way the web explorer lists them. The move sheet
-// lists destinations as rows to tap (Hearth M4). Web twin:
+// the screen, the folder cards and the move sheet. Folders are cards, two
+// across, under a "Folders" label (HOUP-1128), and documents follow in one
+// card under "Files". The sheet that names a folder and gives it its picture
+// and colour is FolderLookSheet in @homeup/ui. The move sheet lists destinations as rows to tap (Hearth M4). Web twin:
 // apps/web/src/components/documents/folder-browser.tsx.
 
 import * as React from 'react';
@@ -16,11 +13,11 @@ import {
   type FolderDeleteSheetProps,
   type FolderDestination,
   type FolderMoveSheetProps,
-  documentCountLabel,
   folderBreadcrumb,
-  folderContentsLabel,
   MOTION_DURATIONS_MS,
+  MY_FILES_VIEW,
   type DocumentFolder,
+  type FolderCardFacts,
 } from '@homeup/core';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -36,20 +33,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Files,
-  Folder,
-  FolderInput,
-  Lock,
   FolderPlus,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
 } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,
+  FolderCard,
+  FolderPicture,
+  FOLDER_CARD_GAP,
   BottomSheet,
   BottomSheetScrollView,
-  HoldFillOverlay,
   Input,
   ListGroup,
   ListItem,
@@ -61,7 +54,11 @@ import {
   Switch,
   cn,
   haptics,
-  useHoldFill, GroupLabel, memoRow, withSheetPresence, HeadText, HeadView } from '@homeup/ui';
+  GroupLabel,
+  withSheetPresence,
+  HeadText,
+  HeadView,
+} from '@homeup/ui';
 
 /**
  * The screen's head label (Hearth §11 section screen head): "Documents" at
@@ -130,8 +127,8 @@ export function FolderPath({
 export function NewFolderButton({ onPress }: { onPress: () => void }) {
   return (
     <Button variant="outline" size="sm" hitSlop={4} onPress={onPress} accessibilityLabel="New folder">
-      <FolderPlus size={14} className="text-muted-foreground" />
-      <Text className="text-xs font-medium text-muted-foreground">New folder</Text>
+      <FolderPlus size={14} className="text-foreground" />
+      <Text className="text-xs font-medium text-foreground">New folder</Text>
     </Button>
   );
 }
@@ -146,216 +143,51 @@ export function DocumentsSectionLabel({ label, count, first }: { label: string; 
   );
 }
 
-// Matches document-row.tsx's hold-to-edit timing (task rows' HOUP-198 value).
-const LONG_PRESS_MS = 500;
-
 /**
- * One folder as a row in the folders card, above the files (the web explorer
- * and the narrow web list show folders the same way): a folder glyph on a
- * neutral inset tile (a container is not state or identity, so no hue, H2),
- * the name, one line of what it holds, and a chevron. Tap opens it; hold, or
- * the "more" button as the visible path (M3), opens its actions. The row owns
- * its MoveMotion, drawn with the card slice the screen passes as className,
- * so a folder filed away leaves and one receiving an item swells.
+ * Two folder cards side by side (HOUP-1128). The last one of an odd set keeps
+ * its half. A card opens on a tap; a hold gives its menu, which an open
+ * folder's header also shows, so nothing is behind a hold alone (M3).
  */
-/** A folder row's tile, name and contents line. "My files" wears the same face. */
-function FolderRowFace({ Icon, name, contents }: { Icon: typeof Folder; name: string; contents: string }) {
-  return (
-    <>
-      <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
-        <Icon size={18} className="text-muted-foreground" />
-      </View>
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Text numberOfLines={1} className="font-medium text-foreground">
-          {name}
-        </Text>
-        <Text numberOfLines={1} className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-          {contents}
-        </Text>
-      </View>
-    </>
-  );
-}
-
-/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
-export const MyFilesRow = memoRow(MyFilesRowView);
-
-/**
- * HOUP-851: "My files", the first row of the folders card at the top level.
- * It opens a view of your own "Just me" files from every folder. It is not a
- * folder, so it has no menu and nothing can be moved into it.
- */
-function MyFilesRowView({
-  count,
+export function FolderCardPair({
+  pair,
+  leavingKey,
+  receivingId,
   onOpen,
-  className,
-  style,
+  onMenu,
 }: {
-  count: number;
-  onOpen: () => void;
-  className?: string;
-  style?: StyleProp<ViewStyle>;
+  pair: readonly FolderCardFacts[];
+  /** `folder:<id>` of a folder on its way into another one. */
+  leavingKey: string | null;
+  /** The folder a file was just put in. */
+  receivingId: string | null;
+  onOpen: (id: string) => void;
+  onMenu: (id: string) => void;
 }) {
-  const contents = documentCountLabel(count);
   return (
-    <View className={className} style={style}>
-      <Pressable
-        onPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={`My files, only you can see them, ${contents}`}
-        className="min-h-[60px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-accent/30"
-      >
-        <FolderRowFace Icon={Lock} name="My files" contents={contents} />
-        <ChevronRight size={16} className="text-muted-foreground" />
-      </Pressable>
+    <View className="flex-row" style={{ gap: FOLDER_CARD_GAP, marginBottom: FOLDER_CARD_GAP }}>
+      {pair.map(({ id, label, ...card }) => (
+        <MoveMotion key={id} wash={false} leaving={leavingKey === `folder:${id}`} receiving={receivingId === id} className="flex-1 overflow-visible">
+          <FolderCard
+            {...card}
+            accessibilityLabel={label}
+            accessibilityHint={id === MY_FILES_VIEW ? undefined : 'Opens the folder. Hold for folder actions.'}
+            onPress={() => onOpen(id)}
+            // "My files" is a view, not a folder: nothing to rename, move or delete (HOUP-851).
+            onLongPress={id === MY_FILES_VIEW ? undefined : () => onMenu(id)}
+          />
+        </MoveMotion>
+      ))}
+      {pair.length === 1 && <View className="flex-1" />}
     </View>
   );
 }
 
-function FolderRowView({
-  folder,
-  folders,
-  documents,
-  onOpen,
-  onRename,
-  onMove,
-  onDelete,
-  className,
-  style,
-  leaving = false,
-  receiving = false,
-}: {
-  folder: DocumentFolder;
-  folders: DocumentFolder[];
-  documents: { folderId?: string | null }[];
-  onOpen: () => void;
-  onRename: () => void;
-  onMove: () => void;
-  onDelete: () => void;
-  /** This row's slice of the folders card. */
-  className?: string;
-  /** Pop: this slice's share of the card's drop (usePopGroupFrame). */
-  style?: StyleProp<ViewStyle>;
-  leaving?: boolean;
-  receiving?: boolean;
-}) {
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const holdFill = useHoldFill(LONG_PRESS_MS);
-  const contents = folderContentsLabel(folders, documents, folder.id);
-
+/** Under the first eight cards: the rest, one tap away. */
+export function ShowAllFolders({ total, onPress }: { total: number; onPress: () => void }) {
   return (
-    <>
-      <MoveMotion leaving={leaving} receiving={receiving} className={className} style={style}>
-        <Pressable
-          onPress={onOpen}
-          onLongPress={() => {
-            haptics.commit();
-            setMenuOpen(true);
-          }}
-          delayLongPress={LONG_PRESS_MS}
-          onPressIn={holdFill.start}
-          onPressOut={holdFill.stop}
-          accessibilityRole="button"
-          accessibilityLabel={`${folder.name}, folder, ${contents}`}
-          accessibilityHint="Opens the folder. Hold for folder actions."
-          className="min-h-[60px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-accent/30"
-        >
-          <HoldFillOverlay progress={holdFill.progress} />
-          <FolderRowFace Icon={Folder} name={folder.name} contents={contents} />
-          <Pressable
-            onPress={() => setMenuOpen(true)}
-            hitSlop={4}
-            accessibilityLabel={`${folder.name} actions`}
-            accessibilityRole="button"
-            className="h-9 w-9 items-center justify-center rounded-full"
-          >
-            <MoreHorizontal size={16} className="text-muted-foreground" />
-          </Pressable>
-          <ChevronRight size={16} className="-ml-1 text-muted-foreground" />
-        </Pressable>
-      </MoveMotion>
-
-      <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} className="pb-2">
-        {/* E1: the sheet states the item before its verbs. */}
-        <View className="flex-row items-center gap-3 border-b border-border px-4 pb-3">
-          <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
-            <Folder size={16} className="text-muted-foreground" />
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text numberOfLines={1} className="text-body font-medium text-foreground">
-              {folder.name}
-            </Text>
-            <Text className="text-caption text-muted-foreground">{contents}</Text>
-          </View>
-        </View>
-        <ListGroup className="mx-1.5 mt-1.5 border-0 bg-transparent">
-          <ListItem onPress={() => { setMenuOpen(false); onRename(); }}>
-            <ListItemLeading><Pencil size={16} className="text-foreground" /></ListItemLeading>
-            <ListItemTitle>Rename</ListItemTitle>
-          </ListItem>
-          <ListItem onPress={() => { setMenuOpen(false); onMove(); }}>
-            <ListItemLeading><FolderInput size={16} className="text-foreground" /></ListItemLeading>
-            <ListItemTitle>Move to folder</ListItemTitle>
-          </ListItem>
-          {/* E4: delete sits alone, last, danger text. */}
-          <View className="my-1 h-px bg-border" />
-          <ListItem onPress={() => { setMenuOpen(false); onDelete(); }}>
-            <ListItemLeading><Trash2 size={16} className="text-destructive" /></ListItemLeading>
-            <ListItemTitle className="text-destructive">Delete folder</ListItemTitle>
-          </ListItem>
-        </ListGroup>
-      </BottomSheet>
-    </>
-  );
-}
-
-/** Name prompt for creating and renaming. */
-function FolderNameSheetView({
-  open,
-  onOpenChange,
-  title,
-  initialValue,
-  submitLabel,
-  onSubmit,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  initialValue: string;
-  submitLabel: string;
-  onSubmit: (name: string) => void;
-}) {
-  const [value, setValue] = React.useState(initialValue);
-
-  // Reopening for a different folder must not show the previous name.
-  React.useEffect(() => {
-    if (open) setValue(initialValue);
-  }, [open, initialValue]);
-
-  const submit = () => {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    onSubmit(trimmed);
-    onOpenChange(false);
-  };
-
-  return (
-    <BottomSheet open={open} onOpenChange={onOpenChange}>
-      <View className="gap-3 px-4 pb-6">
-        <Text className="px-1 text-micro-label uppercase text-muted-foreground">{title}</Text>
-        <Input
-          value={value}
-          onChangeText={setValue}
-          placeholder="Folder name"
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={submit}
-        />
-        <Button onPress={submit} disabled={value.trim() === ''}>
-          <Text>{submitLabel}</Text>
-        </Button>
-      </View>
-    </BottomSheet>
+    <Button variant="outline" size="sm" className="self-center" hitSlop={6} onPress={onPress} accessibilityLabel={`Show all ${total} folders`}>
+      <Text>Show all {total}</Text>
+    </Button>
   );
 }
 
@@ -431,8 +263,7 @@ function FolderMoveSheetView(props: FolderMoveSheetProps) {
 }
 
 function DestinationRow({ row, onPress }: { row: FolderDestination; onPress: () => void }) {
-  const { name, depth, path, root, current } = row;
-  const Icon = root ? Files : Folder;
+  const { name, depth, path, current, face } = row;
   return (
     <ListItem
       onPress={onPress}
@@ -443,11 +274,13 @@ function DestinationRow({ row, onPress }: { row: FolderDestination; onPress: () 
       style={{ paddingLeft: 12 + Math.min(depth, 4) * 20 }}
     >
       <ListItemLeading>
-        {/* Neutral, like the folder rows: the row is the control and the
-            check marks where it is now (H2). */}
-        <View className="h-8 w-8 items-center justify-center rounded-xl bg-muted">
-          <Icon size={16} className="text-muted-foreground" />
-        </View>
+        {face ? (
+          <FolderPicture {...face} size={32} />
+        ) : (
+          <View className="h-8 w-8 items-center justify-center rounded-xl bg-muted">
+            <Files size={16} className="text-muted-foreground" />
+          </View>
+        )}
       </ListItemLeading>
       <ListItemContent>
         <ListItemTitle>{name}</ListItemTitle>
@@ -478,12 +311,15 @@ function DestinationRow({ row, onPress }: { row: FolderDestination; onPress: () 
 export function MoveMotion({
   leaving,
   receiving,
+  wash: washes = true,
   className,
   style,
   children,
 }: {
   leaving: boolean;
   receiving: boolean;
+  /** A neutral wash behind the row as it receives; a card with its own fill has none. */
+  wash?: boolean;
   /** The row's card-frame classes: the whole slice of the card moves, border included. */
   className?: string;
   /** Static style under the motion (a folder tile's card shadow). */
@@ -533,7 +369,7 @@ export function MoveMotion({
     <Animated.View style={[style, rowStyle]} className={cn('overflow-hidden', className)}>
       {/* Behind the row's content and above the frame's fill, so the wash
           tints the row without veiling its text. */}
-      <Animated.View pointerEvents="none" style={washStyle} className="absolute inset-0 bg-accent/60" />
+      {washes && <Animated.View pointerEvents="none" style={washStyle} className="absolute inset-0 bg-accent/60" />}
       {children}
     </Animated.View>
   );
@@ -586,12 +422,6 @@ function FolderDeleteSheetView(props: FolderDeleteSheetProps) {
     </BottomSheet>
   );
 }
-
-/** Draws again only when its own folder changes (ui memoRow), not on every render of the list around it. */
-export const FolderRow = memoRow(FolderRowView);
-
-/** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
-export const FolderNameSheet = withSheetPresence(FolderNameSheetView);
 
 /** Mounts only while open (ui withSheetPresence), so a closed sheet costs its screen nothing (HOUP-968). */
 export const FolderMoveSheet = withSheetPresence(FolderMoveSheetView);

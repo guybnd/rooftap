@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ApartmentCard } from "@/components/apartment-card";
 import { cn } from "@/lib/utils";
 import type { Agent, Apartment, ApartmentAgent, ApartmentWithScore } from '@homeup/core';
-import { useTableRealtime, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
+import { useTableRealtime, useSortedListings, type ApartmentSort, APARTMENT_SORT_OPTIONS } from '@homeup/core';
 
 export function SortDropdown({ value, onChange }: { value: ApartmentSort; onChange: (v: ApartmentSort) => void }) {
   const [open, setOpen] = useState(false);
@@ -163,27 +163,7 @@ export function ApartmentGrid({ initialApartments, agents, apartmentAgents, comm
     },
   });
 
-  const sorted = useMemo(() => {
-    let list = [...apartments];
-    if (agentFilter?.length) {
-      list = list.filter((apt) => {
-        const aptAgents = apartmentAgentMap.get(apt.id);
-        return aptAgents?.some((a) => agentFilter.includes(a.id));
-      });
-    }
-    switch (sortBy) {
-      case "prelim":
-        return list.sort((a, b) => (b.preliminaryAvg ?? -1) - (a.preliminaryAvg ?? -1));
-      case "score":
-        return list.sort((a, b) => (b.score?.percentage ?? -1) - (a.score?.percentage ?? -1));
-      case "rent-asc":
-        return list.sort((a, b) => (a.rent_per_week ?? Infinity) - (b.rent_per_week ?? Infinity));
-      case "rent-desc":
-        return list.sort((a, b) => (b.rent_per_week ?? 0) - (a.rent_per_week ?? 0));
-      default:
-        return list;
-    }
-  }, [apartments, sortBy, agentFilter, apartmentAgentMap]);
+  const sorted = useSortedListings(apartments, sortBy, agentFilter, apartmentAgentMap);
 
   const handleDelete = (id: string) => {
     setApartments((prev) => prev.filter((a) => a.id !== id));

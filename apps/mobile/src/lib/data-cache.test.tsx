@@ -50,6 +50,7 @@ vi.mock('@homeup/core', async () => ({
   authGateway: (await vi.importActual<typeof import('../../../../packages/core/src/auth/gateway')>('../../../../packages/core/src/auth/gateway')).authGateway,
   fetchGroupData,
   useStableState: (await vi.importActual<typeof import('../../../../packages/core/src/hooks/use-stable-state')>('../../../../packages/core/src/hooks/use-stable-state')).useStableState,
+  createFetchRetry: (await vi.importActual<typeof import('../../../../packages/core/src/data/fetch-retry')>('../../../../packages/core/src/data/fetch-retry')).createFetchRetry,
   useGroupTableRealtime: vi.fn(),
   setModuleRows: vi.fn(),
   setAvailableModules: vi.fn(),
@@ -73,7 +74,8 @@ vi.mock('./supabase-client', () => ({ getSupabaseClient, onSupabaseClientChange 
 
 const arriveOnDevice = vi.fn(async (_who: string) => false);
 const sessionStarted = vi.fn();
-vi.mock('./device-person-phone', () => ({ arriveOnDevice, sessionStarted }));
+const hasLeftDevice = vi.fn((_who: string) => false);
+vi.mock('./device-person-phone', () => ({ arriveOnDevice, hasLeftDevice, sessionStarted }));
 
 const readDataCacheSnapshot = vi.fn();
 const writeDataCacheSnapshot = vi.fn();
@@ -384,6 +386,46 @@ describe('DataCacheProvider', () => {
     await act(async () => void renderers.push(create(<DataCacheProvider><Probe /></DataCacheProvider>)));
     await waitUntil(() => drawn.at(-1) === 'group-shared user-2');
     expect(drawn.slice(-2)).toEqual(['none nobody', 'group-shared user-2']);
+  });
+
+  it('drops a fetch that answers after they signed out, and fetches at their next sign-in', async () => {
+    const home = fixtureGroup('group-left');
+    getStoredServer.mockResolvedValue({ origin: 'https://example.test', isOfficial: false, config: { supabaseUrl: 'https://x.test', supabaseAnonKey: 'anon-key' } });
+    let fire: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
+    getSupabaseClient.mockReturnValue(
+      fakeSupabaseClient(((callback: typeof fire) => {
+        fire = callback;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      }) as never)
+    );
+    const theirs = { ...FETCH_RESULT_DEFAULTS, currentUserId: 'user-1', hasMembership: true, group: home };
+    fetchGroupData.mockResolvedValueOnce(theirs);
+    const { renderer, getValue } = await renderProvider();
+    renderers.push(renderer);
+    await waitUntil(() => fire !== undefined);
+    expect(getValue().group).toEqual(home);
+
+    let answer: (r: unknown) => void = () => {};
+    fetchGroupData.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    writeDataCacheSnapshot.mockClear();
+    await act(async () => {
+      const fetching = getValue().refresh();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      hasLeftDevice.mockReturnValue(true);
+      fire?.('SIGNED_OUT', null);
+      answer(theirs);
+      await fetching;
+    });
+    expect(getValue().group).toBeNull();
+    expect(getValue().currentUserId).toBeNull();
+    expect(writeDataCacheSnapshot).not.toHaveBeenCalled();
+
+    hasLeftDevice.mockReturnValue(false);
+    fetchGroupData.mockResolvedValueOnce(theirs);
+    await act(async () => fire?.('SIGNED_IN', { user: { id: 'user-1' } }));
+    expect(sessionStarted).toHaveBeenLastCalledWith('user-1', 'SIGNED_IN');
+    await waitUntil(() => getValue().group !== null);
+    expect(getValue().group).toEqual(home);
   });
 
   it('cold start (HOUP-965): the same user\'s session coming back does not fetch the household again', async () => {

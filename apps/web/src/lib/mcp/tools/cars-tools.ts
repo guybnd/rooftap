@@ -9,13 +9,12 @@ import {
   carServiceJob,
   linkedCosts,
   sortCars,
-  todayISO,
   type AssetLink,
   type Car,
   type CareJob,
   type CostItem,
 } from "@homeup/core";
-import { compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { compact, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
 import { assetAssignParts, namedAssetItems, nonEmpty, visibleAssetItems } from "./asset-link-tools";
@@ -34,7 +33,7 @@ const CAR = { type: "car", table: "cars", word: "Car" } as const;
 const ROLE = z.enum(["fuel", "rego", "service"]);
 
 export function carsTools(ctx: HouseholdToolContext): HouseholdTool[] {
-  const { userId } = ctx;
+  const { admin, userId } = ctx;
   const { tools, tool, db } = toolRegistrar(ctx);
 
   tool(
@@ -55,7 +54,7 @@ export function carsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ctx.enabled.has("contacts") ? linkedContacts(db, "car", ids) : new Map<string, LinkedContact[]>(),
       ]);
       const items = await visibleAssetItems(db, ctx.enabled, links);
-      const today = todayISO();
+      const today = await personToday(admin, userId);
       const costRows = [...items.cost_line.values()] as unknown as CostItem[];
       return ok({
         cars: cars.map((c) => {

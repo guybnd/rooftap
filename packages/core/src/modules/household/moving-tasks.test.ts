@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  fetchOpenTasksDueBefore,
   generateMovingTasks,
   findOutOfSyncTasks,
   syncMovingTaskDates,
@@ -12,6 +13,7 @@ import {
 import { addDaysISO } from '../../date-utils';
 import { getRegionProvider } from '../../region';
 import type { HouseholdTask } from '../../types';
+import { fakeHouseholdTasks } from '../../test/fake-household-tasks';
 
 function task(overrides: Partial<HouseholdTask>): HouseholdTask {
   return {
@@ -241,5 +243,17 @@ describe('describeMovingPhase', () => {
     for (const line of all) {
       expect(line).not.toMatch(/[—\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     }
+  });
+});
+
+describe('fetchOpenTasksDueBefore', () => {
+  it('leaves out deleted and finished to-dos, so the overdue badge matches the list', async () => {
+    const { client } = fakeHouseholdTasks([
+      { title: 'Late', due_date: '2026-12-01' },
+      { title: 'Deleted', due_date: '2026-12-01', deleted: true },
+      { title: 'Done', due_date: '2026-12-01', done: true },
+      { title: 'Ahead', due_date: '2026-12-30' },
+    ]);
+    expect((await fetchOpenTasksDueBefore(client, 'g', '2026-12-23')).map((t) => t.title)).toEqual(['Late']);
   });
 });

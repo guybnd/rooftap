@@ -16,7 +16,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.screen.test.tsx'],
-    setupFiles: ['src/test/screen-setup.tsx'],
+    setupFiles: ['@homeup/config/vitest-unmount.mjs', 'src/test/screen-setup.tsx'],
     ...testLimits,
   },
 });

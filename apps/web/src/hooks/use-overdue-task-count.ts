@@ -1,6 +1,6 @@
 'use client';
 
-import { authGateway } from "@homeup/core";
+import { authGateway, useToday } from "@homeup/core";
 // FLUX-60: Count of overdue household tasks for the current group, for the
 // section nav badge. The sidebar renders outside DataCacheProvider, so this hook
 // fetches independently. It stays fresh via three signals: Supabase realtime
@@ -50,14 +50,15 @@ export function useOverdueTaskCount(): number {
     generation.current += 1;
   }, [groupId, tasksSynced]);
 
+  // The day turning recounts too: a to-do due yesterday is overdue from midnight.
+  const today = useToday();
   const recount = useCallback(async () => {
     if (!groupId) return;
     const run = generation.current;
-    const today = todayISO();
     // Tasks with a null due_date are excluded (no date = not overdue).
     const rows = await fetchOpenTasksDueBefore(createClient(), groupId, today);
     if (run === generation.current) setOverdue(rows.filter((t) => isTaskOverdue(t, today)));
-  }, [groupId]);
+  }, [groupId, today]);
 
   useEffect(() => {
     if (!tasksSynced) {

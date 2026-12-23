@@ -3,14 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/member-names", () => ({ memberNames: vi.fn(async () => new Map([["u1", "Guy"], ["u2", "Noa"]])) }));
 
-import { addDaysISO, type ModuleId } from "@homeup/core";
+import { DEFAULT_TIME_ZONE, addDaysISO, type ModuleId } from "@homeup/core";
+import { todayIn } from "@/lib/person-time-zone";
 import { householdTools } from "./household-tools";
 import { fakeAdmin } from "./fake-admin";
 
 type Row = Record<string, unknown>;
 
 const ALL = new Set<ModuleId>(["household", "rewards", "bins", "home-care", "shopper", "checklists", "recipes", "meals", "setup", "documents", "search"]);
-const today = new Date().toISOString().slice(0, 10);
+const today = todayIn(DEFAULT_TIME_ZONE);
 
 const run = async (tables: Record<string, Row[]>, name: string, args: Row, enabled: ReadonlySet<ModuleId> = ALL) => {
   const t = householdTools({ admin: fakeAdmin(tables), userId: "u1", groupId: "g1", enabled }).find((x) => x.name === name)!;
@@ -108,6 +109,13 @@ describe("home care tools", () => {
     const { body } = await run(tables, "update_care_job", { job_id: "j1", action: "done" });
     expect(tables.care_jobs[0]).toMatchObject({ last_done: today });
     expect(body.next_due > today).toBe(true);
+  });
+
+  it("done with a new schedule counts the next date the new way", async () => {
+    const tables = base();
+    const { body } = await run(tables, "update_care_job", { job_id: "j1", action: "done", done_on: "2099-01-10", every_n: 2, every_unit: "week" });
+    expect(body.next_due).toBe("2099-01-24");
+    expect(tables.care_jobs[0]).toMatchObject({ every_n: 2, every_unit: "week", next_due: "2099-01-24", last_done: "2099-01-10" });
   });
 
   it("adds a built-in job once", async () => {

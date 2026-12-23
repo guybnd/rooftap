@@ -14,12 +14,12 @@ from the same three notify-* functions below via `sendToUsers()`.
 
 | Function | Trigger | What it does |
 |----------|---------|--------------|
-| `notify-due-tasks` | `pg_cron` daily (22:00 UTC) | Pushes a reminder to the assignee of each open task due today/tomorrow. |
-| `notify-upcoming-events` | `pg_cron` daily (22:00 UTC) | Pushes calendar event reminders, a week and a day before by default (`events.reminder_days`), to the household (or the creator, for a private event), in each reader's timezone, with the forecast at the household's home (Open-Meteo). |
+| `notify-due-reminders` | `pg_cron` every 15 minutes | Pushes a reminder to the assignees of each open task due today or tomorrow on their own calendar (`user_settings.timezone`), in each person's own morning: at 8 am, or at their morning summary's time when they picked one, and until noon when a run is late. Once per person per day (`morning_reminder_pushes`). The rules are `_shared/morning-reminders.ts`. |
+| `notify-event-reminders` | `pg_cron` every 15 minutes | Pushes calendar event reminders, a week and a day before by default (`events.reminder_days`), to the household (or the creator, for a private event), in each reader's own morning like `notify-due-reminders`, with the forecast at the household's home (Open-Meteo). |
 | `notify-leave-time` | `pg_cron` every 5 minutes | Pushes "Leave by 6:40pm" for events with a travel mode, using the travel time from home saved on the event (`events.travel_minutes`), each reader's own lead time before leaving (`user_settings.leave_alert_minutes`, 30 or 60, default 60), once per person per start time (`event_leave_notices`). |
 | `notify-bin-night` | `pg_cron` every 15 minutes | Pushes "Bins out tonight" on the night before a collection, once the household's push time (`bin_plans.push_at`, 9 pm by default) has passed in its time zone and the bins aren't marked out. It goes to whoever's turn it is, or to everyone with no rotation, once per collection (`bin_night_pushes`). The schedule rules are `_shared/bin-schedule.ts`, the twin of core's `modules/bins/bins.ts`. |
 | `notify-morning-summary` | `pg_cron` every 15 minutes | Pushes each person what is on today at their own time (`user_settings.morning_summary_at`, 7:30 by default, in `user_settings.timezone`): weather, occasions, events, to-dos due and overdue, bins tonight, dinner and the first to-do tomorrow, under the same privacy rules as the apps. On by default; once per person per day (`morning_summary_pushes`). With `SITE_URL` set, Plus and self-hosted households get it written by the Assistant through the web app's `/api/notify/morning-summary`; otherwise, or on any failure, the plain list goes out. The rules are `_shared/morning-summary.ts`. |
-| `notify-task-assigned` | DB trigger on `household_tasks` (assigned_to change) | Pushes "assigned to you" to the new assignee. |
+| `notify-task-assigned` | DB trigger on `household_tasks` (assigned_to change) | Pushes "assigned to you" to the new assignee, unless they gave themselves the to-do. |
 | `notify-task-comment` | DB trigger on `household_task_comments` (insert) | Pushes "Ava tagged you" to the people the comment tags (`mentions`) who can see the to-do, and "new comment" to the task assignees and prior commenters, minus the author and the tagged people. |
 | `notify-comment` | DB trigger on `cost_item_comments` and `setup_item_comments` (insert, only when the comment tags someone) | Pushes "Ava tagged you" to the tagged people who can see the item. The rules for both are `_shared/comment-push.ts` and `notify-plans.ts` (`mentionPush`). |
 | `_shared/send-push.ts` | — | Shared VAPID setup + web-push subscription lookup/send/pruning, and Expo push token lookup/send/pruning (`sendExpoPush`); `sendToUsers()` fans out to both. |
@@ -96,7 +96,7 @@ that touches `supabase/functions/` (the `functions` job),
 and a manual dispatch of the CI workflow on `main` redeploys them. By hand:
 
 ```bash
-supabase functions deploy notify-due-tasks
+supabase functions deploy notify-due-reminders
 supabase functions deploy notify-task-assigned
 supabase functions deploy notify-task-comment
 supabase db push   # applies migrations: push_subscriptions + triggers/cron
@@ -119,16 +119,16 @@ dev) or without a deployed Supabase project, so validate them after deploy:
    incompat), swap to the pure-Deno fallback **`jsr:@negrel/webpush`** — note that
    it needs VAPID keys in **JWK** form (generate with its
    `cmd/generate-vapid-keys.ts`) rather than the base64url form used here.
-   Quick check: invoke `notify-due-tasks` and confirm a 200 + a delivered push.
+   Quick check: invoke `notify-due-reminders` and confirm a 200 + a delivered push.
 2. **Subscribe flow** (Android/desktop Chrome, prod build over HTTPS): Settings →
    Notifications → On → accept the prompt → a `push_subscriptions` row appears.
 3. **Click-through:** trigger a push and confirm tapping it opens `/tasks` with the
    correct task focused.
 4. **Phase 2:** reassign a task / add a comment → the right recipient is pushed,
    the actor is not.
-5. **Daily job:** `select * from cron.job;` shows `notify-due-tasks-daily`; run it
-   manually with `select cron.schedule(...)`-equivalent or invoke the function
-   directly to confirm.
+5. **Cron jobs:** `select * from cron.job;` shows `notify-due-reminders` and
+   `notify-event-reminders`. Invoke the function directly to confirm it. It
+   sends only to people whose morning it is, once a day.
 6. **Pruning:** unsubscribe in the browser, then send → the stale row is deleted
    (web-push 404/410 path).
 7. **iOS:** only delivers to a PWA added to the Home Screen (iOS 16.4+). In iOS
@@ -137,6 +137,6 @@ dev) or without a deployed Supabase project, so validate them after deploy:
 ## Local testing
 
 ```bash
-supabase functions serve notify-due-tasks --env-file ./supabase/.env.local
-curl -X POST http://localhost:54321/functions/v1/notify-due-tasks
+supabase functions serve notify-due-reminders --env-file ./supabase/.env.local
+curl -X POST http://localhost:54321/functions/v1/notify-due-reminders
 ```

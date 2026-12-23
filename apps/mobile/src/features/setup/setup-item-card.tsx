@@ -30,6 +30,7 @@ import {
   type PortalChipDef,
   RowMenuItem,
   memoRow,
+  useRowState,
 } from '@homeup/ui';
 import {
   Check,
@@ -139,7 +140,7 @@ function SetupItemCardView({
   onCommentsChanged,
   supabase,
 }: SetupItemCardProps) {
-  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = useRowState(item.id, false);
   const openRoute = useOpenRoute();
   const modules = useModules();
   // Shopper's Scout can research a still-needed item. Hidden when Shopper is
@@ -262,23 +263,24 @@ function SetupItemCardView({
             <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>Paid </Text>
             {reorderMode || selectMode ? (
               <Text className="text-caption font-medium text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                ${item.actual_price.toLocaleString()}
+                {currencySymbol()}{item.actual_price.toLocaleString()}
               </Text>
             ) : (
               <EditableText
+                rowId={item.id}
                 value={String(item.actual_price)}
                 onCommit={(v) => commitPrice('actual_price', v)}
                 keyboardType="numeric"
               >
                 <Text className="text-caption font-medium text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                  ${item.actual_price.toLocaleString()}
+                  {currencySymbol()}{item.actual_price.toLocaleString()}
                 </Text>
               </EditableText>
             )}
             {delta != null && delta !== 0 && (
               <Text className={cn('text-caption font-medium', delta < 0 ? 'text-success' : 'text-warning')} style={{ fontVariant: ['tabular-nums'] }}>
                 {' '}
-                {delta < 0 ? '\u2212' : '+'}${Math.abs(delta).toLocaleString()}
+                {delta < 0 ? '\u2212' : '+'}{currencySymbol()}{Math.abs(delta).toLocaleString()}
               </Text>
             )}
           </View>
@@ -286,7 +288,7 @@ function SetupItemCardView({
 
         {portalChips.length > 0 && (
           <View pointerEvents={reorderMode ? 'none' : 'auto'} className={cn(reorderMode && 'opacity-50')}>
-            <PortalChipRow chips={portalChips} className="mt-1.5" />
+            <PortalChipRow rowId={item.id} chips={portalChips} className="mt-1.5" />
           </View>
         )}
         {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
@@ -302,6 +304,7 @@ function SetupItemCardView({
             </Text>
           ) : (
             <EditableText
+              rowId={item.id}
               value={item.est_price != null ? String(item.est_price) : ''}
               onCommit={(v) => commitPrice('est_price', v)}
               keyboardType="numeric"
@@ -342,7 +345,7 @@ function SetupItemCardView({
         </SwipeActions>
       )}
 
-      <BottomSheet open={menuOpen} onOpenChange={setMenuOpen} className="max-h-[70%] pb-2">
+      <BottomSheet key={item.id} open={menuOpen} onOpenChange={setMenuOpen} className="max-h-[70%] pb-2">
         <ListGroup className="mx-1.5 mt-1.5 border-0 bg-transparent">
           {STATUS_ORDER.map((s) => (
             <ListItem

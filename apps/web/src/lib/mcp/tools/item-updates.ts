@@ -1,4 +1,4 @@
-import { findMember, itemReaders, waitingDays, waitingRowValue, type CommentItemPrivacy, type Contact, type WaitingFields } from "@homeup/core";
+import { findMember, localDateTime, itemReaders, waitingDays, waitingRowValue, type CommentItemPrivacy, type Contact, type WaitingFields } from "@homeup/core";
 import { z } from "zod";
 import type { ToolData } from "../tool-data";
 
@@ -28,12 +28,13 @@ interface CommentRow {
   insurance_policy_id?: string;
 }
 
-/** The newest `limit` updates of each item, newest first. Items with none are left out. */
+/** The newest `limit` updates of each item, newest first, dated in the reader's time zone. Items with none are left out. */
 export async function latestUpdates(
   db: ToolData,
   kind: UpdateKind,
   ids: readonly string[],
   nameOf: (userId: string) => string,
+  timeZone: string,
   limit = 3,
 ): Promise<Map<string, ItemUpdate[]>> {
   const out = new Map<string, ItemUpdate[]>();
@@ -44,7 +45,7 @@ export async function latestUpdates(
     const id = r[fk] as string;
     const list = out.get(id) ?? [];
     if (list.length >= limit) continue;
-    list.push({ text: r.content, by: nameOf(r.user_id), date: r.created_at.slice(0, 10) });
+    list.push({ text: r.content, by: nameOf(r.user_id), date: localDateTime(r.created_at, timeZone).date });
     out.set(id, list);
   }
   return out;
@@ -55,6 +56,7 @@ export async function waitingNotes(
   db: ToolData,
   items: readonly (WaitingFields & { id: string })[],
   contactsOn: boolean,
+  timeZone: string,
 ): Promise<Map<string, { who: string; since: string; days: number }>> {
   const out = new Map<string, { who: string; since: string; days: number }>();
   const waiting = items.filter((i) => i.waiting_since);
@@ -65,7 +67,7 @@ export async function waitingNotes(
   for (const i of waiting) {
     const c = i.waiting_on_contact_id ? byId.get(i.waiting_on_contact_id) : null;
     const value = waitingRowValue(i, c ?? null) ?? "";
-    out.set(i.id, { who: value.split(" · ")[0], since: i.waiting_since!.slice(0, 10), days: waitingDays(i.waiting_since!) });
+    out.set(i.id, { who: value.split(" · ")[0], since: localDateTime(i.waiting_since!, timeZone).date, days: waitingDays(i.waiting_since!) });
   }
   return out;
 }

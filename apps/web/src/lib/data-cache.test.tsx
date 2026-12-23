@@ -3,10 +3,11 @@ import "fake-indexeddb/auto";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { STORES, clear as clearStore, putAll } from "@/lib/offline-store";
+import { STORES, clear as clearStore, getAll, getMeta, putAll } from "@/lib/offline-store";
+import { leaveDevice } from "@/lib/device-person-web";
 import { DataCacheProvider, useDataCache } from "@/lib/data-cache";
 import { readDataCacheSnapshot, writeDataCacheSnapshot } from "@/lib/legend/data-cache-snapshot";
-import { cacheScope, configureStoreEnvironment, resetCachePersonForTests, type Group } from '@homeup/core';
+import { FETCH_RETRY_DELAYS_MS, cacheScope, configureStoreEnvironment, resetCachePersonForTests, type Group } from '@homeup/core';
 
 // FLUX-1549 fixed `fetchAll`'s auth-unavailable branch (data-cache.tsx:262-278,
 // 402-412) so a network blip keeps the cached group instead of blanking every
@@ -41,13 +42,19 @@ function makeSupabaseMock(opts: {
   getUser: () => Promise<unknown>;
   membership?: { group_id: string; role: string } | null;
   group?: Group | null;
+  /** The group_members read fails while this says so. */
+  membershipFails?: () => boolean;
 }) {
-  const { getUser, membership = null, group = null } = opts;
+  const { getUser, membership = null, group = null, membershipFails = () => false } = opts;
 
   const tableBuilders: Record<string, () => unknown> = {
     user_settings: () => makeQueryBuilder(EMPTY, undefined, { data: null, error: null }),
     group_members: () =>
-      makeQueryBuilder({ data: [], error: null }, undefined, { data: membership, error: null }),
+      makeQueryBuilder(
+        { data: [], error: null },
+        undefined,
+        membershipFails() ? { data: null, error: { message: "503" } } : { data: membership, error: null }
+      ),
     // A fresh object per query, as a real response parses.
     groups: () => makeQueryBuilder(EMPTY, { data: group ? { ...group } : group, error: null }),
   };
@@ -192,6 +199,31 @@ describe("DataCacheProvider auth-unavailable fallback (FLUX-1549 fetchAll seam)"
     expect(getValue().group).toEqual(cachedGroup);
   });
 
+  it("keeps the household on screen when its lookup fails, and picks up again by itself", async () => {
+    const cachedGroup = fixtureGroup("group-cached-f");
+    await putAll(STORES.groups, [cachedGroup]);
+    const snapshot = { group: cachedGroup, groupMembers: [], memberProfiles: {}, userSettings: null, currentUserId: "user-1" };
+    writeDataCacheSnapshot(snapshot);
+    let failing = true;
+    const renamed = { ...cachedGroup, name: "Renamed" };
+    mockClient.current = makeSupabaseMock({
+      getUser: () => Promise.resolve({ data: { user: { id: "user-1" } }, error: null }),
+      membership: { group_id: cachedGroup.id, role: "owner" },
+      group: renamed,
+      membershipFails: () => failing,
+    });
+
+    const { root, getValue } = await renderProvider();
+    roots.push(root);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
+    expect(getValue().group).toEqual(cachedGroup);
+    expect(getValue().loading).toBe(false);
+    expect(readDataCacheSnapshot()?.group).toEqual(cachedGroup);
+
+    failing = false;
+    await vi.waitFor(() => expect(getValue().group?.name).toBe("Renamed"), { timeout: FETCH_RETRY_DELAYS_MS[0] + 1500 });
+  });
+
   it("clears the group on a clean no-session response (genuine sign-out)", async () => {
     const cachedGroup = fixtureGroup("group-cached-c");
     await putAll(STORES.groups, [cachedGroup]);
@@ -306,6 +338,32 @@ describe("DataCacheProvider when someone else is signed in now", () => {
     await vi.waitFor(() => expect(readDataCacheSnapshot()?.memberProfiles).toEqual({}));
     expect(startPageAgain).not.toHaveBeenCalled();
     expect(cacheScope("home")).toBe("home");
+  });
+
+  it("drops a fetch that answers after they signed out", async () => {
+    let answer = () => {};
+    const signedIn = { data: { user: { id: "ann" } }, error: null };
+    mockClient.current = makeSupabaseMock({ getUser: () => Promise.resolve(signedIn), membership: { group_id: home.id, role: "owner" }, group: home });
+    const page = await renderProvider();
+    root = page.root;
+    await vi.waitFor(() => expect(readDataCacheSnapshot()?.currentUserId).toBe("ann"));
+
+    mockClient.current = makeSupabaseMock({
+      getUser: () => new Promise((resolve) => (answer = () => resolve(signedIn))),
+      membership: { group_id: home.id, role: "owner" },
+      group: { ...home, name: "Renamed" },
+    });
+    await act(async () => {
+      const fetching = page.getValue().refresh();
+      await leaveDevice();
+      answer();
+      await fetching;
+    });
+    expect(readDataCacheSnapshot()).toBeNull();
+    expect(await getMeta("currentUserId")).toBeUndefined();
+    expect(await getAll(STORES.groups)).toEqual([]);
+    expect(page.getValue().group?.name).toBe("Cached Group");
+    expect(localStorage.getItem("rooftap.device-person")).toBe("");
   });
 
   it("follows a sign-in as someone else in another tab", async () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addMonthsISO,
+  careDateLabel,
+  careDoneMessage,
   careDonePatch,
   careDue,
   careDueGroups,
@@ -13,7 +15,6 @@ import {
   careSkipPatch,
   careStatePatch,
   careSuggestionsFor,
-  careUndoDonePatch,
   CARE_LOG_MAX,
   CARE_SUGGESTIONS,
   firstDueDate,
@@ -24,6 +25,7 @@ import {
   wantsReminder,
   type CareJob,
 } from './home-care';
+import { CARE_DONE_CASES } from '../../test/care-done-cases';
 import { parseReminderKey, reminderKey } from '../../reminders';
 import { taskOwnerModule, taskOpenHref } from '../../task-modules';
 
@@ -103,15 +105,26 @@ describe('scheduling', () => {
 });
 
 describe('doing a job', () => {
-  it('logs it, moves the due date, and can undo', () => {
+  it('logs it and moves the due date', () => {
     const j = job();
     const done = careDonePatch(j, '2026-10-23', 'u1');
     expect(done.next_due).toBe('2027-01-23');
     expect(done.last_done).toBe('2026-10-23');
     expect(done.done_log).toEqual([{ on: '2026-10-23', by: 'u1', prev_due: '2026-11-01' }]);
-    const undone = careUndoDonePatch({ ...j, ...done });
-    expect(undone).toEqual({ last_done: null, next_due: '2026-11-01', done_log: [] });
-    expect(careUndoDonePatch(j)).toBeNull();
+  });
+
+  it('moves past the date it was due when done early', () => {
+    expect(careDonePatch(job({ season_month: 11 }), '2026-10-23', null).next_due).toBe('2027-11-01');
+    expect(careDonePatch(job({ every_n: 1, every_unit: 'week', next_due: '2026-10-30' }), '2026-10-23', null).next_due).toBe('2026-11-06');
+    expect(careDonePatch(job({ season_month: 11 }), '2026-11-10', null).next_due).toBe('2027-11-01');
+  });
+
+  it.each(CARE_DONE_CASES)('$name: never skips a cycle, never moves the date back', ({ job: fields, finishes }) => {
+    let j = job({ season_month: null, last_done: null, ...fields });
+    for (const { on, next, last } of finishes) {
+      j = { ...j, ...careDonePatch(j, on, 'u1') };
+      expect([on, j.next_due, j.last_done]).toEqual([on, next, last ?? on]);
+    }
   });
 
   it('keeps the log short', () => {
@@ -150,6 +163,14 @@ describe('labels', () => {
     expect(careDue(job({ next_due: '2026-11-12' }), '2026-10-23')).toEqual({ tone: 'later', text: '12 Nov' });
     expect(careDue(job({ next_due: '2026-12-01', season_month: 12 }), '2026-10-23')).toEqual({ tone: 'later', text: 'Dec' });
     expect(careDue(job({ next_due: '2027-03-01' }), '2026-10-23')).toEqual({ tone: 'later', text: 'Mar 2027' });
+  });
+
+  it('keeps the day of a date a few weeks off when the year turns', () => {
+    expect(careDue(job({ next_due: '2027-01-11' }), '2026-12-23')).toEqual({ tone: 'later', text: '11 Jan' });
+    expect(careDoneMessage('2027-01-11', '2026-12-23')).toBe('Done. Next: 11 Jan');
+    // Last done, read in January.
+    expect(careDateLabel('2026-12-20', '2027-01-05')).toBe('20 Dec');
+    expect(careDateLabel('2027-12-11', '2026-12-23')).toBe('Dec 2027');
   });
 });
 

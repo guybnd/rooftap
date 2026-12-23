@@ -75,6 +75,26 @@ export function binsCollectedOn(streams: readonly TwinStream[], changes: readonl
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 }
 
+/**
+ * The day a collection is due on the usual pattern: the date itself, or the
+ * earliest day its bins moved from when all of them moved there.
+ */
+export function binDueDate(streams: readonly TwinStream[], changes: readonly TwinChange[], dateISO: string): string {
+  let due: string | null = null;
+  for (const stream of binsCollectedOn(streams, changes, dateISO)) {
+    if (collectsOn(stream, dateISO) && !changeFor(changes, stream, dateISO)) return dateISO;
+    for (const change of changes) {
+      if (change.moved_to !== dateISO || (change.stream_id !== null && change.stream_id !== stream.id)) continue;
+      const wasDue = collectsOn(stream, change.on_date);
+      if (!wasDue && change.stream_id === stream.id) return dateISO;
+      if (!wasDue || changeFor(changes, stream, change.on_date) !== change) continue;
+      if (change.on_date === dateISO) return dateISO;
+      if (!due || change.on_date < due) due = change.on_date;
+    }
+  }
+  return due ?? dateISO;
+}
+
 /** "Red and yellow". */
 export function binNamesPhrase(streams: readonly { name: string }[]): string {
   const names = streams.map((s, i) => (i === 0 ? s.name.trim() : s.name.trim().toLowerCase())).filter(Boolean);
@@ -83,7 +103,7 @@ export function binNamesPhrase(streams: readonly { name: string }[]): string {
   return text[0].toUpperCase() + text.slice(1);
 }
 
-/** Whose turn a collection is: rotation members take a week each from the anchor. */
+/** Whose turn a week is: rotation members take a week each from the anchor. Pass a collection's binDueDate. */
 export function binTurn(rotation: readonly string[], anchor: string | null, dateISO: string): string | null {
   if (rotation.length === 0) return null;
   if (rotation.length === 1 || !anchor) return rotation[0];

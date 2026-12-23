@@ -8,12 +8,11 @@ import { Sun } from "@/components/ui/icons";
 import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from "@homeup/core";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { TimePicker } from "@/components/time-picker";
-import { OfflineHint } from "@/components/offline-hint";
 import { useDataCache } from "@/lib/data-cache";
 import { useSaveSettings } from "@/lib/use-save-settings";
 
 export function MorningSummarySettings() {
-  const { userSettings, isOnline } = useDataCache();
+  const { userSettings } = useDataCache();
   const { save, failed } = useSaveSettings();
   const modules = useModules();
   const saved = morningSummaryPrefs(userSettings);
@@ -42,7 +41,6 @@ export function MorningSummarySettings() {
             <div className="flex flex-col gap-2 px-3.5 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">Time</p>
-                {!isOnline && <OfflineHint />}
               </div>
               <TimePicker value={prefs.at} onChange={changeTime} presets={MORNING_SUMMARY_TIMES} className="max-w-xs" />
             </div>

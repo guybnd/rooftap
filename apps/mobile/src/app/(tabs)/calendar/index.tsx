@@ -41,6 +41,7 @@ import {
   agents$,
   apartments$,
   appointments$,
+  useViewings,
   CALENDAR_DEFAULT_HOUR,
   CALENDAR_SPAN_OPTIONS,
   calendarAddPhrase,
@@ -78,12 +79,14 @@ import {
   type GoogleCalendarEventWithAttribution,
   type HouseholdTask,
   pageReady,
+  useDayTurn,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { AppointmentModal } from '@/features/appointments/appointment-modal';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
+import { useOpenLink } from '@/lib/use-open-link';
 import { EventModal } from '@/features/calendar/event-modal';
 import { AllDayBand, DayGrid, SLOT_HEIGHT } from '@/features/calendar/day-grid';
 import { AgendaList } from '@/features/calendar/agenda-list';
@@ -92,7 +95,7 @@ import { WeekView, WEEK_SLOT_HEIGHT } from '@/features/calendar/week-view';
 import { CalendarEventSheet } from '@/features/calendar/calendar-event-sheet';
 import { calendarApi } from '@/features/calendar/calendar-api';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
-import { useRows } from '@homeup/core';
+import { setTaskDone, useRows } from '@homeup/core';
 import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 import { displayLocale } from '@homeup/core';
 import { visibleTo } from '@homeup/core';
@@ -133,7 +136,7 @@ export default function CalendarSectionScreen() {
 
   const apartments = useRows(apts$);
   const agents = useRows(agentsStore$);
-  const appointments = useRows(appts$);
+  const appointments = useViewings(useRows(appts$), apartments);
   const allTasks = useRows(tasks$);
   // Modules: a bill or document reminder whose module is off stays off the
   // calendar, even while Tasks is on (task-modules.ts).
@@ -150,7 +153,7 @@ export default function CalendarSectionScreen() {
   const eventLegs = React.useMemo(() => eventTravelLegs(groupEvents), [groupEvents]);
 
   const { writeRow: writeAppointment, softDeleteRow: deleteAppointment } = useStoreHelpers(appts$, currentUserId);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
+  const { writeRow: writeTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
   // Saving an event also creates, updates or removes its Budget line (event-budget.ts).
   const { linkedCostOf, saveEvent: saveEventWithCost, deleteEvent: deleteEventWithCost } = useEventSave(group?.id, currentUserId, showBudget);
   const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
@@ -165,6 +168,8 @@ export default function CalendarSectionScreen() {
   const durationMinutes = userSettings?.appointment_duration_minutes ?? 20;
 
   const [currentDate, setCurrentDate] = React.useState(() => new Date());
+  // Left on today, the screen moves on with the day; a picked day stays.
+  useDayTurn((was) => setCurrentDate((d) => (toISODate(d) === was ? new Date() : d)));
   // A reminder push opens /calendar?date=YYYY-MM-DD on the event's day.
   const dateParam = useLocalSearchParams<{ date?: string }>().date;
   React.useEffect(() => {
@@ -292,7 +297,7 @@ export default function CalendarSectionScreen() {
   );
 
   const dayCalendarEvents = React.useMemo(
-    () => (calendarConnected ? calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), currentDate)) : []),
+    () => (calendarConnected ? getEventsForDay(calendarEvents, currentDate) : []),
     [calendarConnected, calendarEvents, currentDate]
   );
 
@@ -349,6 +354,7 @@ export default function CalendarSectionScreen() {
   const focusEvent = focusId ? groupEvents.find((e) => e.id === focusId) ?? null : null;
   const focusScrolled = React.useRef<string | null>(null);
   React.useEffect(() => {
+    if (!focusId) focusScrolled.current = null; // Left: the same link scrolls again.
     if (!focusEvent || focusScrolled.current === focusEvent.id || listMode) return;
     focusScrolled.current = focusEvent.id;
     const start = new Date(focusEvent.starts_at);
@@ -358,7 +364,7 @@ export default function CalendarSectionScreen() {
       else if (span === 'week') weekScrollRef.current?.scrollTo({ y: hours * WEEK_SLOT_HEIGHT, animated: true });
     }, FOCUS_SCROLL_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [focusEvent, listMode, showDayGrid, span]);
+  }, [focusId, focusEvent, listMode, showDayGrid, span]);
 
   // List mode: the span's agenda, one group per day that has anything on.
   const spanAgenda = React.useMemo(() => {
@@ -371,7 +377,7 @@ export default function CalendarSectionScreen() {
           apartments,
           groupEvents,
           tasks,
-          calendarEvents: calendarConnected ? calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), day)) : [],
+          calendarEvents: calendarConnected ? getEventsForDay(calendarEvents, day) : [],
           entries: slotEntries,
         }),
       }))
@@ -405,8 +411,7 @@ export default function CalendarSectionScreen() {
     setTaskModalOpen(true);
   };
   const toggleTaskDone = (task: HouseholdTask) => {
-    if (task.done) patchTask(task.id, { done: false, completed_at: null });
-    else patchTask(task.id, { done: true, completed_at: new Date().toISOString() });
+    setTaskDone(task, !task.done);
   };
 
   const openChooserAt = (at: Date) => {
@@ -439,6 +444,11 @@ export default function CalendarSectionScreen() {
     setNewEventSeq((n) => n + 1);
     setEventModalOpen(true);
   };
+  // The Capture sheet's Event cell (/calendar?compose=event).
+  useOpenLink('compose', () => {
+    setChooserAt(null);
+    chooseNewEvent();
+  });
   const chooseNewTodo = () => {
     setAddMenuAnchor(null);
     setChooserOpen(false);
@@ -464,7 +474,7 @@ export default function CalendarSectionScreen() {
         ? dayAppointments.length + dayGroupEvents.length + dayCalendarEvents.length
         : appointments.filter((a) => spanDays.some((d) => isSameLocalDay(new Date(a.scheduled_at), d))).length +
           groupEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length +
-          (calendarConnected ? calendarEvents.filter((ev) => spanDays.some((d) => isSameLocalDay(new Date(ev.starts_at), d))).length : 0),
+          (calendarConnected ? calendarEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length : 0),
     [span, dayAppointments, dayGroupEvents, dayCalendarEvents, appointments, groupEvents, calendarConnected, calendarEvents, spanDays]
   );
 

@@ -3,7 +3,7 @@
 import { api } from "@/lib/api-client";
 import { useState, useEffect, useCallback } from "react";
 import { ExternalLink, Home, ListTodo, X } from "@/components/ui/icons";
-import { formatRelativeDay } from '@homeup/core';
+import { eventDays, formatRelativeDay, parseLocalISODate } from '@homeup/core';
 import type { GoogleCalendarEvent, ApartmentWithScore } from '@homeup/core';
 import { displayLocale } from "@homeup/core";
 
@@ -120,9 +120,9 @@ export function CalendarSuggestions({ apartments }: CalendarSuggestionsProps) {
                 {/* H6: relative day + 12-hour time, one middle dot; the location
                     gets its own line rather than a second dot. */}
                 <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                  {formatRelativeDay(date)}
+                  {formatRelativeDay(parseLocalISODate(eventDays(s).first))}
                   {" · "}
-                  {date.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}
+                  {s.is_all_day ? "All day" : date.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}
                 </p>
                 {s.location && <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.location}</p>}
               </div>

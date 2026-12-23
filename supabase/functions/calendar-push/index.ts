@@ -2,7 +2,7 @@
 // group member's Google Calendar. Invoked by the trg_calendar_push_task /
 // trg_calendar_push_appointment DB triggers (see migration
 // 20260713000001_create_google_calendar_tables.sql) via notify_edge_function(),
-// exactly the same way notify-due-tasks is invoked by pg_cron.
+// exactly the same way notify-due-reminders is invoked by pg_cron.
 //
 // The per-member push/remove helpers below are also imported by calendar-sync
 // (../calendar-sync/index.ts) to re-run the identical logic during periodic
@@ -19,11 +19,11 @@ import {
   updateEvent,
 } from "../_shared/google-calendar.ts";
 import type { GoogleCalendarConnection, GoogleEventInput } from "../_shared/google-calendar.ts";
+import { isRemoveSignal, type EntityRecord, type EntityType, type TriggerOp } from "../_shared/calendar-push-rules.ts";
+import { todoEventTimes } from "../_shared/google-event-times.ts";
+import { zoneOrFallback } from "../_shared/notify-plans.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
 
-type EntityType = "task" | "appointment";
-type TriggerOp = "INSERT" | "UPDATE" | "DELETE";
-type EntityRecord = Record<string, any>;
 
 interface CalendarPushBody {
   entity_type: EntityType;
@@ -31,19 +31,6 @@ interface CalendarPushBody {
   record: EntityRecord | null;
   old_record: EntityRecord | null;
 }
-
-function addDaysToISODate(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-// household_tasks.due_date/due_time are naive wall-clock values with no zone of
-// their own (see supabase/migrations/20260617000002_add_household_task_due_time.sql).
-// FLUX-228 adds a per-user user_settings.timezone (defaulting to this same
-// value, so existing users see no behavior change) — this constant now only
-// serves as the defensive fallback when that column is somehow null.
-const FALLBACK_CALENDAR_TIMEZONE = "Australia/Sydney";
 
 // Base URL for deep links back into Rooftap from a pushed calendar event's
 // description. No such env var existed yet for Edge Functions; left unset in
@@ -57,58 +44,6 @@ function buildEventDescription(notes: string | null | undefined, path: string): 
   if (notes) parts.push(notes);
   if (SITE_URL) parts.push(`View in Rooftap: ${SITE_URL}${path}`);
   return parts.length > 0 ? parts.join("\n\n") : null;
-}
-
-/** Adds `minutes` to a due_date/due_time wall-clock pair, rolling the date over as needed. */
-function addMinutesToWallClock(
-  date: string,
-  time: string,
-  minutes: number,
-): { date: string; time: string } {
-  const [h, m] = time.split(":").map(Number);
-  let totalMinutes = h * 60 + m + minutes;
-  let dayOffset = 0;
-  while (totalMinutes >= 1440) {
-    totalMinutes -= 1440;
-    dayOffset++;
-  }
-  while (totalMinutes < 0) {
-    totalMinutes += 1440;
-    dayOffset--;
-  }
-  return {
-    date: dayOffset !== 0 ? addDaysToISODate(date, dayOffset) : date,
-    time: `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`,
-  };
-}
-
-/** Whether this insert/update/delete signal means "remove any pushed events" (Decision 3). */
-export function isRemoveSignal(
-  entityType: EntityType,
-  type: TriggerOp,
-  record: EntityRecord | null,
-  oldRecord: EntityRecord | null,
-): boolean {
-  if (type === "DELETE") return true;
-  if (entityType !== "task" || !record) return false;
-
-  // household_tasks never hard-deletes from the app; the real removal signal is
-  // an UPDATE flipping `deleted` to true.
-  if (record.deleted === true && oldRecord?.deleted !== true) return true;
-  // Completing a non-recurring to-do removes its calendar event too.
-  if (record.done === true && oldRecord?.done !== true && !record.recurrence_days) return true;
-  // Undated to-dos are never pushed — if a due_date was cleared, remove any mapping.
-  if (!record.due_date) return true;
-
-  return false;
-}
-
-/** Current-state eligibility check (used by calendar-sync's back-fill scan). */
-export function shouldBePushed(entityType: EntityType, record: EntityRecord): boolean {
-  if (entityType === "appointment") return true;
-  if (record.deleted === true) return false;
-  if (record.done === true && !record.recurrence_days) return false;
-  return Boolean(record.due_date);
 }
 
 /**
@@ -129,11 +64,12 @@ export async function resolveTargetMembers(
   if (entityType === "appointment") {
     const { data: apartment, error } = await admin
       .from("apartments")
-      .select("group_id")
+      .select("group_id, deleted")
       .eq("id", record.apartment_id)
       .single();
     if (error) throw error;
-    groupId = apartment.group_id;
+    // A viewing whose listing is gone is off everyone's calendar.
+    groupId = apartment.deleted ? null : apartment.group_id;
   } else {
     groupId = record.group_id;
     // Private tasks push only to the assignee (Decision 3).
@@ -185,7 +121,7 @@ export async function buildEventBody(
     .eq("user_id", memberUserId)
     .maybeSingle();
 
-  const timeZone = settings?.timezone ?? FALLBACK_CALENDAR_TIMEZONE;
+  const timeZone = zoneOrFallback(settings?.timezone);
   // Opt-in only: a member with no reminder_lead_days set gets no `reminders`
   // field at all, so the event inherits the calendar's own default reminders
   // (unchanged behavior).
@@ -229,42 +165,12 @@ export async function buildEventBody(
     };
   }
 
-  // task
-  if (record.due_time) {
-    // due_time is a naive wall-clock string (no zone) — hand Google a naive
-    // dateTime + an explicit timeZone so IT resolves the absolute instant;
-    // this avoids ever treating the wall clock as UTC (see timeZone above).
-    const end = addMinutesToWallClock(record.due_date, record.due_time, 30);
-    return {
-      summary: record.title,
-      description: buildEventDescription(record.notes, "/tasks"),
-      start: { dateTime: `${record.due_date}T${record.due_time}:00`, timeZone },
-      end: { dateTime: `${end.date}T${end.time}:00`, timeZone },
-      reminders,
-    };
-  }
-
-  // Undated (due_date only) task: 'all_day' (default, unchanged) or an opt-in
-  // fixed-length 'timed_block' at the member's configured time-of-day.
-  if (settings?.calendar_todo_mode === "timed_block") {
-    const blockStartTime = settings.calendar_todo_default_time ?? "09:00";
-    const blockDurationMinutes = settings.calendar_todo_default_duration_minutes ?? 30;
-    const end = addMinutesToWallClock(record.due_date, blockStartTime, blockDurationMinutes);
-    return {
-      summary: record.title,
-      description: buildEventDescription(record.notes, "/tasks"),
-      start: { dateTime: `${record.due_date}T${blockStartTime}:00`, timeZone },
-      end: { dateTime: `${end.date}T${end.time}:00`, timeZone },
-      reminders,
-    };
-  }
+  // due_date and due_time are wall clock values with no zone of their own, so
+  // they go to Google with the member's zone.
   return {
     summary: record.title,
     description: buildEventDescription(record.notes, "/tasks"),
-    // All-day events: Google's end.date is exclusive, so a 1-day event needs
-    // end.date = start.date + 1.
-    start: { date: record.due_date },
-    end: { date: addDaysToISODate(record.due_date, 1) },
+    ...todoEventTimes({ due_date: record.due_date, due_time: record.due_time }, settings, timeZone),
     reminders,
   };
 }

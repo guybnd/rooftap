@@ -15,6 +15,8 @@ import { costItems$, groceryItems$, householdTasks$, setupItems$ } from './data/
 import { useReconnectSync, useStoreHelpers } from './data/create-group-store';
 import { getStoreEnvironment } from './data/store-environment';
 import { readableRows } from './data/use-rows';
+import { groceryNamed, openCostNamed, openTaskNamed } from './capture-match';
+import { todayISO } from './date-utils';
 import { resolveGlobalHitAction, type GlobalHit } from './hooks/use-global-search-index';
 import { useLatched } from './hooks/use-latched';
 import { useModules } from './modules-store';
@@ -38,7 +40,6 @@ export const CAPTURE_ADD_AS = [
 export type CaptureAddType = (typeof CAPTURE_ADD_AS)[number]['type'];
 
 const client = () => getStoreEnvironment().supabase;
-const sameName = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase();
 
 export function useCaptureSheet({
   groupId,
@@ -123,14 +124,14 @@ export function useCaptureSheet({
       cost: (item: CostItem) => show({ kind: 'cost', item, name: '' }),
       setup: (item: SetupItem) => show({ kind: 'setup', item, name: '' }),
     },
-    /** Adds what was typed; an item that already has that name opens instead, so nothing is there twice. */
+    /** Adds what was typed; an item we already have open under that name opens instead, so nothing is there twice (capture-match.ts). */
     addAs: (type: CaptureAddType, name: string) => {
-      if (type === 'task') {
-        const item = readableRows<HouseholdTask>(tasks$.peek()).find((t) => sameName(t.title, name));
-        return show({ kind: 'task', item, name: item ? '' : name });
-      }
-      const rows = readableRows<GroceryItem | CostItem>(type === 'grocery' ? groceries$.peek() : costs$.peek());
-      const item = rows.find((r) => sameName(r.name, name));
+      const item =
+        type === 'task'
+          ? openTaskNamed(readableRows<HouseholdTask>(tasks$.peek()), name)
+          : type === 'grocery'
+            ? groceryNamed(readableRows<GroceryItem>(groceries$.peek()), name)
+            : openCostNamed(readableRows<CostItem>(costs$.peek()), name, todayISO());
       show({ kind: type, item, name: item ? '' : name } as CaptureEditor);
     },
     /** A found thing with no row of its own: its editor, or its page. */

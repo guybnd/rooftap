@@ -16,7 +16,6 @@ import { mealPlanEntries$ } from '../../data/stores/meal-plan-store';
 import { recipeIngredients$ } from '../../data/stores/recipe-ingredients-store';
 import { recipes$ } from '../../data/stores/recipes-store';
 import { addDaysISO } from '../../date-utils';
-import { buildNeededGroceryItem, recipeNoteFor } from '../recipes/recipes';
 import { useRecipeMatch } from '../recipes/use-recipe-match';
 import type { GroceryItem, GroupEvent, Recipe, RecipeIngredient } from '../../types';
 import {
@@ -38,6 +37,7 @@ import {
   recipeMinutes,
   shadowedMealEntries,
   tonightLine,
+  missingIngredientItem,
   weekShopping,
   type MealDraftNight,
   type MealPlanEntry,
@@ -161,7 +161,7 @@ export function useMealWeek(input: {
     if (!calendarLinked) return [];
     const from = addDaysISO(weekStart, -1);
     const to = addDaysISO(weekStart, 8);
-    return agendaFromEvents(events.filter((e) => e.starts_at.slice(0, 10) >= from && e.starts_at.slice(0, 10) <= to));
+    return agendaFromEvents(events, from, to);
   }, [calendarLinked, events, weekStart]);
 
   const nights = useMemo<MealNight[]>(
@@ -339,17 +339,7 @@ export function useMealWeek(input: {
     (missing = shopping?.missing ?? []): number => {
       if (!groupId || !groceriesLinked) return 0;
       for (const m of missing) {
-        writeGrocery(
-          buildNeededGroceryItem({
-            groupId,
-            name: m.key,
-            recipeNote: recipeNoteFor(m.ingredient, m.recipe.title),
-            recipeSourceId: m.recipe.id,
-            createdBy: currentUserId ?? null,
-            quantity: m.ingredient.quantity,
-            unit: m.ingredient.unit,
-          }),
-        );
+        writeGrocery(missingIngredientItem({ ...m, recipeId: m.recipe.id }, { groupId, createdBy: currentUserId ?? null }));
       }
       return missing.length;
     },

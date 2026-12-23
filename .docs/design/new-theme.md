@@ -14,7 +14,7 @@ Each shared part has a few variants, and a theme picks one variant of each. The 
 | Soft cards | `soft` | Graphite | Tokens, a values file, a kit row |
 | Plain | `plain` | Ember, Sorbet | Tokens, a kit row |
 
-A new variant of a part is new code in `packages/ui` and its web twin. A new theme that uses the variants that exist needs no component code.
+A new variant of a part is new code in `packages/ui` and its web twin, with the same name on both. Its colours and sizes are one row in `packages/core/src/part-looks.ts`. A new theme that uses the variants that exist needs no component code.
 
 ## Steps for every theme
 
@@ -54,5 +54,8 @@ If a part needs a colour that no role covers, add a role. Do not write the colou
 | `packages/core/src/pop-contrast.test.ts` | Letters that are too weak on their fill. Add the new look's pairs |
 | `apps/web/src/lib/look-colours.test.ts` | A colour written by hand in a screen, a shared part or a `[data-look]` rule |
 | `apps/web/src/lib/look-probe.test.ts` and `apps/mobile/src/test/look-probe.screen.test.tsx` | Each fills the look with loud test colours, then looks for real ones that remain |
+| `apps/web/src/lib/twin-props.test.ts` | A setting (variant, size, tone) that a shared part takes on one side only |
+| `apps/web/src/lib/part-looks.test.ts` | A tone or size table inside a shared part. The tables are in `packages/core/src/part-looks.ts` |
+| `apps/web/src/lib/page-head-pages.test.ts` | A page that draws a header of its own |
 
 Last, look at every page in the new theme on a phone and in a browser.

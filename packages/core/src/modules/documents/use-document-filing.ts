@@ -5,7 +5,7 @@
 // me. It used to be written in both pages, about 300 lines each. A page keeps
 // its own drawing, buzzes and list animation, and passes those in.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { appToast } from '../../app-toast';
 import { authGateway } from '../../auth/gateway';
@@ -27,12 +27,14 @@ import {
   isFilable,
   moveDocumentFolder,
   MY_FILES_VIEW,
-  renameDocumentFolder,
+  updateDocumentFolderLook,
 } from './document-folders';
 import { documentCostIds, documentLinksByDoc } from './document-list-view';
 import type { DocumentMoveTarget } from './document-parts';
 import { deleteDocument, deleteLegacyDocument, setDocumentJustMe, visibleDocumentLinks, type UnifiedDocument } from './documents';
+import type { FolderLookDraft } from './folder-look';
 import { documentName, useAdoptDocument } from './use-document-actions';
+import type { FolderLookSheetProps } from './use-folder-look-sheet';
 import type { useDocumentListView } from './use-document-list-view';
 import type { DocumentsPage } from './use-documents-page';
 
@@ -135,7 +137,12 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
   // its final id and inserted in the background, instead of waiting on an
   // auth round trip, the insert and a reload of every document table before
   // anything appears. A failed insert takes it back out.
-  const createFolder = async (name: string): Promise<DocumentFolder | null> => {
+  const looks = useModules().server('documents.folder-looks');
+  const [newFolderId, setNewFolderId] = useState<string | null>(null);
+  // The New folder button's folder comes into view, once: the page empties this when it has shown the card. A folder
+  // made while filing (a move sheet) leaves the page where it is, or the person loses their place in the list.
+  const folderToShow = useRef<string | null>(null);
+  const createFolder = async (name: string, look?: Omit<FolderLookDraft, 'name'>, show = false): Promise<DocumentFolder | null> => {
     if (!groupId) return null;
     const supabase = getClient();
     // getSession reads the stored session; getUser would ask the server.
@@ -143,23 +150,52 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     const createdBy = data.session?.user.id;
     if (!createdBy) return null;
     const parentId = folderId === MY_FILES_VIEW ? null : folderId;
-    const draft = draftDocumentFolder({ groupId, name, parentId, createdBy });
+    // Only what someone picked is sent: a folder with no pick follows its name.
+    const picked = looks && look && (look.icon || look.colour) ? look : undefined;
+    const draft = draftDocumentFolder({ groupId, name, parentId, createdBy, look: picked });
     setFolders((prev) => [...prev, draft]);
+    setNewFolderId(draft.id);
+    if (show) folderToShow.current = draft.id;
     try {
-      await createDocumentFolder(supabase, { groupId, name, parentId, createdBy, id: draft.id });
+      await createDocumentFolder(supabase, { groupId, name, parentId, createdBy, id: draft.id, look: picked });
       return draft;
     } catch (e) {
       setFolders((prev) => prev.filter((f) => f.id !== draft.id));
+      if (folderToShow.current === draft.id) folderToShow.current = null;
       reportError('Folder operation failed:', e);
       appToast.error("Couldn't create that folder");
       return null;
     }
   };
 
-  // Rename and delete apply locally first too; only a failure reloads.
-  const renameFolder = (id: string, name: string) => {
-    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
-    void renameDocumentFolder(getClient(), id, name).catch((e) => folderFailed(e, "Couldn't rename that folder"));
+  // A new name, picture or colour and a delete apply locally first too; only a failure reloads.
+  const changeFolder = (id: string, changes: Partial<FolderLookDraft>) => {
+    const { name, icon, colour } = changes;
+    setFolders((prev) =>
+      prev.map((f) =>
+        f.id === id ? { ...f, ...(name === undefined ? null : { name }), ...(icon === undefined ? null : { icon }), ...(colour === undefined ? null : { color: colour }) } : f
+      )
+    );
+    void updateDocumentFolderLook(getClient(), id, changes).catch((e) => folderFailed(e, "Couldn't change that folder"));
+  };
+
+  // The New folder and Edit folder sheet. The folder is kept while the sheet
+  // dismisses, so its title and picture hold.
+  const [editing, setEditing] = useState<DocumentFolder | null>(null);
+  const [folderSheetOpen, setFolderSheetOpen] = useState(false);
+  const openFolderSheet = (folder: DocumentFolder | null) => {
+    setEditing(folder);
+    setFolderSheetOpen(true);
+  };
+  const folderSheet: FolderLookSheetProps = {
+    open: folderSheetOpen,
+    onOpenChange: setFolderSheetOpen,
+    folder: editing,
+    looks,
+    onSave: (changes) => {
+      if (editing) changeFolder(editing.id, changes);
+      else void createFolder(changes.name ?? '', { icon: changes.icon ?? null, colour: changes.colour ?? null }, true);
+    },
   };
 
   /** The folder and everything under it. */
@@ -417,7 +453,14 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
   return {
     adopt,
     createFolder,
-    renameFolder,
+    /** The folder made last, so its card is never left behind "Show all". */
+    newFolderId,
+    /** The folder whose card the page brings into view and then empties; null when there is none. */
+    folderToShow,
+    newFolder: () => openFolderSheet(null),
+    editFolder: (folder: DocumentFolder) => openFolderSheet(folder),
+    /** The New folder and Edit folder sheet, as props. */
+    folderSheet,
     askDeleteFolder,
     startMove,
     startMoveFolder,

@@ -82,8 +82,8 @@ export const RENEWAL_MODES: ChecklistRenewalMode[] = ['clone', 'reset'];
 
 // ── Starter templates (seeded rows, idempotent by template_key) ─────────────────
 // Shipped as editable seeded rows the first time the templates surface loads for a
-// group — NOT a hardcoded runtime catalog. useStarterTemplates (use-checklist-templates.ts)
-// writes the ones a household never had; users can then edit/delete them like any user-authored template.
+// group — NOT a hardcoded runtime catalog. useStarterTemplates (starter-templates.ts)
+// adds them once per household; users can then edit/delete them like any user-authored template.
 
 export interface StarterTemplateItem {
   label: string;
@@ -183,6 +183,37 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 ];
 
 // ── Seeding & instantiation ──────────────────────────────────────────────────────
+
+/** One starter template's rows for a household. The ids follow from the household and the key, so two devices that add it at once write the same rows. */
+export function starterTemplateRows(
+  starter: StarterTemplate,
+  opts: { groupId: string; createdBy?: string | null; templateId?: string },
+): { template: ChecklistTemplate; items: ChecklistTemplateItem[] } {
+  const ownId = deterministicId(`checklist_template:${opts.groupId}:${starter.key}`);
+  const template = buildTemplate({
+    id: opts.templateId ?? ownId,
+    groupId: opts.groupId,
+    title: starter.title,
+    defaultType: starter.default_type,
+    defaultCadenceDays: starter.default_cadence_days ?? null,
+    templateKey: starter.key,
+    createdBy: opts.createdBy ?? null,
+  });
+  // A template an older app made has an id of its own, and so do its items: the
+  // household's may be taken, by a starter that was deleted.
+  const itemSeed = template.id === ownId ? `${opts.groupId}:${starter.key}` : template.id;
+  const items = starter.items.map((it, idx) =>
+    buildTemplateItem({
+      id: deterministicId(`checklist_template_item:${itemSeed}:${idx}`),
+      templateId: template.id,
+      groupId: opts.groupId,
+      label: it.label,
+      order: idx,
+      defaultCostCents: it.default_cost_cents ?? null,
+    }),
+  );
+  return { template, items };
+}
 
 /**
  * Instantiate a template into a fresh checklist + item rows (applying the
@@ -395,20 +426,50 @@ export function buildTemplateItem(input: {
   };
 }
 
+/** The id of the to-do a dated checklist makes for itself. A to-do with any other id was there first. */
+export function checklistTaskId(checklistId: string): string {
+  return deterministicId(`checklist-task:${checklistId}`);
+}
+
+// A list and its own to-do were saved together, so their times are this close.
+const SAVED_TOGETHER_MS = 5_000;
+// Every list made since then gave its to-do a fixed id (checklistTaskId).
+const FIXED_IDS_SINCE = Date.parse('2026-12-23T00:00:00Z');
+
+/**
+ * Whether a checklist made this to-do (it has a date, so it shows on the
+ * dashboard), rather than being added to a person's own to-do. Only a to-do
+ * the list made goes when the list goes.
+ *
+ * The to-dos of lists from before checklistTaskId have a random id. Those count
+ * as made by the list only when the to-do is no older than the list and holds
+ * nothing a person put there: a to-do left behind is better than one lost.
+ */
+export function isChecklistMadeTask(checklist: Checklist, task: HouseholdTask): boolean {
+  if (task.id === checklistTaskId(checklist.id)) return true;
+  const listMade = Date.parse(checklist.created_at);
+  const age = Date.parse(task.created_at) - listMade;
+  return (
+    listMade < FIXED_IDS_SINCE &&
+    age >= -SAVED_TOGETHER_MS &&
+    !task.notes &&
+    !task.recurrence_days &&
+    !task.repeat_rule &&
+    !task.repeated_from &&
+    !task.due_time &&
+    !task.waiting_since
+  );
+}
+
 /**
  * Build the linked household_tasks row for a dated checklist. Carries
  * linked_checklist_id so the dashboard can deep-link back and show completion.
  * The /home hub's buildHeroItems converger already surfaces due-today tasks.
  */
-export function buildLinkedTask(input: {
-  checklist: Checklist;
-  createdBy?: string | null;
-  /** Override the generated id (idempotent renewal). */
-  id?: string;
-}): HouseholdTask {
+export function buildLinkedTask(input: { checklist: Checklist }): HouseholdTask {
   const now = nowISO();
   return {
-    id: input.id ?? freshId(),
+    id: checklistTaskId(input.checklist.id),
     group_id: input.checklist.group_id,
     title: input.checklist.title,
     due_date: input.checklist.scheduled_date,
@@ -602,8 +663,8 @@ export function addDays(dateISO: string, days: number): string {
  * Clone a checklist run into a fresh, unchecked copy (used by manual "Start again"
  * and by Repeating clone-mode renewal). Returns the new checklist + item rows
  * ready to writeRow; the caller archives the source (set completed_at) separately.
- * scheduledDate/linkedTask are intentionally NOT copied — the caller re-links a
- * fresh dashboard to-do for the new run's date if needed.
+ * scheduledDate/linkedTask are intentionally NOT copied: the caller links the
+ * new run's to-do if it has one.
  */
 export function cloneRun(input: {
   source: Checklist;
@@ -615,33 +676,33 @@ export function cloneRun(input: {
    *  of duplicating. Omit for a manual "Start again" (always a fresh run). */
   idSeed?: string | null;
 }): { checklist: Checklist; items: ChecklistTaskItem[] } {
-  const checklist = buildChecklist({
-    id: input.idSeed ? deterministicId(`checklist:${input.idSeed}`) : undefined,
-    groupId: input.source.group_id,
-    title: input.source.title,
-    type: input.source.type,
-    templateKey: input.source.template_key,
-    sourceChecklistId: input.source.id,
-    scheduledDate: input.scheduledDate ?? null,
-    logCosts: input.source.log_costs,
-    repeatCadenceDays: input.source.repeat_cadence_days,
-    repeatRenewalMode: input.source.repeat_renewal_mode,
-    createdBy: input.createdBy ?? null,
-  });
-  // The next run of a Just me list is Just me too, and so is its new to-do.
-  if (input.source.private) Object.assign(checklist, { private: true, private_to: input.source.private_to ?? null });
+  // Spread, so a column added later (who may see the list, say) carries over
+  // instead of falling back to its default.
+  const now = nowISO();
+  const checklist: Checklist = {
+    ...input.source,
+    id: input.idSeed ? deterministicId(`checklist:${input.idSeed}`) : freshId(),
+    source_checklist_id: input.source.id,
+    completed_at: null,
+    scheduled_date: input.scheduledDate ?? null,
+    linked_task_id: null,
+    created_by: input.createdBy ?? input.source.created_by,
+    created_at: now,
+    updated_at: now,
+    deleted: false,
+  };
   const items = liveItems(input.items)
     .sort((a, b) => a.order - b.order)
-    .map((it, idx) =>
-      buildChecklistItem({
-        id: input.idSeed ? deterministicId(`item:${input.idSeed}:${idx}`) : undefined,
-        checklistId: checklist.id,
-        groupId: checklist.group_id,
-        label: it.label,
-        order: idx,
-        costCents: it.cost_cents,
-      }),
-    );
+    .map((it, idx): ChecklistTaskItem => ({
+      ...it,
+      ...uncheckItemPatch(),
+      id: input.idSeed ? deterministicId(`item:${input.idSeed}:${idx}`) : freshId(),
+      checklist_id: checklist.id,
+      linked_cost_item_id: null,
+      order: idx,
+      created_at: now,
+      updated_at: now,
+    }));
   return { checklist, items };
 }
 

@@ -6,6 +6,7 @@ import {
   daysToOccasion,
   defaultHiddenFrom,
   focusLink,
+  ideaKeptFrom,
   ideasForOccasion,
   nextOccasionDay,
   sortOccasions,
@@ -17,7 +18,7 @@ import {
   type WishlistItem,
 } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
-import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { basic, fail, ok, PERSON, toolRegistrar, USER_IDS, type Admin, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
 
@@ -219,8 +220,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const forName = forUserId ? null : for_name?.trim() || occasion.person_name;
       const chosen = keep_from_user_ids ?? defaultHiddenFrom(forUserId, userId, memberIds);
       if (chosen.some((id) => !memberIds.includes(id))) return fail("Someone in keep_from_user_ids is not in this household");
-      // An idea for a surprise stays kept from whoever the occasion is kept from, and never from the person adding it.
-      const hiddenFrom = [...new Set([...chosen, ...occasion.hidden_from])].filter((id) => id !== userId);
+      const hiddenFrom = ideaKeptFrom({ chosen, occasion, me: userId, createdBy: userId });
       const rows = ideas.map((idea) =>
         buildGiftIdea({
           id: crypto.randomUUID(),

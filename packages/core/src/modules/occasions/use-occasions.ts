@@ -17,8 +17,10 @@ import { todayISO } from '../../date-utils';
 import {
   buildGiftIdea,
   buildGiftWant,
+  giftCostName,
   giftCostsToReveal,
   hidesFromSomeoneNew,
+  ideaKeptFrom,
   planGiftCost,
   sortOccasions,
   wishlistOccasion,
@@ -26,6 +28,7 @@ import {
   type Occasion,
   type WishlistItem,
 } from './occasions';
+import { useToday } from '../../hooks/use-today';
 
 export interface SaveIdeaOptions {
   /** Keep a Budget line for it (needs occasions.costs). */
@@ -53,7 +56,7 @@ export function useOccasions(
   useReconnectSync(w$);
   const loaded = useStoreLoaded(o$, i$, w$);
 
-  const today = todayISO();
+  const today = useToday();
   // useRows keeps each array's identity until a row changes, so the reveal effect below runs on a change,
   // not on every render.
   const rawOccasions = useRows(o$);
@@ -104,24 +107,28 @@ export function useOccasions(
     }
   }, [features.costs, costs, ideas, occasionById, today, patchCost]);
 
-  const saveOccasion = useCallback((occasion: Occasion) => occasionHelpers.writeRow(occasion), [occasionHelpers]);
-
   /**
-   * Save an idea with its links. When the save hides it from someone who
-   * could see it, the row is replaced (hidesFromSomeoneNew) so their device
-   * drops its copy. Returns the idea as written.
+   * Save an idea with its links, kept from everyone its occasion is kept from
+   * (ideaKeptFrom). When the save hides it from someone who could see it, the
+   * row is replaced (hidesFromSomeoneNew) so their device drops its copy.
+   * `opts` null: only who it is kept from changed, so its links keep the rest,
+   * like an amount edited in Costs. Returns the idea as written.
    */
-  const saveIdea = useCallback(
-    (next: GiftIdea, opts: SaveIdeaOptions): GiftIdea => {
+  const writeIdea = useCallback(
+    (input: GiftIdea, occasion: Occasion | null, opts: SaveIdeaOptions | null): GiftIdea => {
+      const next = { ...input, hidden_from: ideaKeptFrom({ chosen: input.hidden_from, occasion, me: currentUserId, createdBy: input.created_by }) };
       const prev = ideas.find((i) => i.id === next.id) ?? null;
       let idea = next;
       if (prev && hidesFromSomeoneNew(prev.hidden_from, next.hidden_from)) {
         ideaHelpers.softDeleteRow(prev.id);
         idea = { ...next, id: envRandomUUID(), created_at: '', updated_at: '' };
       }
-      const occasion = idea.occasion_id ? occasionById.get(idea.occasion_id) ?? null : null;
 
-      if (features.costs) {
+      if (features.costs && !opts) {
+        const cost = linkedCostOf(idea);
+        const name = cost && giftCostName(idea, occasion, cost.start_date ?? today, today);
+        if (cost && name && name !== idea.title && name !== cost.name) costHelpers.patchRow(cost.id, { name });
+      } else if (features.costs && opts) {
         const planned = planGiftCost({
           idea,
           inBudget: opts.inBudget,
@@ -144,7 +151,7 @@ export function useOccasions(
           // The watch follows the idea's "Keep it from".
           const same = (want.hidden_from ?? []).join() === idea.hidden_from.join();
           if (!same) wantHelpers.patchRow(want.id, { hidden_from: [...idea.hidden_from] });
-        } else if (opts.watch) {
+        } else if (opts?.watch) {
           const made = buildGiftWant({ id: envRandomUUID(), idea, occasion, today, createdBy: currentUserId ?? null });
           wantHelpers.writeRow(made);
           idea = { ...idea, shopper_want_id: made.id, status: idea.status === 'idea' ? 'watching' : idea.status };
@@ -154,7 +161,25 @@ export function useOccasions(
       ideaHelpers.writeRow(idea);
       return idea;
     },
-    [ideas, occasionById, features.costs, features.shopper, linkedCostOf, linkedWantOf, today, currentUserId, ideaHelpers, costHelpers, wantHelpers],
+    [ideas, features.costs, features.shopper, linkedCostOf, linkedWantOf, today, currentUserId, ideaHelpers, costHelpers, wantHelpers],
+  );
+
+  const saveIdea = useCallback(
+    (idea: GiftIdea, opts: SaveIdeaOptions): GiftIdea => writeIdea(idea, idea.occasion_id ? occasionById.get(idea.occasion_id) ?? null : null, opts),
+    [writeIdea, occasionById],
+  );
+
+  /** Keeping an occasion from someone keeps the ideas already under it from them too. */
+  const saveOccasion = useCallback(
+    (occasion: Occasion) => {
+      for (const idea of ideas) {
+        if (idea.occasion_id !== occasion.id) continue;
+        const kept = ideaKeptFrom({ chosen: idea.hidden_from, occasion, me: currentUserId, createdBy: idea.created_by });
+        if (hidesFromSomeoneNew(idea.hidden_from, kept)) writeIdea(idea, occasion, null);
+      }
+      occasionHelpers.writeRow(occasion);
+    },
+    [ideas, writeIdea, currentUserId, occasionHelpers],
   );
 
   /** The idea goes with its Budget line. Its Shopper watch stays, as Shopper's own. */
@@ -196,10 +221,9 @@ export function useOccasions(
         hiddenFrom: [item.user_id],
         createdBy: currentUserId ?? null,
       });
-      ideaHelpers.writeRow(idea);
-      return idea;
+      return writeIdea(idea, occasion, { inBudget: false, watch: false });
     },
-    [groupId, currentUserId, rawOccasions, today, ideaHelpers],
+    [groupId, currentUserId, rawOccasions, today, writeIdea],
   );
 
   return {

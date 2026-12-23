@@ -21,10 +21,23 @@ export function listShowMoreLabel(hidden: number): string {
   return showMoreLabel(hidden, 'item', 'items');
 }
 
-/** The first `cap` rows, or all of them once "Show more" is pressed; and how many wait behind the cut. */
-export function capRows<T>(rows: readonly T[], cap: number, showAll: boolean): { shown: readonly T[]; hidden: number } {
+/**
+ * Whether a list card's child is one of the rows in `keep`, by the key it was given.
+ * React.Children.toArray wraps that key (".$id", ".1:$id").
+ */
+export function keptChild(child: unknown, keep: ReadonlySet<string>): boolean {
+  const key = (child as { key?: string | null } | null)?.key;
+  return key != null && keep.has(key.replace(/^[^$]*\$/, ''));
+}
+
+/**
+ * The first `cap` rows, or all of them once "Show more" is pressed; and how many wait behind the cut.
+ * A row that `keep` picks shows wherever it falls: one the person just added never lands out of sight.
+ */
+export function capRows<T>(rows: readonly T[], cap: number, showAll: boolean, keep?: (row: T) => boolean): { shown: readonly T[]; hidden: number } {
   if (showAll || rows.length <= cap) return { shown: rows, hidden: 0 };
-  return { shown: rows.slice(0, cap), hidden: rows.length - cap };
+  const shown = keep ? rows.filter((row, i) => i < cap || keep(row)) : rows.slice(0, cap);
+  return { shown, hidden: rows.length - shown.length };
 }
 
 /**

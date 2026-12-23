@@ -189,8 +189,8 @@ export function CostCard({
     // Keep the reminder task title/assignee in sync when this cost has expiry
     // dates. Fire-and-forget and offline-tolerant — if it fails offline the
     // reminder reconciles on the next online edit.
-    if (updated.end_date || updated.discount_end_date) {
-      void syncCostReminders(updated, createClient()).catch(() => {});
+    if (updated.end_date || updated.discount_end_date || item.end_date || item.discount_end_date) {
+      void syncCostReminders(updated, createClient(), item).catch(() => {});
     }
   };
 

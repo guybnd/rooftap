@@ -3,6 +3,7 @@
 import { reportError, memberLabel } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
 import { PageHead } from '@/components/ui/page-head';
+import { FloatingBar } from '@/components/ui/floating-bar';
 import { scrollParent } from '@/components/ui/pop-shrink-header';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
 import { Fragment, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
@@ -43,12 +44,11 @@ import {
   countHave,
   formatMoney,
   suggestReAdd,
-  grocerySearchAddOptions,
+  GROCERY_SEARCH_CARD,
   groceryBuyableItems,
   groceryEstimate,
-  groceryTripTotals,
-  useGrocerySearch,
-  canonicalizeItemName,
+  useGrocerySearchCard,
+  grocerySearchEnter,
   sortGroceriesFlat,
   DEFAULT_GROCERY_SORT_MODE,
   parseGroceryShow,
@@ -83,19 +83,19 @@ import { GroceryItemModal } from './grocery-item-modal';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PopMenu, MenuItem, MenuLabel } from '../setup/pop-menu';
-import { getRegionProvider, groceryItems$, loyaltyCards$, sortLoyaltyCards, type LoyaltyCard, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, createUndoBatchTracker, pageReady } from '@homeup/core';
-import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, fetchItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, unknownAisles, useReadForMissing, type LibraryOverride } from '@homeup/core';
+import { getRegionProvider, groceryItems$, useLoyaltyWallet, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, pageReady } from '@homeup/core';
+import { fetchCustomAisles, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle, readItemLibrary, buildLibraryMap, resolveItemDefaults, learnItemLibrary, unknownAisles, useReadForMissing, type LibraryOverride } from '@homeup/core';
 import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } from './grocery-session-panel';
 import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
 import { RewardsCardsSheet } from './rewards-cards-sheet';
-import { fetchTodaySession, isBoughtToday, syncSession, todayStr, closeSession, updateSession as updateGrocerySession, effectiveSessionTotal, applyReceiptLearning, getEnabledModules, isFeatureEnabled } from '@homeup/core';
-import { useGroupTableRealtime } from '@homeup/core';
+import { isBoughtToday, useGroceryTrip, groceryStatusPatch, groceryStatusRestore, effectiveSessionTotal, applyReceiptLearning } from '@homeup/core';
 import { ReAddSuggestions } from './re-add-suggestions';
 import { QuickAddMatches } from './quick-add-matches';
-import { GrocerySearchAdd } from './grocery-search-add';
+import { tick } from '@/lib/haptics';
+import { GrocerySearchResultsCard } from './grocery-search-results';
 import { useSuggestDismiss } from './use-suggest-dismiss';
-import { toastUndoDelete } from '@/lib/undo-toast';
+import { createUndoToastPresenter, deletedLabel } from '@/lib/undo-toast';
 import { useGroceryUndo } from './use-grocery-undo';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { useMediaQuery, useWideLayout } from '@/lib/desktop-layout';
@@ -187,12 +187,7 @@ export default function GroceriesPage() {
 
   // Rewards cards: local-first like the list itself, so a card still opens
   // at the checkout with no signal.
-  const cards$ = loyaltyCards$(group?.id);
-  useReconnectSync(cards$);
-  const { writeRow: writeCard, softDeleteRow: softDeleteCard } = useStoreHelpers(cards$, currentUserId);
-  const cards = use$(() =>
-    sortLoyaltyCards(Object.values(cards$.get() ?? {}).filter((c): c is LoyaltyCard => !!c && !c.deleted))
-  );
+  const { cards, saveCard, deleteCard } = useLoyaltyWallet(group?.id, currentUserId);
   const [cardsOpen, setCardsOpen] = useState(false);
   const settings = useModuleSettingsSheet('groceries');
 
@@ -201,7 +196,10 @@ export default function GroceriesPage() {
   // instance per screen — see pending-actions.ts for the grace-window contract.
   const pendingTracker = useMemo(() => createPendingActionTracker(), []);
   const pendingIds = usePendingIds(pendingTracker);
-  const undoBatchTracker = useMemo(() => createUndoBatchTracker<GroceryItem>(() => {}), []);
+  const deletes = useMemo(
+    () => createUndoToastPresenter<GroceryItem>({ message: deletedLabel, restore: (it) => patchItem(it.id, { deleted: false }) }),
+    [patchItem],
+  );
 
   // Wraps the card's onUpdate to arm/disarm the linger timer whenever a card
   // flips an item away from/back to 'needed' — the only status transition that
@@ -223,8 +221,6 @@ export default function GroceriesPage() {
 
   const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>([]);
   const [library, setLibrary] = useState<LibraryOverride[]>([]);
-  const [session, setSession] = useState<GrocerySession | null>(null);
-  const sessionSyncRef = useRef<string>('');
   // Today's shop floating layers: the pill's receipt read and the finish sheet.
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
@@ -233,9 +229,6 @@ export default function GroceriesPage() {
   const receiptInputRef = useRef<HTMLInputElement>(null);
   // What the picked receipt is for: the pill's Receipt, or the sheet's finish.
   const receiptIntentRef = useRef<'add' | 'finish'>('add');
-  // Set whenever a realtime echo arrives, so the session-sync effect can tell a
-  // remote-driven run from a local one and avoid a multi-device sync ping-pong.
-  const remoteUpdateRef = useRef(false);
 
   // The Show switch (To buy / Everything), remembered in localStorage and
   // hydrated in an effect below to keep SSR and the client in step.
@@ -246,7 +239,6 @@ export default function GroceriesPage() {
   // While a query is active the list shows every match: "Only needed" would
   // otherwise hide a have/bought item you searched for with no way to tell.
   const searching = search.trim().length > 0;
-  const filterNeeded = hideNonNeeded && !searching;
   const [showShoppingTooltip, setShowShoppingTooltip] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<GroceryItem | undefined>();
@@ -408,15 +400,13 @@ export default function GroceriesPage() {
         return null;
       };
       // grocery_items now lives in the Legend-State store (FLUX-149); this fetch
-      // only loads the auxiliary data (aisles / item library / today's session).
-      const [fetchedCustomAisles, libraryRows, todaySession] = await Promise.all([
+      // only loads the auxiliary data (aisles / item library).
+      const [fetchedCustomAisles, libraryRows] = await Promise.all([
         fetchCustomAisles(supabase, group.id).catch(keepHeld),
-        fetchItemLibrary(supabase, group.id).catch(keepHeld),
-        fetchTodaySession(supabase, group.id),
+        readItemLibrary(supabase, group.id).catch(keepHeld),
       ]);
       if (fetchedCustomAisles) applyCustomAisles(fetchedCustomAisles);
       if (libraryRows) setLibrary(libraryRows);
-      setSession(todaySession);
     } catch (err) {
       reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
     } finally {
@@ -439,82 +429,22 @@ export default function GroceriesPage() {
     }
   );
 
-  // ── Keep today's session cost line in sync with the cart ────────────────────
-  useEffect(() => {
-    // Consume the realtime flag every run so a stale value can't linger.
-    const wasRemote = remoteUpdateRef.current;
-    remoteUpdateRef.current = false;
-    // FLUX-1559: a closed (finalized) session is frozen — skip the recompute so
-    // converting today's got-it items to have-it doesn't zero summed_total_cents
-    // and delete the day's Costs line.
-    if (!group?.id || !session || session.tracking !== 'on' || session.closed_at) return;
-    // Only the member who made the local change writes the session/cost line;
-    // other devices just reflect the echo, preventing a write ping-pong.
-    if (wasRemote) return;
-    const libMap = buildLibraryMap(library);
-    const today = todayStr();
-    const summed = items
-      .filter((i) => i.status === 'bought' && (i.last_purchased_at ?? '').slice(0, 10) === today)
-      .reduce((s, i) => s + (i.last_price ?? i.price_cents ?? resolveItemDefaults(i.name, libMap).priceCents ?? 0), 0);
-    const sig = `${summed}|${session.override_total_cents}|${session.receipt_total_cents}|${session.retailer}|${session.receipt_path}`;
-    if (sessionSyncRef.current === sig) return;
-    sessionSyncRef.current = sig;
-    // Modules: the trip's cost line needs costs and groceries (module-features.ts).
-    const writeCostLine = isFeatureEnabled('costs.from-groceries', getEnabledModules());
-    void syncSession(createClient(), session, group.id, summed, writeCostLine).then((s) => setSession(s));
-  }, [group?.id, session, items, library]);
+  // Learned prices, else the built-in ones; the trip's total reads them.
+  const libMap = useMemo(() => buildLibraryMap(library), [library]);
+  const priceFor = useCallback((name: string) => resolveItemDefaults(name, libMap).priceCents, [libMap]);
 
-  // ── Realtime: live-sync the list + session across group members' devices ─────
-  // The Legend-State store owns grocery_items data sync (FLUX-149); this
-  // subscription only flags a remote change so the session-cost effect below can
-  // tell a remote echo from a local edit and avoid a multi-device write ping-pong.
-  useGroupTableRealtime({
-    table: 'grocery_items',
+  // Today's shop: its session, total and cost line, and yesterday's Got it
+  // items turning into Have it (core useGroceryTrip, shared with the phone).
+  const { session, sessionKnown, trip, setSession, saveSession, syncNow } = useGroceryTrip({
+    getClient: createClient,
     groupId: group?.id,
-    onChange: () => { remoteUpdateRef.current = true; },
+    userId: currentUserId,
+    items$,
+    items,
+    priceFor,
+    ready: storeLoaded && !loading,
+    patchRow: patchItem,
   });
-
-  useGroupTableRealtime({
-    table: 'grocery_sessions',
-    groupId: group?.id,
-    // FLUX-107: only flag a remote update on the paths that actually apply a
-    // state change the sync effect depends on. Flagging unconditionally left the
-    // ref stuck `true` for non-today updates / deletes of a non-current session
-    // (no dep change → effect never runs → next LOCAL change gets wrongly skipped).
-    onChange: (payload) => {
-      if (payload.eventType === 'DELETE') {
-        const id = (payload.old as unknown as { id?: string })?.id;
-        setSession((s) => {
-          if (s && s.id === id) {
-            remoteUpdateRef.current = true;
-            return null;
-          }
-          return s;
-        });
-        return;
-      }
-      const row = payload.new as unknown as GrocerySession;
-      if (row.session_date === todayStr()) {
-        remoteUpdateRef.current = true;
-        setSession(row);
-      }
-    },
-  });
-
-  // ── End-of-day auto-convert (FLUX-1559) ──────────────────────────────────────
-  // Any "Got it" item left over from a prior day (its session already frozen —
-  // past sessions don't recompute) silently finishes into "Have it" on open, so
-  // the list doesn't accumulate stale got-it items across days. Runs once per
-  // mount, after the store has hydrated; idempotent, so a re-run finds nothing.
-  const autoConvertedRef = useRef(false);
-  useEffect(() => {
-    if (autoConvertedRef.current || !storeLoaded || items.length === 0) return;
-    autoConvertedRef.current = true;
-    const stale = items.filter((i) => i.status === 'bought' && !isBoughtToday(i));
-    if (!stale.length) return;
-    const now = new Date().toISOString();
-    stale.forEach((i) => patchItem(i.id, { status: 'have', status_changed_at: now, last_purchased_at: null }));
-  }, [storeLoaded, items, patchItem]);
 
   // ── Undoable delete ──────────────────────────────────────────────────────────
   const [toast, setToast] = useState<string | null>(null);
@@ -539,12 +469,9 @@ export default function GroceriesPage() {
   const handleRequestDelete = useCallback(
     (item: GroceryItem) => {
       softDeleteItem(item.id);
-      undoBatchTracker.add(item);
-      toastUndoDelete(undoBatchTracker.count(), () => {
-        undoBatchTracker.restoreAll().forEach((it) => patchItem(it.id, { deleted: false }));
-      });
+      deletes.addAndShow(item);
     },
-    [softDeleteItem, undoBatchTracker, patchItem]
+    [softDeleteItem, deletes]
   );
 
   const handleUndo = useCallback(() => {
@@ -579,7 +506,7 @@ export default function GroceriesPage() {
         });
         softDeleteItem(item.id);
         // Refresh library state so search suggestions immediately see the entry.
-        try { setLibrary(await fetchItemLibrary(supabase, group.id)); } catch { /* offline — entry still synced */ }
+        try { setLibrary(await readItemLibrary(supabase, group.id)); } catch { /* offline — entry still synced */ }
       };
       const timer = setTimeout(() => {
         pendingRef.current = null;
@@ -735,36 +662,28 @@ export default function GroceriesPage() {
   };
 
   // Finalize today's shop (FLUX-1559): freeze the session first (so its Costs
-  // line survives — see the sync effect's closed_at early-return above), then
+  // line survives — useGroceryTrip never writes a closed session), then
   // flip every item bought today to "Have it". Committed immediately; the 5s
-  // undo toast reverses both halves. The finish sheet passes the session it
-  // just read and synced, since `session` state lags its own chained writes.
-  const doneShopping = async (sessionArg?: GrocerySession) => {
+  // undo toast reverses both halves.
+  const doneShopping = async () => {
     if (!group?.id) return;
     const todayBought = items.filter((i) => isBoughtToday(i));
     if (!todayBought.length) return;
     void flushPending();
-    const now = new Date().toISOString();
-    const snapshot = todayBought.map((i) => ({ id: i.id, last_purchased_at: i.last_purchased_at }));
-    const activeSession = sessionArg ?? session;
+    const snapshot = todayBought.map((i) => ({ id: i.id, was: groceryStatusRestore(i) }));
     // Only this call's own close should be reversed on undo — a session closed
     // by an earlier action must stay closed.
-    const didClose = !!(activeSession && activeSession.tracking === 'on' && !activeSession.closed_at);
-    if (didClose && activeSession) {
-      const closed = await closeSession(createClient(), activeSession.id);
-      if (!closed) {
-        setToast("Couldn't finish shop. Try again");
-        return;
-      }
-      setSession(closed);
+    const didClose = !!(session && session.tracking === 'on' && !session.closed_at);
+    if (didClose && !(await saveSession({ closed_at: new Date().toISOString() }))) {
+      setToast("Couldn't finish shop. Try again");
+      return;
     }
-    snapshot.forEach((s) => patchItem(s.id, { status: 'have', status_changed_at: now, last_purchased_at: null }));
+    const got = groceryStatusPatch('have');
+    snapshot.forEach((s) => patchItem(s.id, got));
     setToast(`${snapshot.length} item${snapshot.length === 1 ? '' : 's'} marked Have it`);
     const undo = () => {
-      snapshot.forEach((s) =>
-        patchItem(s.id, { status: 'bought', status_changed_at: new Date().toISOString(), last_purchased_at: s.last_purchased_at })
-      );
-      if (didClose && activeSession) void updateGrocerySession(createClient(), activeSession.id, { closed_at: null }).then((s) => { if (s) setSession(s); });
+      snapshot.forEach((s) => patchItem(s.id, s.was));
+      if (didClose) void saveSession({ closed_at: null });
     };
     const commit = async () => { /* already applied above — nothing further to persist on timeout */ };
     const timer = setTimeout(() => {
@@ -790,11 +709,10 @@ export default function GroceriesPage() {
 
   // Upload a picked receipt onto the trip, then read it (OCR via
   // /api/parse-receipt -> receipt_total_cents + retailer; applyReceiptLearning
-  // writes learned prices to grocery_items). Returns the updated session, or
-  // null with `receiptError` set. Takes the session explicitly: the finish
-  // flow chains writes faster than `session` state updates.
-  const attachAndReadReceipt = async (file: File, base: GrocerySession): Promise<GrocerySession | null> => {
-    if (!group?.id) return null;
+  // writes learned prices to grocery_items). False with `receiptError` set
+  // when it could not.
+  const attachAndReadReceipt = async (file: File, base: GrocerySession): Promise<boolean> => {
+    if (!group?.id) return false;
     const supabase = createClient();
     setReceiptBusy(true);
     setReceiptError(null);
@@ -802,26 +720,24 @@ export default function GroceriesPage() {
       const up = await uploadReceipt(supabase, group.id, base.session_date, file, base.id);
       if (!up) {
         setReceiptError('Receipt upload failed. Tap to try again.');
-        return null;
+        return false;
       }
-      let updated = (await updateGrocerySession(supabase, base.id, { receipt_path: up.path, receipt_name: up.name })) ?? base;
-      onSessionChange(updated);
+      await saveSession({ receipt_path: up.path, receipt_name: up.name });
       const parsed = await parseReceiptFile(file);
       if (!parsed) {
         setReceiptError("Couldn't read the receipt. Tap to try again.");
-        return null;
+        return false;
       }
       const patch: Partial<GrocerySession> = {};
       if (parsed.total != null) patch.receipt_total_cents = Math.round(parsed.total * 100);
       if (parsed.retailer) patch.retailer = parsed.retailer;
-      if (Object.keys(patch).length) updated = (await updateGrocerySession(supabase, updated.id, patch)) ?? updated;
-      onSessionChange(updated);
+      if (Object.keys(patch).length) await saveSession(patch);
       await applyReceiptLearning(supabase, group.id, parsed, items);
-      return updated;
+      return true;
     } catch (err) {
       reportError('receipt attach failed:', err);
       setReceiptError('Receipt upload failed. Tap to try again.');
-      return null;
+      return false;
     } finally {
       setReceiptBusy(false);
     }
@@ -834,21 +750,10 @@ export default function GroceriesPage() {
     if (!session || !group?.id || receiptBusy || finishing) return;
     setFinishing(true);
     try {
-      let current: GrocerySession = session;
-      if (file) {
-        const read = await attachAndReadReceipt(file, session);
-        if (!read) return;
-        current = read;
-      }
-      try {
-        // Modules: the trip's cost line needs costs and groceries (module-features.ts).
-        current = await syncSession(createClient(), current, group.id, sessionSum, isFeatureEnabled('costs.from-groceries', getEnabledModules()));
-        setSession(current);
-      } catch (err) {
-        reportError('grocery session sync failed:', err);
-      }
+      if (file && !(await attachAndReadReceipt(file, session))) return;
+      await syncNow();
       setFinishOpen(false);
-      await doneShopping(current);
+      await doneShopping();
       // Learned prices (and the closed session) come back with the refetch.
       if (file) void fetchItems();
     } finally {
@@ -867,13 +772,13 @@ export default function GroceriesPage() {
 
   const overrideTotal = async (cents: number | null) => {
     if (!session) return;
-    onSessionChange((await updateGrocerySession(createClient(), session.id, { override_total_cents: cents })) ?? session);
+    await saveSession({ override_total_cents: cents });
   };
 
   const stopTracking = async () => {
     if (!session) return;
     setFinishOpen(false);
-    onSessionChange((await updateGrocerySession(createClient(), session.id, { tracking: 'skipped' })) ?? session);
+    await saveSession({ tracking: 'skipped' });
   };
 
   // ── Quick-add per aisle ──────────────────────────────────────────────────────
@@ -961,16 +866,19 @@ export default function GroceriesPage() {
       }));
   };
 
-  // Fuzzy search on name and notes, plus everything in an aisle the query
-  // names (core useGrocerySearch, shared with the phone).
-  const { searchEntry, searchedItems } = useGrocerySearch(items, search, customAisles);
+  // The search results card under the bar (pick page option A, HOUP-939) and
+  // the list under it: core useGrocerySearchCard, shared with the phone.
+  const { searchEntry, results: searchAdd, show: showSearchCard, listSearching, listItems } = useGrocerySearchCard({
+    items, library, search, customAisles, off: selectMode,
+  });
+  const filterNeeded = hideNonNeeded && !listSearching;
 
   // HOUP-317: One list's flat ordering — same search + To buy filter
   // contract as the aisle view (including the pendingIds grace window), then
   // the shared essentials-first/A-to-Z comparator.
   const flatItems = useMemo(
-    () => sortGroceriesFlat(searchedItems.filter((i) => !filterNeeded || i.status === 'needed' || pendingIds.has(i.id))),
-    [searchedItems, filterNeeded, pendingIds],
+    () => sortGroceriesFlat(listItems.filter((i) => !filterNeeded || i.status === 'needed' || pendingIds.has(i.id))),
+    [listItems, filterNeeded, pendingIds],
   );
   const flatTailStart = flatItems.findIndex((i) => i.status !== 'needed');
 
@@ -991,22 +899,28 @@ export default function GroceriesPage() {
   // Items you'll actually buy (Needed + Got it); "Have it" is excluded from totals/progress.
   const buyableItems = groceryBuyableItems(items);
 
-  // Effective price = the item's own price, else the library's typical price for its name.
-  const libMap = buildLibraryMap(library);
-  const priceFor = (name: string) => resolveItemDefaults(name, libMap).priceCents;
-
   // Re-add suggestions (FLUX-207): 'have' items past shelf life.
   const reAddSuggestions = suggestReAdd(items, libMap);
 
-  // Search add options (FLUX-188 grew into this): the query itself with a
-  // guessed aisle, plus library entries not on the list, shown under the
-  // matches so a known item comes back with its learned price / shelf life.
-  const searchAdd = grocerySearchAddOptions(items, library, search, customAisles);
+  // Need it from the card: back on the list, with a quantity typed with the
+  // name ("2 milk") applied to the row.
+  const needAgainFromSearch = (item: GroceryItem) => {
+    needAgainWithPop(item);
+    if (searchAdd.quantity == null) return;
+    patchItem(item.id, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
+    // The quantity was for this row: clear it so another click doesn't reuse it.
+    setSearch('');
+  };
+  // Enter does what the card offers first: a row you have with exactly that
+  // name comes back to the list, else an exact library entry, else the name.
   const submitSearchAdd = async () => {
-    const exact = searchAdd.librarySuggestions.find((o) => canonicalizeItemName(o.item_name) === canonicalizeItemName(searchEntry.name));
-    if (exact) await quickAdd(exact.aisle ?? 'other', exact.item_name, searchAdd);
-    else if (searchAdd.addName) await quickAdd(searchAdd.addAisle, searchAdd.addName, searchAdd);
-    else return;
+    if (!showSearchCard) return;
+    const enter = grocerySearchEnter(searchAdd, searchEntry.name);
+    if (!enter) return;
+    if (enter.kind === 'need') needAgainFromSearch(enter.item);
+    else if (enter.kind === 'already') tick();
+    else if (enter.kind === 'library') await quickAdd(enter.entry.aisle ?? 'other', enter.entry.item_name, searchAdd);
+    else await quickAdd(enter.aisle, enter.name, searchAdd);
     setSearch('');
   };
 
@@ -1014,7 +928,7 @@ export default function GroceriesPage() {
   const { cents: totalEstimate, unpriced: unpricedCount } = groceryEstimate(buyableItems, priceFor);
 
   // Today's purchasing session (items marked Got it today).
-  const { items: boughtToday, cents: sessionSum, unpriced: sessionUnpriced } = groceryTripTotals(items, priceFor);
+  const { items: boughtToday, cents: sessionSum, unpriced: sessionUnpriced } = trip;
 
   // Today's shop floats (ShopTrackingPill) and the collapsed bar carries the
   // cart total, so aisle headers stick to the very top, or just under the
@@ -1041,12 +955,11 @@ export default function GroceriesPage() {
   const cartCents = sessionBarActive && session
     ? effectiveSessionTotal({ ...session, summed_total_cents: sessionSum })
     : null;
-  const onSessionChange = (s: GrocerySession | null) => { sessionSyncRef.current = ''; setSession(s); };
   // Purchasing session (to Costs when costs.from-groceries is on): the
   // floating ask until decided, then the shop pill in the same spot. Both
   // step aside while searching and while Select's bulk bar owns the bottom
   // edge.
-  const showTrackPrompt = !searching && !selectMode && session === null && boughtToday.length > 0;
+  const showTrackPrompt = !searching && !selectMode && sessionKnown && session === null && boughtToday.length > 0;
   const showShopPill = !searching && !selectMode && session?.tracking === 'on' && !session.closed_at;
   const shopTotal = cartCents ?? sessionSum;
   const openAdd = () => { setEditingItem(undefined); setDefaultAisle('other'); setIsModalOpen(true); };
@@ -1073,9 +986,9 @@ export default function GroceriesPage() {
   const iconButtonClass =
     'grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg border border-border bg-muted text-foreground transition-colors hover:bg-accent';
 
-  // Group items by aisle (over the searched subset so non-matching items and
-  // their now-empty aisles drop out).
-  const grouped = searchedItems.reduce((acc, i) => {
+  // Group items by aisle (over the searched subset while the list answers a
+  // search, so non-matching items and their now-empty aisles drop out).
+  const grouped = listItems.reduce((acc, i) => {
     (acc[i.aisle] ??= []).push(i);
     return acc;
   }, {} as Record<string, GroceryItem[]>);
@@ -1090,7 +1003,7 @@ export default function GroceriesPage() {
       // Empty custom aisles stay visible so users have a place to add items;
       // built-in empties, and anything under an active filter, still drop out.
       const isCustom = customAisles.some((c) => c.name === a);
-      return isCustom && !search.trim() && !hideNonNeeded;
+      return isCustom && !listSearching && !hideNonNeeded;
     }
     return filterNeeded ? list.some((i) => i.status === 'needed' || pendingIds.has(i.id)) : true;
   });
@@ -1154,7 +1067,7 @@ export default function GroceriesPage() {
               </button>
             )}
             {session?.tracking === 'skipped' && (
-              <TrackShopLink session={session} onChange={onSessionChange} className={TRIP_PILL_CLASS} />
+              <TrackShopLink session={session} onChange={setSession} className={TRIP_PILL_CLASS} />
             )}
             {bought > 0 && (
               <button onClick={() => void resetBought()} className={TRIP_PILL_CLASS}>
@@ -1244,8 +1157,10 @@ export default function GroceriesPage() {
           cards stays a one-tap shortcut to the checkout barcode (Guy), and
           the rarer verbs (Select, Library, Track shop, Reset, Groceries settings) live
           behind More. M2: every target is 44px. */}
+      {/* The head dims with the list while the search card shows (mock A). */}
       <PageHead
-        className="!mt-0"
+        className={cn(items.length > 0 && '!mb-3')}
+        dim={showSearchCard ? GROCERY_SEARCH_CARD.listDim : undefined}
         layout="inline"
         value={needed}
         label="to buy"
@@ -1287,7 +1202,7 @@ export default function GroceriesPage() {
                     {session?.tracking === 'skipped' && (
                       <MenuItem
                         icon={<Receipt className="h-4 w-4" />}
-                        onClick={async () => { close(); onSessionChange(await updateGrocerySession(createClient(), session.id, { tracking: 'on' })); }}
+                        onClick={() => { close(); void saveSession({ tracking: 'on' }); }}
                       >
                         Track shop
                       </MenuItem>
@@ -1312,7 +1227,7 @@ export default function GroceriesPage() {
       />
 
       {/* Search row. */}
-      <div ref={setHeadEl} className={items.length > 0 ? '!mt-3' : '!mt-0'}>
+      <div ref={setHeadEl}>
         {items.length > 0 && (
           <div ref={searchWrapRef} className={cn('flex items-center gap-2', wideAisles && 'max-w-2xl')}>
             <SectionSearchBar
@@ -1324,8 +1239,23 @@ export default function GroceriesPage() {
             />
           </div>
         )}
+        {showSearchCard && (
+          <div className={cn(wideAisles && 'max-w-2xl')}>
+            <GrocerySearchResultsCard
+              results={searchAdd}
+              query={search}
+              customAisles={customAisles}
+              priceFor={priceFor}
+              onNeedAgain={needAgainFromSearch}
+              onAddLibrary={async (s) => { await quickAdd(s.aisle ?? 'other', s.item_name, searchAdd); setSearch(''); }}
+              onAddPlain={async (name, aisle) => { await quickAdd(aisle, name, searchAdd); setSearch(''); }}
+            />
+          </div>
+        )}
       </div>
 
+      {/* The list (and the wide side rail) dims while the search card shows. */}
+      <div style={showSearchCard ? { opacity: GROCERY_SEARCH_CARD.listDim } : undefined}>
       <SideRail on={wide}>
         <div className="min-w-0 space-y-5">
       {!wide && runningLowGroup}
@@ -1437,7 +1367,7 @@ export default function GroceriesPage() {
                     onArchive={handleArchive}
                     onEdit={(it) => { setEditingItem(it); setIsModalOpen(true); }}
                     showAisleDot
-                    showNeedAgain={searching}
+                    showNeedAgain={listSearching}
                   />
                 </div>
               </div>
@@ -1592,7 +1522,7 @@ export default function GroceriesPage() {
                                         onRequestDelete={handleRequestDelete}
                                         onArchive={handleArchive}
                                         onEdit={(it) => { setEditingItem(it); setIsModalOpen(true); }}
-                                        showNeedAgain={searching}
+                                        showNeedAgain={listSearching}
                                       />
                                     </div>
                                   </div>
@@ -1603,7 +1533,7 @@ export default function GroceriesPage() {
                           ) : (
                             <p className={cn('py-1 text-sm text-muted-foreground', aisleCards ? 'px-4' : 'px-1')}>No items yet. Add one below.</p>
                           )}
-                          {!selectMode && !hideNonNeeded && !searching && (
+                          {!selectMode && !hideNonNeeded && !listSearching && (
                             <GroceryQuickAdd
                               inCard={aisleCards ? am.label : undefined}
                               items={items}
@@ -1661,24 +1591,11 @@ export default function GroceriesPage() {
 
       {!wide && tripCard}
 
-      {/* Search add options — under the matches (or alone when nothing matched). */}
-      {items.length > 0 && searching && (
-        <GrocerySearchAdd
-          noMatches={searchedItems.length === 0}
-          addName={searchAdd.addName}
-          addAisle={searchAdd.addAisle}
-          suggestions={searchAdd.librarySuggestions}
-          quantity={searchAdd}
-          customAisles={customAisles}
-          onAddSuggestion={async (s) => { await quickAdd(s.aisle ?? 'other', s.item_name, searchAdd); setSearch(''); }}
-          onAddPlain={async (name, aisle) => { await quickAdd(aisle, name, searchAdd); setSearch(''); }}
-        />
-      )}
 
       {/* Add custom aisle — HOUP-317: also gated to By aisle, so a list
           showing no aisles never offers one. An empty list offers adding
           an item, not arranging aisles. */}
-      {!hideNonNeeded && !searching && !selectMode && sortMode === 'aisle' && items.length > 0 && (
+      {!hideNonNeeded && !listSearching && !selectMode && sortMode === 'aisle' && items.length > 0 && (
         <div>
           {showAddAisle ? (
             <div className="space-y-3 rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)]">
@@ -1752,12 +1669,12 @@ export default function GroceriesPage() {
           </aside>
         )}
       </SideRail>
+      </div>
 
       {/* Bulk action bar */}
       {selectMode && selectedIds.size > 0 && (
-        // Clears the phone tab bar and its raised capture button (the bar is
-        // in-flow, so bottom-4 alone sat on top of it); one row at 390px.
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 rounded-2xl border border-border bg-card px-2.5 py-2 shadow-xl shadow-black/40 max-w-[calc(100vw-2rem)]">
+        // One row at 390px.
+        <FloatingBar className="flex items-center gap-1.5 rounded-2xl border border-border bg-card px-2.5 py-2 shadow-xl shadow-black/40 max-w-[calc(100vw-2rem)]">
           <span className="whitespace-nowrap px-1 text-sm tabular-nums text-foreground">{selectedIds.size} selected</span>
 
           <PopMenu
@@ -1820,11 +1737,11 @@ export default function GroceriesPage() {
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </FloatingBar>
       )}
 
       {showTrackPrompt && (
-        <TrackShopPrompt groupId={group.id} boughtCount={boughtToday.length} summedCents={sessionSum} onChange={onSessionChange} />
+        <TrackShopPrompt groupId={group.id} boughtCount={boughtToday.length} summedCents={sessionSum} onChange={setSession} />
       )}
 
       {showShopPill && session && (
@@ -1866,10 +1783,10 @@ export default function GroceriesPage() {
 
       {/* Undo toast */}
       {toast && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-xl shadow-black/40">
+        <FloatingBar className="z-50 flex items-center gap-4 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-xl shadow-black/40">
           <span className="text-sm text-foreground">{toast}</span>
           <button onClick={handleUndo} className="text-sm font-semibold text-primary hover:text-primary/80">Undo</button>
-        </div>
+        </FloatingBar>
       )}
 
       {settings.sheet}
@@ -1879,8 +1796,8 @@ export default function GroceriesPage() {
         cards={cards}
         groupId={group.id}
         initialCardId={cards.length === 1 ? cards[0].id : null}
-        onSave={writeCard}
-        onDelete={(card) => softDeleteCard(card.id)}
+        onSave={saveCard}
+        onDelete={deleteCard}
       />
 
       <GroceryItemModal

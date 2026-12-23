@@ -15,7 +15,9 @@ import {
   type ChecklistTemplate,
   type ChecklistTemplateItem,
   type ChecklistType,
+  type HouseholdTask,
 } from "@homeup/core";
+import { setTaskDoneOnServer } from "../task-done";
 import { basic, fail, ISO_DATE, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Checklists: packing, cleaning and shopping lists, and their templates.
@@ -23,6 +25,12 @@ import { basic, fail, ISO_DATE, ok, toolRegistrar, type HouseholdTool, type Hous
 export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { userId, enabled } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
+
+  /** Finishes or reopens the to-do a list belongs to. A deleted one, or one this person can't see, is left alone. */
+  const syncLinkedTask = async (list: Checklist, done: boolean) => {
+    const task = list.linked_task_id ? await db.row<HouseholdTask>("household_tasks", list.linked_task_id) : null;
+    if (task) await setTaskDoneOnServer(ctx, db, task, done);
+  };
 
   tool(
     "get_checklists",
@@ -78,7 +86,8 @@ export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       // A finished list that gains an item is open again, as in the app.
       if (list.completed_at && list.type !== "repeating") {
         await db.update("checklists", list.id, { completed_at: null });
-        if (list.linked_task_id) await db.update("household_tasks", list.linked_task_id, { done: false, completed_at: null });
+        // One finished by hand before its list was done stays finished.
+        if (completion(items).complete) await syncLinkedTask(list, false);
       }
       return ok({
         ok: true,
@@ -133,16 +142,12 @@ export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const siblings = await db.rows<ChecklistTaskItem>("checklist_task_items", (q) => q.eq("checklist_id", list.id));
       const projected = siblings.map((i) => (i.id === item.id ? { ...i, is_done: done } : i));
       const { complete } = completion(projected);
-      const now = new Date().toISOString();
-      if (list.linked_task_id) {
-        await db.update(
-          "household_tasks",
-          list.linked_task_id,
-          complete ? { done: true, completed_at: now } : { done: false, completed_at: null },
-        );
-      }
-      if (list.type !== "repeating" && complete !== !!list.completed_at) {
-        await db.update("checklists", list.id, { completed_at: complete ? now : null });
+      const wasComplete = completion(siblings.map((i) => (i.id === item.id ? { ...i, is_done: !done } : i))).complete;
+      if (complete || wasComplete) {
+        if (list.type !== "repeating" && complete !== !!list.completed_at) {
+          await db.update("checklists", list.id, { completed_at: complete ? new Date().toISOString() : null });
+        }
+        await syncLinkedTask(list, complete);
       }
       return ok({
         ok: true,
@@ -221,7 +226,7 @@ export function checklistsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         if (rows.some((r) => norm(r.label) === norm(label))) continue;
         rows.push(buildChecklistItem({ checklistId: checklist.id, groupId: groupId, label, order: rows.length }));
       }
-      const task = checklist.scheduled_date && enabled.has("household") ? buildLinkedTask({ checklist, createdBy: userId }) : null;
+      const task = checklist.scheduled_date && enabled.has("household") ? buildLinkedTask({ checklist }) : null;
       if (task) checklist.linked_task_id = task.id;
       await db.insert("checklists", checklist);
       if (rows.length) {

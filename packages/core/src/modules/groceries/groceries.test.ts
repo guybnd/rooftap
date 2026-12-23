@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { GROCERY_UNDO_LABELS, parseGroceryShow, formatEntryQuantity, groceryAislesMatching, grocerySearchAddOptions, groceryQuickAddMatches, isReAddDismissed, parseGroceryEntry, recentGroceryPicks, sortGroceriesFlat, suggestReAdd, unitQtyMax, unitQtyStep } from './groceries';
+import { afterEach, describe, expect, it } from 'vitest';
+import { addAmounts, qtyLabel, GROCERY_UNDO_LABELS, freshnessWindow, parseGroceryShow, formatEntryQuantity, groceryAislesMatching, grocerySearchAddOptions, groceryQuickAddMatches, isReAddDismissed, parseGroceryEntry, recentGroceryPicks, sortGroceriesFlat, suggestReAdd, unitQtyMax, unitQtyStep, grocerySearchEnter, grocerySearchResults, grocerySearchResultsEmpty, isAisleName } from './groceries';
 import type { LibraryOverride } from './item-library';
+import { grocerySearchRowSub } from './use-grocery-search';
 import type { GroceryItem } from '../../types';
 
 function item(overrides: Partial<GroceryItem> = {}): GroceryItem {
@@ -138,6 +139,25 @@ describe('suggestReAdd with rows that are still syncing or malformed', () => {
   });
 });
 
+describe('the day an item was got', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+  });
+
+  // 8 am on 2 June in Sydney, still 1 June in UTC; 8 pm on 1 June in New York, already 2 June in UTC.
+  it.each([
+    ['Australia/Sydney', '2026-06-01T22:00:00.000Z', '2026-06-02', '2026-06-09', '2026-06-10'],
+    ['America/New_York', '2026-06-02T00:00:00+00:00', '2026-06-01', '2026-06-08', '2026-06-09'],
+  ])('is the local one in %s', (zone, got, gotDay, lastDay, dayAfter) => {
+    process.env.TZ = zone;
+    const milk = item({ status: 'have', status_changed_at: got, shelf_life_days: 7 });
+    expect(freshnessWindow(got, 7, gotDay)).toMatchObject({ elapsedDays: 0, remainingDays: 7 });
+    expect(suggestReAdd([milk], undefined, lastDay)).toEqual([]);
+    expect(suggestReAdd([milk], undefined, dayAfter).map((i) => i.daysOverdue)).toEqual([1]);
+  });
+});
+
 describe('suggestReAdd dismissal', () => {
   const today = '2026-06-20';
   // Marked have-it on Jun 1 with a 7-day shelf life: 12 days overdue by today.
@@ -220,6 +240,65 @@ describe('grocerySearchAddOptions', () => {
   });
 });
 
+describe('grocerySearchResults', () => {
+  const lib = (item_name: string, extra: Partial<LibraryOverride> = {}): LibraryOverride => ({
+    item_name,
+    shelf_life_days: null,
+    typical_price_cents: null,
+    aisle: null,
+    ...extra,
+  });
+
+  it('puts rows you already have first, exact name, then starts-with, then contains', () => {
+    const r = grocerySearchResults(
+      [
+        item({ id: 'a', name: 'Whole chicken', status: 'have' }),
+        item({ id: 'b', name: 'Chicken breast', status: 'have' }),
+        item({ id: 'c', name: 'Chicken', status: 'bought' }),
+        item({ id: 'd', name: 'Milk', status: 'have' }),
+      ],
+      [lib('Chickpeas', { aisle: 'pantry' })],
+      'chicken'
+    );
+    expect(r.items.map((i) => i.name)).toEqual(['Chicken', 'Chicken breast', 'Whole chicken']);
+    // The list already has "Chicken", so the plain add is dropped; the library still shows.
+    expect(r.addName).toBeNull();
+    expect(grocerySearchResults([], [lib('Chickpeas')], 'chick').librarySuggestions.map((o) => o.item_name)).toEqual(['Chickpeas']);
+  });
+
+  it('keeps one row per name, the needed one when both exist', () => {
+    const r = grocerySearchResults(
+      [item({ id: 'h', name: 'Eggs', status: 'have' }), item({ id: 'n', name: 'eggs', status: 'needed' })],
+      [],
+      'egg'
+    );
+    expect(r.items.map((i) => i.id)).toEqual(['n']);
+  });
+
+  it('reads the name out of a quantity ("2 chick") and keeps the quantity for the add', () => {
+    const r = grocerySearchResults([item({ name: 'Chicken breast', status: 'have' })], [], '2 chick');
+    expect(r.items).toHaveLength(1);
+    expect(r.addName).toBe('chick');
+    expect(r.quantity).toBe(2);
+  });
+
+  it('is empty for a blank query, and for an aisle name with nothing named like it', () => {
+    expect(grocerySearchResultsEmpty(grocerySearchResults([item({ name: 'Milk' })], [], '  '))).toBe(true);
+    expect(grocerySearchResultsEmpty(grocerySearchResults([item({ name: 'Milk', aisle: 'dairy_eggs' })], [], 'dairy'))).toBe(true);
+  });
+
+  it('takes fuzzy name hits after the rows that contain the query, so a typo finds the row', () => {
+    const chicken = item({ id: 'c', name: 'Chicken', status: 'have' });
+    const r = grocerySearchResults([chicken, item({ id: 'k', name: 'Chiken stock', status: 'have' })], [], 'chiken', undefined, [chicken]);
+    expect(r.items.map((i) => i.name)).toEqual(['Chiken stock', 'Chicken']);
+  });
+
+  it('caps the rows', () => {
+    const many = Array.from({ length: 9 }, (_, i) => item({ id: String(i), name: `Cheese ${i}`, status: 'have' }));
+    expect(grocerySearchResults(many, [], 'cheese').items).toHaveLength(6);
+  });
+});
+
 describe('parseGroceryEntry', () => {
   it.each([
     ['milk', 'milk', null, null],
@@ -233,11 +312,39 @@ describe('parseGroceryEntry', () => {
     ['1.5 kg rice', 'rice', 1.5, 'kg'],
     ['1,5 L milk', 'milk', 1.5, 'L'],
     ['3 cans tomatoes', 'tomatoes', 3, 'can'],
+    ['1/2 kg mince', 'mince', 0.5, 'kg'],
+    ['1 1/2 kg mince', 'mince', 1.5, 'kg'],
+    ['½ cup sugar', 'sugar', 0.5, 'cup'],
+    ['1½ L milk', 'milk', 1.5, 'L'],
+    ['1,000 g flour', 'flour', 1000, 'g'],
+    ['1000g flour', 'flour', 1000, 'g'],
+    ['1500 ml stock', 'stock', 1500, 'ml'],
+    ['2 x 400g tomatoes', 'tomatoes', 800, 'g'],
+    ['2 cups rice', 'rice', 2, 'cup'],
+    ['1/0 eggs', '1/0 eggs', null, null],
+    ['1000 island dressing', '1000 island dressing', null, null],
+    ['2 xanthan gum', 'xanthan gum', 2, null],
+    ['2 x-large eggs', 'x-large eggs', 2, null],
+    ['2x-large eggs', '2x-large eggs', null, null],
     ['7up', '7up', null, null],
     ['0 eggs', '0 eggs', null, null],
     ['2', '2', null, null],
   ])('%s', (input, name, quantity, unit) => {
     expect(parseGroceryEntry(input)).toEqual({ name, quantity, unit });
+  });
+
+  it.each([[0.1 + 0.2, null, '0.3'], [1 / 3, 'cup', '0.33 cup'], [2, null, '2'], [1.25, 'kg', '1.25 kg'], [0.5, 'cup', '0.5 cup']])(
+    'shows %s %s as %s',
+    (quantity, unit, label) => expect(qtyLabel(item({ quantity, unit }))).toBe(label),
+  );
+
+  it.each([
+    [[[500, 'g'], [1, 'kg']], [[1.5, 'kg']]],
+    [[[2, null], [3, null]], [[5, null]]],
+    [[[2, 'cup'], [200, 'g'], [1, 'cups']], [[3, 'cup'], [200, 'g']]],
+    [[[null, 'g'], [0.1, 'L'], [200, 'ml']], [[0.3, 'L']]],
+  ] as [[number | null, string | null][], [number, string | null][]][])('adds %j up to %j', (from, to) => {
+    expect(addAmounts(from.map(([quantity, unit]) => ({ quantity, unit })))).toEqual(to.map(([quantity, unit]) => ({ quantity, unit })));
   });
 
   it('formats the parsed quantity', () => {
@@ -334,5 +441,37 @@ describe('groceryQuickAddMatches', () => {
     const out = groceryQuickAddMatches(rows, [lib('Soda 4'), lib('Soda 5')], 'soda', 4);
     expect(out.items).toHaveLength(3);
     expect(out.library.map((l) => l.item_name)).toEqual(['Soda 4']);
+  });
+});
+
+describe('grocerySearchEnter', () => {
+  const lib = (item_name: string, aisle: string | null = null): LibraryOverride => ({ item_name, shelf_life_days: null, typical_price_cents: null, aisle });
+  it('brings back a row you have with exactly that name', () => {
+    const r = grocerySearchResults([item({ id: 'p', name: 'Parmesan', status: 'have' })], [], 'parmesan');
+    expect(grocerySearchEnter(r, 'parmesan')).toEqual({ kind: 'need', item: r.items[0] });
+  });
+  it('says a needed row is already on the list', () => {
+    const r = grocerySearchResults([item({ id: 'p', name: 'Parmesan', status: 'needed' })], [], 'Parmesan');
+    expect(grocerySearchEnter(r, 'Parmesan')?.kind).toBe('already');
+  });
+  it('takes an exact library entry before the typed name', () => {
+    const r = grocerySearchResults([], [lib('Chickpeas', 'pantry')], 'chickpeas');
+    expect(grocerySearchEnter(r, 'chickpeas')).toEqual({ kind: 'library', entry: lib('Chickpeas', 'pantry') });
+  });
+  it('adds the typed name when nothing matches exactly, and nothing for a bare aisle name', () => {
+    const r = grocerySearchResults([item({ id: 'p', name: 'Parmesan', status: 'have' })], [], 'pa');
+    expect(grocerySearchEnter(r, 'pa')?.kind).toBe('plain');
+    expect(grocerySearchEnter(grocerySearchResults([], [], 'dairy'), 'dairy')).toBeNull();
+  });
+});
+
+describe('isAisleName and grocerySearchRowSub', () => {
+  it('matches a whole aisle name, not a prefix', () => {
+    expect(isAisleName('dairy')).toBe(true);
+    expect(isAisleName('pan')).toBe(false);
+  });
+  it('writes the aisle and the price', () => {
+    expect(grocerySearchRowSub('pantry', 300)).toMatch(/^Pantry · ~\$3/);
+    expect(grocerySearchRowSub('pantry', null)).toBe('Pantry');
   });
 });

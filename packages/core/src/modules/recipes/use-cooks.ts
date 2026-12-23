@@ -8,12 +8,13 @@
 // Gated on the `recipes.cook` module feature and on a server that has the
 // table; off means the store never opens.
 
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useAwakeInterval } from '../../hooks/use-awake-interval';
 import { getStoreEnvironment, envRandomUUID } from '../../data/store-environment';
 import { cookSessions$ } from '../../data/stores/cook-sessions-store';
 import { recipes$ } from '../../data/stores/recipes-store';
+import { localPrefKey } from '../../local-prefs';
 import { useModules } from '../../modules-store';
 import type { Recipe, RecipeStep } from '../../types';
 import {
@@ -33,7 +34,7 @@ import {
 import { recipeSteps } from './steps';
 import { useRows } from '../../data/use-rows';
 
-const DEVICE_KEY = 'rooftap.cook-device-id';
+const DEVICE_KEY = localPrefKey('cook.deviceId');
 let deviceId: string | null = null;
 
 /** This device's id, so a timer rings only where it was started. */
@@ -258,4 +259,20 @@ export function useCooks(groupId: string | null | undefined, userId: string | nu
       });
     },
   };
+}
+
+/**
+ * Cook mode's own cook: opening the page starts the recipe, or picks up the
+ * one already running. Once a cook was seen the page never starts another, so
+ * Finish and Stop end it for good. `ready`: the recipe is there to cook.
+ */
+export function useOpenCook(cooks: UseCooks, recipeId: string, ready: boolean): RunningCook | null {
+  const cook = cooks.cookForRecipe(recipeId);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (opened.current === recipeId || !cooks.enabled || !ready) return;
+    opened.current = recipeId;
+    if (!cook) cooks.start(recipeId);
+  }, [cooks, cook, recipeId, ready]);
+  return cook;
 }

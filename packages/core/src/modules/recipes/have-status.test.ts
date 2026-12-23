@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canBeMade, matchIngredientToGrocery, recipeHaveCount } from './recipes';
-import { groceryMatchIndex, matchFromIndex, recipeHaveStatus, recipeHaveStatusById } from './have-status';
+import { groceryMatchIndex, matchFromIndex } from '../groceries/grocery-match';
+import { recipeHaveStatus, recipeHaveStatusById } from './have-status';
 import type { GroceryItem, RecipeIngredient } from '../../types';
 
 // Equivalence: the indexed one-pass helpers give exactly what recipeHaveCount,

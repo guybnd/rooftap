@@ -23,8 +23,6 @@ export const searchModule = defineModule({
       { href: '/checklist', label: 'Apartment Checklist', iconId: 'clipboard-check' },
     ],
     hue: 'teal',
-    // "/checklist" (singular, apartment scoring) is not under "/checklists",
-    // so it and the other listing routes resolve to Home Search by default.
     tabRoutes: ['/appointments', '/checklist'],
   },
   tables: {

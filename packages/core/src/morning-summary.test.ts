@@ -66,6 +66,18 @@ describe('whose items', () => {
 });
 
 describe('buildMorningSummary', () => {
+  it('lists an all-day event on its own date, not the day before', () => {
+    // 26 Dec as a Sydney phone stores it: local midnight, 13:00 UTC on the 25th.
+    const events = [{ title: 'Boxing Day lunch', starts_at: '2026-12-25T13:00:00Z', is_all_day: true }];
+    expect(buildMorningSummary(input({ today: '2026-12-26', events })).lines).toEqual(['All day: Boxing Day lunch']);
+    expect(buildMorningSummary(input({ today: '2026-12-25', events })).quiet).toBe(true);
+  });
+
+  it('lists an event under way since an earlier day as all day', () => {
+    const events = [{ title: 'Camping', starts_at: '2026-12-05T04:00:00Z', ends_at: '2026-12-08T04:00:00Z' }];
+    expect(buildMorningSummary(input({ events })).lines).toEqual(['All day: Camping']);
+  });
+
   it('lists the day in order, with every overdue to-do', () => {
     const s = buildMorningSummary(
       input({

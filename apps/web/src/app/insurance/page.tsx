@@ -8,8 +8,7 @@
 // and changes comes from core (packages/core/src/modules/insurance/), so this
 // file only binds it.
 // Native twin: apps/mobile/src/app/(tabs)/insurance/index.tsx.
-import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useMemo, useState } from 'react';
 import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from "@/components/ui/icons";
 import {
   INSURANCE_PANELS,
@@ -33,6 +32,7 @@ import {
   undoToast,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
+import { useOpenLink } from '@/lib/use-open-link';
 import { useSettingsApp } from "@/lib/use-save-settings";
 import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
@@ -40,7 +40,7 @@ import { LeadingTile } from '@/components/ui/leading-tile';
 import { NowCard } from '@/components/ui/now-card';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -55,7 +55,7 @@ import { SkeletonPage } from "@/components/ui/skeleton";
 
 type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind } | null;
 
-// useSearchParams needs a Suspense boundary for the static build.
+// useSearchParams (in useOpenLink) needs a Suspense boundary for the static build.
 export default function InsurancePage() {
   return (
     <Suspense fallback={null}>
@@ -65,13 +65,12 @@ export default function InsurancePage() {
 }
 
 function InsuranceScreen() {
-  const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
+  const { group, currentUserId, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
   const costs = modules.feature('insurance.costs');
   const reminders = modules.feature('insurance.reminders');
   const wide = useWideLayout();
-  const params = useSearchParams();
   const [editing, setEditing] = useState<Editing>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [gapsOpen, setGapsOpen] = useState(false);
@@ -89,17 +88,8 @@ function InsuranceScreen() {
     else setCardAt(i);
   };
 
-  // A search hit opens its policy, once per link.
-  const linked = params.get('policy');
-  const linkedPolicy = api.byId(linked);
-  const [openedLink, setOpenedLink] = useState<string | null>(null);
-  useEffect(() => {
-    if (!linkedPolicy || openedLink === linkedPolicy.id) return;
-    setOpenedLink(linkedPolicy.id);
-    const i = ordered.findIndex((x) => x.id === linkedPolicy.id);
-    if (i >= 0) setCardAt(i);
-    else setEditing({ policy: linkedPolicy });
-  }, [linkedPolicy, ordered, openedLink]);
+  // A search hit opens its policy.
+  useOpenLink('policy', (id) => openCard(api.byId(id)!), (id) => !!api.byId(id));
 
   if (loading || !pageReady(api.loaded, api.rows)) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
@@ -162,7 +152,7 @@ function InsuranceScreen() {
         actionsAt="start"
         actions={
           <>
-            {!isOnline && <OfflineHint />}
+            <OfflineNote />
             {api.policies.length > 0 && (
               <button
                 type="button"

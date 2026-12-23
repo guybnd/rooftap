@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority"
+import { PILL_TEXT_SIZES, PILL_TONES as T } from "@homeup/core"
 
 import { cn } from "@/lib/utils"
 
@@ -7,15 +8,15 @@ const pillVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "border-border bg-transparent text-foreground",
-        primary: "border-transparent bg-primary/15 text-primary",
-        muted: "border-transparent bg-muted text-muted-foreground",
-        destructive: "border-transparent bg-destructive/15 text-destructive",
+        default: [T.default.box, T.default.text],
+        outline: [T.outline.box, T.outline.text],
+        primary: [T.primary.box, T.primary.text],
+        muted: [T.muted.box, T.muted.text],
+        destructive: [T.destructive.box, T.destructive.text],
       },
       size: {
-        default: "h-5 text-[0.7rem]",
-        sm: "h-4 px-1.5 text-[0.65rem]",
+        default: ["h-5", PILL_TEXT_SIZES.default],
+        sm: ["h-4 px-1.5", PILL_TEXT_SIZES.sm],
       },
     },
     defaultVariants: {

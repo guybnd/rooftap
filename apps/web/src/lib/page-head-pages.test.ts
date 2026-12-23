@@ -49,9 +49,10 @@ describe('the page head', () => {
   });
 
   it('is on the same pages on the phone and on the web', () => {
+    // RecordListPage draws the head of Cars, Places and Contacts.
     // A section's page, or one of the views that share a section with it.
     const page = (f: string) => /\/(meal-week|care-view)\.tsx$/.exec(f)?.[1] ?? /\/(?:app|features|components)\/(?:\(tabs\)\/)?([^/]+)\//.exec(f)?.[1];
-    const pages = (root: string) => files.filter((f) => f.startsWith(root) && /^(?!\s*(?:\/\/|\*|\{?\/\*)).*<PageHead\b/m.test(read(f))).map(page).filter((p) => p !== undefined);
+    const pages = (root: string) => files.filter((f) => f.startsWith(root) && /^(?!\s*(?:\/\/|\*|\{?\/\*)).*<(?:PageHead|RecordListPage)\b/m.test(read(f))).map(page).filter((p) => p !== undefined);
     const phone = [...new Set(pages('apps/mobile/'))].sort();
     expect(phone).toEqual([...new Set(pages('apps/web/'))].sort());
     expect(phone.length).toBeGreaterThanOrEqual(18);
@@ -63,6 +64,13 @@ describe('the page head', () => {
     const scrolls = phone.filter((f) => /<Page(List|Scroll)\b/.test(read(f)));
     expect(scrolls.filter((f) => !/\bhead=\{/.test(read(f)))).toEqual([]);
     expect(phone.filter((f) => /ListHeaderComponent=\{\s*<\w*Head\b/.test(read(f)) && /<PageHead\b/.test(read(f)))).toEqual([]);
+  });
+
+  // space-y puts the page's gap under each block, and the bigger of two touching margins wins, so a smaller top margin on
+  // the block after the head changes nothing. The head's own bottom margin (`!mb-2`) does.
+  it('says how close the next block sits on the head itself', () => {
+    const web = files.filter((f) => f.startsWith('apps/web/') && /<PageHead\b/.test(read(f)));
+    expect(web.filter((f) => /!mt-[1-9]/.test(read(f)))).toEqual([]);
   });
 
   it('leaves room for its slim bar when a phone page scrolls to an item', () => {

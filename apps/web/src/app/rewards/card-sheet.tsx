@@ -84,7 +84,7 @@ export function CardSheet({
         {scheme && (
           <div className="space-y-1.5">
             <p className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Perks</p>
-            <ListGroup className="border-0 bg-muted/50 shadow-none">
+            <ListGroup bordered={false} className="bg-muted/50">
               {schemePerks.slice(0, 6).map((perk) => {
                 const meta = schemePerkMeta(perk, partnerName, perkEndsCaption(perk.valid_until, today));
                 return (

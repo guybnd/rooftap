@@ -6,11 +6,17 @@ const g = (key: string, n: number): G => ({ key, items: Array.from({ length: n }
 const items = (x: G) => x.items;
 
 describe('capRows', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => i);
+
   it('shows the first rows and counts the rest, or all once opened', () => {
-    const rows = Array.from({ length: 14 }, (_, i) => i);
     expect(capRows(rows, 10, false)).toEqual({ shown: rows.slice(0, 10), hidden: 4 });
     expect(capRows(rows, 10, true)).toEqual({ shown: rows, hidden: 0 });
     expect(capRows(rows.slice(0, 10), 10, false)).toEqual({ shown: rows.slice(0, 10), hidden: 0 });
+  });
+
+  it('shows a kept row wherever it falls, and counts only the rest as hidden', () => {
+    expect(capRows(rows, 10, false, (row) => row === rows[12])).toEqual({ shown: [...rows.slice(0, 10), rows[12]], hidden: 3 });
+    expect(capRows(rows, 10, false, (row) => row === rows[2])).toEqual({ shown: rows.slice(0, 10), hidden: 4 });
   });
 });
 

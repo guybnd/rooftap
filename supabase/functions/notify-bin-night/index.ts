@@ -8,7 +8,7 @@
 // Modules: nothing is sent with Bin night off.
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
 import { createModuleLookup } from "../_shared/modules.ts";
-import { addDaysISO, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
+import { addDaysISO, binDueDate, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
 import { binNightCollection, binNightPush, binNightReaders, type BinPlanRow } from "../_shared/notify-plans.ts";
 
 Deno.serve(async (req) => {
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
       if (changesError) throw changesError;
       const bins = binsCollectedOn((streams ?? []) as TwinStream[], (changes ?? []) as TwinChange[], collection);
       if (bins.length === 0) continue;
+      const dueDate = binDueDate((streams ?? []) as TwinStream[], (changes ?? []) as TwinChange[], collection);
 
       const { data: already } = await admin
         .from("bin_night_pushes")
@@ -65,7 +66,7 @@ Deno.serve(async (req) => {
         if (membersError) throw membersError;
         members = (rows ?? []).map((m) => m.user_id as string);
       }
-      const readers = binNightReaders(plan, collection, members);
+      const readers = binNightReaders(plan, dueDate, members);
       if (readers.length === 0) continue;
 
       // Record first: a failed send shouldn't make the next run push twice.

@@ -3,9 +3,10 @@
 // and for everyone else. Stored in the synchronous kv-store so Home's first
 // render already leaves them out.
 import * as React from 'react';
+import { localPrefKey } from '@homeup/core';
 import { nativeStoreEnvironment } from './legend/environment';
 
-const HIDDEN_EVENTS_KEY = 'homeup-home-hidden-events';
+const HIDDEN_EVENTS_KEY = localPrefKey('home.hiddenEventsPhone');
 
 /** The ids hidden on this device; the home-screen widget's feed leaves them out too. */
 export function readHomeHiddenEventIds(): string[] {

@@ -91,7 +91,7 @@ import { ChecklistScoring } from '@/features/homesearch/checklist-scoring';
 import { PhotoGallery } from '@/features/homesearch/photo-gallery';
 import { PreliminaryScoreDetail } from '@/features/homesearch/preliminary-score';
 import { fetchNearestPoiDistances, geocodeAddress } from '@/lib/geocode-api';
-import { OWNER_ONLY_ERROR, updateHomeProfile, useRows } from '@homeup/core';
+import { OWNER_ONLY_ERROR, parseDollarsInput, saveListingField, updateHomeProfile, useRows } from '@homeup/core';
 import { displayLocale } from '@homeup/core';
 
 type ViewMode = 'full' | 'checklist';
@@ -213,20 +213,15 @@ export default function ApartmentDetailScreen() {
 
   function saveField<K extends keyof Apartment>(field: K, value: Apartment[K]) {
     const apartmentId = apartment!.id;
-    patchApartment(apartmentId, { [field]: value } as Partial<Apartment>);
-    if (field === 'address' || field === 'suburb') {
-      const address = field === 'address' ? (value as string) : apartment!.address;
-      const suburb = field === 'suburb' ? (value as string) : apartment!.suburb;
-      geocodeAddress(address, suburb).then((coords) => {
-        if (!coords) return;
-        patchApartment(apartmentId, { lat: coords.lat, lng: coords.lng });
-        fetchNearestPoiDistances(coords.lat, coords.lng).then((distances) => {
-          if (distances.nearest_supermarket_m != null || distances.nearest_transport_m != null) {
-            patchApartment(apartmentId, distances);
-          }
-        });
-      });
-    }
+    void saveListingField({
+      id: apartmentId,
+      field,
+      value,
+      read: () => apts$.peek()?.[apartmentId],
+      patch: patchApartment,
+      geocode: geocodeAddress,
+      nearby: fetchNearestPoiDistances,
+    });
     toast.success('Updated');
   }
 
@@ -419,7 +414,7 @@ export default function ApartmentDetailScreen() {
             <DetailCard icon={<Wallet size={13} className="text-muted-foreground" />} label="Rent">
               <EditableText
                 value={apartment.rent_per_week != null ? String(apartment.rent_per_week) : ''}
-                onCommit={(v) => saveField('rent_per_week', v ? Number(v) : null)}
+                onCommit={(v) => saveField('rent_per_week', parseDollarsInput(v))}
                 keyboardType="numeric"
                 placeholder="500"
               >

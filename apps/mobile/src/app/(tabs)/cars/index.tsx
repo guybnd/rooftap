@@ -1,153 +1,37 @@
-// Cars (HOUP-873): the household's cars. The Hero is how many (H1); under
-// it, the cars as shared line items. A tap opens the car's page (CarSheet,
-// Guy's pick assets B), a long press its row menu (Hearth §13.7). What the
-// screen shows and changes comes from core (packages/core/src/modules/cars/),
-// so this file only binds it.
+// Cars (HOUP-873): the household's cars, on the shared list page
+// (RecordListPage). A tap opens the car's page (CarSheet, Guy's pick assets B).
+// What the page shows and changes comes from core (packages/core/src/modules/cars/).
 // Web twin: apps/web/src/app/cars/page.tsx.
-import * as React from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Car as CarIcon, Plus } from '@homeup/ui/src/icons';
-import {
-  Button,
-  EmptyState,
-  LeadingTile,
-  ListGroup,
-  ListItem,
-  ListItemContent,
-  ListItemLeading,
-  ListItemMeta,
-  ListItemTitle,
-  LoadingPage, ScreenBackground,
-  Text,
-  useRowMenuSheet,
-  PageHead,
-  OfflineHint,
-} from '@homeup/ui';
-import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady, undoToast } from '@homeup/core';
-import { PageScroll } from '@/components/page-scroll';
+import { CARS_LIST, useCars, useRecordList } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { NoGroupScreen } from '@/components/no-group-screen';
+import { RecordListPage } from '@/components/record-list-page';
 import { CarSheet } from '@/components/cars/car-sheet';
 import { CarFormSheet } from '@/components/cars/car-form-sheet';
 
 export default function CarsScreen() {
-  const router = useRouter();
-  const { group, currentUserId, isOnline, loading } = useDataCache();
-  const api = useCars(group?.id, currentUserId);
-  const rowMenu = useRowMenuSheet();
-  const openParam = useLocalSearchParams<{ open?: string }>().open;
-  const [openId, setOpenId] = React.useState<string | null>(null);
-  const [form, setForm] = React.useState<{ car: Car | null } | null>(null);
-
-  // A deep link from search or a contact: /cars?open=<id>.
-  React.useEffect(() => {
-    const id = Array.isArray(openParam) ? openParam[0] : openParam;
-    if (id) setOpenId(id);
-  }, [openParam]);
-  // Closing clears the link, so the same car's link opens it again next time.
-  const close = () => {
-    setOpenId(null);
-    if (openParam) router.setParams({ open: undefined });
-  };
-
-  if (loading || !pageReady(api.loaded, api.items)) {
-    return <LoadingPage />;
-  }
-  if (!group) return <NoGroupScreen />;
-
-  const lede = carsLede(api.items);
-  const open = api.items.find((p) => p.id === openId) ?? null;
-  const remove = (p: Car) => {
-    const undo = api.remove(p.id);
-    undoToast(`Deleted ${p.name}`, undo);
-  };
-  const openMenu = (p: Car) =>
-    rowMenu.open(carRowMenu(p, { onOpen: () => setOpenId(p.id), onEdit: () => setForm({ car: p }), onDelete: () => remove(p) }));
-
+  const { group, currentUserId } = useDataCache();
+  const cars = useCars(group?.id, currentUserId);
+  const list = useRecordList(cars, { openAdded: true });
+  const { sheet, form } = list;
   return (
-    <ScreenBackground>
-      <PageScroll
-        head={
-          <PageHead
-            title="Cars"
-            actions={
-              <>
-                {!isOnline && <OfflineHint />}
-                <Button size="sm" onPress={() => setForm({ car: null })}>
-                  <Plus size={14} className="text-primary-foreground" />
-                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-                </Button>
-              </>
-            }
-            value={lede.value}
-            label={lede.label}
-            caption={lede.caption}
-          />
-        }
-        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
-      >
-        {api.items.length === 0 ? (
-          <EmptyState
-            icon={CarIcon}
-            title="No cars yet"
-            description="Add a car, then link its rego paper, policy, mechanic, care jobs and cost lines."
-            action={{ label: 'Add a car', onPress: () => setForm({ car: null }), icon: <Plus size={14} className="text-primary-foreground" /> }}
-          />
-        ) : (
-          <ListGroup>
-            {api.items.map((p) => (
-              <ListItem key={p.id} accessibilityRole="button" onPress={() => setOpenId(p.id)} onLongPress={() => openMenu(p)}>
-                <ListItemLeading>
-                  <LeadingTile sectionId="cars" Icon={CarIcon} size="sm" />
-                </ListItemLeading>
-                <ListItemContent>
-                  <ListItemTitle numberOfLines={1}>{p.name}</ListItemTitle>
-                  {!!carMeta(p) && (
-                    <ListItemMeta>
-                      <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                        {carMeta(p)}
-                      </Text>
-                    </ListItemMeta>
-                  )}
-                </ListItemContent>
-              </ListItem>
-            ))}
-          </ListGroup>
-        )}
-      </PageScroll>
-      {rowMenu.sheet}
+    <RecordListPage kind={CARS_LIST} loaded={cars.loaded} items={cars.items} list={list}>
       <CarSheet
         // A fresh sheet per car: no open picker carries over.
-        key={open?.id ?? 'none'}
-        open={!!open && !form}
-        onOpenChange={(next) => !next && close()}
-        groupId={group.id}
+        key={sheet.item?.id ?? 'none'}
+        open={sheet.open}
+        onOpenChange={(next) => !next && sheet.close()}
+        groupId={group?.id ?? ''}
         currentUserId={currentUserId}
-        car={open}
-        onEdit={(p) => setForm({ car: p })}
+        car={sheet.item}
+        onEdit={list.edit}
       />
       <CarFormSheet
-        open={!!form}
-        onOpenChange={(next) => !next && setForm(null)}
-        car={form?.car ?? null}
-        onSave={(input) => {
-          if (form?.car) api.update(form.car.id, input);
-          else {
-            const id = api.add(input);
-            if (id) setOpenId(id);
-          }
-        }}
-        onDelete={
-          form?.car
-            ? () => {
-                const p = form.car!;
-                setForm(null);
-                setOpenId(null);
-                remove(p);
-              }
-            : undefined
-        }
+        open={form.open}
+        onOpenChange={(next) => !next && form.close()}
+        car={form.item}
+        onSave={form.save}
+        onDelete={form.remove}
       />
-    </ScreenBackground>
+    </RecordListPage>
   );
 }

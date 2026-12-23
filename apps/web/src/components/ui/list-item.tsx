@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cva } from "class-variance-authority"
 
-import { LIST_ROWS, LIST_TITLE_LINES, capRows, listShowMoreLabel, useFocusReveal, useLatched } from "@homeup/core"
+import { LIST_ROWS, LIST_TITLE_LINES, capRows, keptChild, listShowMoreLabel, useFocusReveal, useLatched } from "@homeup/core"
 import { cn } from "@/lib/utils"
 import { EdgeLight } from "./edge-light"
 import { HoldFillOverlay } from "@/components/ui/hold-fill-overlay"
@@ -121,29 +121,45 @@ function ListItem({
  * rows in this instead of a bare `space-y-*` div. Hearth v2: the soft
  * rounded-3xl card every list and tile shares.
  */
-/** `sectionId`: the list's section, whose hue lights the card under the edge light (Graphite). */
 /**
+ * The props are the phone's (`ListGroupProps` in packages/ui; twin-props.test.ts):
+ * `sectionId`: the list's section, whose hue lights the card under the edge light (Graphite).
+ * `bordered={false}`: a list inside a card or a sheet, with no border, shadow or fill of its own.
+ * `pressable`: the whole card is one thing to press, so Pop sinks it with its row.
  * `cap`: rows shown before a "Show N more items" row (HOUP-1030), core LIST_ROWS
  * by default. A number sets the list's own cap; `false` shows every row, for a
  * list that is short by nature (a guard counts these).
+ * `keep`: row keys that show wherever they fall in a cut list, the rows the
+ * person just added (useAddedRows).
  */
-function ListGroup({ className, sectionId, children, cap = LIST_ROWS, ...props }: React.ComponentProps<"div"> & { sectionId?: string; cap?: number | false }) {
+function ListGroup({
+  className,
+  sectionId,
+  children,
+  bordered = true,
+  pressable = false,
+  cap = LIST_ROWS,
+  keep,
+  ...props
+}: React.ComponentProps<"div"> & { sectionId?: string; bordered?: boolean; pressable?: boolean; cap?: number | false; keep?: ReadonlySet<string> }) {
   const [showAll, setShowAll] = React.useState(false)
   // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
   const revealed = useLatched(useFocusReveal())
   const all = React.Children.toArray(children)
-  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed)
+  const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed, keep?.size ? (child) => keptChild(child, keep) : undefined)
   return (
     <div
       data-slot="list-group"
+      data-pressable={pressable ? "" : undefined}
       className={cn(
         "overflow-hidden rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)] divide-y divide-border",
+        !bordered && "border-0 bg-transparent shadow-none",
         sectionId && "relative",
         className
       )}
       {...props}
     >
-      {sectionId && <EdgeLight sectionId={sectionId} />}
+      {sectionId && bordered && <EdgeLight sectionId={sectionId} />}
       {shown}
       {hidden > 0 && <ShowMoreRow label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />}
     </div>
@@ -219,7 +235,7 @@ function ListItemMeta({ className, ...props }: React.ComponentProps<"div">) {
         // HOUP-253: `min-w-0` so this nested flex-wrap row can't push
         // `ListItemContent` wider than available space via its own
         // intrinsic content width, even though Content has `min-w-0 flex-1`.
-        "flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground",
+        "flex min-w-0 flex-wrap items-center gap-1.5 [overflow-wrap:anywhere] text-xs text-muted-foreground",
         className
       )}
       {...props}

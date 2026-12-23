@@ -2,9 +2,12 @@
 // (HOUP-1086). It used to keep sending the last person's notifications and to
 // answer the next one from their saved server answers. Two steps, for both apps:
 // - signing out (leaveDevice) turns this device's notifications off and
-//   forgets every saved server answer;
+//   forgets every saved server answer. Their own choices on this device are
+//   put away until they return (local-prefs.ts settleLocalPrefs);
 // - someone else arriving without a sign-out before them (an expired session)
 //   does the same clean-up first (arriveOnDevice).
+// A fetch still running at the sign-out answers for someone who has left: the
+// apps drop it (hasLeftDevice), or it would put everything back.
 //
 // The lists themselves stay, each person's own copy apart (cache-person.ts).
 // Each app plugs in the parts only it can do (configureDevicePerson). An app
@@ -13,8 +16,11 @@
 
 import { clearThreadCache } from '../modules/assistant/assistant-thread';
 import { clearUpOverviewCache } from '../modules/costs/up-overview';
-import { cachePerson, readDeviceKey as read, setCachePerson, settleCacheOwner, snapshotPerson, writeDeviceKey as write } from './cache-person';
+import { settleLocalPrefs } from '../local-prefs';
+import { cachePerson, hasLeftDevice, readDeviceKey as read, returnToDevice, setCachePerson, setLeftDevice, settleCacheOwner, snapshotPerson, writeDeviceKey as write } from './cache-person';
 import { clearServerReads } from './use-server-read';
+
+export { hasLeftDevice };
 
 const PERSON_KEY = 'rooftap.device-person';
 const PUSH_PEOPLE_KEY = 'rooftap.push-people';
@@ -97,10 +103,15 @@ export function pushIsOn(): void {
 /**
  * Call at once when the session turns out to be this person's: the lists on
  * screen stop syncing for anyone else. True when they were someone else's.
- * arriveOnDevice does the rest.
+ * arriveOnDevice does the rest. `event` is the auth event that said so: only a
+ * sign-in brings back someone who signed out here, not a refreshed token.
  */
-export function sessionStarted(who: string): boolean {
+export function sessionStarted(who: string, event?: string): boolean {
+  if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') returnToDevice(who);
+  if (hasLeftDevice(who)) return false;
+  const before = read(PERSON_KEY) ?? snapshotPerson();
   const other = setCachePerson(who);
+  settleLocalPrefs(who, before);
   drewForAnother ||= other;
   return other;
 }
@@ -112,18 +123,23 @@ export function sessionStarted(who: string): boolean {
  */
 export async function leaveDevice(): Promise<void> {
   const who = cachePerson();
+  if (who) setLeftDevice(who, false);
   settleCacheOwner();
   const { hadPush, done } = await cleanUp(false);
   if (hadPush) rememberPush(who);
+  settleLocalPrefs(null, who);
   write(PERSON_KEY, done ? '' : (who ?? ''));
+  if (who) setLeftDevice(who, true);
 }
 
 /**
  * Call with the signed-in person before their household is shown or saved.
  * True when the device was someone else's until now: a page that already drew
- * for that person must start again.
+ * for that person must start again. Does nothing for someone who has left:
+ * check hasLeftDevice after it.
  */
 export async function arriveOnDevice(who: string): Promise<boolean> {
+  if (hasLeftDevice(who)) return false;
   const before = read(PERSON_KEY) ?? snapshotPerson();
   sessionStarted(who);
   const startAgain = drewForAnother;
@@ -135,12 +151,14 @@ export async function arriveOnDevice(who: string): Promise<boolean> {
       await within(Promise.resolve().then(() => host?.clearAnswers()), LEAVE_LIMIT_MS).catch(() => {
         // Storage off: the start after this one tries again.
       });
+      if (hasLeftDevice(who)) return false;
     }
     write(PERSON_KEY, who);
     return startAgain;
   }
   const { hadPush, done } = await cleanUp(true);
   if (hadPush) rememberPush(before);
+  if (hasLeftDevice(who)) return false;
   // Not all of it (offline): the last person's name stays, so the next fetch tries again.
   write(PERSON_KEY, done ? who : before);
   const firstTry = unfinished !== before;

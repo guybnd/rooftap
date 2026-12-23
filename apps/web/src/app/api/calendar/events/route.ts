@@ -6,12 +6,20 @@ import { refuse, sessionRoute } from "@/lib/api-route";
 // (visibility='group'). Dismissed rows still render here (Decision 5) — only
 // /api/calendar/suggestions filters state.
 
+/** A query's instant, normalised (it goes into a filter string), or null when it isn't one. */
+function isoParam(value: string | null): string | null {
+  const at = value ? new Date(value) : null;
+  return at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
+}
+
 export const GET = sessionRoute({ modules: ["google-calendar"] }, async ({ userId, admin, query }) => {
-  const from = query.get("from");
-  const to = query.get("to");
+  const from = isoParam(query.get("from"));
+  const to = isoParam(query.get("to"));
   if (!from || !to) {
     return refuse(400, "Missing from/to");
   }
+  // A trip that began before the window still shows on its days inside it.
+  const reachesWindow = `starts_at.gte.${from},ends_at.gte.${from}`;
 
   const { data: memberships } = await admin
     .from("group_members")
@@ -46,7 +54,7 @@ export const GET = sessionRoute({ modules: ["google-calendar"] }, async ({ userI
 
   const ownQuery = pullEnabledForSelf
     ? readAllRows<GoogleCalendarEventWithAttribution>(() =>
-        admin.from("google_calendar_events").select("*").eq("user_id", userId).gte("starts_at", from).lte("starts_at", to),
+        admin.from("google_calendar_events").select("*").eq("user_id", userId).or(reachesWindow).lte("starts_at", to),
       )
     : null;
 
@@ -60,7 +68,7 @@ export const GET = sessionRoute({ modules: ["google-calendar"] }, async ({ userI
             .select("*")
             .in("user_id", sharedUserIds)
             .eq("visibility", "group")
-            .gte("starts_at", from)
+            .or(reachesWindow)
             .lte("starts_at", to),
         )
       : null;

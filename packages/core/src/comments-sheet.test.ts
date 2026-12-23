@@ -4,7 +4,8 @@ import {
   closeCommentsSheetOnLeave,
   commentLineParts,
   commentRowAction,
-  openCommentsSheetForPush,
+  commentLinkOpener,
+  commentLinkTarget,
   commentsSheetCaption,
   commentsSheetSource,
   getCommentsSheet,
@@ -55,13 +56,17 @@ describe('comments sheet (HOUP-892, peek A)', () => {
     expect(isNewComment(noa, '2026-12-11T09:30:00Z', 'me')).toBe(false);
   });
 
-  it('opens a push link once, so a row that mounts again does not reopen it', () => {
-    const t = { kind: 'task' as const, entityId: 't1', title: 'Book the plumber', highlightId: 'cm-9' };
-    openCommentsSheetForPush(t);
-    expect(getCommentsSheet()?.highlightId).toBe('cm-9');
-    closeCommentsSheet();
-    openCommentsSheetForPush(t);
-    expect(getCommentsSheet()).toBeNull();
+  it('names the item and its readers for a comment push', () => {
+    const own = { private: true, assigned_to: 'noa' };
+    expect(commentLinkTarget('task', { id: 't1', title: 'Book the plumber', ...own }, 'cm-9')).toEqual({
+      kind: 'task',
+      entityId: 't1',
+      title: 'Book the plumber',
+      privacy: { private: true, owner: 'noa' },
+      highlightId: 'cm-9',
+    });
+    expect(commentLinkTarget('setup', { id: 's1', name: 'Mop', ...own }, 'cm-9')).toMatchObject({ title: 'Mop', privacy: { private: true, owner: 'noa' } });
+    expect(commentLinkTarget('cost', { id: 'c1', name: 'Internet' }, 'cm-9')).toMatchObject({ title: 'Internet', privacy: undefined });
   });
 
   it('builds the row line from the newest comment (badge B)', () => {
@@ -99,6 +104,18 @@ describe('commentRowAction (HOUP-895, add B)', () => {
   });
 });
 
+describe('commentLinkOpener', () => {
+  it('opens the comments of the item a link names, once that item is here', () => {
+    expect(commentLinkOpener('task', [], 't1').ready()).toBe(false);
+    expect(commentLinkOpener('task', [{ id: 't1' }], null).ready()).toBe(false);
+    const link = commentLinkOpener('task', [{ id: 't1', title: 'Paint' }], 't1');
+    expect(link.ready()).toBe(true);
+    link.open('cm-1');
+    expect(getCommentsSheet()).toMatchObject({ entityId: 't1', title: 'Paint', highlightId: 'cm-1' });
+    closeCommentsSheet();
+  });
+});
+
 describe('closeCommentsSheetOnLeave (HOUP-918)', () => {
   it('closes a sheet left open when you move page', () => {
     const t = { kind: 'task' as const, entityId: 'leave-1', title: 'Paint' };
@@ -108,7 +125,7 @@ describe('closeCommentsSheetOnLeave (HOUP-918)', () => {
   });
 
   it('keeps a sheet a push opened while the move to its page lands', () => {
-    openCommentsSheetForPush({ kind: 'task', entityId: 'leave-2', title: 'Paint', highlightId: 'c-leave' });
+    openCommentsSheet(commentLinkTarget('task', { id: 'leave-2', title: 'Paint' }, 'c-leave'));
     closeCommentsSheetOnLeave(getCommentsSheet(), '/tasks');
     expect(getCommentsSheet()?.highlightId).toBe('c-leave');
     // Leaving To-dos afterwards closes it as usual.

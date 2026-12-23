@@ -7,7 +7,9 @@
 // stored (not precomputed labels) so the widget can compute "today"/"2d
 // overdue" at render time — those labels would otherwise go stale between
 // the daily rollover and the next snapshot write.
-import { countsToday, localDateISO, type HeroItem, type HeroItemType } from './hero';
+import { countsToday, homeFeedGates, localDateISO, type HeroItem, type HeroItemType } from './hero';
+import { hiddenWithDisabledModules } from './modules';
+import { reminderVisibility, type ReminderVisibility } from './reminder-sources';
 import { daysBetweenISO } from './date-utils';
 import { groupByFeedDay, heroItemEndsAt, heroItemOpenTarget, heroItemSectionId, isMine, type FeedRowWhen } from './feed';
 import { compareIso, compareStrings } from './sort';
@@ -109,10 +111,12 @@ export interface WidgetSummary {
   tasksOn?: boolean;
   groceriesOn?: boolean;
   costsOn?: boolean;
+  /** Whose reminders show (reminder-sources.ts). A snapshot from before it has documentsOn instead. */
+  remindersOn?: Partial<ReminderVisibility>;
   documentsOn?: boolean;
   /** v4: how far ahead the feed reaches (upcomingWindowDays), so a tick from the widget rebuilds the same window. */
   upcomingDays?: number;
-  /** The last tick made from the widget itself, for its Undo line. The app's own sync leaves it out. */
+  /** The last tick made from the widget itself, for its Undo line. The app's own sync keeps it while Undo is offered. */
   lastTick?: WidgetLastTick | null;
 }
 
@@ -155,7 +159,7 @@ export interface WidgetModuleFlags {
   tasksOn: boolean;
   groceriesOn: boolean;
   costsOn: boolean;
-  documentsOn: boolean;
+  remindersOn: ReminderVisibility;
 }
 
 /**
@@ -168,33 +172,32 @@ export function widgetModuleFlags(enabled: ReadonlySet<string>, hidden: readonly
     tasksOn: on('household'),
     groceriesOn: on('groceries'),
     costsOn: on('costs'),
-    documentsOn: on('documents'),
+    // Home's own rule, so the widget never keeps a reminder Home dropped.
+    remindersOn: homeFeedGates(hiddenWithDisabledModules(hidden, enabled), { feature: () => true, isEnabled: (id) => enabled.has(id) }).reminders,
   };
 }
 
 /** A snapshot's module flags, an omitted flag (older app) counting as on. */
-export function readWidgetModuleFlags(summary: Partial<WidgetModuleFlags> | null | undefined): WidgetModuleFlags {
+export function readWidgetModuleFlags(summary: Partial<WidgetSummary> | null | undefined): WidgetModuleFlags {
+  const older: Partial<Record<string, boolean | undefined>> = { costs: summary?.costsOn, documents: summary?.documentsOn };
   return {
     tasksOn: summary?.tasksOn ?? true,
     groceriesOn: summary?.groceriesOn ?? true,
     costsOn: summary?.costsOn ?? true,
-    documentsOn: summary?.documentsOn ?? true,
+    remindersOn: reminderVisibility((owner) => summary?.remindersOn?.[owner] ?? older[owner] ?? true),
   };
 }
 
 /**
  * Modules: the widget's buildHeroItems visibility. Plain tasks need Tasks;
- * bill and document reminders follow Costs and Documents whether or not Tasks
- * is on (task-modules.ts), so with Tasks off the rows are only those reminders.
+ * reminders follow the module that wrote them whether or not Tasks is on
+ * (task-modules.ts), so with Tasks off the rows are only those reminders.
  */
 export function widgetHeroVisibility(flags: WidgetModuleFlags): {
   householdVisible: boolean;
-  reminderOwnersVisible: { costs: boolean; documents: boolean };
+  reminderOwnersVisible: ReminderVisibility;
 } {
-  return {
-    householdVisible: flags.tasksOn,
-    reminderOwnersVisible: { costs: flags.costsOn, documents: flags.documentsOn },
-  };
+  return { householdVisible: flags.tasksOn, reminderOwnersVisible: flags.remindersOn };
 }
 
 export interface WidgetSections {

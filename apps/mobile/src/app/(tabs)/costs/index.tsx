@@ -59,6 +59,7 @@ import { MoneyView } from '@/features/costs/money-view';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
 import { sectionIconFor } from '@/lib/section-icons';
 import { useRows } from '@homeup/core';
+import { CommentLink } from '@/components/comment-link';
 import { FocusScroll, useFocusId } from '@/components/focus-flash';
 
 // The bank overview wraps the whole screen so every figure can read the payments.
@@ -262,6 +263,7 @@ function CostsScreenBody() {
   return (
     <CostCategoriesProvider items={items}>
       <ScreenBackground>
+        <CommentLink kind="cost" items={items} />
         <FocusScroll scrollRef={scrollRef}>
         {payments ? (
           <KeyboardAwareScrollView

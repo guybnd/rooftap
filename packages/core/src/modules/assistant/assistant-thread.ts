@@ -28,7 +28,7 @@ import {
 } from './assistant-api';
 import { createDraftPacer, type AssistantDraft } from './assistant-stream';
 import { isConversationOpen, wantsAssistantReply, type ConversationKind } from './assistant';
-import { deviceKeyValue } from '../../data/store-environment';
+import { deviceKeyValue, envRandomUUID } from '../../data/store-environment';
 import { helperShared, isHouseholdThread } from '../../module-helpers';
 import { compareStrings } from '../../sort';
 import { jsonEqual, keepIfEqual } from '../../stable-value';
@@ -222,6 +222,43 @@ function pendingMessage(text: string, photos: readonly OutgoingPhoto[]): Assista
   };
 }
 
+/**
+ * The newest messages just read, after the older ones already paged in: a
+ * refresh (the household poll) never takes back what Show earlier loaded.
+ */
+function withEarlier(shown: AssistantMessage[], newest: AssistantMessage[], more: boolean | undefined): AssistantMessage[] {
+  const first = newest[0];
+  if (!more || !first) return newest;
+  const ids = new Set(newest.map((m) => m.id));
+  const at = Date.parse(first.created_at);
+  return [...shown.filter((m) => !ids.has(m.id) && Date.parse(m.created_at) <= at), ...newest];
+}
+
+interface Unsent {
+  key: string;
+  id: string;
+  at: number;
+}
+
+/** After this long, the same words are a new ask. */
+const SAME_MESSAGE_MS = 15 * 60_000;
+
+/**
+ * The id a message goes out with. The one that just failed keeps its id when
+ * it is sent again, so the server answers it once: its answer may only have
+ * been lost on the way. Not once that answer is on screen.
+ */
+function outgoingId(unsent: { current: Unsent | null }, message: unknown[], shown: readonly AssistantMessage[]): string {
+  const key = JSON.stringify(message);
+  const last = unsent.current;
+  const at = last ? shown.findIndex((m) => m.id === last.id) : -1;
+  const answered = at >= 0 && shown.slice(at + 1).some((m) => m.role === 'assistant');
+  if (last && last.key === key && !answered && Date.now() - last.at < SAME_MESSAGE_MS) return last.id;
+  const next = { key, id: envRandomUUID(), at: Date.now() };
+  unsent.current = next;
+  return next.id;
+}
+
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
@@ -250,6 +287,12 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
   // The reply as it is written (HOUP-509): what Rooftap is doing, then the text so far.
   const [draft, setDraft] = useState<AssistantDraft | null>(null);
   const sendingRef = useRef(false);
+  // Older messages are left on the server than the ones here (a very long chat).
+  const [moreIn, setMoreIn] = useState<string | null>(null);
+  const more = !!conversation && moreIn === conversation.id;
+  const loadingEarlier = useRef(false);
+  // A message that didn't get through, with its id: sent again, it is the same message.
+  const unsent = useRef<Unsent | null>(null);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<AssistantErrorCode | null>(null);
   // Why the last load failed (offline, timed out), offered with Try again.
@@ -269,6 +312,10 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
   hostRef.current = host;
   const shownCount = useRef(messages.length);
   shownCount.current = messages.length;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  /** The chat whose older messages were paged in here. */
+  const pagedIn = useRef<string | null>(null);
 
   const newKind: ConversationKind = target.kind === 'chat' || target.helper ? 'chat' : 'quick';
   const kind: ConversationKind = conversation?.kind ?? (target.id === 'household' ? 'household' : newKind);
@@ -295,6 +342,7 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
     if (shownTarget.current !== target.id && target.id === 'new') {
       conversationIdRef.current = null;
       resumedRef.current = false;
+      unsent.current = null;
       setConversation(null);
       setMessages([]);
       setBlocked(null);
@@ -343,7 +391,10 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
         rememberThread(res.conversation, res.messages);
         // Unchanged since the last look (most household polls): keep the same objects, so nothing redraws.
         setConversation((prev) => keepIfEqual(prev, res.conversation));
-        setMessages((prev) => keepIfEqual(prev, res.messages));
+        // Older ones paged in stay, and the last page said if any are left.
+        const paged = pagedIn.current === res.conversation.id;
+        if (!paged) setMoreIn(res.more ? res.conversation.id : null);
+        setMessages((prev) => keepIfEqual(prev, paged ? withEarlier(prev, res.messages, res.more) : res.messages));
       }
     } catch (err) {
       if (quiet) return;
@@ -358,6 +409,29 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  /** Reads the page of messages before the oldest one here. */
+  const loadEarlier = useCallback(async () => {
+    const { api, toast } = hostRef.current;
+    const id = conversationIdRef.current;
+    const oldest = messagesRef.current[0];
+    if (!id || !oldest || loadingEarlier.current) return;
+    loadingEarlier.current = true;
+    try {
+      const res = await api.messages(id, { before: oldest.created_at });
+      if (conversationIdRef.current !== id) return;
+      pagedIn.current = id;
+      setMoreIn(res.more ? id : null);
+      setMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        return [...res.messages.filter((m) => !ids.has(m.id)), ...prev];
+      });
+    } catch (err) {
+      toast.error(errorText(err, 'Could not load earlier messages.'));
+    } finally {
+      loadingEarlier.current = false;
+    }
+  }, []);
 
   // What an open chat needs from the household (cost per reply, photo
   // support): read once per thread, when it first shows.
@@ -395,7 +469,9 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
     async (text: string, photos: readonly OutgoingPhoto[] = []) => {
       const { api, toast } = hostRef.current;
       const local = pendingMessage(text, photos);
-      setMessages((m) => [...m, local]);
+      const messageId = outgoingId(unsent, [conversationIdRef.current, text, photos.map((p) => p.path)], messagesRef.current);
+      // A first try the server kept is this same message.
+      setMessages((m) => [...m.filter((x) => x.id !== messageId), local]);
       setSending(true);
       sendingRef.current = true;
       setThinking(wantsAssistantReply(kind, 'app', text, conversation?.helper ?? target.helper));
@@ -417,18 +493,22 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
             ...(screen ? { screen } : {}),
             ...(here ? { here } : {}),
             ...withPhotos,
+            messageId,
           },
           (event) => pacer.push(event)
         );
         // A lead-in still on screen gets its moment before the stored reply replaces it.
         await pacer.settled();
         resumedRef.current = false;
+        unsent.current = null;
         setResumed(false);
         const reply = res.messages.filter((m) => m.role === 'assistant').pop();
         conversationIdRef.current = res.conversation.id;
         setConversation(res.conversation);
         setMessages((m) => {
-          const next = [...m.filter((x) => x.id !== local.id), ...res.messages];
+          // A message sent before may be here already, from a refresh in between.
+          const back = new Set([local.id, ...res.messages.map((x) => x.id)]);
+          const next = [...m.filter((x) => !back.has(x.id)), ...res.messages];
           rememberThread(res.conversation, next);
           return next;
         });
@@ -519,7 +599,7 @@ export function useAssistantThread(target: ThreadTarget, host: ThreadHost, { act
 
   // The helper this chat belongs to: the chat's own, or the one it is being opened for.
   const helper = conversation?.helper ?? target.helper ?? null;
-  return { conversation, messages, kind, helper, loading, loadError, sending, thinking, draft, deciding, blocked, showCost, photos, closed, resumed, send, decide, togglePin, remove, reload, resume };
+  return { conversation, messages, kind, helper, loading, loadError, sending, thinking, draft, deciding, blocked, showCost, photos, closed, resumed, more, loadEarlier, send, decide, togglePin, remove, reload, resume };
 }
 
 export type AssistantThread = ReturnType<typeof useAssistantThread>;

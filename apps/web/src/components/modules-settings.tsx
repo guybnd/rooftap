@@ -24,7 +24,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from "@/components/ui/list-item";
-import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, useModules, type ModuleId, undoToast } from "@homeup/core";
+import { dependantsOf, getSection, hasModuleSettings, saveModuleSwitch, serverUpdateNote, switchedOnNote, switchedOnWith, undoToast, useModules, type ModuleId } from "@homeup/core";
 
 export function ModulesSettings() {
   const { group, isGroupOwner, currentUserId, groupMembers, memberProfiles } = useDataCache();
@@ -35,11 +35,14 @@ export function ModulesSettings() {
 
   const flip = async (id: ModuleId, label: string, on: boolean) => {
     if (!group) return;
+    const others = on ? switchedOnWith(id) : [];
     const error = await saveModuleSwitch(createClient(), group.id, id, on, currentUserId);
     if (error) {
       toast.error(`Couldn't change ${label}. Try again.`);
       return;
     }
+    const note = switchedOnNote(label, others);
+    if (note) toast.message(note);
     if (!on) {
       undoToast(`${label} turned off`, () => {
         void saveModuleSwitch(createClient(), group.id, id, true, currentUserId);
@@ -60,7 +63,7 @@ export function ModulesSettings() {
       }
     >
       {/* Hearth H4: the panel owns the border; the list is an inset fill. */}
-      <ListGroup className="rounded-xl border-0 bg-muted/30 shadow-none divide-border/60">
+      <ListGroup bordered={false} className="rounded-xl bg-muted/30 divide-border/60">
         {modules.offered.map((m) => {
           const on = modules.isEnabled(m.id);
           const usedBy = on ? dependantsOf(m.id, modules.enabled) : [];

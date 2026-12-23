@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import type { SegmentOption } from "@homeup/core";
+import { SEGMENT_SIZES, SEGMENT_TONES, type SegmentOption } from "@homeup/core";
 
 interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
@@ -25,6 +25,32 @@ interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+/**
+ * A page's view switch (Setup and Care, All recipes and This week) stands in each view's own head, so a press takes it
+ * away with one view and draws it again in the next. The keyboard's place goes with it: the name of the control that
+ * left while it held the focus, until the next one with that name takes it over in the same change.
+ */
+let leftFocused: string | null = null;
+
+function useKeptFocus(name: string | undefined) {
+  const group = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = group.current;
+    if (name && leftFocused === name) {
+      leftFocused = null;
+      el?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+    }
+    return () => {
+      if (!name || !el?.contains(document.activeElement)) return;
+      leftFocused = name;
+      queueMicrotask(() => {
+        leftFocused = null;
+      });
+    };
+  }, [name]);
+  return group;
+}
+
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -36,8 +62,10 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className,
 }: SegmentedControlProps<T>) {
+  const group = useKeptFocus(ariaLabel);
   return (
     <div
+      ref={group}
       role="radiogroup"
       data-slot="segmented"
       aria-label={ariaLabel}
@@ -61,11 +89,10 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors",
               wrap || fitContent ? "flex-none" : "flex-1",
-              size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm",
+              SEGMENT_SIZES[size].box,
+              SEGMENT_SIZES[size].text,
               active
-                ? tone === "accent"
-                  ? "bg-primary/15 text-primary ring-1 ring-primary/40"
-                  : "bg-background text-foreground shadow-sm ring-1 ring-border"
+                ? [SEGMENT_TONES[tone].box, SEGMENT_TONES[tone].text, "ring-1", tone === "accent" ? "ring-primary/40" : "ring-border"]
                 : "text-muted-foreground hover:text-foreground"
             )}
           >

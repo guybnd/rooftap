@@ -6,7 +6,7 @@
 // HOUP-84 Decision 4 — core can't hold component refs).
 import * as React from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { EmptyState } from '@homeup/ui';
+import { EmptyState, OfflineNote } from '@homeup/ui';
 import { SlidersHorizontal } from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDataCache } from '@/lib/data-cache';
@@ -57,6 +57,7 @@ export function SettingsContent({ panels: listed, tabs, emptyLabel, gateOnDataCa
       // adding insets.top again left a dead band under the header.
       contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 24 }}
     >
+      <OfflineNote about="settings" />
       {tabs ? (
         <SettingsTabs tabs={tabs} accessibilityLabel={emptyLabel ? `${emptyLabel} settings` : undefined} />
       ) : (

@@ -1,6 +1,8 @@
+import { FullScreenLayer } from "@/components/ui/full-screen-layer";
+
 export default function RecipeNewLoading() {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4">
+    <FullScreenLayer className="flex items-end sm:items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border bg-card p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="h-6 w-32 rounded bg-muted animate-pulse" />
@@ -19,6 +21,6 @@ export default function RecipeNewLoading() {
           <div className="h-10 flex-1 rounded-lg bg-muted animate-pulse" />
         </div>
       </div>
-    </div>
+    </FullScreenLayer>
   );
 }

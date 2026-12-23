@@ -37,6 +37,38 @@ describe('Graphite hold tray (HOUP-730)', () => {
     expect(trayActsFrom(acts).map((a) => a.label)).toEqual(['Done', 'Tomorrow', 'Edit', 'Assign']);
   });
 
+  it("adds Later after Tomorrow when the row's swipe line has it, and Later runs the line's Later move (HOUP-881)", () => {
+    const { calls, acts } = moves();
+    const lines = [
+      { label: 'Tomorrow', kind: 'tomorrow' as const, onPress: () => calls.push('tomorrow line') },
+      { id: 'later' as const, label: 'Later', kind: 'more' as const, onPress: () => calls.push('pick a date') },
+    ];
+    const tray = trayActsFrom(acts, lines);
+    expect(tray.map((a) => a.label)).toEqual(['Done', 'Tomorrow', 'Later', 'Edit', 'Assign']);
+    const closed = vi.fn();
+    const view = render(
+      <ThemeProvider themeId="graphite">
+        <HoldTrayHost />
+      </ThemeProvider>
+    );
+    act(() => {
+      openHoldTray({ rect: { x: 0, y: 100, width: 360, height: 66 }, node: <Text>Bins out</Text>, acts: tray, sectionId: 'household', onClosed: closed });
+    });
+    act(() => void fireEvent.click(view.getByLabelText('Later')));
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['pick a date']);
+  });
+
+  it('adds no Later when the line has none, or only a different more move (HOUP-881)', () => {
+    const { acts } = moves();
+    const noop = () => {};
+    expect(trayActsFrom(acts, [{ label: 'Tomorrow', kind: 'tomorrow' as const, onPress: noop }]).map((a) => a.label)).toEqual(['Done', 'Tomorrow', 'Edit', 'Assign']);
+    expect(trayActsFrom(acts, [{ label: 'Directions', kind: 'more' as const, onPress: noop }]).map((a) => a.label)).toEqual(['Done', 'Tomorrow', 'Edit', 'Assign']);
+    // Found by its id, not its words: a renamed Later still shows.
+    expect(trayActsFrom(acts, [{ id: 'later' as const, label: 'Snooze', kind: 'more' as const, onPress: noop }]).map((a) => a.key)).toEqual(['done', 'tomorrow', 'later', 'edit', 'who']);
+  });
+
   it('closes, then plays the move: Done and Tomorrow use the row\'s own leave, Edit and Assign open the sheet', () => {
     for (const [label, want] of [
       ['Done', 'done move'],

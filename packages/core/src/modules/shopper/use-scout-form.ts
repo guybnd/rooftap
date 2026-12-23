@@ -9,7 +9,7 @@ import { envRandomUUID } from '../../data/store-environment';
 import { addDaysISO, todayISO } from '../../date-utils';
 import { errorText } from '../../error-text';
 import { useItemForm } from '../../hooks/use-item-form';
-import { parsePriceInput } from './shopper';
+import { parsePriceInput } from '../../money-format';
 import { ShopperApiError, type createShopperApi } from './shopper-api';
 import type { ScoutNeedBy } from './shopper-parts';
 import { isAiBlockedCode, SCOUT_NEED_BY_OPTIONS, type ScoutPrefill, type ScoutWhere } from './shopper-scout';

@@ -26,6 +26,7 @@ import {
   SegmentedControl,
   cn,
   toast,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   dealToneClass,
@@ -53,18 +54,18 @@ import {
   hitTarget,
   parsePriceInput,
   timeAgo,
-  todayISO,
   buildPlanToBuyTask,
   buildPlanToBuyCost,
   DEAL_WINDOW_DAYS,
   MOTION_DURATIONS_MS,
   type ShopperOffer,
-  type ShopperPriceSnapshot,
   type ShopperWant,
   type SourceDeal,
   type PriceRange,
   PRICE_RANGES,
-  type ShopperSourceInfo, undoToast
+  type ShopperSourceInfo,
+  undoToast,
+  useToday,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -112,7 +113,7 @@ export default function ShopperItemScreen() {
   const offers = useRows(offers$, (o) => o.want_id === id);
   const snapshots = useRows(snaps$, (s) => s.want_id === id);
 
-  const today = todayISO();
+  const today = useToday();
   const series = React.useMemo(() => dailyLows(snapshots), [snapshots]);
   const verdict = React.useMemo(() => dealVerdict(want?.best_cents ?? null, series, today), [want?.best_cents, series, today]);
   const sortedOffers = React.useMemo(() => sortOffers(offers), [offers]);
@@ -253,6 +254,7 @@ export default function ShopperItemScreen() {
             <Pencil size={18} className="text-muted-foreground" />
           </Pressable>
         </View>
+        <OfflineNote about="prices" />
 
         <View className="gap-1.5">
           <HeroLede
@@ -289,6 +291,7 @@ export default function ShopperItemScreen() {
               <Text className="text-sm font-medium text-primary">{priceFormOpen ? 'Cancel' : 'Add a price'}</Text>
             </Pressable>
           </View>
+          {priceFormOpen && <OfflineNote about="control" />}
           {priceFormOpen && (
             <ManualPriceForm
               currency={currency}

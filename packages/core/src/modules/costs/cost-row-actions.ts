@@ -14,7 +14,6 @@
 import { CATEGORY_COLOR, CATEGORY_META } from './costs';
 import { costCategoryFromUp, monthRange, type BankTransactionView, type ShopChangeResult, type UpBankApi } from './up-bank';
 import { costCategoryLabel, type CostMonth, type CostMonthLine } from './cost-month';
-import { formatMoney } from '../../money-format';
 import type { RowMenu } from '../../row-actions';
 import { commentRowAction } from '../../comments-sheet';
 import type { CostCategory, CostItem } from '../../types';
@@ -230,13 +229,6 @@ export async function hideShopMonthWithUndo(
       deps.reload();
     },
   };
-}
-
-/** The amount a row's sheet shows: what was paid, else "~" what is to come. */
-export function costLineAmountLabel(line: Pick<CostMonthLine, 'paidCents' | 'toComeCents'>): string | undefined {
-  if (line.paidCents > 0) return formatMoney(line.paidCents);
-  if (line.toComeCents > 0) return `~${formatMoney(line.toComeCents)}`;
-  return undefined;
 }
 
 /** A category row's menu: ask about it, and add a cost (or income) to it. */

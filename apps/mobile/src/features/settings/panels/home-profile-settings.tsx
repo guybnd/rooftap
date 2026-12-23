@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { Home as HomeIcon, Link as LinkIcon, X } from '@homeup/ui/src/icons';
 import { Text, Button, DatePicker, FieldRow, FormSection, Input } from '@homeup/ui';
 import { SettingsPanel } from './settings-panel';
-import { OWNER_ONLY_ERROR, addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules } from '@homeup/core';
+import { OWNER_ONLY_ERROR, addDaysISO, describeLease, describeMovingPhase, parseNoticeDays, syncLeaseReminder, todayISO, updateHomeProfile, useModules, type LeaseTerms } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { geocodeAddress } from '@/lib/geocode-api';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
@@ -56,6 +56,7 @@ export function HomeProfileSettings() {
     setChanged(true);
   };
 
+  const leaseUnsynced = React.useRef<LeaseTerms | null>(null);
   const handleSave = async () => {
     if (!group) return;
     const notice = noticeDays.trim() ? parseNoticeDays(noticeDays) : null;
@@ -88,16 +89,19 @@ export function HomeProfileSettings() {
           lease_notice_days: notice,
         });
 
-      // The lease reminder follows the lease terms (idempotent, so every save
-      // re-syncs it). A new end date is a new lease term, so a reminder
-      // already ticked off comes back. Mirrors web.
+      // The lease reminder follows the lease terms (core syncLeaseReminder).
+      // After a failed sync the next save still compares with the terms the
+      // reminder was last made from. Mirrors web.
+      const was = leaseUnsynced.current ?? { leaseEndDate: group.lease_end_date ?? null, noticeDays: group.lease_notice_days ?? null };
       let reminderFailed = false;
       if (!updateError) {
+        leaseUnsynced.current = null;
         await syncLeaseReminder(supabase, {
           groupId: group.id,
           terms: { leaseEndDate: leaseEndDate || null, noticeDays: notice },
-          reopen: (leaseEndDate || null) !== (group.lease_end_date ?? null),
+          was,
         }).catch(() => {
+          leaseUnsynced.current = was;
           reminderFailed = true;
         });
       }

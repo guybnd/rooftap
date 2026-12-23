@@ -27,7 +27,7 @@ import { addSuggestedGrocery, suggestionNeeded } from '../groceries/helper-brief
 import { useGroceryAux } from '../groceries/use-grocery-aux';
 import type { LiveRowRef } from '../../capture-parts';
 import { changeCaption, type AssistantChange, type AssistantMessage, type AssistantShown } from './assistant-api';
-import { UNDOABLE_CHANGE_KINDS } from './assistant-parts';
+import { changeGroupUndo } from '../../assistant-undo';
 import {
   CHANGES_SHOWN,
   SHOWN_ITEMS_FOLD,
@@ -185,17 +185,22 @@ function OwnStores({ needs, children, ...input }: LiveStoresInput & { needs: Liv
   return children(useLiveStores(input, needs));
 }
 
-/** Takes back what a reply added, through the soft delete that the item's own screen uses. Undefined when it can't be undone. */
+/** Takes back what a reply did (core changeGroupUndo): removes what it added, and puts back what was there. Undefined when it can't be undone. */
 export function undoAddedOf(group: ChangeGroup, stores: LiveStores): (() => void) | undefined {
-  if (group.title || !UNDOABLE_CHANGE_KINDS.has(group.rowKind ?? '') || !group.changes.every((c) => c.verb === 'added' && c.id)) return undefined;
+  const steps = changeGroupUndo(group);
+  if (!steps) return undefined;
   const drop: Partial<Record<string, (id: string) => void>> = {
     tasks: stores.softDeleteTask,
     costs: stores.softDeleteCost,
     setup: stores.softDeleteSetup,
     groceries: stores.softDeleteGrocery,
   };
-  const dropOne = drop[group.rowKind ?? ''];
-  return () => group.changes.forEach((c) => c.id && dropOne?.(c.id));
+  return () => {
+    for (const { id, restore } of steps) {
+      if (restore) stores.patchGrocery(id, restore);
+      else drop[group.rowKind ?? '']?.(id);
+    }
+  };
 }
 
 /** The first `limit` of a list, until someone asks for all. */

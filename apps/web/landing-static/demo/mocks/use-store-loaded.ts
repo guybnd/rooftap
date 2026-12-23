@@ -1,3 +1,5 @@
+import type * as real from "../../../../../packages/core/src/data/use-store-loaded";
+
 // core's useStoreLoaded for the screen demo: the seeded stores are loaded at once.
 export function useStoreLoaded(): boolean {
   return true;
@@ -16,3 +18,12 @@ export function useStoreAnswered(): boolean {
 export function storeSettled(): boolean {
   return true;
 }
+
+// The same rule outside a component.
+export function storeDrawable(): boolean {
+  return true;
+}
+
+// The demo build swaps the whole file, so an export missing here breaks it.
+// The typecheck fails first when core adds one.
+({ useStoreLoaded, useStoreDrawable, storeDrawable, useStoreAnswered, storeSettled }) satisfies typeof real;

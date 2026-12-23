@@ -6,6 +6,7 @@
 //
 // Pure helpers only; both apps render from these.
 
+import { clampChroma, formatHex, interpolate, oklch, wcagContrast } from 'culori';
 import type { LoyaltyCard } from '../../types';
 import { daysBetweenISO } from '../../date-utils';
 import { compareIso, compareStrings } from '../../sort';
@@ -363,8 +364,9 @@ export function popularStores(partners: RewardPartner[], limit = 6): string[] {
 // ── Card faces ───────────────────────────────────────────────────────────────
 
 // Card faces wear their scheme's colour. It is content (like a grocery
-// glyph), not a section hue, so it never colours chrome. Picked dark enough
-// for white text on both themes.
+// glyph), not a section hue, so it never colours chrome. Every face carries
+// white letters in every theme; `cardFaceColor` deepens a fill they would not
+// read on.
 export const CARD_FACE_COLORS = [
   '#1F4FA8',
   '#C8202F',
@@ -378,13 +380,32 @@ export const CARD_FACE_COLORS = [
   '#A3245E',
 ] as const;
 
-/** The colour a scheme's card face is drawn in: its own, or a stable pick from its name. */
+/** The faces' small print (who holds it, the facts) is white at 85%. */
+const smallPrintOn = (fill: string) => formatHex(interpolate([fill, 'white'], 'rgb')(0.85));
+
+const faces = new Map<string, string>();
+
+/** A scheme's colour, or the nearest deeper one of the same hue its small print reads on (4.5:1). */
+function readableFace(fill: string): string {
+  let face = faces.get(fill);
+  if (!face) {
+    face = fill;
+    const { l = 0.5, c = 0, h } = oklch(fill) ?? {};
+    for (let deeper = l - 0.01; wcagContrast(smallPrintOn(face), face) < 4.5 && deeper > 0; deeper -= 0.01) {
+      face = formatHex(clampChroma({ mode: 'oklch', l: deeper, c, h }, 'oklch')).toUpperCase();
+    }
+    faces.set(fill, face);
+  }
+  return face;
+}
+
+/** The colour a scheme's card face is drawn in: its own, or a stable pick from its name, deep enough for white letters. */
 export function cardFaceColor(scheme: Pick<RewardScheme, 'color' | 'name'> | null | undefined, fallbackName = ''): string {
-  if (scheme?.color && /^#[0-9a-f]{6}$/i.test(scheme.color)) return scheme.color;
+  if (scheme?.color && /^#[0-9a-f]{6}$/i.test(scheme.color)) return readableFace(scheme.color);
   const name = scheme?.name ?? fallbackName;
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return CARD_FACE_COLORS[h % CARD_FACE_COLORS.length];
+  return readableFace(CARD_FACE_COLORS[h % CARD_FACE_COLORS.length]);
 }
 
 /** A card's display name: its scheme's name, or the card's own. */

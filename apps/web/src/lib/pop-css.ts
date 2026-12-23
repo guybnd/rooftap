@@ -167,15 +167,18 @@ function hueRules(at: Scope, look: PopLook, hue: SectionHue): string[] {
 
 /** A light look: pale tiles, cards in the tile colour, lists white with a page-colour shadow. */
 function lightRules(at: Scope, look: PopLightLook, hues: readonly SectionHue[]): string[] {
-  const rules = [`${at("&")}{${pageVars(popPage("coral", look))}}`];
+  // A recess in a card is a light wash of the card's own shadow, or of the
+  // page on a white card (its shadow is ink there, and Pop has no grey).
+  const recess = (colour: string) => `--pop-muted-in:color-mix(in oklab,${colour} 16%,${look.panel})`;
+  const rules = [`${at("&")}{${pageVars(popPage("coral", look))}}`, `${at(`& ${POP_CARD}`)}{${recess("var(--pop-page)")}}`];
   for (const hue of hues) {
     const tile = popTile(hue, look);
     rules.push(...hueRules(at, look, hue));
     // A card whose tiles are all this section's: its fill and shadow.
-    rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
+    rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow};${recess(tile.cardShadow)}}`);
   }
   // Mixed cards and lists come after, so they win: white, ink shadow.
-  const plain = `{--pop-card-fill:${look.panel};--pop-card-shadow:${look.ink};--pop-dots:none}`;
+  const plain = `{--pop-card-fill:${look.panel};--pop-card-shadow:${look.ink};${recess("var(--pop-page)")};--pop-dots:none}`;
   for (const hue of hues) {
     rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}${plain}`);
   }
@@ -203,6 +206,8 @@ function darkRules(at: Scope, look: PopDarkLook, hues: readonly SectionHue[]): s
       `--pop-btn:${look.ink}`,
       `--pop-btn-rim:${look.ink}`,
       `--pop-btn-text:${look.onBlock}`,
+      `--pop-link-text:${look.ink}`,
+      `--pop-danger-text:${look.ink}`,
       `--pop-warn-text:${look.ink}`,
       `--pop-rule:${look.ink}`,
       `--pop-muted-in:color-mix(in srgb,${look.ink} 14%,transparent)`,
@@ -220,6 +225,8 @@ function darkRules(at: Scope, look: PopDarkLook, hues: readonly SectionHue[]): s
     `--pop-btn:${button}`,
     `--pop-btn-rim:${button}`,
     `--pop-btn-text:${look.ink}`,
+    `--pop-link-text:${button}`,
+    `--pop-danger-text:initial`,
     `--pop-warn-text:${look.warnText}`,
     `--pop-rule:${look.rule}`,
     `--pop-muted-in:${look.rule}`,
@@ -227,14 +234,27 @@ function darkRules(at: Scope, look: PopDarkLook, hues: readonly SectionHue[]): s
     `color:${look.text}`,
   ].join(";");
   rules.push(`${at(`& ${POP_CARD}`)}{${panel}}`);
+  // A piece with a fill of its own (a comment line) can stand on a bright block or a filled row. Its words sit on
+  // that fill, so they keep the look's own colours, and the block does not show through (phone twin: PopOffBlock).
+  rules.push(
+    `${at("& [data-own-fill]")}{${[
+      `--foreground:${look.text}`,
+      `--muted-foreground:${look.textSoft}`,
+      `--pop-muted-in:${look.rule}`,
+      `--own-fill-under:${look.panel}`,
+      `color:${look.text}`,
+    ].join(";")}}`,
+  );
   for (const hue of hues) {
     const tile = popTile(hue, look);
     rules.push(...hueRules(at, look, hue));
     // Every block is 15% calmer but the screen's main card (.pop-main), which
-    // keeps its full colour (audit pick "night blocks" D).
+    // keeps its full colour (audit pick "night blocks" D). Both are the whole
+    // block, letters too: a main card can hold a list, and then the panel
+    // rules below would turn its letters white on the bright fill.
     const calm = popCalm(tile.cardFill);
     rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{${block(calm, popDeepShade(calm, look.ink))}}`);
-    rules.push(`${at(`& ${POP_CARD}.pop-main:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow}}`);
+    rules.push(`${at(`& ${POP_CARD}.pop-main:has(.hue-tile[data-hue="${hue}"])`)}{${block(tile.cardFill, tile.cardShadow)}}`);
   }
   for (const hue of hues) {
     rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}{${panel}}`);

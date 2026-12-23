@@ -289,21 +289,23 @@ export function daysToRenewal(p: Pick<InsurancePolicy, 'renews_on'>, today: stri
   return p.renews_on ? daysBetweenISO(today, p.renews_on) : null;
 }
 
-/** The renewal everyone should look at next: a passed one first (it needs an answer), then the soonest. */
+/** The renewal everyone should look at next: a passed one first (it needs an answer), then the soonest. One being cancelled ends instead. */
 export function nextRenewal(rows: readonly InsurancePolicy[], today: string = todayISO()): InsurancePolicy | null {
-  const dated = sortPolicies(activePolicies(rows)).filter((p) => p.renews_on);
+  const dated = sortPolicies(activePolicies(rows)).filter((p) => p.renews_on && p.status !== 'cancelling');
   return dated.find((p) => (daysToRenewal(p, today) ?? 0) < 0) ?? dated[0] ?? null;
 }
 
-/** "renews in 13 days", "renews Feb 14", "renewal date passed". */
-export function renewalPhrase(p: Pick<InsurancePolicy, 'renews_on'>, today: string = todayISO()): string | null {
+/** "renews in 13 days", "renews Feb 14", "renewal date passed"; "ends in 13 days" for one being cancelled. */
+export function renewalPhrase(p: Pick<InsurancePolicy, 'renews_on' | 'status'>, today: string = todayISO()): string | null {
   const days = daysToRenewal(p, today);
   if (days == null) return null;
-  if (days < 0) return 'renewal date passed';
-  if (days === 0) return 'renews today';
-  if (days === 1) return 'renews tomorrow';
-  if (days <= 60) return `renews in ${days} days`;
-  return `renews ${dueDayLabel(p.renews_on!, today)}`;
+  const ending = p.status === 'cancelling';
+  const verb = ending ? 'ends' : 'renews';
+  if (days < 0) return ending ? 'end date passed' : 'renewal date passed';
+  if (days === 0) return `${verb} today`;
+  if (days === 1) return `${verb} tomorrow`;
+  if (days <= 60) return `${verb} in ${days} days`;
+  return `${verb} ${dueDayLabel(p.renews_on!, today)}`;
 }
 
 /** The Hero (Hearth H1): days to the next renewal; with none dated, how many policies. */

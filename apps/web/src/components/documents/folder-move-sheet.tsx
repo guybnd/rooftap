@@ -7,7 +7,8 @@
 // Hearth M4; past a handful of folders it grows a search field so a deep tree
 // doesn't have to be scrolled.
 
-import { Check, Files, Folder, FolderPlus } from "@/components/ui/icons";
+import { FolderPicture } from "@/components/ui/folder-picture";
+import { Check, Files, FolderPlus } from "@/components/ui/icons";
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,7 +61,7 @@ export function FolderMoveSheet(props: FolderMoveSheetProps) {
           )}
 
           <div ref={contentRef} className="max-h-[50vh] overflow-y-auto px-1.5">
-            <ListGroup className="border-0 bg-transparent shadow-none" role="list" aria-label={title}>
+            <ListGroup bordered={false} role="list" aria-label={title}>
               {sheet.rows.map((row) => (
                 <DestinationRow key={row.id ?? 'root'} row={row} onPick={() => sheet.pick(row.id)} />
               ))}
@@ -114,8 +115,7 @@ export function FolderMoveSheet(props: FolderMoveSheetProps) {
 }
 
 function DestinationRow({ row, onPick }: { row: FolderDestination; onPick: () => void }) {
-  const { name, depth, path, root, current } = row;
-  const Icon = root ? Files : Folder;
+  const { name, depth, path, current, face } = row;
   return (
     <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50" role="listitem">
       <button
@@ -126,12 +126,14 @@ function DestinationRow({ row, onPick }: { row: FolderDestination; onPick: () =>
         // Indent carries the tree; capped so a deep branch keeps its names.
         style={{ paddingLeft: 12 + Math.min(depth, 4) * 20 }}
       >
-        {/* Neutral, like the folder rows on the page: the row is the
-            control and the check marks where it is now (H2). */}
         <ListItemLeading>
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Icon />
-          </span>
+          {face ? (
+            <FolderPicture {...face} size={32} />
+          ) : (
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <Files />
+            </span>
+          )}
         </ListItemLeading>
         <ListItemContent>
           <ListItemTitle>{name}</ListItemTitle>

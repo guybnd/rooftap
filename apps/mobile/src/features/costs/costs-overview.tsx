@@ -32,7 +32,7 @@ import {
   Wallet,
   List,
 } from '@homeup/ui/src/icons';
-import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule, PageHead, HeadText, HeadView, usePageHeadFolded } from '@homeup/ui';
+import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, OfflineNote, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule, PageHead, HeadText, HeadView, usePageHeadFolded } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).
 const POP_COST_BAR = { height: 20 } as const;
@@ -45,7 +45,6 @@ import {
   openCommentsSheet,
   costLineItemIds,
   useRowCommentLine,
-  CADENCE_LABEL,
   bankDayLabel,
   costCategoryLabel,
   formatMoney,
@@ -75,6 +74,8 @@ import {
   canHideCostLine,
   costCategoryMenu,
   costLineAmountLabel,
+  costLineIsGhost,
+  spendBarParts,
   costLineCategory,
   costMoveKind,
   costRowMenu,
@@ -95,8 +96,9 @@ import {
   type CategoryPick,
   type CostRowSheetState,
   type CostInsightsCardProps,
-  latestCategory,
-  useHelperOn, undoToast
+  usePaymentCategory,
+  useHelperOn,
+  undoToast,
 } from '@homeup/core';
 import { CategoryPickerSheet } from './category-picker';
 import { CostRowSheet } from './cost-row-sheet';
@@ -177,7 +179,7 @@ function Waiting() {
 export function CostsOverview(props: CostsOverviewProps) {
   const insets = useSafeAreaInsets();
   const { items, goalCents, onOpenSettings, onOpenItem, onAdd, onArchive, onOpenPayments, canArchive } = props;
-  const { scope, setScope, data, ready } = useUpOverview();
+  const { scope, setScope, data, ready, connected } = useUpOverview();
   const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items, props.focusId ?? null);
   const [shop, setShop] = React.useState<CostMonthLine | null>(null);
   const [rowSheet, setRowSheet] = React.useState<CostRowSheetState | null>(null);
@@ -245,7 +247,7 @@ export function CostsOverview(props: CostsOverviewProps) {
     setPick({ title: `Move ${l.name}`, current, likely: likelyCostCategories(l, current, month, choices), onPick: (to) => move(l, c.category, to) });
   };
   // The glance card: the latest payments and the insights, one page each.
-  const lineById = React.useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const categoryOf = usePaymentCategory(items);
   const movePayment = (t: SpendingTransaction, to: CostCategory, wholeShop: boolean) => {
     moveBankPayment(upBankApi, t, to, wholeShop)
       .then((message) => {
@@ -256,7 +258,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       .catch((err) => toast.error(err instanceof Error ? err.message : "Couldn't move it."));
   };
   const pickPayment = (t: SpendingTransaction) => {
-    const current = latestCategory(t, t.costItemId ? lineById.get(t.costItemId) : undefined);
+    const current = categoryOf(t);
     haptics.commit();
     setPick({
       title: `Move ${t.description}`,
@@ -347,6 +349,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       headGap={ready ? 8 : 16}
       contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}
     >
+      {connected && <OfflineNote about="bank" />}
       {!ready ? (
         <Waiting />
       ) : (
@@ -551,7 +554,7 @@ function HeroMeter({
   focus: string | null;
   onFocus: (key: string) => void;
 }) {
-  const segments = month.categories.filter((c) => c.paidCents > 0);
+  const segments = spendBarParts(month);
   const popMeter = usePopMeter();
   const { look } = useThemeMaterial();
   const popFill = (c: CostCategory | null) => (kept.includes(c) ? POP_COST_FILL[c ?? 'rest'] : look.onBlock);
@@ -577,7 +580,7 @@ function HeroMeter({
                 hitSlop={{ top: 12, bottom: 12 }}
                 onPress={() => onFocus(key)}
                 className={cn('h-full', fillOf(c.category), focus && focus !== key && 'opacity-30')}
-                style={[{ width: `${(c.paidCents / Math.max(month.paidCents, 1)) * 100}%` }, popMeter && { backgroundColor: popFill(c.category), borderRightWidth: 2, borderColor: look.black }]}
+                style={[{ width: `${c.percent}%` }, popMeter && { backgroundColor: popFill(c.category), borderRightWidth: 2, borderColor: look.black }]}
               />
             );
           })}
@@ -629,7 +632,7 @@ const MonthChart = React.memo(function MonthChart({
   const { pop, look } = useThemeMaterial();
   const ink = usePopInk();
   const bars = months.map((m) => monthBar(m, focus, ranks));
-  const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => b.paid + b.toCome), 1);
+  const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => Math.max(b.paid, b.drawn) + b.toCome), 1);
   const h = (v: number) => Math.round((v / max) * CHART_HEIGHT);
   const pickedBar = bars[months.findIndex((m) => m.month === picked)];
   // Pop (audit pick charts B): at most three colours, named in a legend.
@@ -845,7 +848,7 @@ function LineRow({
 }) {
   const rowRule = usePopRowRule();
   const focused = React.useContext(FocusLineContext);
-  const ghost = l.kind === 'usual' || l.kind === 'target' || (l.paidCents === 0 && l.toComeCents > 0);
+  const ghost = costLineIsGhost(l);
   const { pop } = useThemeMaterial();
   const meta = lineMeta(l, name);
   const SourceIcon = l.source === 'up' ? Landmark : l.source === 'csv' ? FileText : l.source === 'manual' ? PenLine : null;
@@ -874,15 +877,14 @@ function LineRow({
           {SourceIcon ? <SourceIcon size={11} className="text-muted-foreground" /> : null}
         </View>
         {meta ? (
-          <Text numberOfLines={1} className={cn('text-xs', l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents > 0 ? 'text-success' : 'text-muted-foreground')} style={TABULAR}>
+          <Text numberOfLines={1} className={cn('text-xs', l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents !== 0 ? 'text-success' : 'text-muted-foreground')} style={TABULAR}>
             {meta}
           </Text>
         ) : null}
       </View>
       <View className="items-end">
         <Text className={cn('text-sm', ghost ? 'italic text-muted-foreground' : 'text-foreground')} style={TABULAR}>
-          {l.paidCents > 0 ? formatMoney(l.paidCents) : l.toComeCents > 0 ? `~${formatMoney(l.toComeCents)}` : l.item ? formatMoney(l.item.amount) : ''}
-          {l.item && l.kind !== 'shop' && l.item.cadence !== 'one_off' && l.paidCents === 0 ? CADENCE_LABEL[l.item.cadence] : ''}
+          {costLineAmountLabel(l)}
         </Text>
         {l.paidCents > 0 && l.toComeCents > 0 ? (
           <Text className="text-xs text-muted-foreground" style={TABULAR}>~{formatMoney(l.toComeCents)} to come</Text>
@@ -949,7 +951,7 @@ function ShopSheet({
   onMove: (() => void) | null;
 }) {
   const rowRule = usePopRowRule();
-  const { rows, error, openId, setOpenId, apply, madeCost, refresh, open: t } = useShopPayments(upBankApi, line, month);
+  const { rows, error, openId, setOpenId, apply, madeCost, refresh, open: t } = useShopPayments(upBankApi, line, month, items);
   const now = new Date();
 
   return (

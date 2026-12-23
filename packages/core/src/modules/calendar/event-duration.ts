@@ -2,6 +2,7 @@
 // time and duration out of regular buckets with a button for custom"). The
 // form keeps storing an end date and time; these helpers read and write it
 // as a duration from the start so both apps' modals share one rule.
+import { addDaysISO, daysBetweenISO } from '../../date-utils';
 import type { EventFormFields } from './event-import';
 
 export type EventTiming = Pick<EventFormFields, 'start_date' | 'start_time' | 'end_date' | 'end_time' | 'is_all_day'>;
@@ -31,6 +32,11 @@ function dateKey(d: Date): string {
 
 function timeKey(d: Date): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** The last day of an all-day event over several days, as a calendar file or link filled it in; else null. */
+export function allDayLastDay(t: EventTiming): string | null {
+  return t.is_all_day && !t.end_time && t.end_date > t.start_date ? t.end_date : null;
 }
 
 /** Minutes from start to end, or null when the event is all day or has no (valid) end. */
@@ -64,6 +70,8 @@ export function withEventDuration<T extends EventTiming>(t: T, minutes: number |
 export function withEventStart<T extends EventTiming>(t: T, start_date: string, start_time: string): T {
   const minutes = eventDurationMinutes(t);
   const next = { ...t, start_date, start_time };
+  const last = allDayLastDay(t);
+  if (last) return { ...next, end_date: addDaysISO(last, daysBetweenISO(t.start_date, start_date)) };
   return minutes === null ? next : withEventDuration(next, minutes);
 }
 
@@ -82,11 +90,15 @@ export function durationText(minutes: number): string {
 
 /** The line under the duration row: "Ends 11:30am", or the day too when it ends on a later day. */
 export function eventEndText(t: EventTiming): string | null {
-  if (t.is_all_day) return 'All day';
+  const dayText = (d: Date) => `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} ${d.getDate()}`;
+  if (t.is_all_day) {
+    const last = allDayLastDay(t);
+    return last ? `All day, until ${dayText(localDate(last, '00:00')!)}` : 'All day';
+  }
   const minutes = eventDurationMinutes(t);
   if (minutes === null) return 'No end time';
   const end = localDate(t.end_date, t.end_time)!;
   const sameDay = t.end_date === t.start_date;
-  const day = `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][end.getDay()]} ${end.getDate()}`;
+  const day = dayText(end);
   return `Ends ${sameDay ? '' : `${day}, `}${clock(end)} (${durationText(minutes)})`;
 }

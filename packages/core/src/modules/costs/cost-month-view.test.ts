@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CostMonth, CostMonthCategory, CostMonthLine } from './cost-month';
+import { costMonth, type CostMonth, type CostMonthCategory, type CostMonthLine } from './cost-month';
+import { formatMoney } from '../../money-format';
 import {
   bankMatchLabel,
   bankRowMeta,
@@ -15,6 +16,8 @@ import {
   goalTone,
   moneyFlow,
   signedMoney,
+  costLineAmountLabel,
+  spendBarParts,
 } from './cost-month-view';
 import type { BankTransactionView } from './up-bank';
 import type { CostItem } from '../../types';
@@ -79,6 +82,7 @@ describe('moneyFlow', () => {
 
 describe('monthBar', () => {
   const m = month({
+    paidCents: 24_700,
     toComeCents: 900,
     categories: [
       cat('grocery_estimate', [line({ key: 'coles', paidCents: 3_000 }), line({ key: 'aldi', paidCents: 1_000 })], 500),
@@ -101,6 +105,13 @@ describe('monthBar', () => {
     const bar = monthBar(m, 'grocery_estimate', ranks);
     expect(bar).toMatchObject({ paid: 4_000, toCome: 500 });
     expect(bar.segments.map((s) => [s.label, s.shade])).toEqual([['Coles', 0], ['Coles', 1]]);
+  });
+
+  it('takes a refund off the month and still draws what was paid', () => {
+    const refunded = month({ paidCents: 1_000, categories: [cat('purchase', [line({ paidCents: 9_000 })]), cat('other', [line({ key: 'kmart', name: 'Kmart', paidCents: -8_000 })])] });
+    const bar = monthBar(refunded, null, new Map());
+    expect(bar).toMatchObject({ paid: 1_000, drawn: 9_000 });
+    expect(spendBarParts(refunded)).toEqual([{ category: 'purchase', paidCents: 9_000, percent: 100 }]);
   });
 
   it('ranks nothing without a picked category', () => {
@@ -210,5 +221,29 @@ describe('goalTone', () => {
     expect(goalTone(month({ paidCents: 500_000, toComeCents: 100_000, expectedCents: 600_000 }), 900_000, today)).toBe('success');
     expect(goalTone(month({ paidCents: 950_000, toComeCents: 50_000, expectedCents: 1_000_000 }), 900_000, today)).toBe('danger');
     expect(goalTone(month({ paidCents: 500_000, expectedCents: 500_000 }), null, today)).toBe('neutral');
+  });
+});
+
+describe('costLineAmountLabel', () => {
+  const internet = { amount: 8_500, cadence: 'monthly' } as CostItem;
+
+  it("shows what was paid, else what is to come, else the cost's price", () => {
+    expect(costLineAmountLabel(line({ paidCents: 1_000, toComeCents: 500 }))).toBe(formatMoney(1_000));
+    expect(costLineAmountLabel(line({ toComeCents: 500 }))).toBe(`~${formatMoney(500)}`);
+    expect(costLineAmountLabel(line({ kind: 'target', item: internet }))).toBe(`${formatMoney(8_500)}/mo`);
+  });
+
+  it('shows a refund, so the rows add up to the category', () => {
+    const now = new Date(2026, 11, 23);
+    const row = (vendor: string, outCents: number, inCents: number) => ({ month: '2026-12', vendor, costItemId: null, sourceCategory: 'home-maintenance-and-improvements', outCents, inCents, count: 1, lastAt: '2026-12-20T01:00:00.000Z', source: 'up' as const });
+    const m = costMonth({ items: [], ledger: [row('Late Shop', 1_000, 0), row('Kmart', 0, 8_000)], month: '2026-12', now });
+    const c = m.categories[0];
+    expect(c.paidCents).toBe(-7_000);
+    expect(c.lines.map((l) => [l.name, costLineAmountLabel(l)])).toEqual([['Late Shop', formatMoney(1_000)], ['Kmart', formatMoney(-8_000)]]);
+    expect(lineMeta(c.lines[1], 'December', now)).toMatch(/^Refund · last /);
+  });
+
+  it("never shows the amount of a shop's own cost line as the row's", () => {
+    expect(costLineAmountLabel(line({ kind: 'shop', item: internet }))).toBe(formatMoney(0));
   });
 });

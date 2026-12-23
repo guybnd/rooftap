@@ -103,7 +103,15 @@ export function useDocumentForm({
         for (const link of before.filter((l) => !form.costIds.includes(l.entity_id))) await unlinkDocument(client, link);
       }
       // The expiry reminder follows the date and the name.
-      await syncDocumentReminder(client, { id: doc.id, groupId: doc.group_id, name: saved.title || doc.filename, expiryDate: saved.expiry_date });
+      const opened = form.opened ?? doc;
+      await syncDocumentReminder(client, {
+        id: doc.id,
+        groupId: doc.group_id,
+        name: saved.title || doc.filename,
+        expiryDate: saved.expiry_date,
+        // The file as the form opened, so a retry still sees the change.
+        was: { name: opened.title || opened.filename, expiryDate: opened.expiry_date ?? null },
+      });
       await onSaved();
       onClose();
     } catch {

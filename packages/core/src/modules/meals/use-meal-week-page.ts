@@ -7,7 +7,8 @@
 import { useMemo, useState } from 'react';
 import { AI_TIMEOUT_MS, type ApiClient } from '../../api-client';
 import { appToast } from '../../app-toast';
-import { addDaysISO, todayISO } from '../../date-utils';
+import { addDaysISO } from '../../date-utils';
+import { usePickedPeriod, useToday } from '../../hooks/use-today';
 import { errorText } from '../../error-text';
 import { feel } from '../../feel';
 import type { MemberProfiles } from '../../household-people';
@@ -69,8 +70,8 @@ export function useMealWeekPage({ groupId, currentUserId, memberProfiles, member
   const modules = useModules();
   const groceriesLinked = modules.feature('meals.groceries');
   const multiDish = modules.server('meals.multi-dish');
-  const today = todayISO();
-  const [weekStart, setWeekStart] = useState(() => mealWeekStart(today));
+  const today = useToday();
+  const [weekStart, setWeekStart] = usePickedPeriod(mealWeekStart(today));
   const week = useMealWeek({
     groupId,
     currentUserId,
@@ -91,7 +92,7 @@ export function useMealWeekPage({ groupId, currentUserId, memberProfiles, member
   const changeWeek = (days: number) => {
     feel('select');
     setDraft(null);
-    setWeekStart((w) => addDaysISO(w, days));
+    setWeekStart(addDaysISO(weekStart, days));
   };
   const runDraft = async () => {
     setDrafting(true);

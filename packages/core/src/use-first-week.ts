@@ -5,8 +5,8 @@
 // paint agree (no card), then the card appears if it should.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoreEnvironment } from './data/store-environment';
+import { localPrefKey } from './local-prefs';
 import {
-  FIRST_WEEK_STORAGE_PREFIX,
   firstWeekSteps,
   firstWeekVisible,
   parseFirstWeekState,
@@ -45,7 +45,7 @@ export interface UseFirstWeek {
 export function useFirstWeek(
   input: Omit<FirstWeekInput, 'tapped'> & { groupId: string | null | undefined; groupCreatedAt: string | null | undefined }
 ): UseFirstWeek {
-  const key = input.groupId ? FIRST_WEEK_STORAGE_PREFIX + input.groupId : null;
+  const key = input.groupId ? localPrefKey('home.firstWeek', input.groupId) : null;
   // null until read, so nothing shows before the stored state is known.
   const [state, setState] = useState<FirstWeekState | null>(null);
   useEffect(() => {

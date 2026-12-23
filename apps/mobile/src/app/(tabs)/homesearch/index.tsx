@@ -2,7 +2,7 @@
 // Faithful-but-focused port of apps/web/src/app/homesearch/page.tsx: loads
 // apartments/agents/apartment-agent links/checklist items+responses/
 // appointments/comments via Legend-State group stores, derives each
-// apartment's checklist `score` through calculateScore() (@homeup/core) plus
+// apartment's checklist `score` through scoreApartments() (@homeup/core) plus
 // a best-effort preliminary-score average, then renders SavedSearchPicker +
 // search/agent/archived/quick-filter controls + ApartmentGrid. Replaces the
 // HOUP-81 Phase-2-pending placeholder entirely.
@@ -65,7 +65,8 @@ import {
   apartmentComments$,
   apartments$,
   appointments$,
-  calculateScore,
+  scoreApartments,
+  useViewings,
   createdAtSortValue,
   useReconnectSync,
   useStoreLoaded,
@@ -132,7 +133,7 @@ export default function HomeSearchScreen() {
   const apartmentAgents = useRows(apartmentAgentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
   const responses = useRows(checklistResponsesStore$);
-  const appointments = useRows(appointmentsStore$);
+  const appointments = useViewings(useRows(appointmentsStore$), rawApartments);
   const commentRows = useRows(commentsStore$);
 
   const storeLoaded = useStoreLoaded(
@@ -170,20 +171,13 @@ export default function HomeSearchScreen() {
 
   // Derive score/preliminary fields the same way the web original does.
   const apartments = React.useMemo<ApartmentWithScore[]>(() => {
-    const responsesByApartment = new Map<string, Record<string, boolean | null>>();
-    for (const r of responses) {
-      if (!responsesByApartment.has(r.apartment_id)) responsesByApartment.set(r.apartment_id, {});
-      responsesByApartment.get(r.apartment_id)![r.checklist_item_id] = r.value;
-    }
     const prelimByApartment = new Map<string, ApartmentPreliminaryScore[]>();
     for (const ps of preliminaryScores) {
       const list = prelimByApartment.get(ps.apartment_id) ?? [];
       list.push(ps);
       prelimByApartment.set(ps.apartment_id, list);
     }
-    return rawApartments.map((apt) => {
-      const resp = responsesByApartment.get(apt.id) ?? {};
-      const hasResponses = Object.keys(resp).length > 0;
+    return scoreApartments(rawApartments, checklistItems, responses).map((apt) => {
       const aptPrelimScores = prelimByApartment.get(apt.id) ?? [];
       const prelimAvg =
         aptPrelimScores.length > 0
@@ -191,7 +185,6 @@ export default function HomeSearchScreen() {
           : null;
       return {
         ...apt,
-        score: hasResponses ? calculateScore(checklistItems, resp) : null,
         preliminaryScores: aptPrelimScores,
         preliminaryAvg: prelimAvg,
       };

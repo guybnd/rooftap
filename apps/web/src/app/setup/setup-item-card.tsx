@@ -437,11 +437,11 @@ export function SetupItemCard({
               <span className="basis-full tabular-nums">
                 <span>Paid </span>
                 <span className="font-medium text-foreground">
-                  ${renderInlineEdit('actual_price', item.actual_price, 'number', true, item.actual_price.toLocaleString())}
+                  {currencySymbol()}{renderInlineEdit('actual_price', item.actual_price, 'number', true, item.actual_price.toLocaleString())}
                 </span>
                 {delta != null && delta !== 0 && (
                   <span className={cn('ml-1.5 font-medium', delta < 0 ? 'text-success' : 'text-warning')}>
-                    {delta < 0 ? '\u2212' : '+'}${Math.abs(delta).toLocaleString()}
+                    {delta < 0 ? '\u2212' : '+'}{currencySymbol()}{Math.abs(delta).toLocaleString()}
                   </span>
                 )}
               </span>

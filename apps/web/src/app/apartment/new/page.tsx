@@ -30,7 +30,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { MultiAgentSelector } from "@/components/multi-agent-selector";
-import { OfflineHint } from "@/components/offline-hint";
+import { OfflineNote } from "@/components/ui/offline-note";
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024; // 20MB
 const REA_LISTING_RE = /^https?:\/\/(www\.)?realestate\.com\.au\/property-[^?#]+/;
@@ -549,7 +549,7 @@ function NewApartmentPage() {
             )}
             <span className="ml-1.5">{parsing ? "Reading listing" : "Auto-fill"}</span>
           </Button>
-          {!isOnline && <OfflineHint className="mt-1.5" />}
+          <OfflineNote about="control" className="mt-1.5" />
           {parseError && (
             <div className="mt-1.5">
               <p className="text-sm text-destructive">{parseError}</p>

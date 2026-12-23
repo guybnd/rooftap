@@ -59,14 +59,12 @@ import {
   completion,
   spendTotals,
   centsToDollars,
-  liveItems,
-  buildLinkedTask,
-  cloneRun,
   isRepeatingDue,
-  addDays,
-  deterministicId,
-  todayISO,
-  renameChecklistPatch,
+  deleteChecklist,
+  renameChecklist,
+  renewChecklist,
+  useChecklistSettings,
+  startChecklistAgain,
   RENEWAL_MODES,
   CHECKLIST_SORT_LABELS,
   availableSortModes,
@@ -74,12 +72,12 @@ import {
   partitionDone,
   type Checklist,
   type ChecklistTaskItem,
-  type ChecklistRenewalMode,
   currencySymbol,
   dialog,
   pageReady,
   scheduledDateMeta,
   SCHEDULED_TONE_CLASS,
+  useToday,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
@@ -104,6 +102,7 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 type MenuView = 'menu' | 'sort' | 'rename';
 
 export default function ChecklistDetailScreen() {
+  const dayNow = useToday();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const openRoute = useOpenRoute();
@@ -127,9 +126,8 @@ export default function ChecklistDetailScreen() {
   useReconnectSync(tasks$);
   useReconnectSync(costs$);
 
-  const { writeRow: writeList, patchRow: patchList, softDeleteRow: softDeleteList } = useStoreHelpers(lists$, currentUserId);
-  const { writeRow: writeItem, patchRow: patchItem, softDeleteRow: softDeleteItem } = useStoreHelpers(items$, currentUserId);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(tasks$, currentUserId);
+  const { patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
+  const { patchRow: patchItem, softDeleteRow: softDeleteItem } = useStoreHelpers(items$, currentUserId);
   const answered = useStoreAnswered(lists$);
 
   const checklist = use$(() => {
@@ -277,103 +275,33 @@ export default function ChecklistDetailScreen() {
         style: 'destructive',
         onPress: () => {
           setShowMenuSheet(false);
-          deleteChecklist();
+          deleteChecklist(checklist);
+          router.back();
         },
       },
     ]);
   };
 
-  const setScheduledDate = (newDate: string | null) => {
-    if (!checklist) return;
-    if (newDate) {
-      patchList(checklist.id, { scheduled_date: newDate } as Partial<Checklist>);
-      if (checklist.linked_task_id) {
-        patchTask(checklist.linked_task_id, { due_date: newDate });
-      } else if (syncTask) {
-        const task = buildLinkedTask({ checklist: { ...checklist, scheduled_date: newDate }, createdBy: currentUserId });
-        writeTask(task);
-        patchList(checklist.id, { linked_task_id: task.id } as Partial<Checklist>);
-      }
-    } else {
-      if (checklist.linked_task_id) softDeleteTask(checklist.linked_task_id);
-      patchList(checklist.id, { scheduled_date: null, linked_task_id: null } as Partial<Checklist>);
-    }
-  };
+  const runOptions = { linkTasks: syncTask, userId: currentUserId };
+  const { setScheduledDate, setCadence, setRenewalMode, setLogCosts } = useChecklistSettings(checklist, currentUserId, runOptions);
 
-  const setCadence = (days: number | null) => checklist && patchList(checklist.id, { repeat_cadence_days: days } as Partial<Checklist>);
-  const setRenewalMode = (mode: ChecklistRenewalMode) => checklist && patchList(checklist.id, { repeat_renewal_mode: mode } as Partial<Checklist>);
-  const setLogCosts = (on: boolean) => checklist && patchList(checklist.id, { log_costs: on } as Partial<Checklist>);
-
-  // HOUP-328: title rename from the menu's Rename row — empty submit reverts
-  // (renameChecklistPatch returns null). A linked dashboard to-do's title
-  // follows, same convention as setScheduledDate keeping the linked task's
-  // due_date in sync.
+  // HOUP-328: title rename from the menu's Rename row; an empty one reverts.
   const commitRename = () => {
-    if (checklist) {
-      const patch = renameChecklistPatch(renameDraft);
-      if (patch) {
-        patchList(checklist.id, patch as Partial<Checklist>);
-        if (checklist.linked_task_id) patchTask(checklist.linked_task_id, { title: patch.title });
-        haptics.tick();
-      }
-    }
+    if (checklist && renameChecklist(checklist, renameDraft)) haptics.tick();
     setShowMenuSheet(false);
     setMenuView('menu');
   };
 
   const startAgain = () => {
     if (!checklist) return;
-    const { checklist: fresh, items: freshItems } = cloneRun({ source: checklist, items: orderedItems, scheduledDate: checklist.scheduled_date, createdBy: currentUserId });
-    writeList(fresh);
-    freshItems.forEach(writeItem);
-    if (syncTask && fresh.scheduled_date) {
-      const task = buildLinkedTask({ checklist: fresh, createdBy: currentUserId });
-      writeTask(task);
-      patchList(fresh.id, { linked_task_id: task.id } as Partial<Checklist>);
-    }
-    if (checklist.linked_task_id) softDeleteTask(checklist.linked_task_id);
-    patchList(checklist.id, { completed_at: new Date().toISOString() } as Partial<Checklist>);
-    router.push(`/checklists/${fresh.id}` as Href);
+    router.push(`/checklists/${startChecklistAgain(checklist, runOptions).id}` as Href);
   };
 
-  const deleteChecklist = () => {
-    if (!checklist) return;
-    if (checklist.linked_task_id) softDeleteTask(checklist.linked_task_id);
-    softDeleteList(checklist.id);
-    router.back();
-  };
-
-  const renewDue = !!checklist && !checklist.completed_at && isRepeatingDue(checklist, todayISO());
+  const renewDue = !!checklist && !checklist.completed_at && isRepeatingDue(checklist, dayNow);
 
   const renewNow = () => {
-    if (!checklist || checklist.completed_at) return;
-    const today = todayISO();
-    if (!isRepeatingDue(checklist, today)) return;
-    const cadence = checklist.repeat_cadence_days ?? 7;
-    const nextDate = addDays(checklist.scheduled_date as string, cadence);
-
-    if ((checklist.repeat_renewal_mode ?? 'clone') === 'reset') {
-      liveItems(orderedItems).forEach((it) => {
-        if (it.is_done || it.linked_cost_item_id) {
-          patchItem(it.id, { is_done: false, checked_by: null, checked_at: null, linked_cost_item_id: null } as Partial<ChecklistTaskItem>);
-        }
-      });
-      patchList(checklist.id, { scheduled_date: nextDate, completed_at: null } as Partial<Checklist>);
-      if (checklist.linked_task_id) patchTask(checklist.linked_task_id, { due_date: nextDate, done: false, completed_at: null });
-    } else {
-      const idSeed = `${checklist.id}:${nextDate}`;
-      const { checklist: fresh, items: freshItems } = cloneRun({ source: checklist, items: orderedItems, scheduledDate: nextDate, createdBy: currentUserId, idSeed });
-      writeList(fresh);
-      freshItems.forEach(writeItem);
-      if (syncTask) {
-        const task = buildLinkedTask({ checklist: fresh, createdBy: currentUserId, id: deterministicId(`task:${idSeed}`) });
-        writeTask(task);
-        patchList(fresh.id, { linked_task_id: task.id } as Partial<Checklist>);
-      }
-      if (checklist.linked_task_id) softDeleteTask(checklist.linked_task_id);
-      patchList(checklist.id, { completed_at: new Date().toISOString() } as Partial<Checklist>);
-      router.replace(`/checklists/${fresh.id}` as Href);
-    }
+    const next = checklist && renewChecklist(checklist, runOptions);
+    if (next && next.id !== checklist.id) router.replace(`/checklists/${next.id}` as Href);
   };
 
   if (cacheLoading || !pageReady(answered, checklist)) {
@@ -468,7 +396,7 @@ export default function ChecklistDetailScreen() {
                 <>
                   {' · '}
                   <Text className="text-foreground">{currencySymbol()}{centsToDollars(spentCents)}</Text>
-                  {` of $${centsToDollars(totalCents)}`}
+                  {` of ${currencySymbol()}${centsToDollars(totalCents)}`}
                 </>
               )}
             </Text>

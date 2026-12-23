@@ -9,7 +9,7 @@
 import * as React from 'react';
 import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, Easing, type SharedValue } from 'react-native-reanimated';
-import { Check, CornerUpRight, Pencil, User } from '../icons';
+import { Check, Clock, CornerUpRight, Pencil, User } from '../icons';
 import { GRAPHITE_COLORS, GRAPHITE_HOLD, GRAPHITE_SHADOWS, springPhysics } from '@homeup/core';
 import { Text } from './text';
 import { EdgeLight } from './edge-light';
@@ -18,6 +18,7 @@ import { kitFaceStyle } from '../lib/kit-face';
 import { useRedrawOnScreen } from '../lib/redraw-on-screen';
 import * as haptics from '../lib/haptics';
 import type { LiftAct } from './pop-lift';
+import type { PeelCommand } from './peel-line';
 
 export interface TrayAct {
   key: string;
@@ -45,14 +46,20 @@ export interface HoldTraySpec {
  * a lifted row): Done, Tomorrow, Edit, Assign, as the mock letters them. Edit
  * and Assign both open the row's sheet (its More move), where Who is set; the
  * mock's Assign opens the sheet too.
+ *
+ * Later (pick a date) comes after Tomorrow when the row's swipe line has it, as Pop's line does
+ * (Tomorrow, then Later): Graphite's swipe runs only a side's first move, so the tray is where a
+ * row reaches it. The mock had no Later; its four buttons keep their order.
  */
-export function trayActsFrom(acts: readonly LiftAct[]): TrayAct[] {
+export function trayActsFrom(acts: readonly LiftAct[], lines: readonly PeelCommand[] = []): TrayAct[] {
   const by = (key: string) => acts.find((a) => a.key === key);
   const out: TrayAct[] = [];
   const done = by('done');
   if (done) out.push({ key: 'done', label: 'Done', done: true, icon: (c) => <Check size={GRAPHITE_HOLD.tray.icon} strokeWidth={2.6} color={c} />, onPress: done.onOwn ?? done.onPress });
   const later = by('tomorrow');
   if (later) out.push({ key: 'tomorrow', label: 'Tomorrow', icon: (c) => <CornerUpRight size={GRAPHITE_HOLD.tray.icon} strokeWidth={2.2} color={c} />, onPress: later.onOwn ?? later.onPress });
+  const pick = lines.find((c) => c.id === 'later');
+  if (pick) out.push({ key: 'later', label: 'Later', icon: (c) => <Clock size={GRAPHITE_HOLD.tray.icon - 1} strokeWidth={2.2} color={c} />, onPress: pick.onPress });
   const more = by('more');
   if (more) {
     out.push({ key: 'edit', label: 'Edit', icon: (c) => <Pencil size={GRAPHITE_HOLD.tray.icon - 2} strokeWidth={2.2} color={c} />, onPress: more.onPress });

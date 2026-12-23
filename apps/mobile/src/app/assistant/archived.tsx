@@ -7,7 +7,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowLeft } from '@homeup/ui/src/icons';
-import { ListGroup, ScreenBackground, Text } from '@homeup/ui';
+import { ListGroup, OfflineNote, ScreenBackground, Text } from '@homeup/ui';
 import { useArchivedConversations } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/features/assistant/assistant-api';
@@ -34,6 +34,7 @@ export default function ArchivedChatsScreen() {
             Archived chats
           </Text>
         </View>
+        <OfflineNote about="chats" className="px-1" />
         {error && <Text className="px-1 text-sm text-destructive">{error}</Text>}
         {list && list.length === 0 && (
           <Text className="px-1 text-sm text-muted-foreground">Nothing archived. Swipe a chat right to archive it.</Text>

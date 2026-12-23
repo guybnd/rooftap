@@ -40,19 +40,23 @@ export function ChangeChip({ percent }: { percent: number }) {
 export function CostKpiStrip({ kpis, current }: { kpis: CostKpis; current: boolean }) {
   const { forecastCents, usualCents, usualSeries, bills, billsCents, mover, subscriptionsYearCents, subscriptions } = kpis;
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <StatTile label="Usual month" value={usualCents == null ? 'Not yet' : formatMoney(usualCents)} caption={usualCents == null ? 'after 3 full months' : `${formatMoney(forecastCents)} with what's to come`}>
-        {usualSeries.length > 2 && <Spark values={usualSeries} className="mt-1" />}
-      </StatTile>
-      {current && bills.length > 0 && (
-        <StatTile label="Bills, next 14 days" value={formatMoney(billsCents)} caption={`${bills.length === 1 ? '1 bill' : `${bills.length} bills`} · ${bills[0].item.name} first`} />
-      )}
-      {mover && (
-        <StatTile label="Biggest mover" value={costCategoryLabel(mover.category)} caption={`${changeLabel(mover.percent)} on usual`}>
-          <Spark values={mover.series} tone={mover.percent > 0 ? 'up' : 'down'} className="mt-1" />
+    // Four across only where the strip itself has the room: beside the
+    // categories a quarter of it cuts "Insurance" short.
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-3 @[52rem]:grid-cols-4">
+        <StatTile label="Usual month" value={usualCents == null ? 'Not yet' : formatMoney(usualCents)} caption={usualCents == null ? 'after 3 full months' : `${formatMoney(forecastCents)} with what's to come`}>
+          {usualSeries.length > 2 && <Spark values={usualSeries} className="mt-1" />}
         </StatTile>
-      )}
-      {subscriptions > 0 && <StatTile label="Subscriptions" value={formatMoney(subscriptionsYearCents)} caption={`a year for ${subscriptions}`} />}
+        {current && bills.length > 0 && (
+          <StatTile label="Bills, next 14 days" value={formatMoney(billsCents)} caption={`${bills.length === 1 ? '1 bill' : `${bills.length} bills`} · ${bills[0].item.name} first`} />
+        )}
+        {mover && (
+          <StatTile label="Biggest mover" value={costCategoryLabel(mover.category)} caption={`${changeLabel(mover.percent)} on usual`}>
+            <Spark values={mover.series} tone={mover.percent > 0 ? 'up' : 'down'} className="mt-1" />
+          </StatTile>
+        )}
+        {subscriptions > 0 && <StatTile label="Subscriptions" value={formatMoney(subscriptionsYearCents)} caption={`a year for ${subscriptions}`} />}
+      </div>
     </div>
   );
 }

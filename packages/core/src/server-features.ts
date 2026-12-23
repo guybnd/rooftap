@@ -217,6 +217,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261223090000_folder_looks_and_pins',
     label: 'choosing a folder\'s picture and colour',
   },
+  'settings.time-zone-choice': {
+    minSchema: '20261223150000_days_and_reminders',
+    label: 'keeping the time zone you pick',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

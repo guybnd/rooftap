@@ -2,22 +2,27 @@ import { assistantErrorResponse, conversationMessages, findConversation, pending
 import { markConversationRead } from "@/lib/assistant/reads";
 import { assistantRoute } from "@/lib/assistant/route";
 
-// HOUP-443: one conversation's messages; renaming, pinning, archiving or deleting
+/** A stored created_at, as the messages carry it. */
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/;
+
+// HOUP-443: one conversation's messages (`before` pages back through a long one); renaming, pinning, archiving or deleting
 // your own, and taking a delete back (`deleted: false`).
 export const GET = assistantRoute<{ id: string }>({}, async (ctx) => {
   const { id } = ctx.params;
+  const before = ctx.query.get("before");
+  if (before && !TIMESTAMP.test(before)) return assistantErrorResponse(400, "before must be a message's created_at");
   // All three reads at once; the messages are only returned once the access check passes.
-  const [conversation, pending, messages] = await Promise.all([
+  const [conversation, pending, page] = await Promise.all([
     findConversation(ctx, id),
     pendingCounts(ctx, [id]),
-    conversationMessages(ctx, id),
+    conversationMessages(ctx, id, { before }),
   ]);
   if (!conversation) return assistantErrorResponse(404, "Not found");
   // Opening a conversation reads it.
   await markConversationRead(ctx, conversation.id);
   return {
     conversation: toConversation(conversation, pending.get(conversation.id) ?? 0),
-    messages,
+    ...page,
   };
 });
 

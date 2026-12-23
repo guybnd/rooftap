@@ -61,6 +61,16 @@ describe('core fold worklets under the phone Babel', () => {
   });
 });
 
+describe('page doodle draw-in worklet under the phone Babel', () => {
+  const m = load(join(coreSrc, 'pop-motion')) as typeof import('@homeup/core');
+
+  it('uncovers the doodles in turn on the UI thread', () => {
+    expect(m.popGraffitiReveal(0, 0)).toBe(0);
+    expect(m.popGraffitiReveal(0, 160)).toBeGreaterThan(0.5);
+    expect(m.popGraffitiReveal(2, m.popGraffitiInMs(3))).toBe(1);
+  });
+});
+
 describe('core stack worklets under the phone Babel (stack swipe)', () => {
   const s = load(join(coreSrc, 'now-stack')) as typeof import('@homeup/core');
 

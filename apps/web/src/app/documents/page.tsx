@@ -56,6 +56,7 @@ import { useFileDropTarget } from '@/components/documents/file-drop-host';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { PageHead } from '@/components/ui/page-head';
+import { FloatingBar } from '@/components/ui/floating-bar';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
@@ -74,7 +75,10 @@ import {
   X,
 } from "@/components/ui/icons";
 import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
-import { DOC_DRAG_TYPE, FolderTableRow, FolderTree, MyFilesRow, type ExplorerView } from '@/components/documents/folder-tree';
+import { DOC_DRAG_TYPE } from '@/components/documents/document-drop';
+import { FolderActionsButton, FolderCards } from '@/components/documents/folder-cards';
+import { FolderLookSheet } from '@/components/documents/folder-look-sheet';
+import { FolderTree, type ExplorerView } from '@/components/documents/folder-tree';
 import { DocumentInspector } from '@/components/documents/document-inspector';
 import { FirstSteps } from '@/components/first-steps';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
@@ -226,7 +230,7 @@ function DocumentsView() {
     feel: { commit: hapticCommit, warn: hapticWarn },
     receiveMs: 450,
   });
-  const { createFolder, renameFolder, askDeleteFolder, startMove, startMoveFolder, dropOnFolder, leavingKey, receivingFolderId, select } = filing;
+  const { newFolder, editFolder, askDeleteFolder, startMove, startMoveFolder, dropOnFolder, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
 
   const wide = useWideLayout();
@@ -239,8 +243,6 @@ function DocumentsView() {
   // store's own rows repaint by themselves (useRows), so only the
   // `document_links` table needs a realtime-triggered read.
   useGroupTableRefetch({ table: 'document_links', groupId, refetch: () => load() });
-
-  const handleCreateFolder = (name: string) => void createFolder(name);
 
   // Escape ends select mode, the way back does on Android. While the move
   // sheet is up, Escape is the sheet's.
@@ -386,6 +388,31 @@ function DocumentsView() {
     />
   );
 
+  const folderGrid = (wideGrid: boolean) => (
+    <FolderCards
+      // "Show all" is for the level it was clicked on.
+      key={folderId ?? 'top'}
+      wide={wideGrid}
+      shown={childFolders}
+      folders={folders}
+      documents={docs}
+      myFiles={myFilesRow ? myFiles.length : 0}
+      leavingKey={leavingKey}
+      receivingId={receivingFolderId}
+      newFolderId={newFolderId}
+      folderToShow={folderToShow}
+      onOpen={wideGrid ? openInTree : setFolderId}
+      onEdit={editFolder}
+      onMove={startMoveFolder}
+      onDelete={askDeleteFolder}
+      onDropDocument={dropOnFolder}
+    />
+  );
+
+  const folderActions = openFolder && (
+    <FolderActionsButton folder={openFolder} onEdit={editFolder} onMove={startMoveFolder} onDelete={askDeleteFolder} />
+  );
+
   const overlays = (
     <>
       {/* Narrower than the explorer's pane, the picked file opens in a sheet. */}
@@ -398,12 +425,13 @@ function DocumentsView() {
       {calendarOn && <DocumentCalendarFlow doc={calendarDoc} onClose={() => setCalendarDoc(null)} onLinked={() => void load()} />}
 
       <FolderDeleteSheet {...filing.deleteFolderSheet} />
+      <FolderLookSheet {...filing.folderSheet} />
 
       {select.on && (
-        <div
+        <FloatingBar
           role="toolbar"
           aria-label="Selected documents"
-          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-popover py-2 pl-4 pr-2 shadow-xl shadow-black/40"
+          className="flex w-[calc(100vw-2rem)] max-w-md items-center gap-2 rounded-2xl border border-border bg-popover py-2 pl-4 pr-2 shadow-xl shadow-black/40"
         >
           <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums text-foreground" aria-live="polite">
             {select.label}
@@ -431,7 +459,7 @@ function DocumentsView() {
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
+        </FloatingBar>
       )}
     </>
   );
@@ -476,8 +504,8 @@ function DocumentsView() {
           myFilesCount={justMeOn ? myFiles.length : 0}
           onOpenFolder={openInTree}
           onView={showView}
-          onCreateFolder={handleCreateFolder}
-          onRenameFolder={renameFolder}
+          onNewFolder={newFolder}
+          onEditFolder={editFolder}
           onMoveFolder={startMoveFolder}
           onDeleteFolder={askDeleteFolder}
           onDropDocument={dropOnFolder}
@@ -523,7 +551,8 @@ function DocumentsView() {
               />
             )}
           </div>
-          {browsing && explorerView === 'folder' && !inMyFiles && <NewFolderButton onCreate={handleCreateFolder} />}
+          {browsing && explorerView === 'folder' && folderActions}
+          {browsing && explorerView === 'folder' && !inMyFiles && <NewFolderButton onPress={newFolder} />}
           <Button className="h-9" disabled={uploading > 0} onClick={() => fileInputRef.current?.click()}>
             {uploading > 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {uploading > 0 ? `Adding ${uploading}` : 'Add files'}
@@ -604,32 +633,22 @@ function DocumentsView() {
           )
         ) : (
           <div>
-            <div className="flex h-9 items-center gap-3 px-3 text-xs text-muted-foreground">
-              <span className="w-9 shrink-0" />
-              {sortHeader('name', 'Name', 'min-w-0 flex-1')}
-              <span className={DOC_TABLE_COLUMNS.type}>Type</span>
-              {sortHeader('expiry', 'Expires', DOC_TABLE_COLUMNS.expires)}
-              {sortHeader('recent', 'Added', DOC_TABLE_COLUMNS.added)}
-              <span className={DOC_TABLE_COLUMNS.menu} />
-            </div>
-            <ListGroup>
-              {myFilesRow && <MyFilesRow count={myFiles.length} onOpen={() => openInTree(MY_FILES_VIEW)} />}
-              {childFolders.map((f) => (
-                <FolderTableRow
-                  key={f.id}
-                  folder={f}
-                  folders={folders}
-                  documents={docs}
-                  motion={leavingKey === `folder:${f.id}` ? 'leaving' : receivingFolderId === f.id ? 'receiving' : 'idle'}
-                  onOpen={() => openInTree(f.id)}
-                  onRename={(name) => renameFolder(f.id, name)}
-                  onMove={() => startMoveFolder(f)}
-                  onDelete={() => askDeleteFolder(f.id)}
-                  onDropDocument={dropOnFolder}
-                />
-              ))}
-              {tableDocs.map((d) => renderCard(d))}
-            </ListGroup>
+            {folderGrid(true)}
+            {tableDocs.length > 0 && (
+              <div className={cn((childFolders.length > 0 || myFilesRow) && 'pt-5')}>
+              <div className="flex h-9 items-center gap-3 px-3 text-xs text-muted-foreground">
+                <span className="w-9 shrink-0" />
+                {sortHeader('name', 'Name', 'min-w-0 flex-1')}
+                <span className={DOC_TABLE_COLUMNS.type}>Type</span>
+                {sortHeader('expiry', 'Expires', DOC_TABLE_COLUMNS.expires)}
+                {sortHeader('recent', 'Added', DOC_TABLE_COLUMNS.added)}
+                <span className={DOC_TABLE_COLUMNS.menu} />
+              </div>
+              <ListGroup>
+                {tableDocs.map((d) => renderCard(d))}
+              </ListGroup>
+              </div>
+            )}
             {showDropHint && (
               <p className="px-3 pt-3 text-xs text-muted-foreground">
                 Drop files here to add them{openFolder && explorerView === 'folder' ? ` to ${openFolder.name}` : ''}. Drag a file onto a folder to move it.
@@ -669,7 +688,14 @@ function DocumentsView() {
           mobile's grammar. */}
       <PageHead
         className="mb-5"
-        title={browsing && folderId !== null ? <FolderPath folders={folders} folderId={folderId} onNavigate={(id) => setFolderId(id)} /> : undefined}
+        title={
+          browsing && folderId !== null ? (
+            <div className="flex items-center justify-between gap-2">
+              <FolderPath folders={folders} folderId={folderId} onNavigate={(id) => setFolderId(id)} />
+              {folderActions}
+            </div>
+          ) : undefined
+        }
         value={listLoading ? undefined : ledeDocs.length}
         label={openFolder ? `in ${openFolder.name}` : ledeDocs.length === 1 ? 'document' : 'documents'}
         caption={
@@ -686,7 +712,7 @@ function DocumentsView() {
           ) : undefined
         }
         actionsAt="start"
-        actions={browsing && !inMyFiles ? <NewFolderButton onCreate={handleCreateFolder} /> : undefined}
+        actions={browsing && !inMyFiles ? <NewFolderButton onPress={newFolder} /> : undefined}
       />
 
       {filed}
@@ -811,33 +837,10 @@ function DocumentsView() {
       ) : (
         <div className="space-y-7 pt-4">
           {/* Folders and files each get their own labelled section, so a
-              folder never reads as one more row: folders lead as a grid of
-              tiles (a container before its contents), documents follow as
-              line items in one card per section. */}
-          {(childFolders.length > 0 || myFilesRow) && (
-            <section>
-              <DocumentsSectionLabel label="Folders" count={childFolders.length + (myFilesRow ? 1 : 0)} />
-              {/* Folders as rows, one card above the files (the phone's grammar). */}
-              <ListGroup>
-                {myFilesRow && <MyFilesRow layout="list" count={myFiles.length} onOpen={() => setFolderId(MY_FILES_VIEW)} />}
-                {childFolders.map((f) => (
-                  <FolderTableRow
-                    key={f.id}
-                    layout="list"
-                    folder={f}
-                    folders={folders}
-                    documents={docs}
-                    motion={leavingKey === `folder:${f.id}` ? 'leaving' : receivingFolderId === f.id ? 'receiving' : 'idle'}
-                    onOpen={() => setFolderId(f.id)}
-                    onRename={(name) => renameFolder(f.id, name)}
-                    onMove={() => startMoveFolder(f)}
-                    onDelete={() => askDeleteFolder(f.id)}
-                    onDropDocument={dropOnFolder}
-                  />
-                ))}
-              </ListGroup>
-            </section>
-          )}
+              folder never reads as one more row: folders lead as cards (a
+              container before its contents), documents follow as line items
+              in one card per section. */}
+          {folderGrid(false)}
           {/* Group headers are micro labels with a count (§6). The rows
               already tint their own expiry word, so the header stays muted
               (H2). */}

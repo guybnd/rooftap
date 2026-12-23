@@ -43,9 +43,9 @@ import {
   pickerDayLabel,
   pickerDropCss,
   springPhysics,
-  todayISO,
   type PickerLook,
   type DatePickerProps,
+  useToday,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { tick } from '../lib/haptics';
@@ -63,7 +63,7 @@ function face(look: PickerLook | null, size: number): TextStyle {
 
 export function DatePicker({ value, onChange, label, min, max, minYear, maxYear, emptyLabel, chips = true, hasItems, className }: DatePickerProps) {
   const look = usePickerLook();
-  const today = todayISO();
+  const today = useToday();
   const lo = min ?? (minYear ? `${minYear}-01-01` : null);
   const hi = max ?? (maxYear ? `${maxYear}-12-31` : null);
   const [view, setView] = React.useState(() => calendarMonthOf(value, today));

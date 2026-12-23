@@ -9,6 +9,7 @@
 //   leaves no trace and stays unseen, so turning the module on later shows it.
 // - A first launch shows only the last week, never the whole history.
 import { daysBetweenISO } from './date-utils';
+import { localPrefKey } from './local-prefs';
 import { getModule, isSectionEnabled } from './modules';
 import { getSection } from './sections';
 import { capRows, showMoreLabel } from './capped-list';
@@ -44,7 +45,7 @@ export interface WhatsNewRelease {
 }
 
 /** Device-local seen ids (getStoreEnvironment().keyValue). */
-export const WHATS_NEW_SEEN_KEY = 'homeup_whats_new_seen_v1';
+export const WHATS_NEW_SEEN_KEY = localPrefKey('whatsNew.seen');
 /** A first launch on this device shows only entries this recent. */
 export const WHATS_NEW_FIRST_RUN_DAYS = 7;
 /** Older entries never pop up; they stay in the history list. */

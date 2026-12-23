@@ -5,7 +5,9 @@
 
 import type { EventCategory, GroupEvent } from '../../types';
 import type { PickerOption } from "../../types";
+import type { EventSpan } from '../../event-days';
 import { formatDate, formatTime } from '../../locale';
+import { getEventDayBounds } from './calendar-overlap';
 
 export const EVENT_CATEGORY_META: Record<EventCategory, { label: string; classes: string }> = {
   general: { label: "General", classes: "bg-slate-500/10 border-slate-500/30 hover:bg-slate-500/20 hover:border-slate-500/50 text-slate-800" },
@@ -54,8 +56,23 @@ export function mapsDirectionsUrl(place: string, travelMode?: string | null): st
 
 /** "Tue 28 Oct" for an all-day event, else "Tue 28 Oct, 6:30pm". */
 export function eventWhenText(event: Pick<GroupEvent, 'starts_at' | 'is_all_day'>): string {
-  const start = new Date(event.starts_at);
+  const start = event.is_all_day ? getEventDayBounds(event).startDay : new Date(event.starts_at);
   const day = formatDate(start, { weekday: 'short', day: 'numeric', month: 'short' });
   if (event.is_all_day) return day;
   return `${day}, ${formatTime(start, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase()}`;
+}
+
+/** A Google event's day and time on its detail view: "Tuesday, October 28 · All day", "Tue, Oct 28 · 6:30 PM – 7:30 PM". */
+export function calendarEventWhen(event: EventSpan): string {
+  const short = { weekday: 'short', month: 'short', day: 'numeric' } as const;
+  if (event.is_all_day) {
+    const { startDay, endDay } = getEventDayBounds(event);
+    return endDay > startDay
+      ? `${formatDate(startDay, short)} – ${formatDate(endDay, short)} · All day`
+      : `${formatDate(startDay, { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
+  }
+  const clock = (d: Date) => formatTime(d, { hour: 'numeric', minute: '2-digit' });
+  const start = new Date(event.starts_at);
+  const end = event.ends_at ? ` – ${clock(new Date(event.ends_at))}` : '';
+  return `${formatDate(start, short)} · ${clock(start)}${end}`;
 }

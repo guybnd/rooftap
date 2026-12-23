@@ -83,8 +83,26 @@ import { feedbackTool } from "./feedback-tool";
 import { rememberedRows, rememberTool } from "./remember-tool";
 import { showItemsTool, suggestItemsTool, withShowRowsReminder } from "./show-items-tool";
 import { webTools } from "./web-tools";
+import {
+  TurnTakenError,
+  CHANGES_KEPT,
+  changeJournal,
+  changesOf,
+  claimAgain,
+  closeLostTurns,
+  isTaken,
+  markTurnFailed,
+  newTurn,
+  replyIdFor,
+  settleTurn,
+  unansweredTwin,
+  type Claim,
+  type TurnRecord,
+} from "./turn-journal";
+import { unsureLine } from "./stopped-turn";
 import { isUnread, markConversationRead, readStates } from "./reads";
 import { memberNames } from "@/lib/member-names";
+import { personTimeZone } from "@/lib/person-time-zone";
 import { submitFeedback } from "@/lib/feedback";
 import { displayLocale } from "@homeup/core";
 
@@ -224,6 +242,8 @@ interface MessageRow {
     shown?: AssistantShown[];
     /** Set on the line that says what an approved card did ("Done: ..."). */
     outcome?: boolean;
+    /** On a person's message while Rooftap answers it (turn-journal.ts). */
+    turn?: TurnRecord;
   } | null;
   proposal_state: ProposalState | null;
   channel: MessageChannel;
@@ -441,11 +461,6 @@ function formatNow(timeZone: string, now = new Date()): string {
   }
 }
 
-async function userTimeZone(admin: SupabaseClient, userId: string): Promise<string> {
-  const { data } = await admin.from("user_settings").select("timezone").eq("user_id", userId).maybeSingle();
-  return (data?.timezone as string | undefined) || "UTC";
-}
-
 // ── Conversations ─────────────────────────────────────────────────────────
 
 /** A conversation this person may see, or null. */
@@ -614,15 +629,34 @@ export async function archivedCount(ctx: AssistantContext): Promise<number> {
   return count ?? 0;
 }
 
-/** A conversation's messages. Callers check the person may see it (findConversation), which can run alongside. */
-export async function conversationMessages(ctx: AssistantContext, conversationId: string): Promise<AssistantMessage[]> {
-  const [{ data }, names] = await Promise.all([
-    ctx.admin.from("assistant_messages").select("*").eq("conversation_id", conversationId).eq("group_id", ctx.groupId).order("created_at", { ascending: true }).limit(500),
-    memberNames(ctx.admin, ctx.groupId),
-  ]);
-  const rows = (data ?? []) as MessageRow[];
+/** Messages one read of a conversation answers with, newest first; older ones come a page at a time. */
+export const THREAD_PAGE = 500;
+
+/**
+ * A conversation's newest messages, or with `before` (a message's created_at)
+ * the ones up to it. `more` says older ones are left. Callers check the
+ * person may see it (findConversation), which can run alongside.
+ */
+export async function conversationMessages(
+  ctx: AssistantContext,
+  conversationId: string,
+  { before }: { before?: string | null } = {}
+): Promise<{ messages: AssistantMessage[]; more: boolean }> {
+  const read = ctx.admin
+    .from("assistant_messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .eq("group_id", ctx.groupId)
+    // Tool output never shows (toMessage), so it takes no place on the page.
+    .in("role", ["user", "assistant"])
+    // Up to and including: messages saved at one instant can straddle two pages, and the app drops the ones it has.
+    .lte("created_at", before ?? "infinity")
+    .order("created_at", { ascending: false })
+    .limit(THREAD_PAGE);
+  const [{ data }, names] = await Promise.all([read, memberNames(ctx.admin, ctx.groupId)]);
+  const rows = ((data ?? []) as MessageRow[]).reverse();
   const urls = await rowPhotoUrls(ctx.admin, rows);
-  return rows.flatMap((r) => toMessage(r, names, ctx.userId, urls) ?? []);
+  return { messages: rows.flatMap((r) => toMessage(r, names, ctx.userId, urls) ?? []), more: rows.length === THREAD_PAGE };
 }
 
 // ── A turn ────────────────────────────────────────────────────────────────
@@ -650,6 +684,8 @@ export interface ChatInput {
   photos?: string[];
   /** Start or resume this person's chat with a module helper (core module-helpers.ts), when no conversationId is given. */
   helper?: string | null;
+  /** The sender's own id (a uuid) for this message, from the app or Telegram. Sent again with the same id, it is answered once (turn-journal.ts). */
+  messageId?: string | null;
 }
 
 export type ChatOutcome =
@@ -662,6 +698,8 @@ export type ChatOutcome =
       afterReply: () => Promise<void>;
       /** A member's message in the household thread, for the other members' push. */
       posted?: AssistantMessage;
+      /** The message was sent before and this is the answer it got then: its pushes already went out. */
+      replayed?: boolean;
     }
   | { ok: false; status: number; error: string; code?: AssistantErrorCode };
 
@@ -708,8 +746,6 @@ export interface ChatDeps {
  */
 export const TURN_ANSWER_BY_MS = 35_000;
 
-/** Changes one reply keeps, each with its row and Undo. One tidy call can make 30 (documents-tools.ts). */
-const CHANGES_KEPT = 120;
 const PHOTO_MISSING = "A photo didn't finish uploading. Attach it again.";
 
 /** Added to the system prompt when photos are in play. */
@@ -724,6 +760,31 @@ function logTurnTiming(t: Record<string, unknown>) {
   console.info(`[assistant] timing ${JSON.stringify(t)}`);
 }
 
+const STILL_ANSWERING: ChatOutcome = { ok: false, status: 504, error: "Rooftap is still working on that message. Give it a moment, then open the chat again." };
+
+/** A message with this id the person sent before, or "other" when the id belongs to something else. */
+async function sentBefore(ctx: AssistantContext, id: string, text: string, photos: readonly string[]) {
+  const { data } = await ctx.admin.from("assistant_messages").select("*").eq("id", id).maybeSingle();
+  const row = data as MessageRow | null;
+  if (!row) return null;
+  const same = row.group_id === ctx.groupId && row.user_id === ctx.userId && row.role === "user" && row.content === text && (row.photos ?? []).join() === photos.join();
+  const conversation = same ? await findConversation(ctx, row.conversation_id) : null;
+  return conversation ? { row, conversation } : ("other" as const);
+}
+
+/** The answer a message already got, as the app would have had it the first time. */
+async function replay(ctx: AssistantContext, conversation: ConversationRow, rows: MessageRow[]): Promise<ChatOutcome> {
+  const [names, pending, urls] = await Promise.all([memberNames(ctx.admin, ctx.groupId), pendingCounts(ctx, [conversation.id]), rowPhotoUrls(ctx.admin, rows)]);
+  return {
+    ok: true,
+    conversation: toConversation(conversation, pending.get(conversation.id) ?? 0),
+    messages: rows.flatMap((r) => toMessage(r, names, ctx.userId, urls) ?? []),
+    budget: "ok",
+    afterReply: async () => {},
+    replayed: true,
+  };
+}
+
 export async function runChat(ctx: AssistantContext, input: ChatInput, deps: ChatDeps = {}): Promise<ChatOutcome> {
   const text = input.text.trim();
   const photos = input.photos ?? [];
@@ -735,7 +796,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   // Everything a turn needs before the model runs is read in two parallel
   // rounds, not one query after another: each read is a database round trip.
   const loadingSettings = loadSettings(ctx.admin, ctx.groupId);
-  const [brain, settings, limits, usage, found] = await Promise.all([
+  const [brain, settings, limits, usage, asked, sent] = await Promise.all([
     deps.brain === undefined
       ? assistantBrain(ctx.admin, ctx.groupId, loadingSettings.then((s) => ({ chat: s.chatModel, quick: s.quickModel })))
       : Promise.resolve(deps.brain),
@@ -743,17 +804,29 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
     loadMemberLimits(ctx.admin, ctx.groupId, ctx.userId),
     monthUsage(ctx.admin, ctx.groupId),
     input.conversationId ? findConversation(ctx, input.conversationId) : Promise.resolve(null),
+    input.messageId ? sentBefore(ctx, input.messageId, text, photos) : null,
   ]);
+  // Sent before: the answer it got (or is getting), and another turn only when the first one changed nothing.
+  const giveUpAt = started + TURN_GIVE_UP_MS;
+  let again: MessageRow | null = null;
+  if (sent && sent !== "other") {
+    const settled = await settleTurn(ctx.admin, sent.row, giveUpAt);
+    if ("reply" in settled) return replay(ctx, sent.conversation, [sent.row, settled.reply]);
+    if ("busy" in settled) return STILL_ANSWERING;
+    again = settled.again;
+  }
+  const found = sent && sent !== "other" ? sent.conversation : asked;
+  const conversationId = found && again ? found.id : input.conversationId;
   // A module helper's chat: the conversation's own helper, or the one a new chat is opened for,
   // while its module is on. Its brief is read alongside everything else.
   const helper = (() => {
-    const h = moduleHelper(input.conversationId ? found?.helper : input.helper);
+    const h = moduleHelper(conversationId ? found?.helper : input.helper);
     return h && helperAvailable(h.id, (id) => ctx.enabled.has(id)) ? h : null;
   })();
   // A helper chat the household shares: everyone reads it, so it is read and answered like the household thread.
-  const sharedHelper = helper ? (input.conversationId ? found?.kind === "household" : helperShared(settings, helper.id)) : false;
+  const sharedHelper = helper ? (conversationId ? found?.kind === "household" : helperShared(settings, helper.id)) : false;
   const briefing = helper
-    ? userTimeZone(ctx.admin, ctx.userId).then((timeZone) =>
+    ? personTimeZone(ctx.admin, ctx.userId).then((timeZone) =>
         loadHelperBrief(helper.id, {
           admin: ctx.admin,
           groupId: ctx.groupId,
@@ -769,12 +842,13 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
 
   // The household thread is the members' chat room: a message that doesn't
   // tag Rooftap is just posted, with no model, key or budget involved.
-  const roomKind = input.conversationId ? found?.kind : input.kind;
-  const roomHelper = input.conversationId ? found?.helper : input.helper;
+  const roomKind = conversationId ? found?.kind : input.kind;
+  const roomHelper = conversationId ? found?.helper : input.helper;
   if (roomKind === "household" && !wantsAssistantReply("household", input.channel ?? "app", text, roomHelper)) {
-    if (input.conversationId && !found) return { ok: false, status: 404, error: "Not found" };
+    if (conversationId && !found) return { ok: false, status: 404, error: "Not found" };
     if (photos.length && !(await preparing)) return { ok: false, status: 400, error: PHOTO_MISSING };
-    return postToHousehold(ctx, found ?? (await householdThread(ctx)), text, input.channel ?? "app", deps.now ?? new Date(), photos);
+    if (again && found) return replay(ctx, found, [again]);
+    return postToHousehold(ctx, found ?? (await householdThread(ctx)), text, input.channel ?? "app", deps.now ?? new Date(), photos, sent ? null : input.messageId);
   }
   if (!brain) return { ok: false, status: 503, error: "No AI model is set up on this server yet.", code: "assistant_not_configured" };
   const budget = budgetFor(usage, ctx.userId, settings, limits.budgetCents, contextAllowanceCents(ctx), brain.keySource);
@@ -811,7 +885,7 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
 
   const now = deps.now ?? new Date();
   let conversation: ConversationRow;
-  if (input.conversationId) {
+  if (conversationId) {
     if (!found) return { ok: false, status: 404, error: "Not found" };
     if (!isConversationOpen(found.kind, found.closes_at, now) && !(input.reopen && found.kind === "quick")) {
       return { ok: false, status: 409, error: "This quick ask has closed. Start a new one.", code: "assistant_conversation_closed" };
@@ -834,13 +908,24 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       .limit(settings.contextMessages * 3),
     memoriesFor(ctx, conversation.kind),
     memberNames(ctx.admin, ctx.groupId),
-    userTimeZone(ctx.admin, ctx.userId),
+    personTimeZone(ctx.admin, ctx.userId),
     input.cook && ctx.enabled.has("recipes") ? cookingContext(ctx, input.cook, now.getTime()) : Promise.resolve(null),
     // Sending is reading: anything before this turn is no longer news to them.
     markConversationRead(ctx, conversation.id, { at: now }),
   ]);
   const household = conversation.kind === "household";
-  const rows = ((recent ?? []) as MessageRow[]).reverse();
+  const stored = ((recent ?? []) as MessageRow[]).reverse().filter((r) => r.id !== again?.id);
+  // From an app that sends no id, the same words while the first are unanswered are a second try.
+  // With an id they are a message of their own.
+  const twin = again || input.messageId ? null : unansweredTwin(stored, { userId: ctx.userId, text, photos });
+  if (twin) {
+    const settled = await settleTurn(ctx.admin, twin, giveUpAt);
+    if ("reply" in settled) return replay(ctx, conversation, [twin, settled.reply]);
+    if ("busy" in settled) return STILL_ANSWERING;
+  }
+  // What a cut-off turn did is part of the conversation, so the model doesn't do it again.
+  const closed = await closeLostTurns(ctx.admin, stored);
+  const rows = closed.size ? stored.flatMap((r) => (closed.has(r.id) ? [r, closed.get(r.id)!] : [r])) : stored;
   // Photos from one of the last two messages people sent go to the model
   // again, so a follow-up about them ("also add the tip") still works;
   // older ones are only a note, to keep each turn's cost down.
@@ -935,14 +1020,28 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       : async () => (deps.llm ? null : { llm: llmClient(other.connection), model: otherModel })
   );
 
-  // The person's message is saved while the model works on it.
-  const savingUser = ctx.admin
-    .from("assistant_messages")
-    .insert({ conversation_id: conversation.id, group_id: ctx.groupId, user_id: ctx.userId, role: "user", content: text, channel, ...(photos.length ? { photos } : {}) })
-    .select("*")
-    .single()
+  // The person's message is saved while the model works on it, with its turn
+  // on it; nothing changes before that has gone through (changeJournal).
+  const record = newTurn();
+  const messageId = again?.id ?? (sent ? null : input.messageId) ?? crypto.randomUUID();
+  const savingUser = (
+    again
+      ? claimAgain(ctx.admin, again, record)
+      : ctx.admin
+          .from("assistant_messages")
+          .insert({ id: messageId, conversation_id: conversation.id, group_id: ctx.groupId, user_id: ctx.userId, role: "user", content: text, channel, proposal: { turn: record }, ...(photos.length ? { photos } : {}) })
+          .select("*")
+          .single()
+  )
     // A query builder only runs once something awaits it; start it now.
-    .then((r) => r);
+    .then((r): Claim => r);
+  /** Another request took this message first: its answer is this one's too. */
+  const theirs = async (): Promise<ChatOutcome> => {
+    const first = await sentBefore(ctx, messageId, text, photos);
+    if (!first || first === "other") return STILL_ANSWERING;
+    const settled = await settleTurn(ctx.admin, first.row, giveUpAt);
+    return "reply" in settled ? replay(ctx, first.conversation, [first.row, settled.reply]) : STILL_ANSWERING;
+  };
 
   let turn;
   try {
@@ -958,11 +1057,14 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       ...(images?.length ? { userImages: images } : {}),
       outside: photos.length > 0 || rows.some((r) => r.role === "user" && (!!r.photos?.length || carriesFileWords(r.content))) || carriesFileWords(text),
       tools,
-      deadline: { answerBy: started + TURN_ANSWER_BY_MS, giveUpAt: started + TURN_GIVE_UP_MS },
+      deadline: { answerBy: started + TURN_ANSWER_BY_MS, giveUpAt },
+      journal: changeJournal(ctx.admin, messageId, record, savingUser),
       onEvent: (e) => console.info(`[assistant] step ${JSON.stringify({ conversation: conversation.id, ...e })}`),
       ...(input.onStream ? { onStream: input.onStream } : {}),
     });
   } catch (e) {
+    if (e instanceof TurnTakenError || isTaken(await savingUser)) return theirs();
+    await markTurnFailed(ctx.admin, messageId, record);
     if (e instanceof TurnTimeoutError) {
       logTurnTiming({ conversation: conversation.id, model: llm.model() ?? chosenModel, timedOut: true, totalMs: Date.now() - started, readMs, contextMs, toolsMs });
       return { ok: false, status: 504, error: "Rooftap took too long to answer. Try again, or ask for less at once." };
@@ -975,7 +1077,10 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   }
 
   const turnMs = Date.now() - started - readMs - contextMs;
-  const { data: userRow, error: userErr } = await savingUser;
+  if (turn.failure) reportError("[assistant] turn stopped after a change", turn.failure);
+  const claim = await savingUser;
+  if (isTaken(claim)) return theirs();
+  const { data: userRow, error: userErr } = claim;
   if (userErr || !userRow) return { ok: false, status: 500, error: userErr?.message ?? "Could not save the message" };
 
   // The model that answered, which is the fallback if the first was busy.
@@ -1000,13 +1105,11 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
   if (steps.length) await ctx.admin.from("assistant_messages").insert(steps);
   const items = turn.proposals.map((p) => ({ ...p, summary: describeProposal(p.tool, p.module as AssistantScope, p.args) }));
   // What the turn changed without asking, so the reply can show those items' rows.
-  const changes = turn.ran
-    .filter((r) => r.ok && r.write)
-    .flatMap((r) => changesFromRun(r.tool, r.module as AssistantScope, r.args, r.result))
-    .slice(0, CHANGES_KEPT);
+  const changes = changesOf(turn.ran.filter((r) => r.write));
   const { data: replyRow } = await ctx.admin
     .from("assistant_messages")
     .insert({
+      id: replyIdFor(messageId),
       created_at: new Date(savedAt + steps.length).toISOString(),
       conversation_id: conversation.id,
       group_id: ctx.groupId,
@@ -1054,6 +1157,8 @@ export async function runChat(ctx: AssistantContext, input: ChatInput, deps: Cha
       p_cost_micros: cost,
     }),
     ctx.admin.from("assistant_conversations").update(touched).eq("id", conversation.id),
+    // Answered: the turn's record comes off the message, now that the reply holds what it did.
+    replyRow ? ctx.admin.from("assistant_messages").update({ proposal: null }).eq("id", messageId) : null,
     // A reply sent to Telegram was read there.
     channel !== "app" ? markConversationRead(ctx, conversation.id, { at: new Date(touched.last_active_at) }) : null,
   ]);
@@ -1115,16 +1220,22 @@ async function postToHousehold(
   text: string,
   channel: MessageChannel,
   now: Date,
-  photos: readonly string[] = []
+  photos: readonly string[] = [],
+  messageId?: string | null
 ): Promise<ChatOutcome> {
   const [{ data: row, error }, names] = await Promise.all([
     ctx.admin
       .from("assistant_messages")
-      .insert({ conversation_id: conversation.id, group_id: ctx.groupId, user_id: ctx.userId, role: "user", content: text, channel, ...(photos.length ? { photos } : {}) })
+      .insert({ ...(messageId ? { id: messageId } : {}), conversation_id: conversation.id, group_id: ctx.groupId, user_id: ctx.userId, role: "user", content: text, channel, ...(photos.length ? { photos } : {}) })
       .select("*")
       .single(),
     memberNames(ctx.admin, ctx.groupId),
   ]);
+  if (messageId && error?.code === "23505") {
+    // The first send was still on its way when it was sent again.
+    const first = await sentBefore(ctx, messageId, text, photos);
+    if (first && first !== "other") return replay(ctx, first.conversation, [first.row]);
+  }
   if (error || !row) return { ok: false, status: 500, error: error?.message ?? "Could not save the message" };
   const touched = {
     last_active_at: (row as MessageRow).created_at ?? now.toISOString(),
@@ -1304,12 +1415,18 @@ export async function decideProposal(
   if (!claimed?.length) return { ok: false, status: 409, error: "Already decided." };
 
   const started = Date.now();
+  // Another member may tap yes in the household chat: the change is still the
+  // asker's, made as theirs and for them, unless they left the household.
+  const askedBy = decision === "confirm" && row.user_id && row.user_id !== ctx.userId ? row.user_id : null;
   // What a confirmed change needs is read in one round, not one query after another.
-  const [names, settings, limits] = await Promise.all([
+  const [names, settings, limits, askerLimits, asker] = await Promise.all([
     memberNames(ctx.admin, ctx.groupId),
     decision === "confirm" ? loadSettings(ctx.admin, ctx.groupId) : null,
     decision === "confirm" ? loadMemberLimits(ctx.admin, ctx.groupId, ctx.userId) : null,
+    askedBy ? loadMemberLimits(ctx.admin, ctx.groupId, askedBy) : null,
+    askedBy ? ctx.admin.from("group_members").select("user_id").eq("group_id", ctx.groupId).eq("user_id", askedBy).maybeSingle() : null,
   ]);
+  const owner = asker?.data && askedBy ? askedBy : ctx.userId;
   const who = names.get(ctx.userId) ?? "Someone";
   let note: string;
   // What each approved change did, kept on the card so its items open from the chat.
@@ -1321,8 +1438,10 @@ export async function decideProposal(
     note = `${who} said not now, so nothing was changed.`;
   } else {
     // The household chat's yes runs as the household chat, like the turn that asked.
-    const offered = await turnTools(ctx, settings, limits.readOnly, { shared: conversation.kind === "household" });
-    const tools = [...offered.tools, rememberTool(ctx.admin, { groupId: ctx.groupId, userId: ctx.userId, owner: memoryOwner(ctx, conversation.kind) })];
+    // Someone limited to lookups changes nothing here, whichever side of the card they are on.
+    const readOnly = limits.readOnly || !!askerLimits?.readOnly;
+    const offered = await turnTools({ ...ctx, userId: owner }, settings, readOnly, { shared: conversation.kind === "household" });
+    const tools = [...offered.tools, rememberTool(ctx.admin, { groupId: ctx.groupId, userId: owner, owner: memoryOwner(ctx, conversation.kind) })];
     toolsMs = Date.now() - started;
     const items = proposalItems({ ...row, proposal });
     const outcomes = await executeProposals(
@@ -1350,14 +1469,16 @@ export async function decideProposal(
     // The reason goes into the note, so the person (and the next turn's model) knows why.
     const failed = items.flatMap((item, i) => {
       const outcome = outcomes[i];
-      if (outcome?.ok) return notDone[i];
+      if (outcome && outcome.ok !== false) return notDone[i];
       const reason = outcome ? failureReason(outcome.text) : "";
       console.warn("[assistant] change failed", JSON.stringify({ conversation: row.conversation_id, tool: outcome?.tool, args: item.args, reason }));
       return [reason ? `${item.summary} (${reason})` : item.summary];
     });
+    const unsure = items.filter((_, i) => outcomes[i] && outcomes[i].ok === undefined).map((i) => i.summary);
     note = [
       done.length ? `Done: ${done.join("; ")}.` : null,
       failed.length ? `Couldn't do: ${failed.join("; ")}.` : null,
+      unsure.length ? unsureLine(unsure.join("; ")) : null,
     ]
       .filter(Boolean)
       .join(" ");

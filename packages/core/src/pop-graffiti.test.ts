@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   POP_GRAFFITI_LEFT,
+  popGraffitiByTop,
   POP_GRAFFITI_RIGHT,
   POP_GRAFFITI_THEMES,
   popGraffitiColors,
@@ -92,5 +93,14 @@ describe('graffiti themes and switch', () => {
     expect(getPopGraffiti()).toBe(false);
     setPopGraffiti(true);
     expect(getPopGraffiti()).toBe(true);
+  });
+});
+
+describe('popGraffitiByTop', () => {
+  it('orders a page\'s doodles top first for the draw-in, keeping every one', () => {
+    const spots = popGraffitiPlacements('home', 412, 900);
+    const ordered = popGraffitiByTop(spots);
+    expect(ordered).toHaveLength(spots.length);
+    expect(ordered.map((s) => s.y)).toEqual([...spots.map((s) => s.y)].sort((a, b) => a - b));
   });
 });

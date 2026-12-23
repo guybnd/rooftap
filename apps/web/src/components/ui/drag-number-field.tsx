@@ -17,7 +17,7 @@
 import * as React from "react";
 import { MoveHorizontal } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { dragNumberText } from "@homeup/core";
+import { dragNumberText, dragNumberValue } from "@homeup/core";
 
 interface DragNumberFieldProps {
   value: number | null;
@@ -80,18 +80,10 @@ export function DragNumberField({
   } | null>(null);
 
   const commitDraft = React.useCallback(() => {
-    const trimmed = draft.trim();
-    if (trimmed === "") {
-      onChange(allowEmpty ? null : clampRound(0, min, max, precision));
-    } else {
-      const parsed = parseFloat(trimmed);
-      if (Number.isFinite(parsed)) {
-        onChange(clampRound(parsed, min, max, precision));
-      }
-      // Non-numeric input is discarded (value unchanged).
-    }
+    const next = dragNumberValue(draft, value, { min, max, precision, trim: trimTrailingZeros, allowEmpty });
+    if (next !== value) onChange(next);
     setEditing(false);
-  }, [draft, allowEmpty, min, max, precision, onChange]);
+  }, [draft, value, trimTrailingZeros, allowEmpty, min, max, precision, onChange]);
 
   const enterEdit = React.useCallback(() => {
     setDraft(value != null ? dragNumberText(value, precision, trimTrailingZeros) : "");

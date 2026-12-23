@@ -10,6 +10,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  MODULES,
   availableModules,
   dependantsOf,
   isSectionEnabled,
@@ -119,18 +120,33 @@ export function setServerSchema(schema: ServerSchema): void {
   emit();
 }
 
-/** Apply one switch locally (optimistic write from Settings > Modules). */
-export function applyModuleSwitch(row: GroupModuleRow): void {
-  const rows = (state.rows ?? []).filter(
-    (r) => !(r.group_id === row.group_id && r.module_id === row.module_id)
-  );
-  setModuleRows([...rows, row]);
+/** Shows switches at once, before their write lands. */
+function applyModuleRows(writes: readonly Pick<GroupModuleRow, 'group_id' | 'module_id' | 'enabled'>[], userId: string | null): void {
+  const updatedAt = new Date().toISOString();
+  const written = new Set(writes.map((w) => `${w.group_id}:${w.module_id}`));
+  setModuleRows([
+    ...(state.rows ?? []).filter((r) => !written.has(`${r.group_id}:${r.module_id}`)),
+    ...writes.map((w) => ({ ...w, updated_by: userId, updated_at: updatedAt })),
+  ]);
+}
+
+/** The modules that come on along with `id`: the ones it needs that are off now. */
+export function switchedOnWith(id: ModuleId): ModuleDef[] {
+  const next = withModuleChoice(state.enabled, id, true);
+  return MODULES.filter((m) => m.id !== id && next.has(m.id) && !state.enabled.has(m.id));
+}
+
+/** What the toast says after a switch that also brought others on; null when there were none. */
+export function switchedOnNote(label: string, others: readonly ModuleDef[]): string | null {
+  return others.length ? `${label} turned on, with ${others.map((m) => m.label).join(' and ')}` : null;
 }
 
 /**
  * Owner action from Settings > Modules: flip one module for the household.
- * Applies locally at once (no Save, Hearth M4), then upserts; on failure the
- * previous state comes back and the error message is returned for a toast.
+ * Switching one on also switches on what it needs (switchedOnWith), or it
+ * would stay off. Applies locally at once (no Save, Hearth M4), then upserts;
+ * on failure the previous state comes back and the error message is returned
+ * for a toast.
  * RLS only lets the owner write, so a member's attempt fails here too.
  */
 export async function saveModuleSwitch(
@@ -141,16 +157,13 @@ export async function saveModuleSwitch(
   userId: string | null,
 ): Promise<string | null> {
   const previous = state.rows;
-  applyModuleSwitch({
+  const writes = [moduleId, ...(enabled ? switchedOnWith(moduleId).map((m) => m.id) : [])].map((id) => ({
     group_id: groupId,
-    module_id: moduleId,
+    module_id: id,
     enabled,
-    updated_by: userId,
-    updated_at: new Date().toISOString(),
-  });
-  const { error } = await supabase
-    .from('group_modules')
-    .upsert({ group_id: groupId, module_id: moduleId, enabled }, { onConflict: 'group_id,module_id' });
+  }));
+  applyModuleRows(writes, userId);
+  const { error } = await supabase.from('group_modules').upsert(writes, { onConflict: 'group_id,module_id' });
   if (error) {
     setModuleRows(previous);
     return error.message;
@@ -177,12 +190,7 @@ export async function saveModuleChoices(
     module_id: m.id,
     enabled: chosen.has(m.id),
   }));
-  const written = new Set<string>(writes.map((w) => w.module_id));
-  const updatedAt = new Date().toISOString();
-  setModuleRows([
-    ...(previous ?? []).filter((r) => !(r.group_id === groupId && written.has(r.module_id))),
-    ...writes.map((w) => ({ ...w, updated_by: userId, updated_at: updatedAt })),
-  ]);
+  applyModuleRows(writes, userId);
   const { error } = await supabase.from('group_modules').upsert(writes, { onConflict: 'group_id,module_id' });
   if (error) {
     setModuleRows(previous);

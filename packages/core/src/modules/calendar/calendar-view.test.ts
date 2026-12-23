@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Apartment, Appointment, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '../../types';
 import type { CalendarEntry } from '../../slots/types';
 import {
@@ -15,6 +15,7 @@ import {
   isSameLocalDay,
   timedStartHours,
 } from './calendar-view';
+import { calendarEventWhen } from './events';
 import { setAppLocaleRegion } from '../../locale';
 
 // These labels are pinned to a US household; locale.test.ts covers how labels follow the region.
@@ -116,6 +117,23 @@ describe('calendarOpenHour', () => {
     const span = { appointments: [], calendarEvents: [], groupEvents: [event('trip', at(19, 9), { ends_at: at(21, 9) })] };
     expect(timedStartHours(day(19), span)).toEqual([9]);
     expect(timedStartHours(day(20), span)).toEqual([]);
+  });
+});
+
+describe('a Google trip', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+  });
+
+  it.each(['Australia/Melbourne', 'America/Los_Angeles'])('shows on each of its days in %s, and on no other', (zone) => {
+    process.env.TZ = zone;
+    // 27 to 30 December as Google sends it: UTC midnights, the end the day after.
+    const trip = gcal('trip', '2026-12-27T00:00:00Z', { ends_at: '2026-12-31T00:00:00Z', is_all_day: true });
+    const sources = { appointments: [], groupEvents: [], calendarEvents: [trip], apartments: [] };
+    const on = [26, 27, 28, 29, 30, 31].filter((d) => calendarAgenda(new Date(2026, 11, d), sources).length > 0);
+    expect(on).toEqual([27, 28, 29, 30]);
+    expect(calendarEventWhen(trip)).toBe('Sun, Dec 27 – Wed, Dec 30 · All day');
   });
 });
 

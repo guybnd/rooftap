@@ -1,5 +1,8 @@
+import { formatHex, interpolate, wcagContrast } from 'culori';
 import { describe, expect, it } from 'vitest';
 import {
+  CARD_FACE_COLORS,
+  REWARD_CATALOG,
   brandKey,
   buildRewardPartner,
   buildRewardPerk,
@@ -173,6 +176,17 @@ describe('summaries', () => {
   it('gives a scheme its own colour or a stable one from its name', () => {
     expect(cardFaceColor({ name: 'X', color: '#112233' })).toBe('#112233');
     expect(cardFaceColor({ name: 'Flybuys', color: null })).toBe(cardFaceColor({ name: 'Flybuys', color: 'bad' }));
+  });
+
+  it('draws every card face deep enough for its white small print', () => {
+    const own = ['#E0602A', '#FFD21F', '#FFFFFF', '#8FD3FF', ...CARD_FACE_COLORS, ...REWARD_CATALOG.map((e) => e.color)];
+    for (const color of own) {
+      const face = cardFaceColor({ name: 'X', color });
+      const small = formatHex(interpolate([face, 'white'], 'rgb')(0.85));
+      expect(wcagContrast(small, face), `${color} drawn as ${face}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // A fill that already reads is never touched.
+    expect(cardFaceColor({ name: 'X', color: '#1F4FA8' })).toBe('#1F4FA8');
   });
 
   it('offers the starter list for the household currency', () => {

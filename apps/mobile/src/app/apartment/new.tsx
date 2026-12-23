@@ -39,8 +39,8 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { AlertCircle, ArrowLeft, Check, ImagePlus, Sparkles } from '@homeup/ui/src/icons';
-import { Text, Button, FieldRow, FormSection, Input, LoadingPage, ScreenBackground, cn } from '@homeup/ui';
-import { agents$, apartmentAgents$, apartments$, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
+import { Text, Button, FieldRow, FormSection, Input, LoadingPage, ScreenBackground, cn, OfflineNote } from '@homeup/ui';
+import { agents$, apartmentAgents$, apartments$, parseDollarsInput, useReconnectSync, useStoreHelpers, type Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { MultiAgentSelector } from '@/features/settings/panels/multi-agent-selector';
@@ -248,7 +248,7 @@ export default function NewApartmentScreen() {
         currentUserId,
         address: form.address.trim(),
         suburb: form.suburb.trim() || null,
-        rentPerWeek: form.rent_per_week ? Number(form.rent_per_week) : null,
+        rentPerWeek: parseDollarsInput(form.rent_per_week),
         bedrooms: form.bedrooms ? Number(form.bedrooms) : null,
         bathrooms: form.bathrooms ? Number(form.bathrooms) : null,
         parking: form.parking,
@@ -339,7 +339,7 @@ export default function NewApartmentScreen() {
           </Button>
         </View>
 
-        {!isOnline && <Text className="text-xs text-muted-foreground">You&apos;re offline. Reconnect to use AI autofill.</Text>}
+        <OfflineNote about="control" />
 
         {(parseError || pickError) && (
           <View className="flex-row items-center gap-1.5">

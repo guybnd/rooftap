@@ -14,6 +14,8 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { handleCommentReply, registerCommentReplyCategory } from './comment-reply';
 import {
   SNOOZE_KINDS,
+  localPrefKey,
+  onLocalPrefsPersonChange,
   normalizeSnoozePick,
   snoozeActionId,
   snoozeCategoryId,
@@ -24,7 +26,7 @@ import {
   snoozeUntil,
 } from '@homeup/core';
 
-const PICK_KEY = 'rooftap.snoozePick';
+const PICK_KEY = localPrefKey('notifications.snoozePick');
 const SNOOZED_PREFIX = 'snoozed:';
 export const SNOOZE_TASK = 'rooftap-notification-snooze';
 
@@ -67,6 +69,9 @@ export async function registerSnoozeCategories(pick: readonly number[] = readSno
     // No buttons this time; the next launch tries again.
   });
 }
+
+// Someone else signed in on this phone: their snooze times.
+onLocalPrefsPersonChange(() => void registerSnoozeCategories());
 
 /**
  * Snooze the notification a button belongs to. Returns true when the response

@@ -40,7 +40,6 @@ import {
   wordPopKeys,
   TIME_QUICK_CHOICES,
   timeChoiceLabel,
-  todayISO,
   toISODate,
   weekStrip,
   weekStripMonth,
@@ -51,6 +50,7 @@ import {
   type PropertyRowProps,
   type ChoiceOption,
   type PersonOption,
+  useToday,
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { stickerStyle } from '../lib/sticker-style';
@@ -1084,7 +1084,7 @@ export function DueEditor({
   onChange: (value: string) => void;
   allowNone?: boolean;
 }) {
-  const today = todayISO();
+  const today = useToday();
   const [offset, setOffset] = React.useState(() => weekStripOffsetFor(value, today));
   const [monthOpen, setMonthOpen] = React.useState(false);
   const days = weekStrip(today, offset);

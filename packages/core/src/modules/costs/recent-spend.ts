@@ -7,8 +7,8 @@
 // week. Usual is the median stretch, not the average, so one big day doesn't
 // make every other week read low (Guy, 2026-10-24). Platform-agnostic.
 
-import { CATEGORY_META, isOneOff } from './costs';
-import { costCategoryFromUp } from './up-bank';
+import { CATEGORY_META } from './costs';
+import { paymentBill, paymentCategory } from './month-spending';
 import { formatMoney } from '../../money-format';
 import type { CostCategory, CostItem } from '../../types';
 
@@ -39,9 +39,8 @@ export function isBillSpend(
   p: { costItemId: string | null; category?: CostCategory | null; sourceCategory?: string | null },
   itemById: ReadonlyMap<string, BillItem>,
 ): boolean {
-  const line = p.costItemId ? itemById.get(p.costItemId) : undefined;
-  if (line && !line.deleted && !isOneOff(line)) return true;
-  const category = p.category ?? (line && !line.deleted ? line.category : p.sourceCategory ? costCategoryFromUp(p.sourceCategory) : null);
+  if (paymentBill({ costItemId: p.costItemId, costCategory: p.category }, itemById)) return true;
+  const category = dayCategory(p, itemById);
   return !!category && BILL_CATEGORIES.has(category);
 }
 
@@ -167,12 +166,9 @@ export interface RecentBar {
   today: boolean;
 }
 
-/** Payments' Costs category: their own pick, else their line's, else the bank's closest fit. */
+/** A day's payments' Costs category (paymentCategory). */
 export function dayCategory(d: Pick<DaySpend, 'costItemId' | 'category' | 'sourceCategory'>, itemById: ReadonlyMap<string, BillItem>): CostCategory | null {
-  if (d.category) return d.category;
-  const line = d.costItemId ? itemById.get(d.costItemId) : undefined;
-  if (line) return line.category;
-  return d.sourceCategory ? costCategoryFromUp(d.sourceCategory) : null;
+  return paymentCategory({ category: d.sourceCategory ?? null, costItemId: d.costItemId, costCategory: d.category }, itemById);
 }
 
 const CATEGORY_ORDER = Object.keys(CATEGORY_META) as CostCategory[];

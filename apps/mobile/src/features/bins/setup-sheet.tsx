@@ -65,7 +65,7 @@ export function BinSetupSheet({
   const modules = useModules();
   const haOn = modules.feature('bins.home-assistant');
   const setup = useBinSetup({ bins, today, readHomeAssistantBins });
-  const { method, streams, changes, remindAt, pushOn, pushAt, rotation, reading, readNote, readError, haCalendars, tried } = setup;
+  const { method, streams, changes, remindAt, pushOn, pushAt, rotation, turnNow, reading, readNote, readError, haCalendars, tried } = setup;
   const { updateStream, readHomeAssistant, toggleMember, streamLabel } = setup;
 
   const readCouncil = (source: 'camera' | 'file') => setup.readCouncil(() => readCouncilCalendar(source));
@@ -263,7 +263,7 @@ export function BinSetupSheet({
           <FieldRow
             hint={
               rotation.length > 1
-                ? `Taking turns each week. This week: ${nameOf(rotation[0])}.`
+                ? `Taking turns each week. This week: ${nameOf(turnNow ?? rotation[0])}.`
                 : rotation.length === 1
                   ? `Always ${nameOf(rotation[0])}.`
                   : 'Pick who takes turns, in order. Nobody picked: everyone gets the reminder.'

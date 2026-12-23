@@ -16,12 +16,15 @@ const server = vi.hoisted(() => ({
   createDocumentFolder: vi.fn(async () => undefined as unknown),
   moveDocumentFolder: vi.fn(async () => {}),
   deleteDocumentFolder: vi.fn(async () => {}),
+  updateDocumentFolderLook: vi.fn(async () => {}),
+  looks: true,
   deleteDocument: vi.fn(async () => {}),
   deleteLegacyDocument: vi.fn(async () => {}),
   adoptLegacyDocument: vi.fn(async (_c: unknown, d: { key: string }) => ({ id: `row-of-${d.key}` })),
   setDocumentJustMe: vi.fn(async (): Promise<string | null> => null),
 }));
 vi.mock('../../data/create-group-store', () => ({ useStoreHelpers: () => ({ patchRow: server.patchRow, seedRow: server.seedRow }) }));
+vi.mock('../../modules-store', async (real) => ({ ...(await real<object>()), useModules: () => ({ feature: () => true, server: () => server.looks }) }));
 vi.mock('../../data/stores', () => ({ documents$: () => ({}) }));
 vi.mock('../../auth/gateway', () => ({ authGateway: { getSession: async () => ({ data: { session: { user: { id: 'me' } } } }) } }));
 vi.mock('../../reminders', async (real) => ({ ...(await real<object>()), deleteDocumentReminder: async () => {} }));
@@ -30,6 +33,7 @@ vi.mock('./document-folders', async (real) => ({
   createDocumentFolder: server.createDocumentFolder,
   moveDocumentFolder: server.moveDocumentFolder,
   deleteDocumentFolder: server.deleteDocumentFolder,
+  updateDocumentFolderLook: server.updateDocumentFolderLook,
 }));
 vi.mock('./documents', async (real) => ({
   ...(await real<object>()),
@@ -154,6 +158,43 @@ describe('folders', () => {
     });
     expect(r.result.current.folders).toEqual([]);
     expect(toasts.at(-1)!.text).toBe("Couldn't create that folder");
+  });
+
+  it('the New folder button brings its folder into view, a folder made while filing does not (HOUP-1128)', async () => {
+    const { filing, r } = open({ docs: [], folders: [] });
+    await act(async () => void (await filing().createFolder('Tax')));
+    expect(filing().newFolderId).toBe(r.result.current.folders[0].id);
+    expect(filing().folderToShow.current).toBeNull();
+    act(() => filing().newFolder());
+    act(() => filing().folderSheet.onSave({ name: 'Car', icon: null, colour: null }));
+    await settle();
+    expect(filing().folderToShow.current).toBe(r.result.current.folders[1].id);
+  });
+
+  it('a new folder keeps the picture picked in the sheet, and sends none when none was picked (HOUP-1127)', async () => {
+    const { filing, r } = open({ docs: [], folders: [] });
+    act(() => filing().newFolder());
+    expect(filing().folderSheet).toMatchObject({ open: true, folder: null, looks: true });
+    act(() => filing().folderSheet.onSave({ name: 'Tax', icon: 'gift', colour: null }));
+    await settle();
+    expect(r.result.current.folders[0]).toMatchObject({ name: 'Tax', icon: 'gift' });
+    expect(server.createDocumentFolder).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ look: { icon: 'gift', colour: null } }));
+    act(() => filing().folderSheet.onSave({ name: 'Car', icon: null, colour: null }));
+    await settle();
+    expect(server.createDocumentFolder).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ name: 'Car', look: undefined }));
+  });
+
+  it('an edited folder shows at once, and only what changed is sent (HOUP-1127)', async () => {
+    const { filing, r, load } = open({ docs: [], folders: [folder('car')] });
+    act(() => filing().editFolder(r.result.current.folders[0]));
+    act(() => filing().folderSheet.onSave({ colour: 'mint' }));
+    expect(r.result.current.folders[0]).toMatchObject({ name: 'Folder car', color: 'mint' });
+    expect(server.updateDocumentFolderLook).toHaveBeenCalledWith(expect.anything(), 'car', { colour: 'mint' });
+    server.updateDocumentFolderLook.mockRejectedValueOnce(new Error('no'));
+    act(() => filing().folderSheet.onSave({ name: 'Cars' }));
+    await settle();
+    expect(toasts.at(-1)!.text).toBe("Couldn't change that folder");
+    expect(load).toHaveBeenCalled();
   });
 
   it('deleting a folder takes its subfolders, keeps the documents, and leaves the folder first', async () => {

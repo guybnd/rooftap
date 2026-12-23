@@ -9,8 +9,10 @@ import {
   localPrefKey,
   migrateLocalPref,
   readLocalPref,
+  onLocalPrefsPersonChange,
   readLocalPrefJson,
   removeLocalPref,
+  settleLocalPrefs,
   writeLocalPref,
   writeLocalPrefJson,
   type LocalPrefName,
@@ -24,6 +26,7 @@ function memoryStore(): LocalPrefsAdapter & { map: Map<string, string> } {
     getItem: (k) => map.get(k) ?? null,
     setItem: (k, v) => void map.set(k, v),
     removeItem: (k) => void map.delete(k),
+    keys: () => [...map.keys()],
   };
 }
 
@@ -68,7 +71,7 @@ describe('LOCAL_PREFS registry', () => {
 
 describe('read and write', () => {
   it('reads back what it wrote, and the fallback when nothing is kept', () => {
-    expect(readLocalPref('sections.lastUsed')).toBe('household');
+    expect(readLocalPref('sounds.on')).toBe('on');
     expect(readLocalPref('care.mode')).toBeNull();
     writeLocalPref('care.mode', 'calendar');
     expect(readLocalPref('care.mode')).toBe('calendar');
@@ -88,15 +91,17 @@ describe('read and write', () => {
       getItem: () => { throw new Error('off'); },
       setItem: () => { throw new Error('full'); },
       removeItem: () => { throw new Error('off'); },
+      keys: () => { throw new Error('off'); },
     });
     expect(readLocalPref('home.skyRibbonOpen')).toBe('0');
     expect(() => writeLocalPref('care.mode', 'list')).not.toThrow();
     expect(() => removeLocalPref('care.mode')).not.toThrow();
+    expect(() => settleLocalPrefs('kim', 'ann')).not.toThrow();
   });
 
   it('reads the fallback and writes nothing before an app plugs in a store', () => {
     configureLocalPrefs(null);
-    expect(readLocalPref('sections.lastUsed')).toBe('household');
+    expect(readLocalPref('sounds.on')).toBe('on');
     expect(() => writeLocalPref('care.mode', 'list')).not.toThrow();
   });
 });
@@ -140,7 +145,7 @@ describe('migrateLocalPref', () => {
   });
 
   it('keeps the old key when the copy cannot be written', async () => {
-    configureLocalPrefs({ getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => {} });
+    configureLocalPrefs({ getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => {}, keys: () => [] });
     const old = oldStore({ tasks_countdown_dismissed: '2026-12-01' });
     await expect(migrateLocalPref('tasks.countdownDismissed', old)).resolves.toBe('2026-12-01');
     expect(old.remove).not.toHaveBeenCalled();
@@ -186,5 +191,108 @@ describe('dropOldLocalPrefCopy', () => {
     await dropOldLocalPrefCopy('theme.preference', remove);
     await dropOldLocalPrefCopy('care.mode', remove, 'legacy_key');
     expect(remove.mock.calls).toEqual([['homeup-theme-pref'], ['legacy_key']]);
+  });
+});
+
+describe('a second person on the same device', () => {
+  /** Every value of a kind, so a preference added later is covered too. */
+  const valuesOf = (of: 'device' | 'person' | 'copy') =>
+    Object.entries(LOCAL_PREFS as Record<string, { key: string; of: string; dynamic?: true }>)
+      .filter(([name, spec]) => spec.of === of && name !== 'localPrefs.person')
+      .map(([, spec]) => (spec.dynamic ? `${spec.key}x` : spec.key));
+  const fill = () => {
+    for (const of of ['device', 'person', 'copy'] as const) for (const key of valuesOf(of)) store.map.set(key, `ann ${key}`);
+  };
+  const shown = (of: 'device' | 'person' | 'copy') => valuesOf(of).filter((key) => store.map.has(key));
+
+  it('starts with none of the last person\'s choices after a sign-out, and keeps what belongs to the device', () => {
+    settleLocalPrefs('ann', null);
+    fill();
+    settleLocalPrefs(null, 'ann');
+    settleLocalPrefs('kim', null);
+    expect(shown('person')).toEqual([]);
+    expect(shown('copy')).toEqual([]);
+    expect(shown('device')).toEqual(valuesOf('device'));
+  });
+
+  it('keeps what was put away at the sign-out over a value left behind after it', () => {
+    settleLocalPrefs('ann', null);
+    writeLocalPref('care.mode', 'calendar');
+    settleLocalPrefs(null, 'ann');
+    writeLocalPref('care.mode', 'list'); // a screen still up after the sign-out
+    settleLocalPrefs('kim', 'ann');
+    expect(readLocalPref('care.mode')).toBeNull();
+    settleLocalPrefs('ann', 'kim');
+    expect(readLocalPref('care.mode')).toBe('calendar');
+  });
+
+  it.each([2, 3, 4, 5, 6])('gives nobody another person\'s choices when storage fails at write %i of a swap', (failAt) => {
+    const kim = { 'care.mode': 'kim list', 'desktop.layout': 'kim bar', 'tasks.dateDisplay': 'kim exact' } as const;
+    const ann = { 'care.mode': 'ann list', 'desktop.layout': 'ann bar', 'tasks.dateDisplay': 'ann exact' } as const;
+    const names = Object.keys(ann) as (keyof typeof ann)[];
+    settleLocalPrefs('kim', null);
+    for (const name of names) writeLocalPref(name, kim[name]);
+    settleLocalPrefs(null, 'kim');
+    // Ann's are in place on a device that never noted whose they are.
+    for (const name of names) writeLocalPref(name, ann[name]);
+
+    let writes = 0;
+    configureLocalPrefs({
+      ...store,
+      setItem: (k, v) => {
+        if (++writes === failAt) throw new Error('full');
+        store.setItem(k, v);
+      },
+    });
+    settleLocalPrefs('kim', 'ann');
+    configureLocalPrefs(store);
+    // By now the device says it was Kim's.
+    settleLocalPrefs('kim', 'kim');
+    expect(Object.fromEntries(names.map((n) => [n, readLocalPref(n)]))).toEqual(kim);
+    settleLocalPrefs('ann', 'kim');
+    expect(Object.fromEntries(names.map((n) => [n, readLocalPref(n)]))).toEqual(ann);
+  });
+
+  it('gives each person their own choices back when they return', () => {
+    settleLocalPrefs('ann', null);
+    fill();
+    settleLocalPrefs(null, 'ann');
+    settleLocalPrefs('kim', null);
+    writeLocalPref('care.mode', 'calendar');
+    settleLocalPrefs('ann', null); // Kim's session ended without a sign-out
+    expect(readLocalPref('care.mode')).toBe(`ann ${localPrefKey('care.mode')}`);
+    expect(shown('person')).toEqual(valuesOf('person'));
+    settleLocalPrefs('kim', null);
+    expect(shown('person')).toEqual([localPrefKey('care.mode')]);
+    expect(readLocalPref('care.mode')).toBe('calendar');
+  });
+
+  it('knows whose they are on a device that kept them before it noted a person', () => {
+    fill();
+    settleLocalPrefs('kim', 'ann');
+    expect(shown('person')).toEqual([]);
+  });
+
+  it('leaves them alone for the same person, and tells who holds one in memory only on a change', () => {
+    const changed = vi.fn();
+    const stop = onLocalPrefsPersonChange(changed);
+    fill();
+    settleLocalPrefs('ann', 'ann');
+    settleLocalPrefs('ann', null);
+    expect(shown('person')).toEqual(valuesOf('person'));
+    expect(shown('copy')).toEqual(valuesOf('copy'));
+    expect(changed).not.toHaveBeenCalled();
+    settleLocalPrefs('kim', null);
+    expect(changed).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('never loses a person\'s choices to a second sign-out', () => {
+    settleLocalPrefs('ann', null);
+    fill();
+    settleLocalPrefs(null, 'ann');
+    settleLocalPrefs(null, 'ann');
+    settleLocalPrefs('ann', 'ann');
+    expect(shown('person')).toEqual(valuesOf('person'));
   });
 });

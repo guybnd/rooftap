@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Archive, MapPin, Plus } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
-import { calculateScore, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady, type ApartmentSort, type ApartmentQuickFilter } from '@homeup/core';
+import { scoreApartments, useViewings, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady, type ApartmentSort, type ApartmentQuickFilter } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent, ApartmentComment, Appointment, ApartmentWithScore, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { ApartmentGrid, SortDropdown } from "@/components/apartment-grid";
 import { DashboardStats } from "@/components/dashboard-stats";
@@ -45,7 +45,7 @@ export default function HomeSearchPage() {
   const apartmentAgents = useRows(apartmentAgentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
   const responses = useRows(checklistResponsesStore$);
-  const appointments = useRows(appointmentsStore$);
+  const appointments = useViewings(useRows(appointmentsStore$), rawApartments);
   const commentRows = useRows(commentsStore$);
 
   // Mirrors data-cache.tsx's former loadFromOfflineStore/fetchAll `counts`/
@@ -78,27 +78,19 @@ export default function HomeSearchPage() {
   // migration is a separate slice); checklistItems/responses now come from
   // the Legend apartmentChecklist* stores (FLUX-150 slice 8 prep).
   const apartments = useMemo<ApartmentWithScore[]>(() => {
-    const responsesByApartment = new Map<string, Record<string, boolean | null>>();
-    for (const r of responses) {
-      if (!responsesByApartment.has(r.apartment_id)) responsesByApartment.set(r.apartment_id, {});
-      responsesByApartment.get(r.apartment_id)![r.checklist_item_id] = r.value;
-    }
     const prelimByApartment = new Map<string, typeof preliminaryScores>();
     for (const ps of preliminaryScores) {
       const list = prelimByApartment.get(ps.apartment_id) ?? [];
       list.push(ps);
       prelimByApartment.set(ps.apartment_id, list);
     }
-    return rawApartments.map((apt) => {
-      const resp = responsesByApartment.get(apt.id) ?? {};
-      const hasResponses = Object.keys(resp).length > 0;
+    return scoreApartments(rawApartments, checklistItems, responses).map((apt) => {
       const aptPrelimScores = prelimByApartment.get(apt.id) ?? [];
       const prelimAvg = aptPrelimScores.length > 0
         ? aptPrelimScores.reduce((sum, s) => sum + s.score, 0) / aptPrelimScores.length
         : null;
       return {
         ...apt,
-        score: hasResponses ? calculateScore(checklistItems, resp) : null,
         preliminaryScores: aptPrelimScores,
         preliminaryAvg: prelimAvg,
       };

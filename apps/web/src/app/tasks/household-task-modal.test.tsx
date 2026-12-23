@@ -9,7 +9,7 @@ import { addDaysISO, todayISO, type HouseholdTask } from '@homeup/core';
 
 const addChecklist = vi.fn(() => ({ checklist: { id: 'cl-new' }, undo: () => {} }));
 
-const writeRow = vi.hoisted(() => vi.fn());
+const saveTaskDone = vi.hoisted(() => vi.fn());
 vi.mock('@homeup/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@homeup/core')>();
   return {
@@ -30,8 +30,9 @@ vi.mock('../../../../../packages/core/src/data/use-rows', async (original) => ({
 vi.mock('../../../../../packages/core/src/data/stores/household-tasks-store', () => ({ householdTasks$: () => ({}) }));
 vi.mock('../../../../../packages/core/src/data/create-group-store', async (original) => ({
   ...(await original<object>()),
-  useStoreHelpers: () => ({ patchRow: vi.fn(), writeRow }),
+  useStoreHelpers: () => ({ patchRow: vi.fn() }),
 }));
+vi.mock('../../../../../packages/core/src/modules/household/set-task-done', async (original) => ({ ...(await original<object>()), saveTaskDone }));
 vi.mock('@/lib/data-cache', () => ({
   useDataCache: () => ({ groupMembers: [], memberProfiles: {}, currentUserId: 'u1', userSettings: null }),
 }));
@@ -78,7 +79,7 @@ describe('HouseholdTaskModal (edit)', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     addChecklist.mockClear();
-    writeRow.mockClear();
+    saveTaskDone.mockClear();
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -113,8 +114,8 @@ describe('HouseholdTaskModal (edit)', () => {
     expect(button('Later')).toBeUndefined();
     expect(button('Done')).toBeUndefined();
     await click(row('Mark not done'));
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0]).toMatchObject({ id: 't1', done: false, completed_at: null });
+    expect(saveTaskDone).toHaveBeenCalledWith(expect.objectContaining({ id: 't1' }), false);
+    expect(onSave).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -145,13 +146,13 @@ describe('HouseholdTaskModal (edit)', () => {
   });
 
   // HOUP-926 (S3): the moves under the title, and set details before the empty ones.
-  it('marks it done from the Done move, keeping edits and making the next one of a repeat', async () => {
+  it('marks it done together with the edits from the Done move, so the next one of a repeat has them', async () => {
     const { onSave, onClose } = await render(task({ recurrence_days: 7 }));
     await click(button('High'));
     await click(button('Done'));
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0]).toMatchObject({ id: 't1', done: true, priority: 'high' });
-    expect(writeRow).toHaveBeenCalledWith(expect.objectContaining({ done: false, due_date: addDaysISO(today, 7), priority: 'high' }));
+    expect(saveTaskDone).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', priority: 'high' }), true);
+    // A save of its own would carry the row from before the tick.
+    expect(onSave).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 

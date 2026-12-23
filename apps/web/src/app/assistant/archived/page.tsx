@@ -11,6 +11,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { assistantApi } from '@/lib/assistant-client';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { ListGroup } from '@/components/ui/list-item';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { ConversationRow } from '../conversation-row';
 
 export default function ArchivedChatsPage() {
@@ -31,6 +32,7 @@ export default function ArchivedChatsPage() {
         </Link>
         <p className="min-w-0 flex-1 truncate text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Archived chats</p>
       </div>
+      <OfflineNote about="chats" className="px-1" />
       {error && <p className="px-1 text-sm text-destructive">{error}</p>}
       {list && list.length === 0 && <p className="px-1 text-sm text-muted-foreground">Nothing archived. Archive a chat from its menu to tidy the list.</p>}
       {list && list.length > 0 && (

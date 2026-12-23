@@ -157,10 +157,11 @@ const EXPO_PUSH_TIMEOUT_MS = 10_000;
 export async function sendExpoPush(
   tokens: DeviceTokenRow[],
   payload: PushPayload,
-): Promise<{ sent: number; staleTokens: string[] }> {
-  if (tokens.length === 0) return { sent: 0, staleTokens: [] };
+): Promise<{ sent: number; staleTokens: string[]; missedTokens: string[] }> {
+  if (tokens.length === 0) return { sent: 0, staleTokens: [], missedTokens: [] };
   let sent = 0;
   const staleTokens: string[] = [];
+  const missedTokens: string[] = [];
 
   for (let i = 0; i < tokens.length; i += EXPO_PUSH_CHUNK_SIZE) {
     const chunk = tokens.slice(i, i + EXPO_PUSH_CHUNK_SIZE);
@@ -177,13 +178,16 @@ export async function sendExpoPush(
       const read = readExpoTickets(chunkTokens, tickets);
       sent += read.sent;
       staleTokens.push(...read.stale);
+      missedTokens.push(...read.missed);
       for (const ticket of read.failed) console.error("Expo push send failed", ticket);
     } catch (err) {
       console.error("Expo push request failed", err);
+      // Expo may have taken a request that timed out, so only the others count as missed.
+      if ((err as Error)?.name !== "TimeoutError") missedTokens.push(...chunkTokens);
     }
   }
 
-  return { sent, staleTokens };
+  return { sent, staleTokens, missedTokens };
 }
 
 type SendResult = "ok" | "stale" | "error";
@@ -208,32 +212,46 @@ export async function sendWebPush(sub: PushRow, payload: PushPayload): Promise<S
  * Fan a single payload out to every web-push subscription AND native device
  * token belonging to the ones of `userIds` who are in household `groupId`,
  * pruning stale/unregistered entries afterwards. Returns combined counts for
- * logging.
+ * logging, the people a device of theirs got it (`reached`), and the ones who
+ * got nothing because a send failed (`missed`). Someone with no working device
+ * is in neither. It throws only before anything is sent.
  */
 export async function sendToUsers(
   admin: SupabaseClient,
   groupId: string,
   userIds: string[],
   payload: PushPayload,
-): Promise<{ sent: number; pruned: number }> {
+): Promise<{ sent: number; pruned: number; reached: string[]; missed: string[] }> {
   const readers = await householdReaders(admin, groupId, userIds);
-  if (readers.length === 0) return { sent: 0, pruned: 0 };
+  if (readers.length === 0) return { sent: 0, pruned: 0, reached: [], missed: [] };
   const [subs, deviceTokens] = await Promise.all([
     fetchSubscriptionsForUsers(admin, readers),
     fetchDeviceTokensForUsers(admin, readers),
   ]);
 
   const stale: string[] = [];
+  const reached = new Set<string>();
+  const failed = new Set<string>();
   let sent = 0;
   for (const sub of subs) {
     const result = await sendWebPush(sub, payload);
     if (result === "ok") sent++;
-    else if (result === "stale") stale.push(sub.endpoint);
+    if (result === "stale") stale.push(sub.endpoint);
+    else (result === "ok" ? reached : failed).add(sub.user_id);
   }
 
-  const { sent: nativeSent, staleTokens } = await sendExpoPush(deviceTokens, payload);
+  const { sent: nativeSent, staleTokens, missedTokens } = await sendExpoPush(deviceTokens, payload);
   sent += nativeSent;
+  for (const { user_id, expo_push_token } of deviceTokens) {
+    if (staleTokens.includes(expo_push_token)) continue;
+    (missedTokens.includes(expo_push_token) ? failed : reached).add(user_id);
+  }
 
   await Promise.all([pruneEndpoints(admin, stale), pruneDeviceTokens(admin, staleTokens)]);
-  return { sent, pruned: stale.length + staleTokens.length };
+  return {
+    sent,
+    pruned: stale.length + staleTokens.length,
+    reached: [...reached],
+    missed: [...failed].filter((id) => !reached.has(id)),
+  };
 }

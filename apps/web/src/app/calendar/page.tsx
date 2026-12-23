@@ -1,6 +1,7 @@
 "use client";
 
 import { HeroLede } from '@/components/ui/hero-lede';
+import { FullScreenLayer } from '@/components/ui/full-screen-layer';
 import { ModuleSettingsButton } from '@/components/module-settings-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -59,11 +60,13 @@ import {
   apartments$,
   agents$,
   appointments$,
+  useViewings,
   useStoreHelpers,
   useReconnectSync,
   computeDayOverlapLayout,
   getEventsForDay as getEventsForDayCore,
-  isEventStartDay,
+  isAllDayOn,
+  calendarEventWhen,
   pickAgentColor,
   compareStrings,
   isTaskOwnerEnabled,
@@ -85,13 +88,14 @@ import {
   dialog,
   type RowMenu,
   memberLabel,
+  useDayTurn,
 } from '@homeup/core';
 import { MonthDatePicker } from "@/components/month-date-picker";
 import type { Agent, Apartment, Appointment, CalendarAgendaItem, CalendarEntry, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '@homeup/core';
 import { useEventForecast } from "@/lib/use-event-forecast";
 import { useLegTravel } from "@/lib/use-event-travel";
 import { calendarApi } from "@/lib/calendar-client";
-import { useRows } from '@homeup/core';
+import { setTaskDone, useRows } from '@homeup/core';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
@@ -163,13 +167,13 @@ function CalendarPage() {
 
   const apartments = useRows(apts$);
   const agents = useRows(agentsStore$);
-  const appointments = useRows(appts$);
+  const appointments = useViewings(useRows(appts$), apartments);
   const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
   const { writeRow: writeAgent, patchRow: patchAgent } = useStoreHelpers(agentsStore$, currentUserId);
   const { writeRow: writeAppointment } = useStoreHelpers(appts$, currentUserId);
 
   const tasks$ = householdTasks$(showTasks ? group?.id : undefined);
-  const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
+  const { writeRow: writeTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
   const allTasks = useRows(tasks$);
   // Modules: a bill or document reminder whose module is off stays off the
   // calendar, even while Tasks is on (task-modules.ts).
@@ -205,6 +209,14 @@ function CalendarPage() {
       return new Date(y, m - 1, day).getDay();
     }
     return new Date().getDay();
+  });
+  // Left on today, the calendar moves on with the day; a picked day stays.
+  useDayTurn((was) => {
+    const shown = new Date(currentDate);
+    shown.setDate(currentDate.getDate() - currentDate.getDay() + mobileDayOffset);
+    if (toISODate(shown) !== was) return;
+    setCurrentDate(new Date());
+    setMobileDayOffset(new Date().getDay());
   });
   const [chooserOpen, setChooserOpen] = useState(false);
   const [chooserAnchor, setChooserAnchor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -625,9 +637,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
 
   const getAppointmentsForDay = (date: Date) => appointments.filter((app) => isSameLocalDay(new Date(app.scheduled_at), date));
 
-  const getCalendarEventsForDay = (date: Date) => calendarEvents.filter((ev) => isSameLocalDay(new Date(ev.starts_at), date));
-
-  const isAllDayCalendarEvent = (ev: GoogleCalendarEventWithAttribution) => ev.is_all_day;
+  const getCalendarEventsForDay = (date: Date) => getEventsForDayCore(calendarEvents, date);
 
   const getCalendarEventClasses = (ev: GoogleCalendarEventWithAttribution) => {
     const isShared = !!ev.sharedByUserId;
@@ -719,11 +729,10 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   // on GoogleCalendarEventWithAttribution — is untouched.
 
   // Multi-day/group-event day-bounds matching lives in @homeup/core
-  // (getEventsForDay/isEventStartDay) so mobile's Day grid + Agenda share the
+  // (getEventsForDay/isAllDayOn) so mobile's Day grid + Agenda share the
   // exact same spanning logic (HOUP-112) instead of a second implementation.
   const getEventsForDay = (date: Date) => getEventsForDayCore(groupEvents, date);
 
-  const isAllDayEvent = (ev: GroupEvent) => ev.is_all_day;
 
   const openEventDetail = (ev: GroupEvent) => {
     setEditEvent(ev);
@@ -856,7 +865,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         classes: "border border-border bg-muted text-foreground",
         onClick: () => router.push(entry.href),
       })),
-    ...(calendarConnected ? getCalendarEventsForDay(day) : []).filter(isAllDayCalendarEvent).map((ev) => ({
+    ...(calendarConnected ? getCalendarEventsForDay(day) : []).filter((ev) => isAllDayOn(ev, day)).map((ev) => ({
       key: `gcal-${ev.id}`,
       title: ev.title || "Untitled event",
       classes: getCalendarEventClasses(ev),
@@ -864,7 +873,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
       onClick: () => openCalendarEventDetail(ev),
     })),
     ...getEventsForDay(day)
-      .filter((ev) => isAllDayEvent(ev) || !isEventStartDay(ev, day))
+      .filter((ev) => isAllDayOn(ev, day))
       .map((ev) => ({
         key: `event-${ev.id}`,
         title: ev.title,
@@ -892,14 +901,14 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
     const dayAppointments = getAppointmentsForDay(day);
     const slotH = isMobile ? MOBILE_SLOT_HEIGHT : DESKTOP_SLOT_HEIGHT;
 
-    const dayCalendarEvents = calendarConnected ? getCalendarEventsForDay(day) : [];
-    const dayGroupEvents = getEventsForDay(day);
+    const dayCalendarEvents = calendarConnected ? getCalendarEventsForDay(day).filter((ev) => !isAllDayOn(ev, day)) : [];
+    const dayGroupEvents = getEventsForDay(day).filter((ev) => !isAllDayOn(ev, day));
     // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
     const dayLayout = computeDayOverlapLayout({
       appointments: dayAppointments,
       durationMinutes,
       calendar: dayCalendarEvents,
-      events: dayGroupEvents.filter((ev) => isEventStartDay(ev, day)),
+      events: dayGroupEvents,
     });
     const layout = dayLayout.appointments;
     const calendarLayout = dayLayout.calendar;
@@ -1376,10 +1385,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                           aria-checked={item.task.done}
                           aria-label={item.task.done ? "Done, tap to mark not done" : "Tap to mark done"}
                           onClick={() =>
-                            patchTask(item.task!.id, {
-                              done: !item.task!.done,
-                              completed_at: item.task!.done ? null : new Date().toISOString(),
-                            })
+                            setTaskDone(item.task!, !item.task!.done)
                           }
                           className="group flex h-11 w-11 -m-[5px] shrink-0 items-center justify-center"
                         >
@@ -1438,10 +1444,9 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
           to-do" as alternates (FLUX-249 rev-2 mockup; was appointment/to-do only
           in FLUX-233 #2). */}
       {chooserOpen && chooserSlot && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setChooserOpen(false)} />
+        <FullScreenLayer onClick={() => setChooserOpen(false)}>
           <div
-            className="fixed z-50 w-44 -translate-x-1/2 rounded-lg border bg-card shadow-lg overflow-hidden"
+            className="fixed w-44 -translate-x-1/2 rounded-lg border bg-card shadow-lg overflow-hidden"
             style={{ left: chooserAnchor.x, top: chooserAnchor.y }}
           >
             <button
@@ -1474,7 +1479,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
               </button>
             )}
           </div>
-        </>
+        </FullScreenLayer>
       )}
 
       {/* Modules: adding a to-do from the calendar needs calendar and household (module-features.ts). */}
@@ -1736,15 +1741,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
           {selectedCalendarEvent && (() => {
             const ev = selectedCalendarEvent;
             const isOwn = !ev.sharedByUserId;
-            const isAllDay = isAllDayCalendarEvent(ev);
-            const startDate = new Date(ev.starts_at);
-            const endDate = ev.ends_at ? new Date(ev.ends_at) : null;
-            const timeRange = isAllDay
-              ? startDate.toLocaleDateString(displayLocale(), { weekday: "long", month: "long", day: "numeric" }) + " · All day"
-              : `${startDate.toLocaleString(displayLocale(), { weekday: "short", month: "short", day: "numeric" })} · ${startDate.toLocaleTimeString(
-                  displayLocale(),
-                  { hour: "numeric", minute: "2-digit" }
-                )}${endDate ? ` – ${endDate.toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}` : ""}`;
+            const timeRange = calendarEventWhen(ev);
 
             return (
               <>

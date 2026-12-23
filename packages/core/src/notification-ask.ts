@@ -7,9 +7,10 @@
 // The answer is kept per device. "Turn on" asks once. "Not now" asks once more
 // after LATER_DAYS, then never: Settings > Notifications keeps the switch.
 
+import { localPrefKey } from './local-prefs';
 import type { ModuleId } from './modules';
 
-export const NOTIFY_ASK_KEY = 'rooftap.notifyAsk';
+export const NOTIFY_ASK_KEY = localPrefKey('notifications.ask');
 export const NOTIFY_ASK_LATER_DAYS = 3;
 
 /** This device's push state, as the app sees it. */

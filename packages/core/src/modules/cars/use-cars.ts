@@ -22,6 +22,7 @@ import { contactShortLabel } from '../contacts/contacts';
 import { useEntityFiles } from '../documents/use-entity-files';
 import { formatMoney } from '../../money-format';
 import { carCareDue, carCostsValue, carFacts, carFile, carHero, carName, carPlate, carServiceJob, sortCars, type Car } from './cars';
+import { useToday } from '../../hooks/use-today';
 
 /** The cross-module feature each kind of assignment needs on a car (module-features.ts). */
 export const CAR_LINK_FEATURES = {
@@ -112,7 +113,7 @@ export function useCar({
   const modules = useModules();
   const gid = groupId && carId ? groupId : undefined;
   const car = useRows(cars$(gid)).find((c) => c.id === carId) ?? null;
-  const today = todayISO();
+  const today = useToday();
 
   const assets = useAssetLinks({ groupId: gid, currentUserId, assetType: 'car', assetId: carId, features: CAR_LINK_FEATURES, today });
   const { costRows, linked, policies, careJobs } = assets;

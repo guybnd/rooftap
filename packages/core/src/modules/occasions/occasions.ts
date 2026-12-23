@@ -247,6 +247,25 @@ export function defaultHiddenFrom(forUserId: string | null, me: string | null, m
   return [forUserId];
 }
 
+/**
+ * Who a gift idea ends up kept from: everyone chosen for it, and everyone its
+ * occasion is kept from. An idea names the surprise, and so do its Shopper
+ * watch and its Budget line, which follow this list. Never the person saving
+ * it, and the occasion never hides an idea from whoever added it. The database
+ * applies the same rule to every write (keep_gift_idea_with_occasion).
+ */
+export function ideaKeptFrom(input: {
+  chosen: readonly string[];
+  occasion: Pick<Occasion, 'hidden_from'> | null | undefined;
+  me: string | null | undefined;
+  /** Who added the idea; the person saving it when it is new. */
+  createdBy?: string | null;
+}): string[] {
+  const { chosen, me, createdBy } = input;
+  const occasion = (input.occasion?.hidden_from ?? []).filter((id) => id !== createdBy);
+  return [...new Set([...chosen, ...occasion])].filter((id) => id !== me);
+}
+
 /** "Kept from Tegan", "Kept from Tegan and Sam", or null when nobody. */
 export function keptFromLabel(hiddenFrom: readonly string[] | null | undefined, profiles: MemberProfileMap): string | null {
   if (!hiddenFrom?.length) return null;
@@ -309,13 +328,15 @@ export function occasionSubtitle(
   const day = dayMonthLabel(occasion.date);
   if (isOwnOccasion(occasion, me)) return day;
   const mine = ideas.filter((i) => i.occasion_id === occasion.id);
+  const hidden = occasion.hidden_from.length ? occasion.hidden_from : occasion.person_id ? mine.find((i) => i.hidden_from.length)?.hidden_from : null;
+  const kept = keptFromLabel(hidden, profiles)?.replace(/^Kept/, 'kept');
   if (mine.length === 0) {
+    if (kept) return `${day} · ${kept}`;
     if (!occasion.person_id && !occasion.person_name) return `${day} · shared`;
     return day;
   }
   const count = `${mine.length} ${mine.length === 1 ? 'idea' : 'ideas'}`;
-  const kept = keptFromLabel(occasion.person_id ? mine.find((i) => i.hidden_from.length)?.hidden_from : null, profiles);
-  return kept ? `${day} · ${count}, ${kept.replace(/^Kept/, 'kept')}` : `${day} · ${count}`;
+  return kept ? `${day} · ${count}, ${kept}` : `${day} · ${count}`;
 }
 
 /**
@@ -579,10 +600,17 @@ export function revealDay(occasion: Pick<Occasion, 'date' | 'repeats'> | null, t
 }
 
 /** What "Keep it from" does, under the switches, when it keeps the idea from someone. */
-export function keepFromHints(input: { names: readonly string[]; revealOn: string | null; budget: boolean }): string[] {
+export function keepFromHints(input: {
+  names: readonly string[];
+  /** The ones the occasion itself is kept from: their switch stays on. */
+  occasionNames?: readonly string[];
+  revealOn: string | null;
+  budget: boolean;
+}): string[] {
   if (input.names.length === 0) return [];
   const who = nameList(input.names);
   const lines = [`${who} won't see it, or its price watch`];
+  if (input.occasionNames?.length) lines.unshift(`The occasion is kept from ${nameList(input.occasionNames)}, so its ideas are too`);
   if (input.budget) lines.push(input.revealOn ? `The budget says "Gift" until ${dayMonthLabel(input.revealOn)}` : 'The budget says "Gift"');
   lines.push(`The Assistant won't bring it up with ${who}`);
   return lines;

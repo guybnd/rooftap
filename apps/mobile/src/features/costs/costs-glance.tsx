@@ -32,7 +32,7 @@ import {
   type SpendingTransaction,
   POP_COST_FILL,
   GLANCE_BARE_CLASS,
-  latestCategory,
+  usePaymentCategory,
   SPEND_VERDICT_CLASS,
   type CostInsightsCardProps,
 } from '@homeup/core';
@@ -92,6 +92,7 @@ function CostsGlanceCardView(props: CostsGlanceCardProps) {
   const insightKeys = insights ? insightList.map((i) => i.key) : [];
   const seenInsights = useSeenInsights();
   const lineById = React.useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const categoryOf = usePaymentCategory(items);
   const latest = (data?.recent ?? []).slice(0, 3);
   const recentPrefs = props.recentPrefs ?? DEFAULT_RECENT_SPEND;
   const recent = useRecentSpend(upBankApi, items, recentPrefs);
@@ -106,6 +107,7 @@ function CostsGlanceCardView(props: CostsGlanceCardProps) {
           recent={recent}
           latest={latest}
           lineById={lineById}
+          categoryOf={categoryOf}
           onOpen={props.onOpenPayments}
           onHold={props.onHoldPayment}
           onSettings={props.onSettings ?? null}
@@ -261,11 +263,13 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
 export function LatestRows({
   payments,
   lineById,
+  categoryOf,
   onOpen,
   onHold,
 }: {
   payments: readonly SpendingTransaction[];
   lineById: ReadonlyMap<string, CostItem>;
+  categoryOf: (t: SpendingTransaction) => CostCategory | null;
   onOpen: () => void;
   onHold?: ((t: SpendingTransaction) => void) | null;
 }) {
@@ -275,7 +279,7 @@ export function LatestRows({
     <View>
       {payments.map((t, n) => {
         const line = t.costItemId ? lineById.get(t.costItemId) : undefined;
-        const category = latestCategory(t, line);
+        const category = categoryOf(t);
         return (
           <Pressable
             key={t.id}
@@ -341,6 +345,7 @@ export function LatestPage({
   recent,
   latest,
   lineById,
+  categoryOf,
   onOpen,
   onHold,
   onSettings,
@@ -349,6 +354,7 @@ export function LatestPage({
   recent: RecentSpendState;
   latest: readonly SpendingTransaction[];
   lineById: ReadonlyMap<string, CostItem>;
+  categoryOf: (t: SpendingTransaction) => CostCategory | null;
   onOpen: () => void;
   onHold?: ((t: SpendingTransaction) => void) | null;
   onSettings: (() => void) | null;
@@ -407,7 +413,7 @@ export function LatestPage({
           {payments ? (
             payments.length ? (
               <ScrollView style={{ maxHeight: 312 }} nestedScrollEnabled className="border-t border-border/60">
-                <LatestRows payments={payments} lineById={lineById} onOpen={onOpen} onHold={onHold} />
+                <LatestRows payments={payments} lineById={lineById} categoryOf={categoryOf} onOpen={onOpen} onHold={onHold} />
               </ScrollView>
             ) : (
               <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{day ? `Nothing went out on ${recentDayLabel(day)}.` : 'Nothing went out.'}</Text>
@@ -427,7 +433,7 @@ export function LatestPage({
           </View>
         </View>
       ) : latest.length ? (
-        <LatestRows payments={latest} lineById={lineById} onOpen={onOpen} onHold={onHold} />
+        <LatestRows payments={latest} lineById={lineById} categoryOf={categoryOf} onOpen={onOpen} onHold={onHold} />
       ) : null}
     </View>
   );

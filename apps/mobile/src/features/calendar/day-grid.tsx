@@ -20,7 +20,7 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { Building2 } from '@homeup/ui/src/icons';
 import {
   computeDayOverlapLayout,
-  isEventStartDay,
+  isAllDayOn,
   formatClockTime,
   formatHourLabel,
   isSameLocalDay,
@@ -180,11 +180,12 @@ export function DayGrid({
   // HOUP-112), matching apps/web's renderDayColumn.
   // All-day items render in AllDayBand above the scrolling grid (so they stay
   // in view when the grid opens on the afternoon), never at its midnight edge.
-  const timedEvents = groupEvents.filter((ev) => !ev.is_all_day && isEventStartDay(ev, day));
+  const timedEvents = groupEvents.filter((ev) => !isAllDayOn(ev, day));
+  const timedCalendarEvents = calendarEvents.filter((ev) => !isAllDayOn(ev, day));
   // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
   const sticker = usePopEventSticker();
   const { look } = useThemeMaterial();
-  const dayLayout = computeDayOverlapLayout({ appointments, durationMinutes, calendar: calendarEvents, events: timedEvents });
+  const dayLayout = computeDayOverlapLayout({ appointments, durationMinutes, calendar: timedCalendarEvents, events: timedEvents });
   const appointmentLayout = dayLayout.appointments;
   const eventLayout = dayLayout.events;
   const calendarLayout = dayLayout.calendar;
@@ -361,10 +362,10 @@ interface AllDayBandProps {
     when the grid opens on the afternoon (web's mobile all-day band). Renders
     nothing on a day without any (H: hide empty chrome). */
 export function AllDayBand({ day, groupEvents, calendarEvents = [], onPressEvent, onPressCalendarEvent }: AllDayBandProps) {
-  const allDayCalendarEvents = calendarEvents.filter((ev) => ev.is_all_day);
+  const allDayCalendarEvents = calendarEvents.filter((ev) => isAllDayOn(ev, day));
   const sticker = usePopEventSticker();
   const { look } = useThemeMaterial();
-  const allDayEvents = groupEvents.filter((ev) => ev.is_all_day || !isEventStartDay(ev, day));
+  const allDayEvents = groupEvents.filter((ev) => isAllDayOn(ev, day));
   if (allDayCalendarEvents.length === 0 && allDayEvents.length === 0) return null;
 
   return (

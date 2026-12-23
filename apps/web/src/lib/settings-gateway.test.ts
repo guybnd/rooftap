@@ -79,10 +79,28 @@ const SECURE_STORE_ALLOWED: Record<string, string> = {
   "apps/mobile/src/lib/local-prefs.ts": "moves old UI flags out of SecureStore once",
 };
 
+/** Files that use the device's key-value store directly (it is the one local prefs use). */
+const KEY_VALUE_ALLOWED: Record<string, string> = {
+  "packages/core/src/data/cache-person.ts": "whose the saved lists are, not a preference",
+  "packages/core/src/data/create-group-store.ts": "when a list last synced",
+  "apps/mobile/src/lib/legend/data-cache-snapshot.ts": "a snapshot of synced data",
+  "apps/mobile/src/lib/comment-reply.ts": "which notification was already answered",
+  "apps/mobile/src/lib/use-update-toasts.ts": "which app update was already announced",
+  "apps/mobile/src/lib/legend/deferred-persist.ts": "the synced lists themselves",
+  "apps/mobile/src/lib/legend/environment.ts": "the store itself",
+  "apps/mobile/src/widgets/weather-cache.ts": "the last weather answer",
+  "apps/mobile/src/widgets/widget-snapshot.ts": "what the widget draws",
+  "packages/core/src/modules/costs/up-overview.ts": "the last bank totals, cleared on sign-out",
+  "packages/core/src/use-notification-ask.ts": "NOTIFY_ASK_KEY, from LOCAL_PREFS",
+  "packages/core/src/use-whats-new.ts": "WHATS_NEW_SEEN_KEY, from LOCAL_PREFS",
+  "packages/core/src/modules/assistant/assistant-thread.ts": "the last conversations, cleared on sign-out",
+};
+
 /** Saves that don't tell the person, or tell them another way. */
 const QUIET_SAVE_ALLOWED: Record<string, string> = {
   "packages/core/src/module-settings.ts": "the writer itself",
   "packages/core/src/use-user-setting.ts": "saveSetting, which says when a save failed",
+  "packages/core/src/time-zone.ts": "the device's time zone: nobody chose it, and the next load saves it again",
   "apps/web/src/lib/use-section.ts": "the last used tile: nobody chose it, the next visit writes it again",
   "apps/web/src/app/groceries/page.tsx": "the sort order: a pending marker keeps it in this browser until it saved",
   "apps/web/src/components/appointment-modal.tsx": "the usual length, saved on the side of an appointment",
@@ -124,6 +142,14 @@ describe("settings gateway", () => {
 
   it("touches localStorage on the web only in the local prefs adapter", () => {
     checkAllowed("LOCAL_STORAGE_ALLOWED", sourceFiles("apps/web/src"), /\blocalStorage\s*\.|\blocalStorage\s*\[/, LOCAL_STORAGE_ALLOWED, "Name a key from core LOCAL_PREFS instead:");
+  });
+
+  it("declares every value kept in the device's key-value store, so a sign-out knows whose it is", () => {
+    const files = sourceFiles("apps/web/src", "apps/mobile/src", "packages/core/src").filter(
+      // A key from the registry (localPrefKey) is declared there.
+      (f) => !(f in LOCAL_STORAGE_ALLOWED) && !/localPrefKey\(/.test(readFileSync(path.join(repoRoot, f), "utf8")),
+    );
+    checkAllowed("KEY_VALUE_ALLOWED", files, /(?:keyValue|deviceKeyValue\(\)|(?<!session)[sS]torage|\bkv)\??\.setItem(?:Sync)?\(/, KEY_VALUE_ALLOWED, "Declare the key in core LOCAL_PREFS and name it with localPrefKey:");
   });
 
   it("keeps only secrets in the phone's SecureStore", () => {

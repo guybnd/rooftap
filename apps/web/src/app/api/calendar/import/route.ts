@@ -1,5 +1,6 @@
 import { requireModules } from "@/lib/server-modules";
-import { zonedDateTime, type GoogleCalendarEvent } from '@homeup/core';
+import { personTimeZone } from "@/lib/person-time-zone";
+import { allDayDate, zonedDateTime, type GoogleCalendarEvent } from '@homeup/core';
 import { refuse, sessionRoute } from "@/lib/api-route";
 
 // FLUX-157: convert a staged google_calendar_events row into a real
@@ -11,10 +12,7 @@ import { refuse, sessionRoute } from "@/lib/api-route";
 
 // household_tasks.due_date/due_time are naive wall-clock values with no zone of
 // their own (see supabase/migrations/20260617000002_add_household_task_due_time.sql).
-// FLUX-228: resolved from the importing user's user_settings.timezone; this is
-// only the fallback for a missing/null row. Kept in lockstep with the twin
-// constant in supabase/functions/calendar-push/index.ts.
-const DEFAULT_CALENDAR_TIMEZONE = "Australia/Sydney";
+// They are read in the importing person's own zone (user_settings.timezone).
 
 // Splits a staged google_calendar_events row into a wall-clock date + optional
 // time, using the row's authoritative is_all_day flag (captured straight from
@@ -27,9 +25,7 @@ function splitStartsAt(
   timezone: string,
 ): { due_date: string; due_time: string | null } {
   if (isAllDay) {
-    // All-day events pull from Google as a date-only value with no time
-    // component to lose — safe to slice directly with no zone conversion.
-    return { due_date: startsAt.slice(0, 10), due_time: null };
+    return { due_date: allDayDate(startsAt), due_time: null };
   }
   const { date, time } = zonedDateTime(new Date(startsAt), timezone);
   return { due_date: date, due_time: time };
@@ -121,13 +117,7 @@ export const POST = sessionRoute({ modules: ["google-calendar"] }, async ({ user
     if (membershipError) throw membershipError;
     if (!membership) return refuse(400, "No group");
 
-    const { data: settings, error: settingsError } = await admin
-      .from("user_settings")
-      .select("timezone")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (settingsError) throw settingsError;
-    const timezone = settings?.timezone ?? DEFAULT_CALENDAR_TIMEZONE;
+    const timezone = await personTimeZone(admin, userId);
 
     const { due_date, due_time } = splitStartsAt(row.starts_at, row.is_all_day, timezone);
 

@@ -313,21 +313,6 @@ export async function createDocumentFolder(
   return data as DocumentFolder;
 }
 
-export async function renameDocumentFolder(
-  supabase: SupabaseClient,
-  folderId: string,
-  name: string
-): Promise<void> {
-  const trimmed = name.trim();
-  if (!trimmed) throw new Error('Folder name is required');
-
-  const { error } = await supabase
-    .from('document_folders')
-    .update({ name: trimmed, updated_at: new Date().toISOString() })
-    .eq('id', folderId);
-  if (error) throw error;
-}
-
 /**
  * Saves what the Icon and colour sheet changed (folderLookChanges). A field
  * left out stays as it is stored; null puts it back to automatic.

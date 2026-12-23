@@ -34,13 +34,22 @@ export async function saveBankAccounts(
   if (gone.length) await admin.from("bank_accounts").delete().in("id", gone);
 }
 
+/** A payment to save. With an `id` it goes over that stored row, whose external_id changes to this one. */
+export type SavedBankTransaction = Omit<BankTransaction, "id"> & { id?: string };
+
 /** Saves transactions in batches of 500. Returns the first error's message, or null. */
-export async function saveBankTransactions(admin: SupabaseClient, rows: readonly Omit<BankTransaction, "id">[]): Promise<string | null> {
+export async function saveBankTransactions(admin: SupabaseClient, rows: readonly SavedBankTransaction[]): Promise<string | null> {
+  // The rows of one request must have the same columns.
+  const stored = rows.filter((r) => r.id);
+  return (await saveBatches(admin, stored, "id")) ?? (await saveBatches(admin, stored.length ? rows.filter((r) => !r.id) : rows, "source,user_id,external_id"));
+}
+
+async function saveBatches(admin: SupabaseClient, rows: readonly SavedBankTransaction[], onConflict: string): Promise<string | null> {
   const now = new Date().toISOString();
-  const write = (list: readonly Omit<BankTransaction, "id">[]) =>
+  const write = (list: readonly SavedBankTransaction[]) =>
     admin.from("bank_transactions").upsert(
       list.map((r) => ({ ...r, updated_at: now })),
-      { onConflict: "source,user_id,external_id" },
+      { onConflict },
     );
   for (let i = 0; i < rows.length; i += 500) {
     const batch = rows.slice(i, i + 500);

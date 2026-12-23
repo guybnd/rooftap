@@ -123,7 +123,6 @@ export function NotificationsSettings() {
         />
       </SettingsInset>
 
-      {!isOnline && <Text className="px-1 text-caption text-muted-foreground">Connect to change this setting.</Text>}
       {error && <Text className="px-1 text-caption text-destructive">{error}</Text>}
     </SettingsPanel>
   );

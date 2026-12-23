@@ -5,6 +5,7 @@
 import type * as React from 'react';
 import type { PopStatus } from './pop-theme';
 import type { PickerOption } from './types';
+import { parseQuantity } from './modules/groceries/groceries';
 
 export const MICRO_LABEL_CLASS = 'px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground';
 
@@ -57,6 +58,27 @@ export function dragNumberText(value: number, precision: number, trim = false): 
   if (precision <= 0) return String(value);
   const fixed = value.toFixed(precision);
   return trim ? String(parseFloat(fixed)) : fixed;
+}
+
+/**
+ * The value a number field's typed text gives when it closes. Text left as it
+ * opened (dragNumberText of `value`), and text that is no number, keep the
+ * value exactly: looking at 0.333 or at an amount over the field's maximum
+ * never rounds or clamps it. A fraction ("1/2") and a decimal comma ("1,5")
+ * read as they do in the grocery list's add bar.
+ */
+export function dragNumberValue(
+  draft: string,
+  value: number | null,
+  field: { min: number; max: number; precision: number; trim?: boolean; allowEmpty?: boolean },
+): number | null {
+  const text = draft.trim();
+  if (text === (value != null ? dragNumberText(value, field.precision, field.trim) : '')) return value;
+  const typed = text ? (parseQuantity(text) ?? parseFloat(text)) : 0;
+  if (!text && field.allowEmpty !== false) return null;
+  if (!Number.isFinite(typed)) return value;
+  const factor = 10 ** field.precision;
+  return Math.round(Math.max(field.min, Math.min(field.max, typed)) * factor) / factor;
 }
 
 /** A chip on the quick line. Its editor opens in the tray. */

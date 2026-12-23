@@ -1,154 +1,41 @@
-// Places (HOUP-836): flats and houses the household pays for or is paid for.
-// The Hero is how many (H1); under it, the places as shared line items. A tap
-// opens the place's page (PlaceSheet, Guy's pick place A), a long press its
-// row menu (Hearth §13.7). What the screen shows and changes comes from core
-// (packages/core/src/modules/places/), so this file only binds it.
+// Places (HOUP-836): flats and houses the household pays for or is paid for,
+// on the shared list page (RecordListPage). A tap opens the place's page
+// (PlaceSheet, Guy's pick place A). What the page shows and changes comes from
+// core (packages/core/src/modules/places/).
 // Web twin: apps/web/src/app/places/page.tsx.
-import * as React from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { House, Plus } from '@homeup/ui/src/icons';
-import {
-  Button,
-  EmptyState,
-  LeadingTile,
-  ListGroup,
-  ListItem,
-  ListItemContent,
-  ListItemLeading,
-  ListItemMeta,
-  ListItemTitle,
-  LoadingPage, ScreenBackground,
-  Text,
-  useRowMenuSheet,
-  PageHead,
-  OfflineHint,
-} from '@homeup/ui';
-import { placeMeta, placeRowMenu, placesLede, usePlaces, type Place, pageReady, undoToast } from '@homeup/core';
-import { PageScroll } from '@/components/page-scroll';
+import { PLACES_LIST, usePlaces, useRecordList } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { NoGroupScreen } from '@/components/no-group-screen';
+import { RecordListPage } from '@/components/record-list-page';
 import { PlaceSheet } from '@/components/places/place-sheet';
 import { PlaceFormSheet } from '@/components/places/place-form-sheet';
 
 export default function PlacesScreen() {
-  const router = useRouter();
-  const { group, currentUserId, isOnline, loading } = useDataCache();
-  const api = usePlaces(group?.id, currentUserId);
-  const rowMenu = useRowMenuSheet();
-  const openParam = useLocalSearchParams<{ open?: string }>().open;
-  const [openId, setOpenId] = React.useState<string | null>(null);
-  const [form, setForm] = React.useState<{ place: Place | null } | null>(null);
-
-  // A deep link from search or a contact: /places?open=<id>.
-  React.useEffect(() => {
-    const id = Array.isArray(openParam) ? openParam[0] : openParam;
-    if (id) setOpenId(id);
-  }, [openParam]);
-  // Closing clears the link, so the same place's link opens it again next time.
-  const close = () => {
-    setOpenId(null);
-    if (openParam) router.setParams({ open: undefined });
-  };
-
-  if (loading || !pageReady(api.loaded, api.items)) {
-    return <LoadingPage />;
-  }
-  if (!group) return <NoGroupScreen />;
-
-  const lede = placesLede(api.items);
-  const open = api.items.find((p) => p.id === openId) ?? null;
-  const remove = (p: Place) => {
-    const undo = api.remove(p.id);
-    undoToast(`Deleted ${p.name}`, undo);
-  };
-  const openMenu = (p: Place) =>
-    rowMenu.open(placeRowMenu(p, { onOpen: () => setOpenId(p.id), onEdit: () => setForm({ place: p }), onDelete: () => remove(p) }));
-
+  const { group, currentUserId } = useDataCache();
+  const places = usePlaces(group?.id, currentUserId);
+  const list = useRecordList(places, { openAdded: true });
+  const { sheet, form } = list;
   return (
-    <ScreenBackground>
-      <PageScroll
-        head={
-          <PageHead
-            title="Places"
-            actions={
-              <>
-                {!isOnline && <OfflineHint />}
-                <Button size="sm" onPress={() => setForm({ place: null })}>
-                  <Plus size={14} className="text-primary-foreground" />
-                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-                </Button>
-              </>
-            }
-            value={lede.value}
-            label={lede.label}
-            caption={lede.caption}
-          />
-        }
-        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
-      >
-        {api.items.length === 0 ? (
-          <EmptyState
-            icon={House}
-            title="No places yet"
-            description="Add a flat you let out or a place you rent, then assign its rent, lease, policies and contacts."
-            action={{ label: 'Add a place', onPress: () => setForm({ place: null }), icon: <Plus size={14} className="text-primary-foreground" /> }}
-          />
-        ) : (
-          <ListGroup>
-            {api.items.map((p) => (
-              <ListItem key={p.id} accessibilityRole="button" onPress={() => setOpenId(p.id)} onLongPress={() => openMenu(p)}>
-                <ListItemLeading>
-                  <LeadingTile sectionId="places" Icon={House} size="sm" />
-                </ListItemLeading>
-                <ListItemContent>
-                  <ListItemTitle>{p.name}</ListItemTitle>
-                  <ListItemMeta>
-                    <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                      {placeMeta(p)}
-                    </Text>
-                  </ListItemMeta>
-                </ListItemContent>
-              </ListItem>
-            ))}
-          </ListGroup>
-        )}
-      </PageScroll>
-      {rowMenu.sheet}
+    <RecordListPage kind={PLACES_LIST} loaded={places.loaded} items={places.items} list={list}>
       <PlaceSheet
         // A fresh sheet per place: no picked month or open picker carries over.
-        key={open?.id ?? 'none'}
-        open={!!open && !form}
-        onOpenChange={(next) => !next && close()}
-        groupId={group.id}
+        key={sheet.item?.id ?? 'none'}
+        open={sheet.open}
+        onOpenChange={(next) => !next && sheet.close()}
+        groupId={group?.id ?? ''}
         currentUserId={currentUserId}
-        place={open}
-        onEdit={(p) => setForm({ place: p })}
-        onRole={(p, role) => api.update(p.id, { role })}
+        place={sheet.item}
+        onEdit={list.edit}
+        onRole={(place, role) => places.update(place.id, { role })}
       />
       <PlaceFormSheet
-        open={!!form}
-        onOpenChange={(next) => !next && setForm(null)}
-        place={form?.place ?? null}
-        region={group.region}
-        usedCountries={api.items.map((p) => p.country)}
-        onSave={(input) => {
-          if (form?.place) api.update(form.place.id, input);
-          else {
-            const id = api.add(input);
-            if (id) setOpenId(id);
-          }
-        }}
-        onDelete={
-          form?.place
-            ? () => {
-                const p = form.place!;
-                setForm(null);
-                setOpenId(null);
-                remove(p);
-              }
-            : undefined
-        }
+        open={form.open}
+        onOpenChange={(next) => !next && form.close()}
+        place={form.item}
+        region={group?.region}
+        usedCountries={places.items.map((p) => p.country)}
+        onSave={form.save}
+        onDelete={form.remove}
       />
-    </ScreenBackground>
+    </RecordListPage>
   );
 }

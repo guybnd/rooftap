@@ -58,10 +58,13 @@ export interface PageHeadProps extends Omit<HeroLedeProps, 'value' | 'size' | 't
   above?: React.ReactNode;
   /** A switch between the page's name and the lede. */
   tabs?: React.ReactNode;
+  /** The head's opacity while the page shows something over it (Groceries' search card). Only at rest: once the bar
+   *  folds, its ground must stay solid, so the head shows at full. */
+  dim?: number;
 }
 
 /** A page's header: its name, buttons and lede, folding into a bar on scroll. */
-export function PageHead({ title, actions, value, actionsBeside = 'title', above, tabs, lede: ownLede, className, ...lede }: PageHeadProps) {
+export function PageHead({ title, actions, value, actionsBeside = 'title', above, tabs, lede: ownLede, className, dim, ...lede }: PageHeadProps) {
   const fold = React.useContext(PageFoldContext);
   // Out of a page scroller the head would lie still over the page and never fold.
   if (!fold && process.env.NODE_ENV !== 'production') throw new Error('PageHead goes in the `head` of PageList or PageScroll.');
@@ -124,7 +127,7 @@ export function PageHead({ title, actions, value, actionsBeside = 'title', above
         pointerEvents="box-none"
         onLayout={(e) => note(e.nativeEvent.layout.height)}
         className={cn('gap-4', className)}
-        style={[styles.head, { paddingTop: insets.top + PAGE_HEAD_MARGIN }, pin]}
+        style={[styles.head, { paddingTop: insets.top + PAGE_HEAD_MARGIN }, dim !== undefined && stage === 0 ? { opacity: dim } : null, pin]}
       >
         {stage > 0 ? <PageHeadGround progress={progress} num={num} headH={headH} gap={fold?.gap ?? 0} status={status} onPress={stage === 2 ? fold?.toTop : undefined} /> : null}
         {above ? <HeadView part="fade">{above}</HeadView> : null}

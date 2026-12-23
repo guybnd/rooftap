@@ -712,6 +712,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     position: relative;
+    /* A word longer than its box (a pasted link) breaks instead of running out of the card. */
+    overflow-wrap: break-word;
   }
 
   h1, h2, h3, h4 {
@@ -1059,8 +1061,11 @@
 [data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
   border-color: var(--pop-ink);
 }
-[data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(select) {
-  background-color: color-mix(in oklab, var(--pop-card-shadow, var(--pop-page)) 16%, var(--look-panel));
+/* A recess in a card: a tint the card itself sets (--pop-muted-in, lib/pop-css.ts).
+   In :where(), so it weighs nothing: a part with a look of its own (the
+   pick-one bar, a person's initial, a sticker button) always keeps it. */
+:where([data-look] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"])) {
+  background-color: var(--pop-muted-in);
 }
 
 /* Icon tiles: an organic blob per hue, pale fill, ink outline, small ink drop. */
@@ -1211,10 +1216,18 @@ html:not([data-look]):not([data-theme="graphite"]) [data-slot="sticker-tab"].pop
   transition-duration: var(--pop-press-down-ms);
   transition-timing-function: var(--pop-press-down);
 }
+/* A small picker in a line of text has no padding of its own; as a sticker it needs its rim clear of the words. */
+[data-look] select[class~="p-0"] {
+  padding: 1px 9px;
+}
 /* Fields and the add field: outlined, a paler tint, a hard drop. */
 [data-look] :is([data-slot="input"], input[class~="rounded-lg"], input[class~="rounded-xl"], textarea[class~="rounded-lg"], textarea[class~="rounded-xl"], div[class~="rounded-xl"][class~="border-border"][class~="bg-card"]) {
   border: var(--pop-w) solid var(--pop-ink);
   border-radius: 16px 20px 14px 22px / 20px 14px 22px 16px;
+  /* Its own fill, so its own letters: inside a bright night block the text around it is ink. */
+  --foreground: var(--look-text);
+  --muted-foreground: var(--look-text-soft);
+  color: var(--look-text);
   background-color: var(--pop-field);
   box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow);
 }
@@ -1328,7 +1341,8 @@ html:not([data-look]) .rooftap-drop {
   color: var(--pop-ink);
   font-weight: 750;
 }
-[data-look] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
+/* Not the unassigned mark: a dashed ring with no fill (below). */
+[data-look] :is([class~="bg-warning/10"]:where(:not([data-unassigned])), [class~="bg-warning/15"], [class~="bg-warning/20"]) {
   background-color: var(--look-warn-chip);
 }
 [data-look] [class~="bg-warning"] {
@@ -1420,6 +1434,10 @@ html:not([data-look]) .rooftap-drop {
   background: var(--pop-btn);
   border-right: 2px solid var(--pop-ink);
   border-radius: 0;
+}
+/* A label that lands on the filled part reads as on a sticker. */
+[data-look] [data-on-fill] {
+  color: var(--pop-btn-text);
 }
 [data-look] span[class~="w-full"][class~="rounded-[4px]"]:is([class~="bg-foreground"], [class~="bg-foreground/55"], [class~="bg-foreground/20"]) {
   border: 2px solid var(--pop-ink);
@@ -1572,13 +1590,20 @@ html:not([data-look]) .rooftap-drop {
 [data-look] .pop-row[data-due] {
   background: var(--row-fill);
 }
-/* A filled row is a bright block: every text role on the row itself is ink, as
-   on a bright night block (lib/pop-css.ts). Only the row's own list item: a
-   panel opened inside the row (the snooze picker) keeps the dark panel roles. */
+/* Anything filled bright at night: every text role inside it is ink, as on a
+   bright night block (lib/pop-css.ts). A fill that sets only its own colour
+   leaves a child with a text class white, cyan or lemon on it, so a rule that
+   gives something a bright fill lists it here. Of a due row only its own list
+   item: a panel opened inside the row (the snooze picker) keeps the panel roles. */
+[data-look="dark"] :is([class~="bg-destructive"], [class~="bg-primary/10"], [class~="bg-destructive/10"], [class~="bg-warning/10"]:where(:not([data-unassigned])), [class~="bg-warning/15"], [class~="bg-warning/20"]),
+[data-look="dark"] [data-slot="menu-item"][data-active],
+[data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"],
 [data-look="dark"] .pop-row[data-due] [data-slot="list-item"] {
   --foreground: var(--pop-ink);
   --card-foreground: var(--pop-ink);
   --muted-foreground: var(--look-ink-soft);
+  --pop-link-text: var(--pop-ink);
+  --pop-danger-text: var(--pop-ink);
   --pop-warn-text: var(--pop-ink);
   --pop-muted-in: color-mix(in srgb, var(--pop-ink) 14%, transparent);
   --pop-rule: var(--pop-ink);
@@ -1718,6 +1743,12 @@ html:not([data-look]) .rooftap-drop {
 [data-look] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
   position: relative;
   isolation: isolate;
+  /* The stroke is as wide as the words, not the page (audit pick desk A). */
+  width: fit-content;
+  max-width: 100%;
+}
+[data-look] [class~="text-center"] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
+  margin-inline: auto;
 }
 [data-look] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *)::before {
   content: "";
@@ -1830,22 +1861,15 @@ html[data-look="dark"] body {
 [data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) > * {
   border-color: var(--pop-rule, var(--look-rule));
 }
-[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"]) :is([class~="bg-muted"], [class~="bg-muted/40"]):not(button, select) {
-  background-color: var(--pop-muted-in, var(--look-rule));
-}
-[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) :is(button, select):is([class~="bg-muted"], [class~="bg-muted/40"], [class~="bg-card/70"]) {
+/* A list row can be a button too, with a tint when it is the picked one: it stays a row. */
+[data-look="dark"] :is([data-slot="list-group"], [data-slot="card"], [class~="bg-card"][class~="rounded-3xl"], [class~="bg-card"][class~="rounded-2xl"]) :is(button:not([data-slot="list-item"]), select):is([class~="bg-muted"], [class~="bg-muted/40"], [class~="bg-card/70"]) {
   background-color: var(--pop-btn);
   color: var(--pop-btn-text);
 }
-/* Costs stat cards: bright blocks in the page colour, ink text. */
+/* Costs stat cards: bright blocks in the page colour. */
 [data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] {
   --pop-card-fill: var(--pop-page);
   --pop-card-shadow: var(--pop-opp);
-  --foreground: var(--pop-ink);
-  --card-foreground: var(--pop-ink);
-  --muted-foreground: var(--look-ink-soft);
-  --pop-warn-text: var(--pop-ink);
-  color: var(--pop-ink);
 }
 [data-look="dark"] [class~="bg-card"][class~="rounded-2xl"][class~="px-4"] svg polyline {
   stroke: var(--pop-ink);
@@ -1864,7 +1888,7 @@ html[data-look="dark"] body {
 [data-look="dark"] :is(button:is([class~="bg-card/70"], [class~="bg-muted"], [class~="border-border"]), select) * {
   color: var(--pop-btn-text);
 }
-[data-look="dark"] input::placeholder {
+[data-look="dark"] :is(input, textarea)::placeholder {
   color: var(--look-text-soft);
 }
 [data-look="dark"] button[data-slot="capture-fab"] {
@@ -1880,22 +1904,17 @@ html[data-look="dark"] body {
   color: var(--look-text);
 }
 [data-look="dark"] [class~="text-primary"] {
-  color: var(--look-button);
+  color: var(--pop-link-text, var(--look-button));
 }
 [data-look="dark"] [class~="text-destructive"] {
-  color: var(--destructive);
+  color: var(--pop-danger-text, var(--destructive));
 }
 [data-look="dark"] :is([class~="bg-destructive"], [class~="bg-primary/10"], [class~="bg-destructive/10"]) {
   background-color: var(--primary);
-  color: var(--pop-ink);
 }
 /* Warning: lemon text on panels, ink on blocks; lemon chips with ink text. */
 [data-look="dark"] :is([class~="text-warning"], [class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
   color: var(--pop-warn-text);
-}
-[data-look="dark"] :is([class~="bg-warning/10"], [class~="bg-warning/15"], [class~="bg-warning/20"]) {
-  --pop-warn-text: var(--pop-ink);
-  color: var(--pop-ink);
 }
 /* Bars: ink track, mint fill. */
 [data-look="dark"] [class~="h-[3px]"] > * {
@@ -2888,9 +2907,16 @@ html:not([data-layout="classic"]) .desk-classic {
   color: var(--pop-ink);
   font-weight: 700;
   opacity: 1;
-  padding-top: 9px;
-  padding-bottom: 9px;
+  /* Tight at the sides: in half a sheet the last word would run under the rim. */
+  padding: 9px;
   transform: none;
+}
+/* One bar is one line: a long label breaks inside its segment, never the bar (`wrap` is for loose stickers). */
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) {
+  flex-wrap: nowrap;
+}
+[data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button[class~="flex-none"] {
+  flex: 1 1 auto;
 }
 [data-look] [data-slot="segmented"]:not(:has(> :nth-child(5))) button + button {
   border-left: 2.5px solid var(--pop-ink);
@@ -3043,7 +3069,8 @@ html:not([data-layout="classic"]) .desk-classic {
 }
 
 /* Audit pick rowmarks A: one avatar style. A circle in the person's colour,
-   ink outline, ink initial. Unassigned is a dashed ink circle. */
+   ink outline, ink initial. Unassigned is a dashed circle in the text colour:
+   it has no fill, so it sits on whatever the row is. */
 [data-look] [data-avatar] {
   border: 2px solid var(--pop-ink);
   box-sizing: border-box;
@@ -3055,11 +3082,11 @@ html:not([data-layout="classic"]) .desk-classic {
   font-weight: 400;
 }
 [data-look] [data-unassigned] {
-  border: 2px dashed var(--pop-ink);
+  border: 2px dashed var(--foreground);
   background: transparent;
 }
 [data-look] [data-unassigned] svg {
-  color: var(--pop-ink);
+  color: var(--foreground);
 }
 
 /* Audit pick offsys A: a disabled button is a dashed outline with no fill and
@@ -3068,6 +3095,7 @@ html:not([data-layout="classic"]) .desk-classic {
   background: transparent !important;
   border: 2px dashed var(--pop-ink) !important;
   box-shadow: none !important;
+  --pop-btn-text: var(--foreground);
   color: var(--foreground) !important;
   opacity: 0.75;
 }
@@ -3126,6 +3154,9 @@ html:not([data-layout="classic"]) .desk-classic {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
+  /* No fill, so not the sticker's ink. */
+  --pop-btn-text: var(--foreground);
+  color: var(--foreground);
   text-decoration: underline;
 }
 
@@ -3191,6 +3222,7 @@ html:not([data-layout="classic"]) .desk-classic {
   border-radius: 999px !important;
   background: transparent !important;
   box-shadow: none !important;
+  --pop-btn-text: var(--foreground);
   color: var(--foreground) !important;
   padding-inline: 10px;
   margin-left: 6px;
@@ -3253,6 +3285,7 @@ html:not([data-layout="classic"]) .desk-classic {
   border-radius: 999px !important;
   background: transparent !important;
   box-shadow: none !important;
+  --pop-btn-text: var(--foreground);
   color: var(--foreground) !important;
   padding-inline: 10px;
   margin-left: 6px;
@@ -3383,6 +3416,29 @@ html:not([data-layout="classic"]) .desk-classic {
   border-color: transparent !important;
   box-shadow: none !important;
   color: var(--muted-foreground) !important;
+}
+[data-slot="property-not-set-row"] .hue-tile svg {
+  color: inherit !important;
+}
+
+/* Page doodles draw in on a page switch (components/ui/graffiti.tsx, core
+   POP_GRAFFITI_IN): a marker swipe uncovers each doodle the way the page
+   moved, and the old page's doodles fade out. Durations and delays are set
+   inline from core. */
+@keyframes graffiti-swipe-r {
+  from { clip-path: inset(-10% 100% -10% -10%); }
+  to { clip-path: inset(-10% -10% -10% -10%); }
+}
+@keyframes graffiti-swipe-l {
+  from { clip-path: inset(-10% -10% -10% 100%); }
+  to { clip-path: inset(-10% -10% -10% -10%); }
+}
+@keyframes graffiti-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="page-graffiti"] [data-slot="graffiti-doodle"] { animation: none !important; }
 }
 
 /* Field chips (components/ui/field-chip.tsx): a ring on a dim fill, never a

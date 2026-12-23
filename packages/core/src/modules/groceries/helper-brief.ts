@@ -4,13 +4,13 @@
 // say the same thing.
 
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
-import { addDaysISO, daysBetweenISO } from '../../date-utils';
-import { weekShopping, type MealPlanEntry } from '../meals/meal-plan';
+import { addDaysISO, daysBetweenISO, localDateOf } from '../../date-utils';
+import { weekShopping, type MealPlanEntry, type MissingIngredient } from '../meals/meal-plan';
 import type { BriefRow, BriefSection, HelperBrief } from '../../module-helpers';
 import { countNeeded, freshnessWindow, suggestReAdd } from './groceries';
 import { resolveItemDefaults, type LibraryOverride } from './item-library';
-import { canonicalizeItemName } from './shelf-life-defaults';
-import { groceryNeededAgainPatch } from '../../home/home-groceries';
+import { groceryStatusPatch } from './grocery-items';
+import { groceryNameKey, matchGrocery } from './grocery-match';
 import { buildNeededGroceryItem } from '../recipes/recipes';
 import { compareStrings } from '../../sort';
 
@@ -39,7 +39,7 @@ export const BRIEF_ROWS = 40;
 
 function daysAgo(iso: string | null, today: string): string | null {
   if (typeof iso !== 'string' || !iso) return null;
-  const days = daysBetweenISO(iso.slice(0, 10), today);
+  const days = daysBetweenISO(localDateOf(iso), today);
   if (!(days >= 0)) return null;
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 }
@@ -146,7 +146,7 @@ export function briefMissing(input: {
   ingredientsByRecipe: ReadonlyMap<string, readonly RecipeIngredient[]>;
   groceryItems: readonly GroceryItem[];
   staples?: ReadonlySet<string>;
-}): (BriefMissing & { ingredient: RecipeIngredient })[] {
+}): (BriefMissing & Pick<MissingIngredient, 'quantity' | 'unit' | 'note'>)[] {
   const last = addDaysISO(input.today, 6);
   const week = input.entries.filter((e) => !e.deleted && e.recipe_id && e.date >= input.today && e.date <= last);
   const firstNight = new Map<string, string>();
@@ -161,7 +161,7 @@ export function briefMissing(input: {
   });
   return missing.map((m) => {
     const night = firstNight.get(m.recipe.id);
-    return { key: m.key, recipeId: m.recipe.id, recipeTitle: m.recipe.title, night: night ? nightName(night, input.today) : null, ingredient: m.ingredient };
+    return { key: m.key, recipeId: m.recipe.id, recipeTitle: m.recipe.title, night: night ? nightName(night, input.today) : null, quantity: m.quantity, unit: m.unit, note: m.note };
   });
 }
 
@@ -169,7 +169,8 @@ export function briefMissing(input: {
  * What adding an offered grocery (suggest_items) does to the list: an item
  * already there in Have it or Bought goes back to needed, one already needed
  * stays as it is, and a new name goes in as needed. Null when nothing
- * changes. Names match the way the list matches them (canonicalizeItemName).
+ * changes. Home's quick add uses it too. Names match the way the list matches
+ * them (matchGrocery).
  */
 export function addSuggestedGrocery(input: {
   groupId: string;
@@ -180,10 +181,8 @@ export function addSuggestedGrocery(input: {
 }): { write: GroceryItem } | { patch: { id: string; changes: Partial<GroceryItem> } } | null {
   const name = input.suggestion.name.trim();
   if (!name) return null;
-  const key = canonicalizeItemName(name);
-  const found = input.items.find((i) => !i.deleted && typeof i.name === 'string' && canonicalizeItemName(i.name) === key);
-  const now = input.now ?? new Date().toISOString();
-  if (found) return found.status === 'needed' ? null : { patch: { id: found.id, changes: groceryNeededAgainPatch(now) } };
+  const found = matchGrocery(name, input.items);
+  if (found) return found.status === 'needed' ? null : { patch: { id: found.id, changes: groceryStatusPatch('needed', input.now ? { now: new Date(input.now) } : {}) } };
   const item = buildNeededGroceryItem({
     groupId: input.groupId,
     name,
@@ -193,11 +192,11 @@ export function addSuggestedGrocery(input: {
     quantity: input.suggestion.quantity ?? null,
     unit: input.suggestion.unit ?? null,
   });
-  return { write: { ...item, recipe_note: input.suggestion.note?.trim() || null, recipe_source_id: null, aisle: resolveItemDefaults(name).aisle ?? 'other' } };
+  return { write: { ...item, recipe_note: input.suggestion.note?.trim() || null, recipe_source_id: null } };
 }
 
 /** Whether an offered grocery is already on the list as needed, so its row can go. */
 export function suggestionNeeded(name: string, items: readonly GroceryItem[]): boolean {
-  const key = canonicalizeItemName(name);
-  return items.some((i) => !i.deleted && i.status === 'needed' && typeof i.name === 'string' && canonicalizeItemName(i.name) === key);
+  const key = groceryNameKey(name);
+  return items.some((i) => !i.deleted && i.status === 'needed' && groceryNameKey(i.name) === key);
 }

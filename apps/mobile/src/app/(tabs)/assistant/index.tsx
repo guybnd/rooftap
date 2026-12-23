@@ -7,8 +7,8 @@ import * as React from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { Archive, ChevronRight, Plus, WifiOff } from '@homeup/ui/src/icons';
-import { Text, Button, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, ScreenBackground } from '@homeup/ui';
+import { Archive, ChevronRight, Plus } from '@homeup/ui/src/icons';
+import { Text, Button, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, ScreenBackground, OfflineNote } from '@homeup/ui';
 import {
   useAssistantSpace,
   type AssistantConversation,
@@ -94,12 +94,6 @@ export default function AssistantScreen() {
             )}
           </View>
           <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
             <ModuleSettingsButton moduleId="assistant" className="h-9 w-9" />
             <Button size="sm" onPress={() => router.push({ pathname: '/assistant/[id]', params: { id: 'new', kind: 'chat' } } as unknown as Href)}>
               <Plus size={14} className="text-primary-foreground" />
@@ -129,6 +123,7 @@ export default function AssistantScreen() {
           <AssistantNotice code={blocked} />
         ) : (
           <>
+            <OfflineNote about="assistant" />
             <Composer placeholder="Ask Rooftap anything" disabled={!isOnline} onSend={ask} />
             {error && <Text className="px-1 text-sm text-destructive">{error}</Text>}
             {blocked && <AssistantNotice code={blocked} />}

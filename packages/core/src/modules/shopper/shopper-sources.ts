@@ -6,6 +6,8 @@
 // may also live outside the repo entirely, behind the external HTTP source
 // (HOUP-437), which speaks these same shapes as JSON.
 
+import { readAmount } from '../../money-formatter';
+
 export type ShopperSourceCapability = 'offers' | 'stores' | 'deals';
 
 export interface ShopperSourceManifest {
@@ -157,14 +159,11 @@ export function cleanOfferUrl(raw: string | null | undefined): string | null {
   }
 }
 
-/** Parses a price string a source scraped or received ("$1,799.00", "A$ 899") into cents. */
-export function priceTextToCents(text: string | number | null | undefined): number | null {
+/** Parses a price string a source scraped or received ("$1,799.00", "A$ 899", "1.799,00 €") into cents. `currency`: the one it is in unless it says so itself. */
+export function priceTextToCents(text: string | number | null | undefined, currency: string): number | null {
   if (typeof text === 'number') return Number.isFinite(text) && text > 0 ? Math.round(text * 100) : null;
-  if (!text) return null;
-  const match = String(text).replace(/,/g, '').match(/(\d+(?:\.\d{1,2})?)/);
-  if (!match) return null;
-  const n = Number(match[1]);
-  return n > 0 ? Math.round(n * 100) : null;
+  const n = text ? readAmount(text, currency) : null;
+  return n ? Math.round(n * 100) : null;
 }
 
 const SOURCE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;

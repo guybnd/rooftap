@@ -10,6 +10,11 @@ import type { GroceryItem, Recipe, RecipeAddedVia, RecipeIngredient, RecipeMetho
 import { envRandomUUID } from '../../data/store-environment';
 import { isStaple } from './scan-match';
 import { firstName } from '../../household-people';
+import { groceryStatusPatch, isInStock } from '../groceries/grocery-items';
+import { groceryNameKey, matchGrocery } from '../groceries/grocery-match';
+import { groceryAisleFor, heldItemLibrary, type LibraryOverride } from '../groceries/item-library';
+import { canonicalizeItemName, singularizeWord } from '../groceries/shelf-life-defaults';
+import { addAmounts, roundQuantity } from '../groceries/groceries';
 import { compareStrings } from '../../sort';
 
 // ── Name normalisation ─────────────────────────────────────────────────────────
@@ -175,9 +180,10 @@ export function stepForUnit(unit: string | null | undefined): number {
 export type IngredientStatus = 'have' | 'needed' | 'bought' | 'none';
 
 /**
- * Name-match an ingredient to an active (non-deleted) grocery item. Case- and
- * whitespace-insensitive; re-evaluated against the given name each render (no
- * stored hard link). Returns null when nothing matches.
+ * Name-match an ingredient to an active (non-deleted) grocery item, whatever
+ * the case and whether it is one or several ("Egg", "Eggs"); re-evaluated
+ * against the given name each render (no stored hard link). Returns null when
+ * nothing matches.
  *
  * Callers holding a `RecipeIngredient` MUST pass `ingredientMatchKey(ing)`
  * (item_name ?? name), not `ing.name` directly (FLUX-205) — this function stays
@@ -187,28 +193,7 @@ export function matchIngredientToGrocery(
   name: string,
   items: GroceryItem[],
 ): GroceryItem | null {
-  const n = norm(name);
-  if (!n) return null;
-  return groceryNameIndex(items).get(n) ?? null;
-}
-
-// Each list's first live item per normalised name, built once per list. A recipe screen matches every
-// ingredient of every recipe against the same list, so the scan and the lowercasing ran per ingredient.
-// Keyed on the array: callers pass an array they don't edit afterwards (useRows' array, a fetched list);
-// a changed list is a new array. Same result as `items.find((i) => !i.deleted && norm(i.name) === n)`.
-const groceryNameIndexes = new WeakMap<readonly GroceryItem[], Map<string, GroceryItem>>();
-
-function groceryNameIndex(items: readonly GroceryItem[]): Map<string, GroceryItem> {
-  const kept = groceryNameIndexes.get(items);
-  if (kept) return kept;
-  const index = new Map<string, GroceryItem>();
-  for (const i of items) {
-    if (i.deleted) continue;
-    const key = norm(i.name);
-    if (key && !index.has(key)) index.set(key, i);
-  }
-  groceryNameIndexes.set(items, index);
-  return index;
+  return matchGrocery(name, items);
 }
 
 /** The ingredient's status: its matched item's status, or 'none' if unmatched. */
@@ -240,8 +225,8 @@ function stapleIngredient(ing: RecipeIngredient, staples: ReadonlySet<string> | 
 
 /**
  * How many of a recipe's ingredients you already "have" (presence-based: the
- * matched grocery item is status==='have', or the ingredient is a household
- * staple). Guards zero-ingredient recipes.
+ * matched grocery item is in stock, at home or in the trolley, or the
+ * ingredient is a household staple). Guards zero-ingredient recipes.
  */
 export function recipeHaveCount(
   ingredients: RecipeIngredient[],
@@ -251,14 +236,14 @@ export function recipeHaveCount(
   const live = ingredients.filter((i) => !i.deleted);
   const have = live.filter(
     (ing) =>
-      stapleIngredient(ing, staples) || matchIngredientToGrocery(ingredientMatchKey(ing), items)?.status === 'have',
+      stapleIngredient(ing, staples) || isInStock(matchIngredientToGrocery(ingredientMatchKey(ing), items)),
   ).length;
   return { have, total: live.length };
 }
 
 /**
  * A recipe can be made right now iff it has at least one ingredient and EVERY
- * ingredient's matched item is status==='have' or a staple (strict all-have;
+ * ingredient's matched item is in stock or a staple (strict all-have;
  * threshold mode is a v2 follow-up). Zero-ingredient recipes are excluded.
  */
 export function canBeMade(
@@ -270,7 +255,7 @@ export function canBeMade(
   if (live.length === 0) return false;
   return live.every(
     (ing) =>
-      stapleIngredient(ing, staples) || matchIngredientToGrocery(ingredientMatchKey(ing), items)?.status === 'have',
+      stapleIngredient(ing, staples) || isInStock(matchIngredientToGrocery(ingredientMatchKey(ing), items)),
   );
 }
 
@@ -335,19 +320,11 @@ export interface ScoredMatch {
   score: number;
 }
 
-/** Crude English singular/plural fold: "eggs" -> "egg", "berries" -> "berry". */
-function singularize(word: string): string {
-  if (word.endsWith('ies') && word.length > 3) return `${word.slice(0, -3)}y`;
-  if (word.endsWith('ses') && word.length > 3) return word.slice(0, -2);
-  if (word.endsWith('s') && !word.endsWith('ss') && word.length > 1) return word.slice(0, -1);
-  return word;
-}
-
 function tokenize(s: string): string[] {
   return norm(s)
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
-    .map(singularize);
+    .map(singularizeWord);
 }
 
 function isSubset(a: Set<string>, b: Set<string>): boolean {
@@ -371,7 +348,7 @@ export function rankItemMatches(
   const threshold = opts.threshold ?? 0.34;
   const q = norm(query);
   if (!q) return [];
-  const qSingular = singularize(q);
+  const qSingular = canonicalizeItemName(q);
   const qTokens = new Set(tokenize(query));
 
   const results: ScoredMatch[] = [];
@@ -386,7 +363,7 @@ export function rankItemMatches(
       continue;
     }
 
-    const kSingular = singularize(k);
+    const kSingular = canonicalizeItemName(k);
     if (kSingular === qSingular) {
       results.push({ name: raw, tier: 'plural', score: 0.9 });
       continue;
@@ -413,21 +390,7 @@ export function rankItemMatches(
 
 /** Trim a possibly-fractional quantity for display ("250", "0.5"). */
 export function trimQty(n: number): string {
-  return String(Math.round(n * 100) / 100);
-}
-
-/**
- * The patch fragment that clears the ephemeral recipe note when a grocery item's
- * status leaves 'needed' (→ have/bought), and is a no-op while it stays 'needed'.
- * Never touches the user's own `notes`. Spread into any status-change payload so
- * every status surface (card swipe, edit modal, Home hub widget, recipe inline
- * toggle) enforces the same rule — a new fifth surface can't silently reintroduce
- * a stale badge (the FLUX-189 review gap). Returns {} while staying 'needed'.
- */
-export function clearRecipeNoteOnLeaveNeeded(
-  target: GroceryItem['status'],
-): Partial<Pick<GroceryItem, 'recipe_note' | 'recipe_source_id'>> {
-  return target !== 'needed' ? { recipe_note: null, recipe_source_id: null } : {};
+  return String(roundQuantity(n));
 }
 
 /**
@@ -599,16 +562,19 @@ export function buildNeededGroceryItem(input: {
   quantity?: number | null;
   unit?: string | null;
   status?: GroceryItem['status'];
+  /** Leave out for the guess every other add makes (groceryAisleFor). */
+  aisle?: string | null;
+  /** The household's item library; on a device the one a screen read last. */
+  library?: Map<string, LibraryOverride>;
 }): GroceryItem {
   const now = nowISO();
   return {
     id: freshId(),
     group_id: input.groupId,
     name: input.name.trim(),
-    aisle: 'other',
+    aisle: input.aisle || groceryAisleFor(input.name, input.library ?? heldItemLibrary(input.groupId)),
     quantity: input.quantity ?? null,
     unit: input.unit ?? null,
-    status: input.status ?? 'needed',
     notes: null,
     assigned_to: null,
     private: false,
@@ -620,8 +586,6 @@ export function buildNeededGroceryItem(input: {
     updated_at: now,
     deleted: false,
     recurrence_days: null,
-    status_changed_at: now,
-    last_purchased_at: null,
     last_price: null,
     lowest_price: null,
     expiry_date: null,
@@ -632,21 +596,7 @@ export function buildNeededGroceryItem(input: {
     recipe_source_id: input.recipeSourceId,
     re_add_snoozed_until: null,
     re_add_dismissed_at: null,
-  };
-}
-
-/**
- * A grocery status-change patch — clears the ephemeral recipe note when the
- * item leaves 'needed' (-> have/bought), never touches the user's own `notes`.
- * Shared by every status-flip surface (detail page, quick-editor, review sheet).
- */
-export function groceryStatusPatch(
-  nextStatus: GroceryItem['status'],
-): Partial<GroceryItem> {
-  return {
-    status: nextStatus,
-    status_changed_at: nowISO(),
-    ...clearRecipeNoteOnLeaveNeeded(nextStatus),
+    ...groceryStatusPatch(input.status ?? 'needed'),
   };
 }
 
@@ -679,9 +629,21 @@ export function recipeLineNote(ingredients: Pick<RecipeIngredient, 'quantity' | 
   return `${amounts.length ? `${amounts.join(', ')} ` : ''}for ${recipeTitle.trim()}`.trim();
 }
 
+/** What several recipes need of one item: the amount to buy, or no amount when the units don't add up, and the note that says how much is for which. */
+export function sharedNeed(
+  needs: readonly { ingredients: readonly Pick<RecipeIngredient, 'quantity' | 'unit'>[]; title: string }[],
+): { quantity: number | null; unit: string | null; note: string } {
+  const total = addAmounts(needs.flatMap((n) => n.ingredients));
+  return {
+    quantity: total.length === 1 ? total[0].quantity : null,
+    unit: total.length === 1 ? total[0].unit : null,
+    note: needs.map((n) => recipeLineNote(addAmounts(n.ingredients), n.title)).join(', '),
+  };
+}
+
 /**
  * What a recipe still needs from the shop, one line per grocery item: lines
- * whose item you already have, and staples, are left out. Lines already on
+ * whose item is in stock (at home or in the trolley), and staples, are left out. Lines already on
  * the list stay in with `onList` set, so a sheet can show them as done.
  */
 export function recipeShoppingLines(
@@ -689,14 +651,16 @@ export function recipeShoppingLines(
   groceryItems: GroceryItem[],
   recipeTitle: string,
   staples: ReadonlySet<string> = new Set(),
+  /** Keep the lines whose item is in stock too, for someone who wants more of it. */
+  includeStocked = false,
 ): RecipeShoppingLine[] {
   const byKey = new Map<string, { name: string; match: GroceryItem | null; ingredients: RecipeIngredient[] }>();
   for (const ing of ingredients) {
     const key = ingredientMatchKey(ing);
     if (isStaple(key, staples) || isStaple(ing.name, staples)) continue;
     const match = matchIngredientToGrocery(key, groceryItems);
-    if (match?.status === 'have') continue;
-    const id = match ? `item:${match.id}` : `name:${norm(key)}`;
+    if (!includeStocked && isInStock(match)) continue;
+    const id = match ? `item:${match.id}` : `name:${groceryNameKey(key)}`;
     if (!norm(key)) continue;
     const line = byKey.get(id);
     if (line) line.ingredients.push(ing);
@@ -716,14 +680,14 @@ export type RecipeLineWrite =
 
 export function recipeLineWrite(
   line: RecipeShoppingLine,
-  input: { groupId: string; recipeId: string; createdBy: string | null },
+  input: { groupId: string; recipeId: string; createdBy: string | null; library?: Map<string, LibraryOverride> },
 ): RecipeLineWrite {
   if (line.match) {
     return {
       kind: 'patch',
       id: line.match.id,
       patch: {
-        ...(line.match.status === 'needed' ? {} : { status: 'needed' as const, status_changed_at: nowISO() }),
+        ...(line.match.status === 'needed' ? {} : groceryStatusPatch('needed')),
         recipe_note: line.note,
         recipe_source_id: input.recipeId,
       },
@@ -737,6 +701,7 @@ export function recipeLineWrite(
       recipeNote: line.note,
       recipeSourceId: input.recipeId,
       createdBy: input.createdBy,
+      library: input.library,
     }),
   };
 }

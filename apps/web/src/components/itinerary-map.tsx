@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import MapGL, { Marker, Source, Layer, NavigationControl } from "react-map-gl/mapbox";
 import { useDataCache } from "@/lib/data-cache";
-import { calculateScore, apartments$, agents$, appointments$, apartmentComments$, apartmentChecklistItems$, apartmentChecklistResponses$, useReconnectSync, useStoreHelpers, compareStrings } from '@homeup/core';
+import { scoreApartments, useViewings, apartments$, agents$, appointments$, apartmentComments$, apartmentChecklistItems$, apartmentChecklistResponses$, useReconnectSync, useStoreHelpers, compareStrings } from '@homeup/core';
 import { TransitLeg, TransitLegNoRoute } from "@/components/transit-leg";
 import { WaypointCard } from "@/components/waypoint-card";
 import { useMultiRoute } from "@/hooks/use-multi-route";
@@ -69,7 +69,7 @@ export function ItineraryMap({ initialDate }: { initialDate?: string } = {}) {
   useReconnectSync(checklistResponsesStore$);
 
   const rawApartments = useRows(apts$);
-  const appointments = useRows(appts$);
+  const appointments = useViewings(useRows(appts$), rawApartments);
   const agents = useRows(agentsStore$);
   const comments = useRows(commentsStore$);
   const checklistItems = useRows(checklistItemsStore$);
@@ -78,23 +78,7 @@ export function ItineraryMap({ initialDate }: { initialDate?: string } = {}) {
   const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
   const { writeRow: writeComment } = useStoreHelpers(commentsStore$, currentUserId);
 
-  // Derive score the same way homesearch/page.tsx does — checklistItems/responses
-  // come from the Legend apartmentChecklist* stores (FLUX-150 slice 8 prep).
-  const apartments = useMemo<ApartmentWithScore[]>(() => {
-    const responsesByApartment = new Map<string, Record<string, boolean | null>>();
-    for (const r of responses) {
-      if (!responsesByApartment.has(r.apartment_id)) responsesByApartment.set(r.apartment_id, {});
-      responsesByApartment.get(r.apartment_id)![r.checklist_item_id] = r.value;
-    }
-    return rawApartments.map((apt) => {
-      const resp = responsesByApartment.get(apt.id) ?? {};
-      const hasResponses = Object.keys(resp).length > 0;
-      return {
-        ...apt,
-        score: hasResponses ? calculateScore(checklistItems, resp) : null,
-      };
-    });
-  }, [rawApartments, checklistItems, responses]);
+  const apartments = useMemo(() => scoreApartments(rawApartments, checklistItems, responses), [rawApartments, checklistItems, responses]);
 
   // Latest 3 comments per apartment, newest first — mirrors the shape
   // data-cache.tsx used to derive before this page moved to the Legend store.

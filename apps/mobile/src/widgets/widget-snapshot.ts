@@ -49,6 +49,13 @@ export function readWidgetThemePreference(): ThemePreference {
   }
 }
 
+/** Forgets the household on the widget. Answers whether it held one. */
+export function clearWidgetSnapshot(): boolean {
+  const held = sqliteStorage.getItemSync(WIDGET_SNAPSHOT_KEY) != null;
+  if (held) sqliteStorage.removeItemSync(WIDGET_SNAPSHOT_KEY);
+  return held;
+}
+
 export function writeWidgetSnapshot(
   items: WidgetTaskSnapshotItem[],
   groceries: WidgetGrocerySnapshotItem[],

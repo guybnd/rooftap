@@ -10,7 +10,7 @@ import {
   reminderDayLabel,
   toggleReminderDay,
 } from './event-reminders';
-// The notify-upcoming-events edge function's pure half.
+// The notify-event-reminders edge function's pure half.
 import * as twin from '../../../../../supabase/functions/_shared/event-reminders';
 
 const MELB = 'Australia/Melbourne';

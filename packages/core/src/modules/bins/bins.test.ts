@@ -7,7 +7,9 @@ import {
   binDraftsFrom,
   binNamesPhrase,
   binNightHeroItem,
+  binCollectionTurn,
   binNightState,
+  binRotationAnchor,
   binNightDue,
   binTurn,
   guessBinLid,
@@ -195,6 +197,72 @@ describe('bin night', () => {
     expect(binNightHeroItem(binNightState([red], [], plan(), WED), plan(), WED)).toBeNull();
   });
 
+  // Red on Wednesday, yellow the day after.
+  const thursday = addDaysISO(WED, 1);
+  const thursdays = stream({ id: 'yellow', name: 'Yellow', weekday: 4, anchor_date: thursday });
+
+  it("is tonight for tomorrow's collection while today's still counts", () => {
+    const state = binNightState([red, thursdays], [], plan({ out_for: WED }), WED);
+    expect(state.collection?.date).toBe(WED);
+    expect(state).toMatchObject({ goesOut: { date: thursday }, nightOf: WED, tonight: true, out: false });
+    expect(binNightHeroItem(state, plan(), WED)).toMatchObject({ sourceLabel: 'Yellow', module: { detail: { collectionDate: thursday } } });
+    expect(binNightState([red, thursdays], [], plan({ out_for: thursday }), WED).out).toBe(true);
+    // The day before the first of the two, and the day of the second, as before.
+    expect(binNightState([red, thursdays], [], plan(), tuesday).goesOut?.date).toBe(WED);
+    expect(binNightState([red, thursdays], [], plan(), thursday)).toMatchObject({ tonight: false, goesOut: { date: thursday } });
+  });
+
+  it('keeps the turn with its week when a holiday moves the collection', () => {
+    // Friday bins, turns set up on a Saturday; the 25th moves onto the 26th.
+    const friday = stream({ id: 'f', name: 'Red', weekday: 5, anchor_date: '2026-12-18' });
+    const moved = [change({ id: 'x', on_date: '2026-12-25', moved_to: '2026-12-26' })];
+    const p = plan({ rotation: ['a', 'b', 'c'], rotation_anchor: '2026-12-19' });
+    const days = binCollections([friday], moved, '2026-12-19', '2027-01-08');
+    expect(days.map((d) => [d.date, binCollectionTurn(p, d)])).toEqual([
+      ['2026-12-26', 'a'],
+      ['2027-01-01', 'b'],
+      ['2027-01-08', 'c'],
+    ]);
+    expect(binNightState([friday], moved, p, '2026-12-25').turn).toBe('a');
+  });
+
+  it('counts a mixed day from the bins that are due on it', () => {
+    const p = plan({ rotation: ['a', 'b'], rotation_anchor: WED });
+    const [day] = binCollections([red, thursdays], [change({ id: 'x', stream_id: 'red', on_date: WED, moved_to: thursday })], WED, thursday);
+    expect(day).toMatchObject({ date: thursday, dueDate: thursday });
+    expect(binCollectionTurn(p, day)).toBe('a');
+  });
+
+  it('keeps this week with whoever has it when people join or leave the turns', () => {
+    const p = plan({ rotation: ['a', 'b'], rotation_anchor: WED });
+    const due = addDaysISO(WED, 35); // the second person's week
+    const now = (rotation: string[]) => binTurn({ rotation, rotation_anchor: binRotationAnchor(p, rotation, due, due) }, due);
+    expect(binTurn(p, due)).toBe('b');
+    expect(now(['a', 'b'])).toBe('b');
+    expect(now(['a', 'b', 'c'])).toBe('b');
+    expect(now(['a', 'c'])).toBe('a');
+    // Someone new in front starts now, and one person has no anchor.
+    expect(now(['c', 'a', 'b'])).toBe('c');
+    expect(binRotationAnchor(p, ['a'], due, due)).toBeNull();
+    expect(binRotationAnchor(null, ['a', 'b'], '2026-12-26', '2026-12-25')).toBe('2026-12-25');
+  });
+
+  it('nobody gets a second week because the first person left the turns', () => {
+    const p = plan({ rotation: ['a', 'b', 'c'], rotation_anchor: WED });
+    /** Whose week it is, and the three after it, once `rotation` is saved in week `week`. */
+    const from = (rotation: string[], week: number) => {
+      const due = addDaysISO(WED, 7 * week);
+      const next = { rotation, rotation_anchor: binRotationAnchor(p, rotation, due, due) };
+      return [0, 1, 2, 3].map((i) => binTurn(next, addDaysISO(due, 7 * i)));
+    };
+    expect(from(['b', 'c'], 5)).toEqual(['c', 'b', 'c', 'b']); // c's week
+    expect(from(['b', 'c'], 4)).toEqual(['b', 'c', 'b', 'c']);
+    expect(from(['b', 'c'], 3)).toEqual(['b', 'c', 'b', 'c']); // a's own week: the next one along
+    // Ticked again in another order: that is a new start.
+    expect(from(['b', 'c', 'a'], 5)[0]).toBe('b');
+    expect(from(['c', 'b'], 4)[0]).toBe('c');
+  });
+
   it('takes turns a week each', () => {
     const p = { rotation: ['guy', 'tegan'], rotation_anchor: WED };
     expect(binTurn(p, WED)).toBe('guy');
@@ -261,6 +329,17 @@ describe('bin setup', () => {
     ]);
   });
 
+  it('drops a change for a bin that is not on the calendar', () => {
+    const streams = [{ name: 'Recycling', weekday: 3, every_weeks: 1 }, { name: 'Nappies', weekday: 3, every_weeks: 1 }];
+    const read = (bin: string | null) =>
+      normalizeParsedBins({ streams, changes: [{ bin, date: '2026-12-30', moved_to: '2026-12-31' }] }, '2026-12-23').changes.map((c) => c.streamKey);
+    expect(read('Glass')).toEqual([]);
+    expect(read('Mystery crate')).toEqual([]);
+    expect(read('yellow')).toEqual(['s0']);
+    expect(read('all bins')).toEqual([null]);
+    expect(read(null)).toEqual([null]);
+  });
+
   it('moves an old next date forward to today', () => {
     const parsed = normalizeParsedBins({ streams: [{ name: 'Red', weekday: 3, every_weeks: 2, next_date: '2026-10-14' }] }, '2026-10-26');
     expect(parsed.streams[0].anchor_date).toBe('2026-10-28');
@@ -322,6 +401,9 @@ describe('notify-bin-night twin', () => {
     for (const { streams, changes } of schedules) {
       const from = '2026-10-20';
       const to = '2027-01-31';
+      for (const day of binCollections(streams, changes, from, to)) {
+        expect(twin.binDueDate(streams, changes, day.date), day.date).toBe(day.dueDate);
+      }
       const core = new Map(binCollections(streams, changes, from, to).map((d) => [d.date, d.streams.map((s) => s.id)]));
       for (let date = from; date <= to; date = addDaysISO(date, 1)) {
         expect(twin.binsCollectedOn(streams, changes, date).map((s) => s.id), date).toEqual(core.get(date) ?? []);

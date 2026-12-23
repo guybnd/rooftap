@@ -3,7 +3,7 @@
 // core's vitest suite can check them (packages/core/src/notify-plans.test.ts).
 // Imports only the other pure twins in _shared, never a URL or npm: package.
 import { addedAssignees, assigneesOf, type AssigneeFields } from "./assignees.ts";
-import { localDateKey } from "./event-reminders.ts";
+import { eventDays } from "./event-days.ts";
 import { leaveAlertMinutes, leavePushDue, leavePushPayload, type TravelEvent } from "./event-travel.ts";
 import { addDaysISO, binNamesPhrase, binTurn, localDateTime } from "./bin-schedule.ts";
 import { taskOpenHref } from "./module-rules.ts";
@@ -75,14 +75,13 @@ export interface DueTask extends PushTask {
   due_time: string | null;
 }
 
-/** Today and tomorrow as UTC dates: the window the daily due-task run reads. */
-export function dueWindow(now: Date): { today: string; tomorrow: string } {
-  const at = (offset: number) => {
-    const d = new Date(now.getTime());
-    d.setUTCDate(d.getUTCDate() + offset);
-    return d.toISOString().slice(0, 10);
-  };
-  return { today: at(0), tomorrow: at(1) };
+/**
+ * The due dates a run reads: wide enough to hold today and tomorrow in
+ * every time zone. dueTaskPushes then picks by each reader's own day.
+ */
+export function dueWindow(now: Date): { from: string; to: string } {
+  const utcDay = now.toISOString().slice(0, 10);
+  return { from: addDaysISO(utcDay, -1), to: addDaysISO(utcDay, 2) };
 }
 
 /** Wall-clock "HH:MM[:SS]" as a compact 12 hour label (FLUX-144). */
@@ -97,13 +96,15 @@ export function formatTaskTime(time: string): string {
 
 /**
  * The reminder for a task due today or tomorrow: to everyone on it. Null when
- * the module that owns the task is off (a bill reminder with Costs off).
+ * it is due another day, or the module that owns the task is off (a bill
+ * reminder with Costs off).
  */
 export function dueTaskPush(task: DueTask, today: string, enabled: ReadonlySet<string>): PushPlan | null {
   const url = taskOpenHref(task, enabled);
   const to = assigneesOf(task);
-  if (!url || to.length === 0) return null;
-  const when = task.due_date === today ? "due today" : "due tomorrow";
+  const dueToday = task.due_date === today;
+  if (!url || to.length === 0 || (!dueToday && task.due_date !== addDaysISO(today, 1))) return null;
+  const when = dueToday ? "due today" : "due tomorrow";
   const at = task.due_time ? ` at ${formatTaskTime(task.due_time)}` : "";
   return {
     to,
@@ -117,13 +118,37 @@ export function dueTaskPush(task: DueTask, today: string, enabled: ReadonlySet<s
   };
 }
 
-/** "Assigned to you": only to the people newly on the task. */
+/**
+ * The reminders for a task on this run, by each reader's own day. `dayOf`
+ * gives a person's local date, or undefined for someone this run leaves out.
+ */
+export function dueTaskPushes(
+  task: DueTask,
+  dayOf: (userId: string) => string | undefined,
+  enabled: ReadonlySet<string>,
+): PushPlan[] {
+  const readersByDay = new Map<string, string[]>();
+  for (const userId of assigneesOf(task)) {
+    const today = dayOf(userId);
+    if (today) readersByDay.set(today, [...(readersByDay.get(today) ?? []), userId]);
+  }
+  return [...readersByDay].flatMap(([today, to]) => {
+    const plan = dueTaskPush(task, today, enabled);
+    return plan ? [{ ...plan, to }] : [];
+  });
+}
+
+/**
+ * "Assigned to you": only to the people newly on the task, never to the person
+ * who put themselves on it. `actor` is null when the server made the change.
+ */
 export function assignedTaskPush(
   task: PushTask,
   before: AssigneeFields | null | undefined,
   enabled: ReadonlySet<string>,
+  actor: string | null = null,
 ): PushPlan | null {
-  const to = addedAssignees(before, task);
+  const to = addedAssignees(before, task).filter((id) => id !== actor);
   const url = taskOpenHref(task, enabled);
   if (!url || to.length === 0) return null;
   return {
@@ -283,14 +308,14 @@ export function eventReaders(event: ReaderEvent, members: readonly string[]): st
   return [...new Set(members)];
 }
 
-/** The calendar day an event opens on, on the reader's wall clock. */
-export function calendarHref(startsAt: string, timeZone: string): string {
-  return `/calendar?date=${localDateKey(new Date(startsAt), timeZone)}`;
+/** The calendar on an event's first day: the reader's own day, or an all-day event's date. */
+export function calendarHref(event: { starts_at: string; is_all_day?: boolean | null }, timeZone: string): string {
+  return `/calendar?date=${eventDays(event, timeZone).first}`;
 }
 
 /** An event reminder, with the forecast at home added when there is one. */
 export function eventReminderPush(
-  event: { id: string; starts_at: string },
+  event: { id: string; starts_at: string; is_all_day?: boolean | null },
   daysBefore: number,
   timeZone: string,
   text: { title: string; body: string },
@@ -299,7 +324,7 @@ export function eventReminderPush(
   return {
     title: text.title,
     body: forecast ? `${text.body}. ${forecast[0].toUpperCase()}${forecast.slice(1)}` : text.body,
-    url: calendarHref(event.starts_at, timeZone),
+    url: calendarHref(event, timeZone),
     tag: `event-${event.id}-${daysBefore}`,
     snooze: "event",
     startsAt: event.starts_at,
@@ -335,7 +360,7 @@ export function leaveDueReaders(
 export function leavePush(event: LeaveEvent, settings: LeaveSettings | undefined): PushPayload {
   const timeZone = zoneOrFallback(settings?.timezone);
   const { title, body } = leavePushPayload(event, timeZone);
-  return { title, body, url: calendarHref(event.starts_at, timeZone), tag: `leave-${event.id}`, snooze: "leave" };
+  return { title, body, url: calendarHref(event, timeZone), tag: `leave-${event.id}`, snooze: "leave" };
 }
 
 // ---------------------------------------------------------------------------
@@ -363,9 +388,9 @@ export function binNightCollection(plan: BinPlanRow, now: Date): string | null {
   return plan.out_for === collection ? null : collection;
 }
 
-/** Whoever's turn it is, or the whole household with no rotation. */
-export function binNightReaders(plan: BinPlanRow, collection: string, members: readonly string[]): string[] {
-  const turn = binTurn(plan.rotation ?? [], plan.rotation_anchor, collection);
+/** Whoever's turn it is on a collection's usual day (binDueDate), or the whole household with no rotation. */
+export function binNightReaders(plan: BinPlanRow, dueDate: string, members: readonly string[]): string[] {
+  const turn = binTurn(plan.rotation ?? [], plan.rotation_anchor, dueDate);
   return turn ? [turn] : [...new Set(members)];
 }
 
@@ -406,12 +431,13 @@ export interface ExpoPushTicket {
 
 /**
  * Reads Expo's tickets for one chunk of tokens, in order: how many went out,
- * which tokens to prune (DeviceNotRegistered), and the other failures.
+ * which tokens to prune (DeviceNotRegistered), the other failures, and the
+ * tokens that got nothing though their device is there (no ticket counts too).
  */
 export function readExpoTickets(
   tokens: readonly string[],
   tickets: readonly ExpoPushTicket[],
-): { sent: number; stale: string[]; failed: ExpoPushTicket[] } {
+): { sent: number; stale: string[]; failed: ExpoPushTicket[]; missed: string[] } {
   let sent = 0;
   const stale: string[] = [];
   const failed: ExpoPushTicket[] = [];
@@ -420,7 +446,8 @@ export function readExpoTickets(
     else if (ticket.details?.error === "DeviceNotRegistered" && tokens[i]) stale.push(tokens[i]);
     else failed.push(ticket);
   });
-  return { sent, stale, failed };
+  const missed = tokens.filter((token, i) => tickets[i]?.status !== "ok" && !stale.includes(token));
+  return { sent, stale, failed, missed };
 }
 
 /** Web push status codes that mean the subscription is gone and should be pruned. */

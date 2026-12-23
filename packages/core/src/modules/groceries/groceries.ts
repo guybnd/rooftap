@@ -1,7 +1,7 @@
 import type { GroceryAisle, GroceryCustomAisle, GroceryItem } from '../../types';
-import { buildLibraryMap, resolveItemDefaults, type LibraryOverride } from './item-library';
-import { canonicalizeItemName, lookupDefault } from './shelf-life-defaults';
-import { addDaysISO, daysBetweenISO, todayISO } from "../../date-utils";
+import { buildLibraryMap, groceryAisleFor, resolveItemDefaults, type LibraryOverride } from './item-library';
+import { canonicalizeItemName } from './shelf-life-defaults';
+import { addDaysISO, daysBetweenISO, localDateOf, todayISO } from "../../date-utils";
 import { compareStrings } from '../../sort';
 // formatMoney is available via the package barrel (money-format.ts) directly —
 // no need to re-export it here too (a duplicate `export *` source would
@@ -171,7 +171,7 @@ export function suggestReAdd(
           ? i.shelf_life_days
           : typeof i.name === "string" ? resolveItemDefaults(i.name, library).days : null;
         if (days == null) return null;
-        const dueISO = addDaysISO(i.status_changed_at!.slice(0, 10), days);
+        const dueISO = addDaysISO(localDateOf(i.status_changed_at!), days);
         const daysOverdue = daysBetweenISO(dueISO, today);
         if (!(daysOverdue > 0)) return null;
         const snoozed = i.re_add_snoozed_until;
@@ -220,7 +220,7 @@ export function freshnessWindow(
   today: string = todayISO()
 ): FreshnessWindow | null {
   if (typeof gotItISO !== "string" || !gotItISO || typeof days !== "number" || !(days > 0)) return null;
-  const start = gotItISO.slice(0, 10);
+  const start = localDateOf(gotItISO);
   const dueISO = addDaysISO(start, days);
   const elapsedDays = Math.max(0, daysBetweenISO(start, today));
   const remainingDays = daysBetweenISO(today, dueISO);
@@ -252,7 +252,8 @@ export function countBought(items: GroceryItem[]): number {
 export function qtyLabel(item: GroceryItem): string {
   const quantity = item.quantity ?? 1;
   if (quantity === 0) return "";
-  return item.unit ? `${quantity} ${item.unit}` : String(quantity);
+  const shown = roundQuantity(quantity);
+  return item.unit ? `${shown} ${item.unit}` : String(shown);
 }
 
 // ── Search-bar entry parsing ─────────────────────────────────────────────────
@@ -270,6 +271,7 @@ const ENTRY_UNITS: Record<string, string> = {
   can: "can", cans: "can", tin: "can", tins: "can",
   bottle: "bottle", bottles: "bottle",
   bag: "bag", bags: "bag",
+  cup: "cup", cups: "cup", tbsp: "tbsp", tsp: "tsp",
 };
 
 export interface GroceryEntry {
@@ -279,41 +281,115 @@ export interface GroceryEntry {
   unit: string | null;
 }
 
+const FRACTION_CHARS: Record<string, number> = { "½": 1 / 2, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 1 / 4, "¾": 3 / 4, "⅛": 1 / 8 };
+const FRACTION_CHAR = "[½⅓⅔¼¾⅛]";
+/** One typed amount: "2", "1.5", "1,5", "1,000", "1/2", "1 1/2", "½" or "1½". */
+const AMOUNT = `(?:\\d+\\s*${FRACTION_CHAR}|${FRACTION_CHAR}|\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?)`;
+const LEAD_AMOUNT = new RegExp(`^(${AMOUNT})(?![\\d/.,])\\s*(\\p{L}+)?\\s+(.+)$`, "u");
+const LEAD_TIMES = new RegExp(`^(${AMOUNT})\\s*[xX×]\\s*(.+)$`, "u");
+const TRAIL_TIMES = new RegExp(`^(.+?)(?:\\s+x|\\s*×)\\s*(${AMOUNT})$`, "u");
+/** A whole or decimal number, a fraction, or both; a typed fraction needs a space before it ("1 1/2"). */
+const WHOLE_AND_FRACTION = new RegExp(`^(?:(\\d+(?:\\.\\d+)?)(?:\\s*(?=${FRACTION_CHAR})|\\s+(?=\\d)|$))?(${FRACTION_CHAR}|\\d+/\\d+)?$`, "u");
+const WEIGHTS = new Set(["g", "kg", "ml", "L", "lb", "oz"]);
+/** A bare number at or above this is part of the name ("1000 island"); an amount with a unit may go higher. */
+const COUNT_LIMIT = 1000;
+const AMOUNT_LIMIT = 100_000;
+
+/** The number a typed amount stands for, to two decimals; null when it isn't one above zero. */
+export function parseQuantity(raw: string): number | null {
+  let text = raw.trim();
+  // A comma before exactly three digits groups thousands ("1,000"); any other is a decimal comma ("1,5").
+  text = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
+  const parts = WHOLE_AND_FRACTION.exec(text);
+  if (!parts || (!parts[1] && !parts[2])) return null;
+  let n = parts[1] ? Number(parts[1]) : 0;
+  if (parts[2]) {
+    const [top, bottom] = parts[2].split("/").map(Number);
+    n += FRACTION_CHARS[parts[2]] ?? top / bottom;
+  }
+  n = roundQuantity(n);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** A quantity as it is stored and shown: at most two decimals, for every unit (half a cup is half a cup). */
+export function roundQuantity(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 /**
  * Split a typed entry into name + quantity (+ unit): "2 milk", "2x milk",
- * "milk x2", "500g butter", "1.5 kg rice", "3 cans tomatoes". Anything that
- * doesn't parse cleanly comes back as the whole text with no quantity, so
- * names that merely contain digits ("7up") are left alone.
+ * "milk x2", "500g butter", "1.5 kg rice", "1 1/2 kg mince", "3 cans tomatoes".
+ * Anything that doesn't parse cleanly comes back as the whole text with no
+ * quantity, so names that merely contain digits ("7up") are left alone.
  */
 export function parseGroceryEntry(input: string): GroceryEntry {
   const text = input.trim().replace(/\s+/g, " ");
   const plain: GroceryEntry = { name: text, quantity: null, unit: null };
-  const num = (raw: string) => {
-    const n = Number(raw.replace(",", "."));
-    return Number.isFinite(n) && n > 0 && n < 1000 ? n : null;
+  const amount = (raw: string, limit = COUNT_LIMIT) => {
+    const n = parseQuantity(raw);
+    return n != null && n < limit ? n : null;
   };
   const named = (name: string) => /\p{L}/u.test(name);
+  /** "2 x 400g tomatoes" is 800 g; any other pack ("2 x 3 cans") keeps its size in the name. */
+  const times = (count: number, name: string): GroceryEntry => {
+    const each = parseGroceryEntry(name);
+    return each.quantity != null && each.unit && WEIGHTS.has(each.unit)
+      ? { ...each, quantity: roundQuantity(count * each.quantity) }
+      : { name, quantity: count, unit: null };
+  };
 
-  const lead = /^(\d+(?:[.,]\d+)?)\s*([\p{L}]+)?\s+(.+)$/u.exec(text);
-  if (lead) {
-    const quantity = num(lead[1]);
-    const word = lead[2]?.toLowerCase();
-    if (quantity != null && named(lead[3])) {
-      if (word === "x") return { name: lead[3], quantity, unit: null };
-      if (word && ENTRY_UNITS[word]) return { name: lead[3], quantity, unit: ENTRY_UNITS[word] };
+  // "2x milk", "2xmilk" and "2 x milk", but "2 xanthan gum" and "2 x-large eggs" are two of a name.
+  const leadX = LEAD_TIMES.exec(text);
+  if (leadX && amount(leadX[1]) != null && named(leadX[2]) && !/^(\s+x\p{L}|\s*x[-‐‑])/iu.test(text.slice(leadX[1].length))) {
+    return times(amount(leadX[1])!, leadX[2]);
+  }
+  const lead = LEAD_AMOUNT.exec(text);
+  if (lead && named(lead[3])) {
+    const unit = lead[2] ? ENTRY_UNITS[lead[2].toLowerCase()] : undefined;
+    const quantity = amount(lead[1], unit ? AMOUNT_LIMIT : COUNT_LIMIT);
+    if (quantity != null) {
+      if (unit) return { name: lead[3], quantity, unit };
       // A plain word after the number is part of the name ("2 milk chocolate").
       return { name: text.slice(lead[1].length).trim(), quantity, unit: null };
     }
   }
-  const leadX = /^(\d+(?:[.,]\d+)?)\s*[x×]\s*(.+)$/u.exec(text);
-  if (leadX && num(leadX[1]) != null && named(leadX[2])) {
-    return { name: leadX[2], quantity: num(leadX[1]), unit: null };
-  }
-  const trail = /^(.+?)\s+[x×]\s*(\d+(?:[.,]\d+)?)$/u.exec(text) ?? /^(.+?)\s*×\s*(\d+(?:[.,]\d+)?)$/u.exec(text);
-  if (trail && num(trail[2]) != null && named(trail[1])) {
-    return { name: trail[1], quantity: num(trail[2]), unit: null };
-  }
+  const trail = TRAIL_TIMES.exec(text);
+  if (trail && amount(trail[2]) != null && named(trail[1])) return { name: trail[1], quantity: amount(trail[2]), unit: null };
   return plain;
+}
+
+// Units that turn into one another, as (what they measure, how much of its base unit).
+const UNIT_BASE: Record<string, readonly [string, number]> = {
+  mg: ["weight", 0.001], g: ["weight", 1], kg: ["weight", 1000],
+  ml: ["volume", 1], L: ["volume", 1000],
+  oz: ["imperial", 1], lb: ["imperial", 16],
+};
+
+export interface Amount {
+  quantity: number;
+  unit: string | null;
+}
+
+/**
+ * Adds amounts up: the same unit, or units that convert (500 g and 1 kg are
+ * 1.5 kg, in the larger unit used), become one. What can't be added (2 cup and
+ * 200 g) stays apart, in the order it came.
+ */
+export function addAmounts(amounts: readonly { quantity: number | null; unit: string | null }[]): Amount[] {
+  const sums: { kind: string; base: number; per: number; unit: string | null }[] = [];
+  for (const { quantity, unit: raw } of amounts) {
+    if (quantity == null) continue;
+    const typed = raw?.trim() || null;
+    const unit = typed ? (ENTRY_UNITS[typed.toLowerCase()] ?? typed) : null;
+    const [kind, per] = (unit && UNIT_BASE[unit]) || [`unit:${unit?.toLowerCase() ?? ""}`, 1];
+    const sum = sums.find((s) => s.kind === kind);
+    if (!sum) sums.push({ kind, base: quantity * per, per, unit: typed });
+    else {
+      sum.base += quantity * per;
+      if (per > sum.per) Object.assign(sum, { per, unit: typed });
+    }
+  }
+  return sums.map((s) => ({ quantity: roundQuantity(s.base / s.per), unit: s.unit }));
 }
 
 /** Display label for a parsed quantity: "×2", "500g", "1.5 kg", "3 can". */
@@ -343,15 +419,28 @@ export function groceryAislesMatching(query: string, customAisles?: GroceryCusto
   return hits;
 }
 
+/**
+ * The stored aisle a name means: an aisle id ("dairy_eggs"), its label or the
+ * label's first word ("Dairy"), or one of the household's own aisles. Null for
+ * a name that is none of them, which no aisle on screen would hold.
+ */
+export function groceryAisleId(text: string, customAisles?: readonly GroceryCustomAisle[]): string | null {
+  const q = text.trim().toLowerCase().replace(/[\s_]+/g, " ");
+  if (!q) return null;
+  const custom = customAisles?.find((a) => (a.name ?? "").trim().toLowerCase().replace(/[\s_]+/g, " ") === q);
+  if (custom) return custom.name;
+  for (const [key, meta] of Object.entries(AISLE_META)) {
+    const label = meta.label.toLowerCase();
+    if (key.replace("_", " ") === q || label === q || label.replace("&", "and") === q || label.split(" ")[0] === q) return key;
+  }
+  return null;
+}
+
 /** True when the query is an aisle's name outright ("dairy", "Produce"), so
  *  offering it as a new item would be noise. */
-function isAisleName(query: string, customAisles?: GroceryCustomAisle[]): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return false;
-  return (
-    Object.entries(AISLE_META).some(([key, m]) => key !== "other" && (m.label.toLowerCase() === q || m.label.toLowerCase().split(" ")[0] === q)) ||
-    (customAisles ?? []).some((a) => (a.name ?? '').toLowerCase() === q)
-  );
+export function isAisleName(query: string, customAisles?: GroceryCustomAisle[]): boolean {
+  const aisle = groceryAisleId(query, customAisles);
+  return aisle != null && aisle !== "other";
 }
 
 /**
@@ -419,12 +508,13 @@ export function grocerySearchAddOptions(
       const exact = (o: LibraryOverride) => (canonicalizeItemName(o.item_name) === qKey ? 0 : 1);
       return exact(a) - exact(b) || compareStrings(a.item_name, b.item_name);
     })
-    .slice(0, cap);
+    .slice(0, cap)
+    // An entry that never learned an aisle gets the same guess as a new name.
+    .map((o) => (o.aisle ? o : { ...o, aisle: groceryAisleFor(o.item_name) }));
 
   const covered =
     onList.has(qKey) || librarySuggestions.some((o) => canonicalizeItemName(o.item_name) === qKey);
-  const addAisle =
-    resolveItemDefaults(q, buildLibraryMap(library)).aisle ?? lookupDefault(q)?.aisle ?? "other";
+  const addAisle = groceryAisleFor(q, buildLibraryMap(library));
   const addName = covered || (quantity == null && isAisleName(q, customAisles)) ? null : q;
   return { addName, addAisle, librarySuggestions, quantity, unit };
 }
@@ -475,10 +565,71 @@ export function groceryQuickAddMatches<T extends Pick<GroceryItem, "name" | "sta
   return { items: shown, library: libraryMatches, exact };
 }
 
-/** The patch behind every "need it again" tap: Buy again chips, re-add
- *  suggestions' Add and Add all. */
-export function groceryNeedAgainPatch(now: string = new Date().toISOString()): Pick<GroceryItem, "status" | "status_changed_at"> {
-  return { status: "needed", status_changed_at: now };
+/** Everything the groceries search bar shows in its results card, in the
+ *  card's order (pick page "Grocery search: what you already have, right
+ *  under the bar", option A, Guy 2026-12-20): rows already on the list, then
+ *  the typed name as a new item, then library entries. */
+export interface GrocerySearchResults<T> extends GrocerySearchAddOptions {
+  /** Rows whose name matches, one per name (a needed row wins), exact name
+   *  first, then names that start with the query, then the rest. A row that
+   *  isn't needed gets a Need it button; a needed one says it is on the list. */
+  items: T[];
+}
+
+/** The results card's content for `query`. Empty (no items, no add, no
+ *  library) when the query is blank or names an aisle and nothing else; the
+ *  card then stays away and the aisle list answers the search. */
+export function grocerySearchResults<T extends Pick<GroceryItem, "name" | "status">>(
+  items: T[],
+  library: LibraryOverride[],
+  query: string,
+  customAisles?: GroceryCustomAisle[],
+  /** Rows a fuzzy name search found (core useGrocerySearch `nameHits`), so a
+   *  typo still finds the row; they rank after every name that contains the query. */
+  fuzzyHits: T[] = [],
+  cap = 6
+): GrocerySearchResults<T> {
+  const add = grocerySearchAddOptions(items, library, query, customAisles, cap);
+  const qKey = canonicalizeItemName(parseGroceryEntry(query).name);
+  if (!qKey) return { ...add, items: [] };
+  const byName = new Map<string, T>();
+  // Fuzzy-only rows keep the fuzzy search's order (best match first).
+  const fuzzy = new Map(fuzzyHits.map((item, i) => [item, i]));
+  for (const item of items) {
+    if (typeof item?.name !== "string") continue;
+    const key = canonicalizeItemName(item.name);
+    if (!key || !(key.includes(qKey) || fuzzy.has(item))) continue;
+    const seen = byName.get(key);
+    if (!seen || (seen.status !== "needed" && item.status === "needed")) byName.set(key, item);
+  }
+  const rank = (name: string) => {
+    const key = canonicalizeItemName(name);
+    return key === qKey ? 0 : key.startsWith(qKey) ? 1 : key.includes(qKey) ? 2 : 3;
+  };
+  const order = (item: T) => (rank(item.name) === 3 ? (fuzzy.get(item) ?? 0) : 0);
+  const matched = [...byName.values()]
+    .sort((a, b) => rank(a.name) - rank(b.name) || order(a) - order(b) || compareStrings(a.name, b.name))
+    .slice(0, cap);
+  return { ...add, items: matched };
+}
+
+/** The results card's look (the pick page mock's own values): the row
+ *  buttons' drop and how far the aisle list under the card dims. */
+export const GROCERY_SEARCH_CARD = {
+  buttonDrop: "s",
+  listDim: 0.32,
+} as const;
+
+/** The card's first label: "Already in your cupboard" while every matched
+ *  row is one you have (the mock's words), "Already on your list" once one
+ *  of them is needed. */
+export function grocerySearchResultsHeading(items: Pick<GroceryItem, "status">[]): string {
+  return items.some((i) => i.status === "needed") ? "Already on your list" : "Already in your cupboard";
+}
+
+/** True when the results card has nothing to show. */
+export function grocerySearchResultsEmpty(r: GrocerySearchResults<unknown>): boolean {
+  return r.items.length === 0 && !r.addName && r.librarySuggestions.length === 0;
 }
 
 /** Undo pill labels for the grocery single-tap actions, shared so web and
@@ -513,4 +664,29 @@ export function unitQtyMax(unit: string | null | undefined): number {
   if (u === 'l' || u === 'litre' || u === 'litres' || u === 'liter' || u === 'liters') return 20;
   if (u === 'ml' || u === 'millilitre' || u === 'millilitres' || u === 'milliliter') return 5000;
   return 999;
+}
+
+
+/** What Enter in the search bar does with the card's results. */
+export type GrocerySearchEnter<T> =
+  | { kind: 'need'; item: T }
+  | { kind: 'already'; item: T }
+  | { kind: 'library'; entry: LibraryOverride }
+  | { kind: 'plain'; name: string; aisle: string }
+  | null;
+
+/**
+ * Enter does what the card offers first: a row with exactly the typed name
+ * comes back to the list (or is already on it), else an exact library entry
+ * (keeps its learned details), else the typed name. Null when there is
+ * nothing to add.
+ */
+export function grocerySearchEnter<T extends Pick<GroceryItem, 'name' | 'status'>>(results: GrocerySearchResults<T>, typedName: string): GrocerySearchEnter<T> {
+  const key = canonicalizeItemName(typedName);
+  const row = results.items[0];
+  if (row && canonicalizeItemName(row.name) === key) return row.status === 'needed' ? { kind: 'already', item: row } : { kind: 'need', item: row };
+  const entry = results.librarySuggestions.find((o) => canonicalizeItemName(o.item_name) === key);
+  if (entry) return { kind: 'library', entry };
+  if (results.addName) return { kind: 'plain', name: results.addName, aisle: results.addAisle };
+  return null;
 }

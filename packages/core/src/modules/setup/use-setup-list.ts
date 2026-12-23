@@ -15,9 +15,11 @@ import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store
 import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
 import { deviceKeyValue } from '../../data/store-environment';
+import { localPrefKey } from '../../local-prefs';
 import { listSetupStores } from '../../data/setup-stores';
 import { seedTemplateItems } from './setup-templates';
-import { summarizeEntityCommentsBulk } from '../../comments';
+import { useEntityCommentCounts } from '../../data/use-entity-comments';
+import { COMMENT_KINDS } from '../../comments-sheet';
 import {
   liveSetupItems,
   setupDocLinks,
@@ -85,7 +87,8 @@ export interface SetupRowPortals {
 /**
  * The row portal chips: comment summaries and linked documents. Each is
  * fetched once the items store has loaded; comments wait for the first
- * items, docs for Documents to be on (the owner may switch it on later).
+ * items and read again when one changes (useEntityCommentCounts), docs wait
+ * for Documents to be on (the owner may switch it on later).
  * `getClient` must be stable.
  */
 export function useSetupRowPortals(opts: {
@@ -96,26 +99,15 @@ export function useSetupRowPortals(opts: {
   docsOn: boolean;
 }): SetupRowPortals {
   const { groupId, getClient, loaded, items, docsOn } = opts;
-  const [commentSummaries, setCommentSummaries] = useState<Record<string, SetupCommentSummary>>({});
   const [docLinks, setDocLinks] = useState<Record<string, SetupDocLink>>({});
 
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
-
-  const fetchComments = useCallback(
-    async (itemIds: string[]) => {
-      if (itemIds.length === 0) {
-        setCommentSummaries({});
-        return;
-      }
-      try {
-        setCommentSummaries(await summarizeEntityCommentsBulk(getClient(), 'setup_item_comments', 'setup_item_id', itemIds));
-      } catch {
-        // A failed load keeps the last summaries.
-      }
-    },
-    [getClient],
-  );
+  // In id order, so sorting or dragging the list doesn't read them again.
+  const itemIds = useMemo(() => (loaded ? items.map((i) => i.id).sort() : []), [loaded, items]);
+  const hasItems = itemIds.length > 0;
+  // The phone has no client before the store has loaded.
+  const client = useMemo(() => (hasItems ? getClient() : null), [hasItems, getClient]);
+  const { table, fkColumn } = COMMENT_KINDS.setup;
+  const { summaries: commentSummaries, refresh: refreshComments } = useEntityCommentCounts(client, table, fkColumn, itemIds);
 
   const fetchDocs = useCallback(async () => {
     if (!groupId) {
@@ -131,16 +123,6 @@ export function useSetupRowPortals(opts: {
     setDocLinks(setupDocLinks((data ?? []) as unknown as SetupDocLinkRow[]));
   }, [groupId, getClient]);
 
-  // Once, when the store has loaded with items. Keyed on the count so items
-  // that stream in after an empty first load still get their chips.
-  const commentsFetchedRef = useRef(false);
-  const itemCount = items.length;
-  useEffect(() => {
-    if (!loaded || commentsFetchedRef.current || itemCount === 0) return;
-    commentsFetchedRef.current = true;
-    void fetchComments(itemsRef.current.map((i) => i.id));
-  }, [loaded, itemCount, fetchComments]);
-
   const docsFetchedRef = useRef(false);
   useEffect(() => {
     if (!loaded || !docsOn || docsFetchedRef.current) return;
@@ -148,14 +130,10 @@ export function useSetupRowPortals(opts: {
     void fetchDocs();
   }, [loaded, docsOn, fetchDocs]);
 
-  const refreshComments = useCallback(() => {
-    void fetchComments(itemsRef.current.map((i) => i.id));
-  }, [fetchComments]);
-
   return { commentSummaries, docLinks, refreshComments };
 }
 
-const STATUS_FILTER_KEY = 'setup_status_filters';
+const STATUS_FILTER_KEY = localPrefKey('setup.statusFilter');
 
 function readSavedStatusFilters(): string[] {
   try {

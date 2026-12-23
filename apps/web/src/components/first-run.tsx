@@ -26,7 +26,7 @@ export function FieldGroup({ children, className }: { children: ReactNode; class
   );
 }
 
-export const FIELD_IN_GROUP = "block h-12 w-full bg-transparent px-4 text-sm placeholder:text-muted-foreground/70 focus:bg-accent/40 focus:outline-none";
+export const FIELD_IN_GROUP = "block h-12 w-full bg-transparent px-4 text-sm placeholder:text-muted-foreground focus:bg-accent/40 focus:outline-none";
 
 /** The "or with email" rule between Google and the fields. */
 export function OrRule({ label }: { label: string }) {

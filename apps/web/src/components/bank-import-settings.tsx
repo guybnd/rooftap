@@ -15,6 +15,7 @@ import { FileText } from "@/components/ui/icons";
 import {
   BANK_IMPORT_HELP,
   BANK_IMPORT_SHARE_CHOICES,
+  CSV_DATE_ORDER_SWITCH,
   csvSpanLabel,
   formatMoney,
   useBankImport,
@@ -144,6 +145,15 @@ export function BankImportSettings() {
               disabled={s.busy}
               onChange={(flipped) => s.change({ flipped })}
             />
+            {draft.read.mapping.dateOrderUnsure && (
+              <SettingsSwitchRow
+                title={CSV_DATE_ORDER_SWITCH.title}
+                description={CSV_DATE_ORDER_SWITCH.description}
+                checked={draft.read.mapping.dateOrder === "mdy"}
+                disabled={s.busy}
+                onChange={s.setMonthFirst}
+              />
+            )}
             <div className="flex gap-2 px-3.5 py-3">
               <Button disabled={s.busy || !draft.accountName.trim()} onClick={() => void s.send()}>
                 {s.busy ? "Importing…" : "Import"}

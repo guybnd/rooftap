@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { MoreHorizontal, Plus, Receipt, RotateCcw, WalletCards } from '@homeup/ui/src/icons';
 import { AddButton, ArriveView, Text, type ActionMenuAnchor, Button, Card, cn, Input, SectionSearchBar, SegmentedControl, PageHead } from '@homeup/ui';
-import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
+import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, GROCERY_SEARCH_CARD, type GroceryShowFilter, formatMoney, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
 import { ReAddSuggestions } from '@/features/groceries/re-add-suggestions';
 import { SwipeHintCard } from '@/features/groceries/swipe-hint-card';
 
@@ -17,6 +17,10 @@ export interface GroceriesListHeaderProps {
   search: string;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
+  /** The search results card, right under the bar while a query is active. */
+  searchResults?: React.ReactNode;
+  /** True while that card shows: the list bar under it dims with the rows. */
+  dimmed?: boolean;
   suggestions: SuggestReAddItem[];
   onSuggestAdd: (item: SuggestReAddItem) => void;
   onSuggestSnooze: (item: SuggestReAddItem, untilISO: string) => void;
@@ -63,6 +67,8 @@ export interface GroceriesHeadProps {
   onOpenMore: (anchor: ActionMenuAnchor) => void;
   onOpenCards: () => void;
   onAddItem: () => void;
+  /** True while the search results card shows: the head dims with the list (mock A). */
+  dimmed?: boolean;
 }
 
 /**
@@ -70,9 +76,11 @@ export interface GroceriesHeadProps {
  * stays one tap away, everything else sits in More. H5: Add is the screen's one accent fill. It folds into the slim
  * bar every page has (PageHead), so the list gets the screen while you shop.
  */
-export function GroceriesHead({ neededCount, caption, modeActive, onExitMode, onOpenMore, onOpenCards, onAddItem }: GroceriesHeadProps) {
+export function GroceriesHead({ neededCount, caption, modeActive, onExitMode, onOpenMore, onOpenCards, onAddItem, dimmed }: GroceriesHeadProps) {
   return (
     <PageHead
+      // The head dims with the list while the search card shows (mock A).
+      dim={dimmed ? GROCERY_SEARCH_CARD.listDim : undefined}
       actionsBeside="lede"
       actions={
         <>
@@ -126,6 +134,8 @@ export function GroceriesListHeader({
   suggestDismissAction,
   onSuggestDismiss,
   onSuggestAddAll,
+  searchResults,
+  dimmed,
 }: GroceriesListHeaderProps) {
   return (
     <View className="gap-3 pb-4">
@@ -138,6 +148,8 @@ export function GroceriesListHeader({
           className="flex-1"
         />
       </View>
+
+      {searchResults}
 
       {/* While searching, the results sit directly under the search bar: the
           Running low group and the empty state step aside until the query
@@ -179,7 +191,9 @@ export function GroceriesListHeader({
       )}
 
       {itemsCount > 0 && (
-        <GroceriesListBar sortMode={sortMode} onSortModeChange={onSortModeChange} show={show} onShowChange={onShowChange} />
+        <DimWhen dim={dimmed}>
+          <GroceriesListBar sortMode={sortMode} onSortModeChange={onSortModeChange} show={show} onShowChange={onShowChange} />
+        </DimWhen>
       )}
     </View>
   );
@@ -348,3 +362,14 @@ export function GroceriesAddAisleFooter({
     </View>
   );
 }
+
+/**
+ * Dims what it holds while the search card shows (mock A). The wrapper is
+ * there only while dimmed, so the page draws no extra view at rest; the lede
+ * and the list bar it wraps remount when the card opens or closes, which is
+ * two blocks, not every row.
+ */
+function DimWhen({ dim, children }: { dim?: boolean; children: React.ReactNode }) {
+  return dim ? <View style={DIM_STYLE}>{children}</View> : <>{children}</>;
+}
+const DIM_STYLE = { opacity: GROCERY_SEARCH_CARD.listDim } as const;

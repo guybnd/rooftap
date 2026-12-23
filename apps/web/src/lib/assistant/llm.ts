@@ -19,6 +19,8 @@ export interface ToolCall {
    * tool call lacks it (400).
    */
   extra?: Record<string, unknown>;
+  /** Its arguments arrived unfinished or unreadable, so the call must not run (`args` is empty). */
+  broken?: true;
 }
 
 /** A photo for the model to look at, as base64 (the server has already shrunk it). */
@@ -58,7 +60,12 @@ export interface LlmStep {
   toolCalls: ToolCall[];
   inputTokens: number;
   outputTokens: number;
+  /** The provider stopped at the token limit, so the text or the last call is unfinished. */
+  cut?: boolean;
 }
+
+/** What a call gets when it asks for no limit of its own. */
+const DEFAULT_MAX_TOKENS = 1024;
 
 export type LlmClient = (req: LlmRequest) => Promise<LlmStep>;
 
@@ -122,13 +129,14 @@ async function withStreamFallback(
   return step;
 }
 
-function parseArgs(raw: string | undefined | null): Record<string, unknown> {
-  if (!raw) return {};
+/** A call's arguments; text that isn't JSON marks the call broken, never "no arguments". */
+function readArgs(raw: string | undefined | null): Pick<ToolCall, "args" | "broken"> {
+  if (!raw?.trim()) return { args: {} };
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    return { args: parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} };
   } catch {
-    return {};
+    return { args: {}, broken: true };
   }
 }
 
@@ -242,8 +250,8 @@ export function openAIClient(conn: LlmConnection, fetchImpl?: typeof fetch): Llm
         : {}),
       // OpenAI's reasoning models (GPT-5 on) refuse max_tokens.
       ...(/^(gpt-[5-9]|o[1-9])/.test(req.model.replace(/^openai\//, ""))
-        ? { max_completion_tokens: req.maxTokens ?? 1024 }
-        : { max_tokens: req.maxTokens ?? 1024 }),
+        ? { max_completion_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS }
+        : { max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS }),
       // Gemini 3 thinks before answering by default, which is most of a
       // reply's wait; household questions don't need deep thought. Only
       // Gemini gets this: other OpenAI-compatible servers may reject it.
@@ -258,7 +266,7 @@ export function openAIClient(conn: LlmConnection, fetchImpl?: typeof fetch): Llm
               {
                 id: callId(c.id),
                 name: c.function.name,
-                args: parseArgs(c.function.arguments),
+                ...readArgs(c.function.arguments),
                 ...extraContent(c),
               },
             ]
@@ -269,17 +277,20 @@ export function openAIClient(conn: LlmConnection, fetchImpl?: typeof fetch): Llm
         toolCalls,
         inputTokens: response.usage?.prompt_tokens ?? 0,
         outputTokens: response.usage?.completion_tokens ?? 0,
+        ...(response.choices[0]?.finish_reason === "length" ? { cut: true } : {}),
       };
     };
     const streamed = async (onText: (delta: string) => void, markSent: () => void): Promise<LlmStep> => {
       const stream = await client.chat.completions.create({ ...params, stream: true, stream_options: { include_usage: true } });
       let text = "";
       let chunks = 0;
+      let cut = false;
       let usage: OpenAI.CompletionUsage | undefined;
       const calls: { id?: string; name: string; args: string; extra?: Record<string, unknown> }[] = [];
       for await (const chunk of stream) {
         chunks++;
         if (chunk.usage) usage = chunk.usage;
+        if (chunk.choices?.[0]?.finish_reason === "length") cut = true;
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) continue;
         if (delta.content) {
@@ -303,22 +314,16 @@ export function openAIClient(conn: LlmConnection, fetchImpl?: typeof fetch): Llm
       const toolCalls: ToolCall[] = [];
       for (const c of calls) {
         if (!c) continue;
-        let args: Record<string, unknown> = {};
-        if (c.args.trim()) {
-          try {
-            JSON.parse(c.args);
-            args = parseArgs(c.args);
-          } catch {
-            if (!text) throw new NotStreamed(`The streamed call to ${c.name || "a tool"} came in garbled.`);
-          }
-        }
+        const read = readArgs(c.args);
+        // Cut at the limit, asking again without the stream would be cut too.
+        if (read.broken && !text && !cut) throw new NotStreamed(`The streamed call to ${c.name || "a tool"} came in garbled.`);
         if (!c.name) {
           if (!text) throw new NotStreamed("A streamed tool call came without its name.");
           continue;
         }
-        toolCalls.push({ id: callId(c.id), name: c.name, args, ...(c.extra ? { extra: c.extra } : {}) });
+        toolCalls.push({ id: callId(c.id), name: c.name, ...read, ...(c.extra ? { extra: c.extra } : {}) });
       }
-      return { text, toolCalls, inputTokens: usage?.prompt_tokens ?? 0, outputTokens: usage?.completion_tokens ?? 0 };
+      return { text, toolCalls, inputTokens: usage?.prompt_tokens ?? 0, outputTokens: usage?.completion_tokens ?? 0, ...(cut ? { cut } : {}) };
     };
     return withStreamFallback(conn, req, streamed, plain);
   };
@@ -391,14 +396,20 @@ function anthropicInput(usage: AnthropicUsage): number {
   return (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
 }
 
-function readAnthropicJson(json: { content?: AnthropicBlock[]; usage?: AnthropicUsage }): LlmStep {
+function readAnthropicJson(json: { content?: AnthropicBlock[]; usage?: AnthropicUsage; stop_reason?: string | null }): LlmStep {
   const usage = json.usage ?? {};
   const blocks = json.content ?? [];
+  const cut = json.stop_reason === "max_tokens";
+  // Whatever it was writing at the limit is unfinished, even when what came of it reads as an object.
+  const unfinished = cut ? blocks.length - 1 : -1;
   return {
     text: blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
-    toolCalls: blocks.flatMap((b) => (b.type === "tool_use" ? [{ id: callId(b.id), name: b.name, args: b.input ?? {} }] : [])),
+    toolCalls: blocks.flatMap((b, i) =>
+      b.type === "tool_use" ? [{ id: callId(b.id), name: b.name, ...(i === unfinished ? { args: {}, broken: true as const } : { args: b.input ?? {} }) }] : []
+    ),
     inputTokens: anthropicInput(usage),
     outputTokens: usage.output_tokens ?? 0,
+    ...(cut ? { cut } : {}),
   };
 }
 
@@ -406,7 +417,7 @@ export function anthropicClient(conn: LlmConnection, fetchImpl: typeof fetch = f
   return async (req) => {
     const body = {
       model: req.model,
-      max_tokens: req.maxTokens ?? 1024,
+      max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
       // Haiku 5.5 thinks by default; household asks don't need it, it's
       // most of the wait, and replayed tool calls would need its blocks.
       ...(/^claude-haiku-5/.test(req.model) ? { thinking: { type: "disabled" } } : {}),
@@ -451,6 +462,7 @@ export function anthropicClient(conn: LlmConnection, fetchImpl: typeof fetch = f
       let text = "";
       let usage: AnthropicUsage = {};
       let failure: string | null = null;
+      let cut = false;
       const blocks: ({ type: "text" } | { type: "tool_use"; id: string; name: string; json: string })[] = [];
       const reader = createSseReader((data) => {
         let event: Record<string, unknown>;
@@ -474,6 +486,7 @@ export function anthropicClient(conn: LlmConnection, fetchImpl: typeof fetch = f
             onText(delta.text);
           } else if (delta?.type === "input_json_delta" && block?.type === "tool_use") block.json += delta.partial_json ?? "";
         } else if (event.type === "message_delta") {
+          if ((event.delta as { stop_reason?: string } | undefined)?.stop_reason === "max_tokens") cut = true;
           const more = (event.usage ?? {}) as AnthropicUsage;
           usage = { ...usage, ...Object.fromEntries(Object.entries(more).filter(([, v]) => typeof v === "number")) };
         } else if (event.type === "error") {
@@ -494,18 +507,11 @@ export function anthropicClient(conn: LlmConnection, fetchImpl: typeof fetch = f
       const toolCalls: ToolCall[] = [];
       for (const b of blocks) {
         if (b?.type !== "tool_use") continue;
-        let args: Record<string, unknown> = {};
-        if (b.json.trim()) {
-          try {
-            JSON.parse(b.json);
-            args = parseArgs(b.json);
-          } catch {
-            if (!text) throw new NotStreamed(`The streamed call to ${b.name} came in garbled.`);
-          }
-        }
-        toolCalls.push({ id: callId(b.id), name: b.name, args });
+        const read = readArgs(b.json);
+        if (read.broken && !text && !cut) throw new NotStreamed(`The streamed call to ${b.name} came in garbled.`);
+        toolCalls.push({ id: callId(b.id), name: b.name, ...read });
       }
-      return { text, toolCalls, inputTokens: anthropicInput(usage), outputTokens: usage.output_tokens ?? 0 };
+      return { text, toolCalls, inputTokens: anthropicInput(usage), outputTokens: usage.output_tokens ?? 0, ...(cut ? { cut } : {}) };
     };
     return withStreamFallback(conn, req, streamed, plain);
   };

@@ -7,9 +7,9 @@
 // "open in new tab" affordance and closes on backdrop click or Escape.
 
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
 import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
+import { FullScreenLayer } from '@/components/ui/full-screen-layer';
 import { X, ExternalLink, Loader2, FileText } from "@/components/ui/icons";
 
 interface DocumentPreviewProps {
@@ -45,11 +45,8 @@ export function DocumentPreview({ filename, storagePath, bucket, label, onClose 
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Portalled to the body: rendered in place (inside a list row), the route
-  // region's own stacking context kept it under the phone tab bar and FAB.
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Preview" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+  return (
+    <FullScreenLayer role="dialog" aria-modal="true" aria-label="Preview" className="z-[60] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
         className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-popover shadow-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -101,7 +98,6 @@ export function DocumentPreview({ filename, storagePath, bucket, label, onClose 
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </FullScreenLayer>
   );
 }

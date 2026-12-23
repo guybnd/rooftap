@@ -51,13 +51,3 @@ export function homeGroceryRows(
   return { showFullList, fullItems, cardItems, overflowNames };
 }
 
-/** The item quick add matches by name, ignoring case, or undefined. */
-export function findGroceryByName(items: GroceryItem[], name: string): GroceryItem | undefined {
-  const key = name.toLowerCase();
-  return items.find((i) => i.name?.toLowerCase() === key);
-}
-
-/** Quick add of a name already on the list puts it back to Needed instead of adding a duplicate. */
-export function groceryNeededAgainPatch(nowIso: string): Pick<GroceryItem, 'status' | 'last_purchased_at' | 'status_changed_at'> {
-  return { status: 'needed', last_purchased_at: null, status_changed_at: nowIso };
-}

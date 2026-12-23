@@ -9,9 +9,10 @@
 
 import { useCallback } from 'react';
 import type { Checklist, ChecklistTaskItem } from '../../types';
-import { checklists$, checklistItems$, householdTasks$, costItems$ } from '../../data/stores';
+import { checklists$, checklistItems$, costItems$ } from '../../data/stores';
 import { useStoreHelpers } from '../../data/create-group-store';
 import { checkItemPatch, uncheckItemPatch, buildLoggedCost, completion, liveItems } from './checklists';
+import { setTaskDone } from '../household/set-task-done';
 import { getEnabledModules } from '../../modules-store';
 import { isFeatureEnabled } from '../../module-features';
 
@@ -23,38 +24,39 @@ export function useChecklistToggle(
   const groupId = checklist?.group_id;
   const { patchRow: patchItem } = useStoreHelpers(checklistItems$(groupId), currentUserId);
   const { patchRow: patchList } = useStoreHelpers(checklists$(groupId), currentUserId);
-  const { patchRow: patchTask } = useStoreHelpers(householdTasks$(groupId), currentUserId);
   const { writeRow: writeCost, softDeleteRow: softDeleteCost } = useStoreHelpers(costItems$(groupId), currentUserId);
 
-  // Given a projected items list, tick/untick the linked dashboard to-do and
+  // Given a projected items list, finish/reopen the linked dashboard to-do and
   // (for non-repeating lists) archive/unarchive via completed_at. Repeating
   // lists never auto-archive on completion — they renew on their cadence date.
+  // `wasComplete` says whether every item was ticked before this change: only
+  // a list that stops being complete reopens its to-do, so ticking one more
+  // item of a list whose to-do was finished by hand leaves that to-do done.
   const syncCompletion = useCallback(
-    (projected: ChecklistTaskItem[]) => {
+    (projected: ChecklistTaskItem[], wasComplete: boolean) => {
       if (!checklist) return;
       const { complete: nowComplete } = completion(projected);
-      const now = new Date().toISOString();
-      // Modules: a linked task that already exists stays in sync even with
-      // Tasks off, so it is right when Tasks comes back. Only creating one is
-      // gated (module-features.ts 'tasks.checklists').
-      if (checklist.linked_task_id) {
-        patchTask(
-          checklist.linked_task_id,
-          nowComplete ? { done: true, completed_at: now } : { done: false, completed_at: null },
-        );
-      }
+      if (!nowComplete && !wasComplete) return;
+      // The list first: finishing the to-do copies a repeating one's checklist
+      // to its next one, and puts this one away only if it is still open.
       if (checklist.type !== 'repeating') {
         // The stored row, not the render's copy: an Undo tap can land after
         // the surface that armed it unmounted (Home's Now card leaves the
         // moment its checklist completes), and that copy predates the archive.
         const stored = checklists$(checklist.group_id).peek()?.[checklist.id];
-        const wasComplete = !!(stored ?? checklist).completed_at;
-        if (nowComplete !== wasComplete) {
-          patchList(checklist.id, { completed_at: nowComplete ? now : null } as Partial<Checklist>);
+        const archived = !!(stored ?? checklist).completed_at;
+        if (nowComplete !== archived) {
+          patchList(checklist.id, { completed_at: nowComplete ? new Date().toISOString() : null } as Partial<Checklist>);
         }
       }
+      // Modules: a linked task that already exists stays in sync even with
+      // Tasks off, so it is right when Tasks comes back. Only creating one is
+      // gated (module-features.ts 'tasks.checklists').
+      if (checklist.linked_task_id) {
+        setTaskDone({ id: checklist.linked_task_id, group_id: checklist.group_id }, nowComplete);
+      }
     },
-    [checklist, patchTask, patchList],
+    [checklist, patchList],
   );
 
   // HOUP-327: the single bulk-toggle call site — Check all / Uncheck all pass
@@ -100,7 +102,9 @@ export function useChecklistToggle(
       }
 
       const projected = liveItems(items).map((i) => (targetIds.has(i.id) ? { ...i, is_done: done } : i));
-      syncCompletion(projected);
+      // Before this change each target was the other way round.
+      const before = liveItems(items).map((i) => (targetIds.has(i.id) ? { ...i, is_done: !done } : i));
+      syncCompletion(projected, completion(before).complete);
     },
     [checklist, items, currentUserId, patchItem, writeCost, softDeleteCost, syncCompletion],
   );
@@ -120,7 +124,8 @@ export function useChecklistToggle(
   const syncAfterClear = useCallback(
     (remaining: ChecklistTaskItem[]) => {
       if (remaining.length === 0) return;
-      syncCompletion(remaining);
+      // Taking rows away can complete a list, never the other way round.
+      syncCompletion(remaining, false);
     },
     [syncCompletion],
   );

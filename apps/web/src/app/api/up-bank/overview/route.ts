@@ -1,4 +1,4 @@
-import { RECENT_DAYS_BACK, actualsSinceOf, costActuals, costBankLinks, dayRows, ledgerRows, summariseAccounts, summariseSpending, type UpOverview } from "@homeup/core";
+import { timeZoneOrDefault, RECENT_DAYS_BACK, actualsSinceOf, costActuals, costBankLinks, dayRows, ledgerRows, summariseAccounts, summariseSpending, type PaymentClock, type UpOverview } from "@homeup/core";
 import { bankRoute, bankLinkRows, visibleBankAccounts, visibleBankTransactions } from "@/lib/up-bank";
 import { refuse } from "@/lib/api-route";
 
@@ -22,9 +22,12 @@ export const GET = bankRoute(async (req) => {
   // Apps before 'connectors.up-bank-sharing' send no scope and get both.
   const raw = req.query.get("scope");
   const scope = raw === "mine" || raw === "household" ? raw : null;
-  // The device's offset from UTC in minutes, so actuals land in its months.
+  // The device's time zone, so payments land in its days and months. Apps
+  // that don't send its name send minutes from UTC, right for today only.
+  const zone = req.query.get("zone");
   const tzRaw = Number(req.query.get("tz"));
   const tz = Number.isFinite(tzRaw) && Math.abs(tzRaw) <= 14 * 60 ? tzRaw : 0;
+  const clock: PaymentClock = zone && timeZoneOrDefault(zone) === zone ? zone : tz;
   if (!/^\d{4}-\d{2}(-01)?$/.test(month) || !Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > MAX_RANGE_MS) {
     return refuse(400, "Send a month with its start and end.");
   }
@@ -52,11 +55,11 @@ export const GET = bankRoute(async (req) => {
   const body: UpOverview = {
     ...summariseSpending(monthRows, month),
     ...summariseAccounts(accounts),
-    links: costBankLinks(recentRows, rules),
-    actuals: costActuals(recentRows, tz),
-    actualsSince: actualsSinceOf(recentRows, tz),
-    ledger: ledgerRows(recentRows, tz),
-    days: dayRows(recentRows, new Date(now - RECENT_DAYS_BACK * 86_400_000).toISOString(), tz),
+    links: costBankLinks(recentRows, rules, clock),
+    actuals: costActuals(recentRows, clock),
+    actualsSince: actualsSinceOf(recentRows, clock),
+    ledger: ledgerRows(recentRows, clock),
+    days: dayRows(recentRows, new Date(now - RECENT_DAYS_BACK * 86_400_000).toISOString(), clock),
     ...(scope ? { scope } : {}),
   };
   return body;

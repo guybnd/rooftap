@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POP_PRESS, POP_SPRING, popHoldShake, popPeelLip, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
+import { POP_GRAFFITI_IN, POP_PRESS, POP_SPRING, POP_TABS, popGraffitiInMs, popGraffitiReveal, popHoldShake, popPeelLip, popSpring, springAt, springCss, springOvershoot, springPhysics, springSettleSeconds } from './pop-motion';
 
 /** A spring stepped by hand (unit mass), to check the closed form against the physics the phone runs. */
 function stepped(stiffness: number, damping: number, seconds: number): number {
@@ -129,5 +129,35 @@ describe('popPeelLip room (Guy, Dec 10: the strip was cut flat above the row foo
     expect(below).toBeGreaterThan(1);
     // Room 14: the hang, the 3x4 shadow and half the 2.5 stroke fit.
     expect(below + 4 + 1.25).toBeLessThanOrEqual(14);
+  });
+});
+
+describe('Page doodles draw in (POP_GRAFFITI_IN)', () => {
+  it('keeps the picked mock\'s values', () => {
+    expect(POP_GRAFFITI_IN).toEqual({ startMs: 0, stepMs: 44, wipeMs: 320, ease: [0.2, 0.7, 0.2, 1], outMs: 150 });
+  });
+
+  it('starts at the tap, before the new page\'s stickers land', () => {
+    expect(POP_GRAFFITI_IN.startMs).toBeLessThan(POP_TABS.outWaitMs);
+    expect(popGraffitiReveal(0, 0)).toBe(0);
+    // The first doodle is past halfway uncovered by the time the stickers start landing.
+    expect(popGraffitiReveal(0, POP_TABS.outWaitMs)).toBeGreaterThan(0.5);
+  });
+
+  it('draws one doodle after another and ends fully drawn', () => {
+    expect(popGraffitiReveal(1, 43)).toBe(0);
+    expect(popGraffitiReveal(1, 44 + 160)).toBeGreaterThan(popGraffitiReveal(2, 44 + 160));
+    expect(popGraffitiReveal(3, popGraffitiInMs(4))).toBe(1);
+    expect(popGraffitiInMs(4)).toBe(3 * 44 + 320);
+    expect(popGraffitiInMs(0)).toBe(0);
+  });
+
+  it('only moves forward', () => {
+    let last = 0;
+    for (let ms = 0; ms <= 400; ms += 8) {
+      const r = popGraffitiReveal(0, ms);
+      expect(r).toBeGreaterThanOrEqual(last);
+      last = r;
+    }
   });
 });

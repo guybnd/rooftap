@@ -349,7 +349,9 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
       await insert("grocery_item_library", { group_id: g, item_name: "Milk", ...(n === 1 ? { typical_price_cents: 250, shelf_life_days: 9 } : { shelf_life_days: 5 }) });
       await insert("setup_stores", { id: k.store, group_id: g, name: "Ikea", created_by: who.id, ...(n === 1 ? { url: "https://ikea.example" } : { address: "2 Main St" }) });
       await insert("setup_items", { group_id: g, name: `Chair ${n}`, store_id: k.store, created_by: who.id });
-      await insert("cost_items", { id: k.line, group_id: g, name: "Groceries", category: "grocery_estimate", cadence: "one_off", is_estimate: false, amount: n * 1000, start_date: "2026-12-01", created_by: who.id });
+      await insert("cost_items", { id: k.line, group_id: g, name: "Groceries", category: "grocery_estimate", cadence: "one_off", is_estimate: false, amount: n * 1000, start_date: "2026-12-01", linked_section: "groceries", created_by: who.id });
+      // Another cost of that day that somebody added by hand.
+      await insert("cost_items", { group_id: g, name: `Butcher ${n}`, category: "grocery_estimate", cadence: "one_off", is_estimate: false, amount: n * 70, start_date: "2026-12-01", created_by: who.id });
       await insert("cost_documents", { cost_item_id: k.line, storage_path: `${g}/grocery-receipts/${n}.jpg`, filename: "receipt", doc_type: "receipt", uploaded_by: who.id });
       await insert("grocery_sessions", { id: k.trip, group_id: g, session_date: "2026-12-01", summed_total_cents: n * 1000, receipt_path: `${g}/grocery-receipts/${n}.jpg`, cost_item_id: k.line });
       await insert("cost_items", { group_id: g, name: `Netflix ${n}`, category: "subscription", amount: 100, bank_payee_key: "netflix", bank_source: "up", created_by: who.id });
@@ -383,7 +385,8 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
     expect((await live("setup_items")).map((r) => [r.name, r.store_id]).sort()).toEqual([["Chair 1", b.store], ["Chair 2", b.store]]);
 
     const lines = await live("cost_items");
-    expect(lines.filter((r) => r.category === "grocery_estimate")).toMatchObject([{ id: b.line, amount: 3000 }]);
+    expect(lines.filter((r) => r.category === "grocery_estimate").map((r) => [r.name, r.amount]).sort()).toEqual([["Butcher 1", 70], ["Butcher 2", 140], ["Groceries", 3000]]);
+    expect(await byId("cost_items", b.line)).toMatchObject({ amount: 3000, deleted: false });
     expect(lines.filter((r) => r.category === "subscription").map((r) => [r.name, r.bank_payee_key]).sort()).toEqual([["Netflix 1", null], ["Netflix 2", "netflix"]]);
     expect(await live("grocery_sessions")).toMatchObject([{ id: b.trip, summed_total_cents: 3000, override_total_cents: null, receipt_path: `${g}/grocery-receipts/2.jpg`, cost_item_id: b.line }]);
     expect((await rows("cost_documents", "cost_item_id", b.line)).map((r) => [r.storage_path, r.doc_type]).sort()).toEqual(
@@ -417,6 +420,21 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
     await insert("grocery_sessions", { group_id: host.home, session_date: "2026-12-02", summed_total_cents: 100 });
     await accept(me, host, "merge");
     expect(await rows("grocery_sessions", "group_id", host.home)).toMatchObject([{ summed_total_cents: 600, override_total_cents: 900, closed_at: null }]);
+  });
+
+  it("what the day's earlier shops came to moves too", async () => {
+    const [me, host] = [await person(), await person()];
+    await insert("grocery_sessions", { group_id: me.home, session_date: "2026-12-02", carried_cents: 1900, summed_total_cents: 400 });
+    await insert("grocery_sessions", { group_id: me.home, session_date: "2026-12-03", carried_cents: 1900, summed_total_cents: 400, closed_at: "2026-12-03T10:00:00Z" });
+    await insert("grocery_sessions", { group_id: host.home, session_date: "2026-12-02", carried_cents: 1000, summed_total_cents: 100 });
+    await insert("grocery_sessions", { group_id: host.home, session_date: "2026-12-03", carried_cents: 1000, summed_total_cents: 100 });
+    await accept(me, host, "merge");
+    const trips = (await rows("grocery_sessions", "group_id", host.home)).sort((a, b) => String(a.session_date).localeCompare(String(b.session_date)));
+    expect(trips).toMatchObject([
+      { carried_cents: 2900, summed_total_cents: 500, override_total_cents: null },
+      // One still open, one done: the day's total is written down.
+      { override_total_cents: 3400 },
+    ]);
   });
 
   it("already in the household: the role stays, and a leftover home still merges", async () => {
@@ -836,6 +854,108 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
     expect(await line()).toEqual([["UK", 5000, false, []]]);
     await must(me.db.from("insurance_policies").update({ notes: "Called them" }).eq("id", policy));
     expect(await line()).toEqual([["UK", 5000, false, []]]);
+  });
+
+  const membersOf = async (home: string) => (await rows("group_members", "group_id", home)).map((m) => `${m.user_id} ${m.role}`).sort();
+
+  it("a member leaves for a home of their own, with their Just me things and the same tiles", async () => {
+    const [owner, me] = [await person(), await person()];
+    await addMember(owner.home, me);
+    await must(admin.from("groups").update({ region: "IL", currency: "ILS", home_address: "1 Shared St" }).eq("id", owner.home));
+    await insert("group_modules", { group_id: owner.home, module_id: "cars", enabled: true });
+    const [shared, mine, doc] = [id(), id(), id()];
+    await insert("household_tasks", [
+      { id: shared, group_id: owner.home, title: "Shared", assigned_to: me.id },
+      { id: mine, group_id: owner.home, title: "Mine", private: true, assigned_to: me.id },
+    ]);
+    const path = `${owner.home}/${doc}/mine.pdf`;
+    await insert("documents", { id: doc, group_id: owner.home, storage_path: path, filename: "mine.pdf", uploaded_by: me.id, private: true });
+    await insert("contacts", { group_id: owner.home, name: "Plumber", created_by: me.id });
+    await insert("device_push_tokens", { group_id: owner.home, user_id: me.id, expo_push_token: `t-${id()}`, platform: "ios" });
+
+    const fresh = (await must(me.db.rpc("leave_household", { p_name: "  Ava's home " }), "leave")) as string;
+
+    expect(await membersOf(fresh)).toEqual([`${me.id} owner`]);
+    expect(await membersOf(owner.home)).toEqual([`${owner.id} owner`]);
+    expect(await byId("groups", fresh)).toMatchObject({ name: "Ava's home", region: "IL", currency: "ILS", home_address: null, created_by: me.id });
+    expect((await rows("group_modules", "group_id", fresh)).map((m) => [m.module_id, m.enabled])).toEqual([["cars", true]]);
+    expect([(await byId("household_tasks", mine)).group_id, (await byId("household_tasks", shared)).group_id]).toEqual([fresh, owner.home]);
+    expect((await rows("contacts", "group_id", owner.home)).map((c) => c.name)).toEqual(["Plumber"]);
+    const opens = (who: Person) => must(who.db.rpc("in_storage_file_household", { p_name: path }));
+    expect([await opens(me), await opens(owner)]).toEqual([true, false]);
+    expect((await rows("device_push_tokens", "user_id", me.id)).map((r) => r.group_id)).toEqual([fresh]);
+    // The person sees one home, and nothing of the old one.
+    expect(((await must(me.db.from("groups").select("id"))) as Row[]).map((g) => g.id)).toEqual([fresh]);
+  });
+
+  it("an owner hands the home over first, and then can leave", async () => {
+    const [me, next, third] = [await person(), await person(), await person()];
+    await addMember(me.home, next);
+    await addMember(me.home, third);
+    expect((await me.db.rpc("leave_household")).error?.message).toBe("owner_must_hand_over");
+    await must(me.db.rpc("make_household_owner", { p_user: next.id }), "hand over");
+    expect(await membersOf(me.home)).toEqual([`${me.id} member`, `${next.id} owner`, `${third.id} member`].sort());
+    // Not the owner any more.
+    expect((await me.db.rpc("make_household_owner", { p_user: third.id })).error?.code).toBe("42501");
+    await must(me.db.rpc("leave_household"), "leave");
+    expect(await membersOf(me.home)).toEqual([`${next.id} owner`, `${third.id} member`].sort());
+  });
+
+  it("ends the home's invite link when somebody leaves or is removed", async () => {
+    const [me, next, removed] = [await person(), await person(), await person()];
+    await addMember(me.home, next);
+    await addMember(me.home, removed);
+    const link = async (who: Person) => ((await must(who.db.rpc("household_invite_link", { p_group_id: me.home }), "link")) as { token: string }[])[0].token;
+    const first = await link(me);
+    await must(me.db.from("group_members").delete().eq("group_id", me.home).eq("user_id", removed.id), "remove");
+    expect((await removed.db.rpc("join_household_by_invite", { p_token: first })).error?.message).toBe("invite_not_found");
+    const second = await link(me);
+    await must(me.db.rpc("make_household_owner", { p_user: next.id }), "hand over");
+    expect(await rows("household_invite_links", "token", second)).toHaveLength(1);
+    await must(me.db.rpc("leave_household"), "leave");
+    expect((await me.db.rpc("join_household_by_invite", { p_token: second })).error?.message).toBe("invite_not_found");
+  });
+
+  it("refuses to hand a home to a stranger, by a member, or by nobody", async () => {
+    const [owner, member, stranger] = [await person(), await person(), await person()];
+    await addMember(owner.home, member);
+    const before = await membersOf(owner.home);
+    for (const [who, to] of [[owner, stranger], [owner, owner], [member, member], [member, owner], [stranger, member]]) {
+      expect((await who.db.rpc("make_household_owner", { p_user: to.id })).error?.code).toBe("42501");
+    }
+    const anon = connect();
+    expect((await anon.rpc("make_household_owner", { p_user: member.id })).error).not.toBeNull();
+    expect((await anon.rpc("leave_household")).error).not.toBeNull();
+    expect(await membersOf(owner.home)).toEqual(before);
+  });
+
+  it("someone who lives alone has nothing to leave, and keeps everything", async () => {
+    const me = await person();
+    const task = id();
+    await insert("household_tasks", { id: task, group_id: me.home, title: "Mine" });
+    expect((await me.db.rpc("leave_household")).error?.message).toBe("nobody_else_here");
+    expect((await byId("household_tasks", task)).group_id).toBe(me.home);
+    expect(await membersOf(me.home)).toEqual([`${me.id} owner`]);
+  });
+
+  it("a visitor of the demo can neither leave its home nor hand it over", async () => {
+    const [demo, other] = [await person(), await person()];
+    await addMember(demo.home, other);
+    for (const who of [demo, other]) expect((await admin.auth.admin.updateUserById(who.id, { app_metadata: { demo_password: "x" } })).error).toBeNull();
+    const before = await membersOf(demo.home);
+    expect((await demo.db.rpc("make_household_owner", { p_user: other.id })).error?.code).toBe("42501");
+    expect((await other.db.rpc("leave_household")).error?.code).toBe("42501");
+    expect(await membersOf(demo.home)).toEqual(before);
+  });
+
+  it("handing over to someone who leaves at the same moment still leaves one owner", async () => {
+    for (let i = 0; i < 5; i++) {
+      const [me, other, third] = [await person(), await person(), await person()];
+      await addMember(me.home, other);
+      await addMember(me.home, third);
+      await Promise.all([me.db.rpc("make_household_owner", { p_user: other.id }), other.db.rpc("leave_household")]);
+      expect((await rows("group_members", "group_id", me.home)).filter((m) => m.role === "owner")).toHaveLength(1);
+    }
   });
 
   it("the moving functions can't be called by a person", async () => {

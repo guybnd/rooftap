@@ -30,7 +30,7 @@ export function VersionSettings() {
     <>
       <ServerUpdatePanel />
       <SettingsPanel icon={Info} title="Version">
-        <ListGroup className="rounded-xl border-0 bg-muted/30 shadow-none divide-border/60">
+        <ListGroup bordered={false} className="rounded-xl bg-muted/30 divide-border/60">
           <InfoRow label="Rooftap">{serverVersionLabel(release, schema)}</InfoRow>
           <InfoRow label="Android app">
             {latest ? (

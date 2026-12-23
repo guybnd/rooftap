@@ -4,7 +4,7 @@ import { mapToken } from "@/lib/gateways/maps";
 import { useCallback, useMemo, useState } from "react";
 import MapGL, { Marker, Popup, NavigationControl } from "react-map-gl/mapbox";
 import { useRouter } from "next/navigation";
-import { MapPinOffIcon } from "@/components/ui/icons";
+import { OfflineNote } from "@/components/ui/offline-note";
 import type { ApartmentWithScore, NearbyPOI, POICategory } from '@homeup/core';
 import { useNearbyPois } from "@/hooks/use-nearby-pois";
 import { useDataCache } from "@/lib/data-cache";
@@ -147,8 +147,7 @@ export function MapView({ apartments }: MapViewProps) {
   if (!isOnline) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 h-[500px] rounded-xl border border-border bg-card text-muted-foreground text-sm">
-        <MapPinOffIcon className="h-6 w-6" />
-        Map unavailable offline
+        <OfflineNote about="map" className="text-sm" />
       </div>
     );
   }

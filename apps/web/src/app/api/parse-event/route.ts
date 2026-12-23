@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fileGate } from "@/lib/files/gate";
 import { canSee } from "@homeup/core";
 import { errorText, refuse } from "@/lib/api-route";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 
 // Calendar: fill an event from a link or a ticket. Takes one of `url` (an
 // event or ticketing page), `images` (ticket photos or screenshots as data
@@ -31,6 +32,8 @@ export const POST = aiReadRoute("event", { modules: ["calendar"] }, async ({ use
     else images = [`data:${file.mimeType};base64,${file.base64}`];
   }
 
+  // A date with no year, or "this Friday", is read from the person's own day.
+  const today = todayIn(await personTimeZone(admin, userId));
   let raw: Record<string, unknown>;
   let sourceUrl: string | undefined;
 
@@ -42,22 +45,22 @@ export const POST = aiReadRoute("event", { modules: ["calendar"] }, async ({ use
       return refuse(422, errorText(error, "The page couldn't be read."));
     }
     sourceUrl = page.url;
-    raw = await read((key) => parseEventDetails({ text: eventPageText(page.html), url: page.url }, key));
+    raw = await read((key) => parseEventDetails({ text: eventPageText(page.html), url: page.url }, today, key));
   } else if (Array.isArray(images) && images.length) {
-    raw = await read((key) => parseEventDetails({ images: images.slice(0, 4) }, key));
+    raw = await read((key) => parseEventDetails({ images: images.slice(0, 4) }, today, key));
   } else {
     const arrayBuffer = pdfBytes(pdf);
     // E-tickets are usually text PDFs; read the text, and fall back to
     // rendering the pages when there's too little of it (a scanned ticket).
     const text = await extractPdfText(arrayBuffer.slice(0)).catch(() => "");
     if (text.trim().length >= 80) {
-      raw = await read((key) => parseEventDetails({ text: text.slice(0, 30_000) }, key));
+      raw = await read((key) => parseEventDetails({ text: text.slice(0, 30_000) }, today, key));
     } else {
       const pages = await extractImagesFromPdf(arrayBuffer);
       if (!pages.length) {
         return refuse(422, "Could not read the PDF.");
       }
-      raw = await read((key) => parseEventDetails({ images: pages.slice(0, 4) }, key));
+      raw = await read((key) => parseEventDetails({ images: pages.slice(0, 4) }, today, key));
     }
   }
 

@@ -5,7 +5,9 @@
 // this" works the same on both pages (Guy, Dec 11: "connect to and reuse as
 // much as possible").
 import type { CostItem } from '../types';
-import { monthlyAmount } from '../modules/costs/costs';
+import { isCostEnded } from '../modules/costs/cost-dates';
+import { monthlyAmount, parseLocalDateOnly } from '../modules/costs/costs';
+import { costPricedOn } from '../modules/costs/cost-month';
 
 /** What an asset (a place or a car) can have assigned to it. */
 export type AssetEntityType = 'cost_item' | 'insurance_policy' | 'household_task' | 'care_job';
@@ -72,11 +74,12 @@ export interface LinkedCost {
 /** The asset's cost lines that this person can see, with their role. */
 export function linkedCosts(links: readonly AssetLink[], costs: readonly CostItem[], today = '0000-00-00'): LinkedCost[] {
   const byId = new Map(costs.filter((c) => !c.deleted).map((c) => [c.id, c]));
+  const day = parseLocalDateOnly(today);
   const out: LinkedCost[] = [];
   for (const l of links) {
     if (l.entity_type !== 'cost_item') continue;
     const item = byId.get(l.entity_id);
-    if (item) out.push({ item, ended: item.archived || (!!item.end_date && item.end_date < today), role: l.link_role, monthly: Math.round(monthlyAmount(item)) });
+    if (item) out.push({ item, ended: isCostEnded(item, today), role: l.link_role, monthly: Math.round(monthlyAmount(costPricedOn(item, day))) });
   }
   return out;
 }

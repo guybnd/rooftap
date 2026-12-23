@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { costLineItemIds, costMonth, costPriceOn, type LedgerRow } from './cost-month';
+import { costLineItemIds, costMonth, costPriceOn, paymentOnShopRow, type LedgerRow } from './cost-month';
+import { paymentCategory, shopCategories } from './month-spending';
+import { bankTransactionView, ledgerRows, type BankTransaction } from './up-bank';
 import type { CostItem } from '../../types';
 
 function cost(overrides: Partial<CostItem>): CostItem {
@@ -121,6 +123,13 @@ describe('costMonth', () => {
     expect(m.categories.some((c) => c.category === 'income')).toBe(false);
   });
 
+  it('takes money out of an income line off the income', () => {
+    const pay = cost({ id: 'pay', name: 'Employer', category: 'income', cadence: 'monthly', amount: 500_000, start_date: '2026-06-15' });
+    const m = costMonth({ items: [pay], ledger: [row({ month: '2026-09', vendor: 'Employer', costItemId: 'pay', outCents: 1_000, inCents: 500_000 })], month: '2026-09', now });
+    expect(m.incomeCents).toBe(499_000);
+    expect(m.paidCents).toBe(0);
+  });
+
   it('counts an Income cost added by hand as income, not spending', () => {
     const salary = cost({ id: 'pay', name: 'Salary', category: 'income', amount: 600_000, cadence: 'monthly', start_date: '2026-06-15' });
     const m = costMonth({ items: [salary], ledger: [], month: '2026-10', now });
@@ -172,5 +181,50 @@ describe('costLineItemIds (HOUP-894)', () => {
       income: { lines: [line('cost', 'pay')] },
     } as never;
     expect(costLineItemIds(month)).toEqual(['a', 'b', 'pay']);
+  });
+});
+
+describe("a shop's row and the payments behind it", () => {
+  let n = 0;
+  const pay = (description: string, amount_cents: number, overrides: Partial<BankTransaction> = {}): BankTransaction =>
+    ({
+      id: `t${++n}`, group_id: 'g', user_id: 'u', source: 'up', external_id: `e${n}`, account_id: 'a', account_name: 'Spending', description,
+      message: null, amount_cents, currency: 'AUD', category: null, parent_category: null, status: 'SETTLED', is_transfer: false, hidden: false,
+      note: null, tags: [], occurred_at: '2026-10-10T01:00:00Z', settled_at: null, cost_item_id: null, cost_category: null, ...overrides,
+    }) as BankTransaction;
+  const shop = cost({ id: 'late', name: 'Late Shop', category: 'other', bank_source: 'up', start_date: '2026-10-01' });
+  const gym = cost({ id: 'gym', name: 'Gym', category: 'subscription', cadence: 'monthly', start_date: '2026-10-01' });
+  const items = [shop, gym];
+  const payments = [
+    pay('Late Shop', -1_000, { cost_item_id: 'late' }),
+    pay('Late Shop', -3_000, { cost_item_id: 'late', cost_category: 'purchase' }),
+    // Nobody filed this one: it follows the shop's others, not the bank's category.
+    pay('LATE SHOP\\', -500, { category: 'restaurants-and-cafes' }),
+    pay('Late Shop', 200, { cost_item_id: 'late' }),
+    pay('Late Shop', -9_900, { hidden: true }),
+    pay('Gym', -2_000, { cost_item_id: 'gym' }),
+    pay('Gym', -700, { cost_item_id: 'gym', cost_category: 'purchase' }),
+  ];
+  const ledger = ledgerRows(payments, 'UTC');
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const shops = shopCategories(ledger, itemById);
+  const views = payments.map((p) => bankTransactionView(p, 'u'));
+  const rows = costMonth({ items, ledger, month: '2026-10', now }).categories.flatMap((c) => c.lines).filter((l) => l.kind === 'shop');
+
+  it('lists exactly the payments the row adds up', () => {
+    expect(rows.map((l) => [l.name, l.category, l.paidCents]).sort()).toEqual([['Gym', 'purchase', 700], ['Late Shop', 'other', 1_300], ['Late Shop', 'purchase', 3_000]]);
+    for (const l of rows) {
+      const listed = views.filter((t) => paymentOnShopRow(l, t, itemById, shops));
+      expect(listed.reduce((s, t) => s - t.amountCents, 0)).toBe(l.paidCents);
+    }
+  });
+
+  it('gives a payment the category of the row it is in', () => {
+    expect(views.map((t) => paymentCategory(t, itemById, shops))).toEqual(['other', 'purchase', 'other', 'other', 'other', 'subscription', 'purchase']);
+  });
+
+  it('files nothing under a deleted line', () => {
+    const gone = new Map([['late', { ...shop, deleted: true }]]);
+    expect(paymentCategory({ category: 'groceries', costItemId: 'late' }, gone)).toBe('grocery_estimate');
   });
 });

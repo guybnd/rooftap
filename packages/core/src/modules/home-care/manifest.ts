@@ -16,6 +16,10 @@ export const homeCareModule = defineModule({
   tables: {
     care_jobs: { reach: { tools: ['get_care_jobs', 'add_care_job', 'update_care_job', 'get_agenda'] }, sync: ['home-care'] },
   },
+  reminders: [
+    // The database writes these (20261023120000_home_care.sql).
+    { kind: 'care', prefix: 'care-reminder', href: '/setup?view=care', section: 'setup', feedLabel: 'Home care' },
+  ],
   tools: [
     { name: 'get_care_jobs', kind: 'read' },
     { name: 'update_care_job', kind: 'write' },

@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
+import { GRAPHITE_HEAD, graphiteHeaderLabelMute, HERO_ROLL_MS, HERO_TONE_CLASS, MOTION_DURATIONS_MS, POP_ALL_CLEAR, POP_COUNT_ROLL, heroRollDirection, isMoneyText, meterSegments, springPhysics } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { MeterTrack, useMeterFill } from './meter-track';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -46,13 +46,6 @@ export interface HeroLedeProps extends ViewProps {
   valuePx?: number;
 }
 
-const TONE_CLASS: Record<NonNullable<HeroLedeProps['tone']>, string> = {
-  neutral: 'text-foreground',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-};
-
 export function HeroLede({ value, label, caption, size = 'section', meter, tone = 'neutral', layout = 'stacked', trailing, ticked, valuePx, className, ...props }: HeroLedeProps) {
   // The section step's line height to size ratio (62 / 64), kept at a size of the layout's own.
   const valueStyle = valuePx ? { fontSize: valuePx, lineHeight: Math.round((valuePx * 62) / 64) } : undefined;
@@ -62,7 +55,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
       <ArriveView className={cn('gap-2', className)} {...props}>
         <View className="flex-row items-center gap-2.5" pointerEvents="box-none">
           <TickedValue ticked={ticked}>
-            <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+            <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', HERO_TONE_CLASS[tone])} />
           </TickedValue>
           <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
             {label != null && (
@@ -91,7 +84,7 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
     <ArriveView className={cn('gap-2', className)} {...props}>
       <View className="flex-row flex-wrap items-end gap-x-2.5">
         <TickedValue ticked={ticked}>
-          <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} style={valueStyle} />
+          <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', HERO_TONE_CLASS[tone])} style={valueStyle} />
         </TickedValue>
         {label != null && (
           <LedeText part="label" className={cn('text-title text-muted-foreground', size === 'home' ? 'pb-3' : 'pb-2')}>
@@ -132,7 +125,7 @@ function NumberHead({ value, label, caption, meter, tone = 'neutral', ticked, cl
           <TickedValue ticked={ticked}>
             <HeroValue
               value={value}
-              className={cn('text-hero', TONE_CLASS[tone ?? 'neutral'])}
+              className={cn('text-hero', HERO_TONE_CLASS[tone ?? 'neutral'])}
               style={{ fontSize: H.number.size, lineHeight: H.number.lineHeight, fontWeight: H.number.weight, letterSpacing: H.number.tracking * H.number.size }}
             />
           </TickedValue>

@@ -11,6 +11,7 @@ import {
   calendarHref,
   commentSnippet,
   dueTaskPush,
+  dueTaskPushes,
   dueWindow,
   eventReaders,
   eventReminderPush,
@@ -50,9 +51,32 @@ function task(over: Partial<DueTask> = {}): DueTask {
 }
 
 describe('due task reminders', () => {
-  it('reads today and tomorrow as UTC dates, across a month end', () => {
-    expect(dueWindow(new Date('2026-11-30T23:30:00Z'))).toEqual({ today: '2026-11-30', tomorrow: '2026-12-01' });
-    expect(dueWindow(new Date('2026-12-31T00:00:00Z'))).toEqual({ today: '2026-12-31', tomorrow: '2027-01-01' });
+  // At 22:00 UTC it is the next day in Sydney, and still the same day in Los Angeles.
+  const run = new Date('2026-11-30T22:00:00Z');
+  const dayOf = (id: string) => (id === 'cat' ? undefined : id === 'lou' ? '2026-11-30' : '2026-12-01');
+
+  it('reads enough days for today and tomorrow in every time zone, across a month end', () => {
+    expect(dueWindow(run)).toEqual({ from: '2026-11-29', to: '2026-12-02' });
+  });
+
+  it("says today or tomorrow by the reader's own day, not the UTC day of the run", () => {
+    const bodies = (due_date: string) => dueTaskPushes(task({ due_date }), dayOf, ALL).map((p) => p.payload.body);
+    expect(bodies('2026-11-30')).toEqual([]);
+    expect(bodies('2026-12-01')).toEqual(['Mow the lawn is due today']);
+    expect(bodies('2026-12-02')).toEqual(['Mow the lawn is due tomorrow']);
+    expect(bodies('2026-12-03')).toEqual([]);
+  });
+
+  it('tells two people in different time zones their own day', () => {
+    const plans = dueTaskPushes(task({ due_date: '2026-12-01', assignees: ['ann', 'lou', 'ben'] }), dayOf, ALL);
+    expect(plans.map((p) => [p.to, p.payload.body])).toEqual([
+      [['ann', 'ben'], 'Mow the lawn is due today'],
+      [['lou'], 'Mow the lawn is due tomorrow'],
+    ]);
+  });
+
+  it('leaves out someone this run is not for', () => {
+    expect(dueTaskPushes(task({ due_date: '2026-12-01', assignees: ['ann', 'cat'] }), dayOf, ALL).map((p) => p.to)).toEqual([['ann']]);
   });
 
   it('says today or tomorrow, with the time when there is one', () => {
@@ -114,6 +138,11 @@ describe('assigned to you', () => {
 
   it('tells everyone on a new task', () => {
     expect(assignedTaskPush({ ...base, assigned_to: 'ann', assignees: ['ann', 'ben'] }, undefined, ALL)?.to).toEqual(['ann', 'ben']);
+  });
+
+  it('says nothing to the person who gave themselves the task, and still tells the others', () => {
+    expect(assignedTaskPush({ ...base, assigned_to: 'ann', assignees: ['ann'] }, null, ALL, 'ann')).toBeNull();
+    expect(assignedTaskPush({ ...base, assigned_to: 'ann', assignees: ['ann', 'ben'] }, null, ALL, 'ann')?.to).toEqual(['ben']);
   });
 
   it('sends nothing when someone is only taken off', () => {
@@ -248,9 +277,17 @@ describe('event reminders', () => {
   const event = { id: 'e1', starts_at: '2026-11-12T08:00:00Z' };
 
   it('opens the event day on the reader’s own clock', () => {
-    expect(calendarHref(event.starts_at, 'Australia/Sydney')).toBe('/calendar?date=2026-11-12');
-    expect(calendarHref('2026-11-12T20:00:00Z', 'Australia/Sydney')).toBe('/calendar?date=2026-11-13');
-    expect(calendarHref('2026-11-12T20:00:00Z', 'America/New_York')).toBe('/calendar?date=2026-11-12');
+    expect(calendarHref(event, 'Australia/Sydney')).toBe('/calendar?date=2026-11-12');
+    expect(calendarHref({ starts_at: '2026-11-12T20:00:00Z' }, 'Australia/Sydney')).toBe('/calendar?date=2026-11-13');
+    expect(calendarHref({ starts_at: '2026-11-12T20:00:00Z' }, 'America/New_York')).toBe('/calendar?date=2026-11-12');
+    expect(calendarHref({ starts_at: '2026-12-25T00:00:00Z', is_all_day: true }, 'America/New_York')).toBe('/calendar?date=2026-12-25');
+  });
+
+  it('opens an all-day event on its own date, not the evening before', () => {
+    const christmas = { id: 'e2', starts_at: '2026-12-25T00:00:00Z', is_all_day: true };
+    const url = (e: typeof christmas) => eventReminderPush(e, 1, 'America/Los_Angeles', { title: 'a', body: 'b' }, null).url;
+    expect(url(christmas)).toBe('/calendar?date=2026-12-25');
+    expect(url({ ...christmas, is_all_day: false })).toBe('/calendar?date=2026-12-24');
   });
 
   it('adds the forecast as its own sentence', () => {
@@ -401,10 +438,11 @@ describe('delivery to phones and browsers', () => {
     expect(read.sent).toBe(2);
     expect(read.stale).toEqual(['b']);
     expect(read.failed).toHaveLength(1);
+    expect(read.missed).toEqual(['c']);
   });
 
   it('copes with fewer tickets than tokens', () => {
-    expect(readExpoTickets(['a', 'b'], [])).toEqual({ sent: 0, stale: [], failed: [] });
+    expect(readExpoTickets(['a', 'b'], [])).toEqual({ sent: 0, stale: [], failed: [], missed: ['a', 'b'] });
   });
 
   it('prunes a browser subscription only when the push service says it is gone', () => {

@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPendingActionTracker, createUndoBatchTracker, DEFAULT_PENDING_DELAY_MS, revertPatch } from './pending-actions';
+import {
+  createPendingActionTracker,
+  createPendingWrite,
+  createUndoPatchPill,
+  createUndoPill,
+  DEFAULT_PENDING_DELAY_MS,
+  revertPatch,
+  type ShowUndoPill,
+} from './pending-actions';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -97,72 +105,96 @@ describe('createPendingActionTracker', () => {
   });
 });
 
-describe('createUndoBatchTracker', () => {
-  it('start: adding an item makes it the sole batch member', () => {
-    const tracker = createUndoBatchTracker<string>(vi.fn());
-    tracker.add('item-1');
-    expect(tracker.count()).toBe(1);
-    expect(tracker.items()).toEqual(['item-1']);
+describe('createPendingWrite', () => {
+  it('runs a held write once, however many times it is flushed', () => {
+    const pending = createPendingWrite();
+    const write = vi.fn();
+    pending.hold(write);
+    pending.flush();
+    pending.flush();
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
-  it('coalesce: a second delete within the window joins the same batch instead of stacking', () => {
-    const tracker = createUndoBatchTracker<string>(vi.fn());
-    tracker.add('item-1');
-    vi.advanceTimersByTime(2000);
-    tracker.add('item-2');
-    expect(tracker.count()).toBe(2);
-    expect(tracker.items()).toEqual(['item-1', 'item-2']);
+  it('a cancelled write never runs', () => {
+    const pending = createPendingWrite();
+    const write = vi.fn();
+    pending.hold(write);
+    pending.cancel();
+    pending.flush();
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+/** Stands in for a toast: remembers what it shows and says when it closes. */
+function fakePill() {
+  const shown: { label: string; onUndo: () => void; onClosed: () => void }[] = [];
+  const show: ShowUndoPill = (label, pill) => shown.push({ label, ...pill });
+  return { show, labels: () => shown.map((s) => s.label), undo: () => shown.at(-1)!.onUndo(), close: () => shown.at(-1)!.onClosed() };
+}
+
+describe('createUndoPill', () => {
+  const message = (n: number) => `${n} deleted`;
+
+  it('grows one pill, and Undo puts the whole batch back once', () => {
+    const pill = fakePill();
+    const restore = vi.fn();
+    const undo = createUndoPill<string>(pill.show, { message, restore });
+    undo.addAndShow('a');
+    undo.addAllAndShow(['b', 'c']);
+    expect(pill.labels()).toEqual(['1 deleted', '3 deleted']);
+    pill.undo();
+    pill.undo();
+    expect(restore.mock.calls).toEqual([['a'], ['b'], ['c']]);
   });
 
-  it('coalesce: a later add restarts the shared timer for the WHOLE batch', () => {
+  it('works for as long as the pill is up, also past its duration', () => {
+    const pill = fakePill();
+    const restore = vi.fn();
+    createUndoPill<string>(pill.show, { message, restore }).addAndShow('a');
+    // A pointer on the web toast keeps it up.
+    vi.advanceTimersByTime(60_000);
+    pill.undo();
+    expect(restore).toHaveBeenCalledWith('a');
+  });
+
+  it('a closed pill hands its batch to onExpire, and the next one starts at one', () => {
+    const pill = fakePill();
     const onExpire = vi.fn();
-    const tracker = createUndoBatchTracker<string>(onExpire, 4000);
-    tracker.add('item-1');
-    vi.advanceTimersByTime(3000);
-    tracker.add('item-2'); // restarts the shared 4000ms window
-    vi.advanceTimersByTime(3000);
-    expect(onExpire).not.toHaveBeenCalled(); // would have fired at t=4000 without the restart
-    vi.advanceTimersByTime(1000);
-    expect(onExpire).toHaveBeenCalledTimes(1);
-    expect(onExpire).toHaveBeenCalledWith(['item-1', 'item-2']);
+    const undo = createUndoPill<string>(pill.show, { message, onExpire });
+    undo.addAndShow('a');
+    pill.close();
+    expect(onExpire).toHaveBeenCalledWith(['a']);
+    undo.addAndShow('b');
+    expect(pill.labels().at(-1)).toBe('1 deleted');
   });
 
-  it('expire: fires onExpire once with every batch member and clears the batch', () => {
+  it('closing after an Undo does not expire anything', () => {
+    const pill = fakePill();
     const onExpire = vi.fn();
-    const tracker = createUndoBatchTracker<string>(onExpire, 4000);
-    tracker.add('item-1');
-    tracker.add('item-2');
-    vi.advanceTimersByTime(4000);
-    expect(onExpire).toHaveBeenCalledTimes(1);
-    expect(onExpire).toHaveBeenCalledWith(['item-1', 'item-2']);
-    expect(tracker.count()).toBe(0);
-  });
-
-  it('cancel (restoreAll): returns every pending item and clears the batch without calling onExpire', () => {
-    const onExpire = vi.fn();
-    const tracker = createUndoBatchTracker<string>(onExpire, 4000);
-    tracker.add('item-1');
-    tracker.add('item-2');
-    const restored = tracker.restoreAll();
-    expect(restored).toEqual(['item-1', 'item-2']);
-    expect(tracker.count()).toBe(0);
-    vi.advanceTimersByTime(4000);
+    createUndoPill<string>(pill.show, { message, onExpire }).addAndShow('a');
+    pill.undo();
+    pill.close();
     expect(onExpire).not.toHaveBeenCalled();
   });
+});
 
-  it('restoreAll on an empty batch returns an empty array and does not throw', () => {
-    const tracker = createUndoBatchTracker<string>(vi.fn());
-    expect(tracker.restoreAll()).toEqual([]);
-  });
+describe('createUndoPatchPill', () => {
+  type Row = { id: string; due: string; time?: string | null };
 
-  it('notifies subscribers on add and on restoreAll', () => {
-    const tracker = createUndoBatchTracker<string>(vi.fn());
-    const listener = vi.fn();
-    tracker.subscribe(listener);
-    tracker.add('item-1');
-    expect(listener).toHaveBeenCalledTimes(1);
-    tracker.restoreAll();
-    expect(listener).toHaveBeenCalledTimes(2);
+  it('a row patched twice counts once and goes back to how it was before the first', () => {
+    const pill = fakePill();
+    let row: Row = { id: 'a', due: '2026-12-23', time: null };
+    const undo = createUndoPatchPill<Row>(pill.show, {
+      message: (n) => `${n} snoozed`,
+      apply: (_id, patch) => {
+        row = { ...row, ...patch };
+      },
+    });
+    undo.run(row, { due: '2026-12-24' });
+    undo.run(row, { due: '2026-12-31', time: '09:00' });
+    expect(pill.labels().at(-1)).toBe('1 snoozed');
+    pill.undo();
+    expect(row).toEqual({ id: 'a', due: '2026-12-23', time: null });
   });
 });
 

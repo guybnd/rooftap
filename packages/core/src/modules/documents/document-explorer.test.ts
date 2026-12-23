@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDaysISO, todayISO } from '../../date-utils';
 import {
   documentDetailRows,
   documentExpiryNote,
@@ -52,7 +53,7 @@ function doc(over: Partial<UnifiedDocument> = {}): UnifiedDocument {
   };
 }
 
-const isoInDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const isoInDays = (n: number) => addDaysISO(todayISO(), n);
 
 describe('folderTreeRows', () => {
   it('lists top-level folders by name when nothing is open', () => {

@@ -2,29 +2,16 @@ import { authGateway } from "@homeup/core/src/auth/gateway";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { isLandingPageEnabled } from "@/lib/landing";
+import { isPublicPage } from "@/lib/public-pages";
 
 export async function middleware(request: NextRequest) {
   const { supabase, response } = createMiddlewareClient(request);
 
   const isPublicRoute =
-    request.nextUrl.pathname.startsWith("/login") ||
-    request.nextUrl.pathname.startsWith("/welcome") ||
-    request.nextUrl.pathname.startsWith("/callback") ||
+    isPublicPage(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/logout") ||
-    request.nextUrl.pathname.startsWith("/privacy") ||
-    request.nextUrl.pathname.startsWith("/terms") ||
-    // The Play closed test sign-up page that the tester QR code opens.
-    request.nextUrl.pathname.startsWith("/testers") ||
-    // Account basics: sign up, reset a password, the Play Store's deletion
-    // page, and household invite links, which work before an account exists.
-    request.nextUrl.pathname.startsWith("/signup") ||
-    request.nextUrl.pathname.startsWith("/forgot-password") ||
-    request.nextUrl.pathname.startsWith("/reset-password") ||
-    request.nextUrl.pathname.startsWith("/delete-account") ||
-    request.nextUrl.pathname.startsWith("/join/") ||
+    // Making the account an invite link asks for.
     request.nextUrl.pathname.startsWith("/api/invite/account") ||
-    request.nextUrl.pathname === "/self-host" ||
-    request.nextUrl.pathname === "/tiles" ||
     request.nextUrl.pathname.startsWith("/api/auth/bypass") ||
     request.nextUrl.pathname.startsWith("/api/setup/status") ||
     request.nextUrl.pathname.startsWith("/api/setup/first-user") ||

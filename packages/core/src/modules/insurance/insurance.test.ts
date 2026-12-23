@@ -29,6 +29,7 @@ import {
   renewalChange,
   renewalChecks,
   renewalPatch,
+  renewalPhrase,
   renewalRibbon,
   sortPolicies,
   type InsurancePolicy,
@@ -63,6 +64,14 @@ describe('insurance view', () => {
     expect(nextRenewal([car, late], TODAY)?.id).toBe('late');
     expect(insuranceLede([car, late], 'AUD', TODAY)).toMatchObject({ value: 9, label: 'days past the renewal date', passed: true });
     expect(renewalCard([car, late], 'AUD', TODAY)?.passed).toBe(true);
+  });
+
+  it('never asks to renew a policy being cancelled: it says when it ends', () => {
+    const ending = policy({ id: 'ending', renews_on: '2026-12-05', status: 'cancelling' });
+    const kept = policy({ id: 'kept', renews_on: '2027-02-14' });
+    expect(nextRenewal([ending, kept], TODAY)?.id).toBe('kept');
+    expect(nextRenewal([ending], TODAY)).toBeNull();
+    expect(renewalPhrase(ending, TODAY)).toMatch(/^ends /);
   });
 
   it('counts policies when nothing has a date', () => {

@@ -2,6 +2,8 @@ export interface ParsedEvent {
   summary: string;
   dtstart: Date | null;
   dtend: Date | null;
+  /** The start is a date with no time. `dtend` is then the day after the last one. */
+  allDay: boolean;
   location: string;
   description: string;
 }
@@ -39,6 +41,9 @@ export function parseIcs(content: string): ParsedEvent | null {
   const lines = unfoldLines(content);
 
   let inEvent = false;
+  // Inside a block of the event's own (an alarm), whose lines are not the event's.
+  let inner: string | null = null;
+  let allDay = false;
   let summary = "";
   let dtstart: Date | null = null;
   let dtend: Date | null = null;
@@ -53,11 +58,21 @@ export function parseIcs(content: string): ParsedEvent | null {
     }
     if (upper === "END:VEVENT") break;
     if (!inEvent) continue;
+    if (inner) {
+      if (upper === `END:${inner}`) inner = null;
+      continue;
+    }
+    if (upper.startsWith("BEGIN:")) {
+      inner = upper.slice("BEGIN:".length);
+      continue;
+    }
 
     if (upper.startsWith("SUMMARY")) {
       summary = unescapeIcsText(line.replace(/^SUMMARY[^:]*:/, ""));
     } else if (upper.startsWith("DTSTART")) {
-      dtstart = parseIcsDate(line.replace(/^DTSTART[^:]*:/, ""));
+      const value = line.replace(/^DTSTART[^:]*:/, "").trim();
+      dtstart = parseIcsDate(value);
+      allDay = /^\d{8}$/.test(value);
     } else if (upper.startsWith("DTEND")) {
       dtend = parseIcsDate(line.replace(/^DTEND[^:]*:/, ""));
     } else if (upper.startsWith("LOCATION")) {
@@ -68,5 +83,5 @@ export function parseIcs(content: string): ParsedEvent | null {
   }
 
   if (!inEvent) return null;
-  return { summary, dtstart, dtend, location, description };
+  return { summary, dtstart, dtend, allDay, location, description };
 }

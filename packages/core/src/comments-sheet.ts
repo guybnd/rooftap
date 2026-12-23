@@ -50,18 +50,50 @@ export function openCommentsSheet(target: CommentsSheetTarget): void {
   emit();
 }
 
-const openedForPush = new Set<string>();
+/** A row that holds comments, as a comment push's link names it: a to-do has a title, a cost or a Setup item a name. */
+export interface CommentLinkItem {
+  id: string;
+  title?: string;
+  name?: string;
+  private?: boolean | null;
+  assigned_to?: string | null;
+}
 
-/**
- * A tag push's deep link opens the sheet on its comment once. The row that
- * reads the link can mount again (a list scrolls back, a ticked to-do moves
- * group) while the link is still in the address; the sheet must not come
- * back after it was closed.
- */
-export function openCommentsSheetForPush(target: CommentsSheetTarget & { highlightId: string }): void {
-  if (openedForPush.has(target.highlightId)) return;
-  openedForPush.add(target.highlightId);
-  openCommentsSheet(target);
+/** The sheet a comment push opens (`?focus=<item>&comment=<comment>`), at its comment. */
+export function commentLinkTarget(kind: CommentKind, item: CommentLinkItem, commentId: string): CommentsSheetTarget {
+  return {
+    kind,
+    entityId: item.id,
+    title: item.title ?? item.name ?? '',
+    // The whole household sees a cost.
+    privacy: kind === 'cost' ? undefined : { private: item.private, owner: item.assigned_to },
+    highlightId: commentId,
+  };
+}
+
+/** Opening the comments a link points at, once its item has loaded: `focus` is the item's id from the link. */
+export function commentLinkOpener(kind: CommentKind, items: readonly CommentLinkItem[], focus: string | null | undefined) {
+  const item = focus ? items.find((i) => i.id === focus) : undefined;
+  return {
+    ready: () => !!item,
+    open: (commentId: string) => {
+      if (item) openCommentsSheet(commentLinkTarget(kind, item, commentId));
+    },
+  };
+}
+
+const changeListeners = new Set<(entityId: string) => void>();
+
+/** A comment was added or removed: every count of that item's comments on screen reads again, whoever opened the sheet. */
+export function noteCommentsChanged(entityId: string): void {
+  changeListeners.forEach((listener) => listener(entityId));
+}
+
+export function subscribeCommentsChanged(listener: (entityId: string) => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
 }
 
 export function closeCommentsSheet(): void {

@@ -3,6 +3,7 @@
 // caption under it. Status hues colour only the number (Hearth H2).
 // Phone twin: packages/ui/src/components/stat-tile.tsx.
 import type { CSSProperties, ReactNode } from 'react';
+import { STAT_TONE_CLASS } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
 export function StatTile({
@@ -34,8 +35,8 @@ export function StatTile({
       style={fill ? ({ '--tile-fill': fill } as CSSProperties) : undefined}
       className={cn('min-w-0 rounded-2xl bg-card px-4 py-3 shadow-[var(--card-shadow)]', className)}
     >
-      <p className="truncate text-xs text-muted-foreground">{label}</p>
-      <p className={cn('truncate font-heading text-xl font-semibold tabular-nums', tone === 'up' && 'text-warning', tone === 'down' && 'text-success')}>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn('truncate font-heading text-xl font-semibold tabular-nums', tone && STAT_TONE_CLASS[tone])}>
         {value}
         {sub && <span className="ml-1 text-xs font-medium text-muted-foreground">{sub}</span>}
       </p>

@@ -104,7 +104,8 @@ describe('hand-written hard shadows', () => {
       readFileSync(file, 'utf8')
         .split('\n')
         .forEach((line) => {
-          const code = line.replace(/\/\/.*$/, '');
+          // Four hand-drawn corners (rounded-[16px_19px_15px_18px]) are not a shadow.
+          const code = line.replace(/\/\/.*$/, '').replace(/rounded-\[[^\]]*\]/g, '');
           if (/^\s*\*/.test(code)) return;
           if (SOFT_SHADOW.test(code)) found.add(rel);
         });

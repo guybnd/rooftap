@@ -21,10 +21,10 @@ import {
   repeatValueLabel,
   rulePatch,
   selectedRepeatChoice,
-  todayISO,
   type RepeatDraft,
   type TaskRepeatFields,
   type RepeatFieldProps,
+  useToday,
 } from '@homeup/core';
 import { DatePicker } from '@/components/date-picker';
 import { DragNumberField } from '@/components/ui/drag-number-field';
@@ -33,7 +33,7 @@ import { cn } from '@/lib/utils';
 import { ChoiceChips } from '@/components/ui/item-sheet';
 
 export function RepeatField({ value, dueDate, rules, onChange, inline = false }: RepeatFieldProps) {
-  const today = todayISO();
+  const today = useToday();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<RepeatDraft | null>(null);
   const choices = useMemo(() => repeatChoices(dueDate, today, rules), [dueDate, today, rules]);

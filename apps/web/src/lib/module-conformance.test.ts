@@ -107,10 +107,15 @@ function report(id: ModuleId): Report {
     if (webRoute && !usesHook(web)) gaps.push("web-skips-core-hook");
     if (mobileRoute && !usesHook(mobile)) gaps.push("mobile-skips-core-hook");
   }
-  if (webRoute && !anyFile(web, /ui\/list-item["']/)) gaps.push("web-no-list-item");
-  if (mobileRoute && !anyFile(mobile, /\bListItem\b[\s\S]*from ["']@homeup\/ui["']|from ["']@homeup\/ui["'][\s\S]*\bListItem\b/)) gaps.push("mobile-no-list-item");
-  if (webRoute && !anyFile(web, /\buseRowContextMenu\(/)) gaps.push("web-no-row-menu");
-  if (mobileRoute && !anyFile(mobile, /\buseRowMenuSheet\(|\bonLongPress=/)) gaps.push("mobile-no-row-menu");
+  // A page on the shared list page (Cars, Places, Contacts) has its rows and their menu in that one file.
+  const withListPage = (files: string[], app: string) =>
+    anyFile(files, /<RecordListPage\b/) ? [...files, path.join(ROOT, app, "src/components/record-list-page.tsx")] : files;
+  const webRows = withListPage(web, "apps/web");
+  const mobileRows = withListPage(mobile, "apps/mobile");
+  if (webRoute && !anyFile(webRows, /ui\/list-item["']/)) gaps.push("web-no-list-item");
+  if (mobileRoute && !anyFile(mobileRows, /\bListItem\b[\s\S]*from ["']@homeup\/ui["']|from ["']@homeup\/ui["'][\s\S]*\bListItem\b/)) gaps.push("mobile-no-list-item");
+  if (webRoute && !anyFile(webRows, /\buseRowContextMenu\(/)) gaps.push("web-no-row-menu");
+  if (mobileRoute && !anyFile(mobileRows, /\buseRowMenuSheet\(|\bonLongPress=/)) gaps.push("mobile-no-row-menu");
   if (MODULE_SETTINGS[id]?.length) {
     // A detail screen can hold the door (Checklists: each list's menu), and on the phone those live outside (tabs).
     const door = /\buseModuleSettingsSheet\(|<ModuleSettingsButton\b/;
@@ -123,9 +128,9 @@ function report(id: ModuleId): Report {
   return {
     gaps,
     duplicated,
-    dataCalls: count([...web, ...mobile], DATA_CALL),
-    osDialogs: count([...web, ...mobile], OS_DIALOG),
-    localModals: count(mobile, RN_MODAL),
+    dataCalls: count([...webRows, ...mobileRows], DATA_CALL),
+    osDialogs: count([...webRows, ...mobileRows], OS_DIALOG),
+    localModals: count(mobileRows, RN_MODAL),
   };
 }
 

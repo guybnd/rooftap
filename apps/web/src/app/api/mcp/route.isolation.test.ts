@@ -56,11 +56,13 @@ afterEach(() => {
 const moduleRows = () =>
   ALL_MODULE_IDS.map((id) => ({ group_id: GROUP_ID, module_id: id, enabled: !moduleOff.includes(id) }));
 
+// Tomorrow: the upcoming events tool leaves out what is over.
+const TOMORROW = new Date(Date.now() + 86_400_000).toISOString();
 const EVENTS = [
-  { id: "e-visible", group_id: GROUP_ID, created_by: null, private: false, deleted: false, title: "Visible event", starts_at: "2026-08-01T00:00:00.000Z" },
-  { id: "e-deleted", group_id: GROUP_ID, created_by: null, private: false, deleted: true, title: "Deleted event", starts_at: "2026-08-01T00:00:00.000Z" },
-  { id: "e-private-other", group_id: GROUP_ID, created_by: OTHER_USER_ID, private: true, deleted: false, title: "Private event (not mine)", starts_at: "2026-08-01T00:00:00.000Z" },
-  { id: "e-cross-group", group_id: OTHER_GROUP_ID, created_by: null, private: false, deleted: false, title: "Other household's event", starts_at: "2026-08-01T00:00:00.000Z" },
+  { id: "e-visible", group_id: GROUP_ID, created_by: null, private: false, deleted: false, title: "Visible event", starts_at: TOMORROW },
+  { id: "e-deleted", group_id: GROUP_ID, created_by: null, private: false, deleted: true, title: "Deleted event", starts_at: TOMORROW },
+  { id: "e-private-other", group_id: GROUP_ID, created_by: OTHER_USER_ID, private: true, deleted: false, title: "Private event (not mine)", starts_at: TOMORROW },
+  { id: "e-cross-group", group_id: OTHER_GROUP_ID, created_by: null, private: false, deleted: false, title: "Other household's event", starts_at: TOMORROW },
 ];
 
 // Cost items carry no per-user `private` flag (group members can manage any
@@ -98,7 +100,9 @@ function chainable(rows: Record<string, unknown>[], singleRow: unknown) {
       return builder;
     },
     // The privacy layer's write guard: "private.eq.false,assigned_to.eq.<me>".
+    // A date window ("starts_at.gte...,ends_at.gte...") passes everything, like gte below.
     or: (expr: string) => {
+      if (!expr.includes(".eq.")) return builder;
       const parts = expr.split(",").map((p) => p.split(".eq."));
       filtered = filtered.filter((r) => parts.some(([col, val]) => String(r[col] ?? false) === val));
       return builder;
@@ -108,6 +112,7 @@ function chainable(rows: Record<string, unknown>[], singleRow: unknown) {
     order: () => builder,
     gte: () => builder,
     lte: () => builder,
+    lt: () => builder,
     update: () => builder,
     insert: () => builder,
     single: async () => ({ data: singleRow, error: null }),
@@ -148,6 +153,10 @@ vi.mock("@/lib/supabase/admin", () => ({
       }
       if (table === "grocery_items") {
         return chainable(GROCERY_ITEMS, null);
+      }
+      // The household's own aisles and names: none here.
+      if (table === "grocery_aisles" || table === "grocery_item_library") {
+        return chainable([], null);
       }
       if (table === "documents") {
         return chainable(DOCUMENTS, null);
@@ -396,7 +405,8 @@ describe("MCP write-tool handlers — grocery items, group scoping and visibilit
     expect(item.group_id).toBe(GROUP_ID);
     expect(item.created_by).toBe(AUTH_USER_ID);
     expect(item.name).toBe("Milk");
-    expect(item.aisle).toBe("other");
+    // Left out, so picked from the name as the app's quick add does.
+    expect(item.aisle).toBe("dairy_eggs");
     expect(item.status).toBe("needed");
     expect(item.private).toBe(false);
     expect(item.deleted).toBe(false);

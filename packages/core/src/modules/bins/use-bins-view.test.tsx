@@ -2,7 +2,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { BinStream, ParsedBinSetup } from './bins';
+import { binTurn, type BinStream, type ParsedBinSetup } from './bins';
 import type { BinsApi } from './use-bins';
 import { useBinSetup } from './use-bins-view';
 
@@ -30,7 +30,7 @@ function fakeBins(streams: BinStream[] = []): BinsApi {
     streams,
     changes: [],
     plan: null,
-    night: { collection: null, nightOf: null, tonight: false, out: false, turn: null },
+    night: { collection: null, goesOut: null, nightOf: null, tonight: false, out: false, turn: null },
     heroItem: null,
     savePlan: vi.fn(),
     saveSetup: vi.fn(),
@@ -85,6 +85,23 @@ describe('useBinSetup', () => {
     expect(result.current.streams[0].id).toBe('r');
     expect(result.current.changes[0].streamKey).toBe(result.current.streams[1].key);
     expect(result.current.readNote).toBe('Found 2 bins and 1 change. Check them below, then save.');
+  });
+
+  it("names whose turn this week is, not the first person on the list", () => {
+    const bins = fakeBins([stream({ id: 'r', name: 'Red' })]);
+    const due = '2026-11-04';
+    const day = { date: due, dueDate: due, streams: [], moved: [], notes: [] };
+    bins.plan = { rotation: ['noa', 'ava', 'mia'], rotation_anchor: WED } as unknown as BinsApi['plan'];
+    bins.night = { collection: day, goesOut: day, nightOf: '2026-11-03', tonight: false, out: false, turn: 'ava' };
+    const { result } = renderHook(() => useBinSetup({ bins, today: '2026-11-01', readHomeAssistantBins: noHa }));
+    expect(result.current.turnNow).toBe('ava');
+    act(() => result.current.toggleMember('lee'));
+    expect(result.current.turnNow).toBe('ava');
+    act(() => {
+      result.current.submit();
+    });
+    const saved = vi.mocked(bins.saveSetup).mock.calls[0][0];
+    expect(binTurn({ rotation: saved.rotation, rotation_anchor: saved.rotationAnchor ?? null }, due)).toBe('ava');
   });
 
   it('does nothing when the picker was cancelled, and shows read errors', async () => {

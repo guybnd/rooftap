@@ -61,7 +61,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
               {form.name || 'Edit cost'}
             </span>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-              {form.is_estimate ? '≈' : ''}${(form.amount ?? 0).toFixed(2)}
+              {form.is_estimate ? '≈' : ''}{currencySymbol()}{(form.amount ?? 0).toFixed(2)}
             </span>
           </>
         ) : undefined

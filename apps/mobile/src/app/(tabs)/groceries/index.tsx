@@ -37,7 +37,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
-import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { PageList, PageScroll } from '@/components/page-scroll';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
@@ -56,7 +55,7 @@ import {
   X,
 } from '@homeup/ui/src/icons';
 import { Text, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
-import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
+import { GRAPHITE_GROUP, groceryItems$, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, useGroceryTrip, groceryStatusPatch, groceryStatusRestore, uploadReceipt, applyReceiptLearning, formatMoney, useLoyaltyWallet, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog, grocerySearchEnter, GROCERY_SEARCH_CARD, useGrocerySearchCard } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -64,7 +63,7 @@ import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { perfMark } from '@/lib/perf-log';
 import { whyRender } from '@/lib/why-render';
-import { useGroupTableRealtime, addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle } from '@homeup/core';
+import { addCustomAisle as saveCustomAisle, deleteCustomAisle as removeCustomAisle } from '@homeup/core';
 import { randomUUID } from '@/lib/uuid';
 import { isFlagParamSet } from '@/lib/route-params';
 import { useGroceryAux } from '@/features/groceries/use-grocery-aux';
@@ -80,15 +79,8 @@ import { RewardsCardsSheet } from '@/features/groceries/rewards-cards-sheet';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
 import { BulkActionsSheet } from '@/features/groceries/bulk-actions-sheet';
 import { BulkAssignSheet } from '@/features/groceries/bulk-assign-sheet';
-import { GroceriesSearchAdd } from '@/features/groceries/search-add';
+import { GroceriesSearchResults } from '@/features/groceries/search-results';
 import { AisleQuickAdd } from '@/features/groceries/aisle-quick-add';
-import {
-  getCachedSession,
-  invalidateSessionFetch,
-  isFreshSessionFetch,
-  setCachedSession,
-  startSessionFetch,
-} from '@/features/groceries/session-fetch-freshness';
 import { GroupCardSlice, ListSlice, RowHost, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
 import { GroceriesListHeader, GroceriesTripSummary, GroceriesHead, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
@@ -131,10 +123,6 @@ type GroceryRow =
 // counts the head as 0; `divider` marks a row right under another row.
 type CardPlace = { group: string; index: number; pos: RowPos; divider: boolean };
 
-// HOUP-285: how long a grocery_items/grocery_sessions realtime echo
-// suppresses the session-cost sync effect below — see that effect's comment.
-const REMOTE_ECHO_WINDOW_MS = 1500;
-
 // HOUP-207: reproduces the original ScrollView's `gap-2` (header→content,
 // content→quick-add) and `gap-4` (between aisle blocks) rhythm now that rows
 // are flattened with no wrapping `View`s to carry gap spacing.
@@ -165,6 +153,22 @@ function CardSliceOr({ card, children }: { card?: CardPlace; children: React.Rea
   );
 }
 
+
+/** The aisle rows' dim under the search card (mock value), a stable object. */
+const DIMMED = { opacity: GROCERY_SEARCH_CARD.listDim } as const;
+/** Whether the list's rows dim (the search card shows). */
+const RowDimContext = React.createContext(false);
+/**
+ * The list's cell (FlashList's CellRendererComponent, a plain View by
+ * default): it dims itself while the search card shows. The dim lives on the
+ * cell that is there anyway, so it adds no view per row, and only the cells
+ * redraw when it changes; the rows inside never remount (adding a wrapper on
+ * the first letter remounted every row and froze the app, HOUP-939).
+ */
+const DimCell = React.forwardRef<View, React.ComponentProps<typeof View>>(function DimCell({ style, ...rest }, ref) {
+  const dim = React.useContext(RowDimContext);
+  return <View ref={ref} style={dim ? [style, DIMMED] : style} {...rest} />;
+});
 export default function GroceriesSectionScreen() {
   const popFrame = usePopGroupFrame();
   const aisleCards = useGroupCards();
@@ -248,20 +252,9 @@ export default function GroceriesSectionScreen() {
   const { customAisles, library, libMap, priceFor, refresh: refreshAux } = useGroceryAux(group?.id, items);
   whyRender('groceries:aux', { customAisles, library, libMap, priceFor, refreshAux });
 
-  const [session, setSession] = React.useState<GrocerySession | null>(null);
-  // False until today's session is known (cache or fetch): before then a null
-  // session only means "not read yet", and the Track ask flashed up and away.
-  const [sessionKnown, setSessionKnown] = React.useState(false);
   // The Track ask's answer while its save is in flight: the ask hides (and the
   // pill shows, for Track) on the tap, not after the round trip.
   const [pendingTracking, setPendingTracking] = React.useState<'on' | 'skipped' | null>(null);
-  const sessionSyncRef = React.useRef<string>('');
-  // Timestamp (ms) of the last grocery_items/grocery_sessions realtime echo,
-  // 0 = none yet. A bounded TTL, not a consume-once flag (see the sync
-  // effect below for why the earlier boolean version silently dropped
-  // genuine local tally changes).
-  const remoteUpdateRef = React.useRef(0);
-  const sessionFetchVersionRef = React.useRef(0);
   const [search, setSearch] = React.useState('');
   // The Show switch, remembered on this device (expo-secure-store, like the
   // collapsed aisles below).
@@ -270,7 +263,6 @@ export default function GroceriesSectionScreen() {
   // While a query is active the list shows every match: "Needed only" would
   // otherwise hide a have/bought item you searched for with no way to tell.
   const searching = search.trim().length > 0;
-  const filterNeeded = hideNonNeeded && !searching;
   const [sortMode, setSortMode] = React.useState<GrocerySortMode>(DEFAULT_GROCERY_SORT_MODE);
   const [collapsedAisles, setCollapsedAisles] = React.useState<Set<string>>(new Set());
   const [formOpen, setFormOpen] = React.useState(false);
@@ -290,12 +282,7 @@ export default function GroceriesSectionScreen() {
 
   // Rewards cards: local-first like the list itself, so a card still opens
   // at the checkout with no signal.
-  const cards$ = loyaltyCards$(group?.id);
-  useReconnectSync(cards$);
-  const { writeRow: writeCard, softDeleteRow: softDeleteCard } = useStoreHelpers(cards$, currentUserId);
-  const cards = use$(() =>
-    sortLoyaltyCards(Object.values(cards$.get() ?? {}).filter((c): c is LoyaltyCard => !!c && !c.deleted))
-  );
+  const { cards, saveCard, deleteCard } = useLoyaltyWallet(group?.id, currentUserId);
   const [cardsOpen, setCardsOpen] = React.useState(false);
   const [addAisleOpen, setAddAisleOpen] = React.useState(false);
   const [newAisleName, setNewAisleName] = React.useState('');
@@ -362,127 +349,18 @@ export default function GroceriesSectionScreen() {
     if (mode === 'flat') setReorderMode(false);
   }, [sortMode, saveSettings]);
 
-  // Session fetch (once per group); realtime below keeps the mounted screen in
-  // step with other clients while actions still re-set local state immediately.
-  React.useEffect(() => {
-    if (!group) return;
-    perfMark('groceries:effect:sessionFetch:start');
-    let cancelled = false;
-    const fetchVersion = startSessionFetch(sessionFetchVersionRef);
-    const today = todayStr();
-    const cached = getCachedSession(group.id, today);
-    if (cached !== undefined) {
-      setSession(cached);
-      setSessionKnown(true);
-    }
-    (async () => {
-      const supabase = getCurrentSupabaseClient();
-      const s = await fetchTodaySession(supabase, group.id);
-      perfMark('groceries:effect:sessionFetch:resolved');
-      if (!cancelled && isFreshSessionFetch(sessionFetchVersionRef, fetchVersion)) {
-        setSession(s);
-        setSessionKnown(true);
-        setCachedSession(group.id, today, s);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      invalidateSessionFetch(sessionFetchVersionRef);
-    };
-  }, [group]);
-
-  // End-of-day auto-convert: a "Got it" item not bought TODAY silently
-  // becomes "Have it" (mirrors web page.tsx's mount effect).
-  const autoConverted = React.useRef(false);
-  React.useEffect(() => {
-    if (!storeLoaded || autoConverted.current) return;
-    perfMark('groceries:effect:autoConvert', `items=${items.length}`);
-    autoConverted.current = true;
-    const today = todayStr();
-    for (const item of items) {
-      if (item.status === 'bought' && !isBoughtToday(item, today)) {
-        patchRow(item.id, { status: 'have', status_changed_at: new Date().toISOString() });
-      }
-    }
-  }, [storeLoaded, items, patchRow]);
-
-  // Session-cost sync: only local cart edits write the derived session/cost
-  // line. Realtime echoes update screen state; a remote echo suppresses the
-  // sync for a short window (REMOTE_ECHO_WINDOW_MS) so a remote peer's
-  // grocery_items write — which the Legend-State store may apply a tick
-  // after the realtime message arrives — doesn't get raced by this client
-  // recomputing and writing its own `summed` before that peer's own sync
-  // lands (HOUP-241).
-  //
-  // HOUP-285: this used to be a consume-once boolean, cleared only on a run
-  // that found a mismatch — which meant a stale flag from an unrelated
-  // earlier realtime event (e.g. this session's own prior sync echoing back
-  // over `grocery_sessions`) could sit set indefinitely across any number of
-  // "no mismatch" runs, then wrongly suppress a *later, unrelated* genuine
-  // local tally change the next time one happened to land while it was still
-  // set — silently dropping a bought item's price from the running total
-  // until some other unrelated effect dependency happened to fire again. A
-  // bounded time window replaces the flag: it decays on its own, so it can
-  // no longer outlive the short async gap it exists to cover.
-  React.useEffect(() => {
-    if (!session || !group || session.tracking !== 'on' || session.closed_at) return;
-    perfMark('groceries:effect:sessionCostSync:start', `items=${items.length}`);
-    const today = todayStr();
-    const summed = groceryTripTotals(items, priceFor, today).cents;
-    if (summed === session.summed_total_cents) return;
-    if (Date.now() - remoteUpdateRef.current < REMOTE_ECHO_WINDOW_MS) return;
-    const sig = `${session.id}|${summed}|${session.override_total_cents}|${session.receipt_total_cents}|${session.retailer}|${session.receipt_path}`;
-    if (sessionSyncRef.current === sig) return;
-    const prevSig = sessionSyncRef.current;
-    sessionSyncRef.current = sig;
-    (async () => {
-      const supabase = getCurrentSupabaseClient();
-      try {
-        // Modules: the trip's cost line needs costs and groceries (module-features.ts).
-        const writeCostLine = isFeatureEnabled('costs.from-groceries', getEnabledModules());
-        const updated = await syncSession(supabase, session, group.id, summed, writeCostLine);
-        setSession(updated);
-        setCachedSession(group.id, todayStr(), updated);
-      } catch (err) {
-        reportError('grocery session sync failed:', err);
-        if (sessionSyncRef.current === sig) sessionSyncRef.current = prevSig;
-      }
-    })();
-  }, [items, session, group, priceFor]);
-
-  // The Legend-State store owns grocery_items data sync; this subscription is
-  // only an echo marker for the derived session-cost effect above.
-  useGroupTableRealtime({
-    table: 'grocery_items',
+  // Today's shop: its session, total and cost line, and yesterday's Got it
+  // items turning into Have it (core useGroceryTrip, shared with web). Until
+  // `sessionKnown` a null session only means "not read yet": the Track ask waits.
+  const { session, sessionKnown, trip, setSession, saveSession, syncNow } = useGroceryTrip({
+    getClient: getCurrentSupabaseClient,
     groupId: group?.id,
-    onChange: () => {
-      remoteUpdateRef.current = Date.now();
-    },
-  });
-
-  useGroupTableRealtime({
-    table: 'grocery_sessions',
-    groupId: group?.id,
-    onChange: (payload) => {
-      if (payload.eventType === 'DELETE') {
-        const old = payload.old as unknown as { id?: string };
-        if (old.id === session?.id) {
-          invalidateSessionFetch(sessionFetchVersionRef);
-          setSession(null);
-          if (group) setCachedSession(group.id, todayStr(), null);
-          remoteUpdateRef.current = Date.now();
-        }
-      }
-
-      if (payload.eventType !== 'DELETE') {
-        const next = payload.new as unknown as GrocerySession;
-        if (next.session_date !== todayStr()) return;
-        invalidateSessionFetch(sessionFetchVersionRef);
-        setSession(next as GrocerySession);
-        if (group) setCachedSession(group.id, todayStr(), next as GrocerySession);
-        remoteUpdateRef.current = Date.now();
-      }
-    },
+    userId: currentUserId,
+    items$,
+    items,
+    priceFor,
+    ready: storeLoaded,
+    patchRow,
   });
 
   // Today's trip (core groceryTripTotals, shared with web): what was marked
@@ -490,7 +368,6 @@ export default function GroceriesSectionScreen() {
   // many have no price. HOUP-285: the library price rescues an item bought
   // with no stored price (the Home widget never passes one), and the
   // no-session gate needs this live total before a session exists.
-  const trip = React.useMemo(() => groceryTripTotals(items, priceFor), [items, priceFor]);
   const boughtTodayItems = trip.items;
   const boughtCount = boughtTodayItems.length;
   // "Reset bought" (web page.tsx's `bought`/`countBought`) is scoped to
@@ -513,7 +390,14 @@ export default function GroceriesSectionScreen() {
   // hideNonNeeded-filtered: that cut happens below, per aisle, so "no items
   // match your search" can never be confused with "everything matched is
   // hidden by Needed only".
-  const { searchEntry, searchedItems } = useGrocerySearch(items, search, customAisles);
+  // The search results card under the bar (pick page option A, HOUP-939) and
+  // the list under it: core useGrocerySearchCard, shared with web. Off while
+  // reordering or selecting (search there narrows the list to pick from).
+  const { searchEntry, results: searchAdd, show: showSearchCard, listSearching, listItems } = useGrocerySearchCard({
+    items, library, search, customAisles, off: reorderMode || selectMode,
+  });
+  const filterNeeded = hideNonNeeded && !listSearching;
+
 
   // HOUP-175: was sorting by status-rank then name, silently ignoring the
   // user's own drag order and never reading `sort_order` at all (audit
@@ -521,7 +405,7 @@ export default function GroceriesSectionScreen() {
   // persists visibly instead of being fought by a status re-sort on re-render.
   const grouped = React.useMemo(() => {
     const map = new Map<string, GroceryItem[]>();
-    for (const item of searchedItems) {
+    for (const item of listItems) {
       if (!map.has(item.aisle)) map.set(item.aisle, []);
       map.get(item.aisle)!.push(item);
     }
@@ -529,11 +413,7 @@ export default function GroceriesSectionScreen() {
       list.sort((a, b) => a.sort_order - b.sort_order || (a.created_at ?? '').localeCompare(b.created_at ?? ''));
     }
     return map;
-  }, [searchedItems]);
-
-  // Search add options: offer the query (aisle guessed) and matching library
-  // entries that aren't on the list, below whatever on-list items matched.
-  const searchAdd = React.useMemo(() => grocerySearchAddOptions(items, library, search, customAisles), [items, library, search, customAisles]);
+  }, [listItems]);
 
   // FLUX-65: aisle order syncs via user_settings.grocery_aisle_order (mobile's
   // own settings panel writes it) — DB order wins, else the code default.
@@ -546,7 +426,7 @@ export default function GroceriesSectionScreen() {
     return AISLE_ORDER as string[];
   }, [userSettings]);
 
-  // HOUP-225: since `grouped` is now search-only (see searchedItems above),
+  // HOUP-225: since `grouped` is now search-only (see listItems above),
   // an aisle with nothing left to buy under "Needed only" must be dropped
   // here explicitly — mirrors web page.tsx:755-764's `hideNonNeeded ?
   // list.some(needed...) : true`.
@@ -567,13 +447,13 @@ export default function GroceriesSectionScreen() {
     // Empty custom aisles stay visible so users have a place to add items;
     // built-in empties, and anything under an active filter, still drop out
     // (matches web page.tsx:734-743).
-    const showEmptyCustom = !search.trim() && !hideNonNeeded;
+    const showEmptyCustom = !listSearching && !hideNonNeeded;
     const emptyCustomNames = showEmptyCustom
       ? (customAisles ?? []).map((a) => a.name).filter((n) => !keys.has(n))
       : [];
     const other = [...keys].filter((k) => !known.includes(k) && !customNames.includes(k) && passesHideFilter(k));
     return [...known, ...customNames, ...emptyCustomNames, ...other];
-  }, [grouped, customAisles, aisleOrder, search, hideNonNeeded, passesHideFilter]);
+  }, [grouped, customAisles, aisleOrder, listSearching, hideNonNeeded, passesHideFilter]);
 
   // Items you'll actually buy (Needed + Got it); "Have it" is excluded from
   // totals and progress (core, shared with web).
@@ -634,6 +514,18 @@ export default function GroceriesSectionScreen() {
       groceryUndo.needAgain(list);
     },
     [markArrivals, groceryUndo],
+  );
+  // Need it from the card: back on the list, with a quantity typed with the
+  // name ("2 milk") applied to the row.
+  const needAgainFromSearch = React.useCallback(
+    (item: GroceryItem) => {
+      needAgainWithPop(item);
+      if (searchAdd.quantity == null) return;
+      patchRow(item.id, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
+      // The quantity was for this row: clear it so another tap doesn't reuse it.
+      setSearch('');
+    },
+    [needAgainWithPop, patchRow, searchAdd.quantity, searchAdd.unit]
   );
   const suggestDismiss = useSuggestDismiss({ hide: groceryUndo.hide, archive: archiveItem });
 
@@ -719,15 +611,19 @@ export default function GroceriesSectionScreen() {
     [items, library, quickAdd, needAgainWithPop]
   );
 
-  // Return in the search bar adds what the panel offers first: an exact
-  // library entry (keeps its learned details), else the typed name.
+  // Return in the search bar does what the card offers first: a row you have
+  // with exactly that name comes back to the list, else an exact library
+  // entry (keeps its learned details), else the typed name.
   const submitSearchAdd = React.useCallback(() => {
-    const exact = searchAdd.librarySuggestions.find((o) => canonicalizeItemName(o.item_name) === canonicalizeItemName(searchEntry.name));
-    if (exact) quickAdd(exact.item_name, exact.aisle ?? 'other', searchAdd);
-    else if (searchAdd.addName) quickAdd(searchAdd.addName, searchAdd.addAisle, searchAdd);
-    else return;
+    if (!showSearchCard) return;
+    const enter = grocerySearchEnter(searchAdd, searchEntry.name);
+    if (!enter) return;
+    if (enter.kind === 'need') needAgainFromSearch(enter.item);
+    else if (enter.kind === 'already') haptics.tick();
+    else if (enter.kind === 'library') quickAdd(enter.entry.item_name, enter.entry.aisle ?? 'other', searchAdd);
+    else quickAdd(enter.name, enter.aisle, searchAdd);
     setSearch('');
-  }, [searchAdd, searchEntry.name, quickAdd]);
+  }, [showSearchCard, searchAdd, searchEntry.name, quickAdd, needAgainFromSearch]);
 
   // Starter staples (web page.tsx:642-681): seeds the region's staple
   // templates, deduped by template_key against what's already on the list —
@@ -888,8 +784,8 @@ export default function GroceriesSectionScreen() {
     // only the true first/last rows round — the single continuous card.
     if (sortMode === 'flat') {
       const visible = filterNeeded
-        ? searchedItems.filter((i) => i.status === 'needed' || pendingGroceryIds.has(i.id))
-        : searchedItems;
+        ? listItems.filter((i) => i.status === 'needed' || pendingGroceryIds.has(i.id))
+        : listItems;
       const sorted = sortGroceriesFlat(visible);
       const tailStart = sorted.findIndex((i) => i.status !== 'needed'); // -1 = no tail
       const rowCount = sorted.length + (tailStart !== -1 ? 1 : 0);
@@ -984,7 +880,7 @@ export default function GroceriesSectionScreen() {
         rows.push({ kind: 'item', id: item.id, item, pos: nextPos() });
       });
 
-      if (!selectMode && !searching) {
+      if (!selectMode && !listSearching) {
         rows.push({ kind: 'quick-add', id: `quick-add:${aisleKey}`, aisleKey, label: meta.label });
       }
       // Aisle cards: number the card's slices from the head down.
@@ -999,7 +895,7 @@ export default function GroceriesSectionScreen() {
       }
     }
     return rows;
-  }, [items.length, sortMode, searchedItems, orderedAisleKeys, grouped, customAisles, collapsedAisles, selectMode, priceFor, filterNeeded, pendingGroceryIds, searching, aisleCards]);
+  }, [items.length, sortMode, listItems, orderedAisleKeys, grouped, customAisles, collapsedAisles, selectMode, priceFor, filterNeeded, pendingGroceryIds, listSearching, aisleCards]);
 
   // HOUP-225: persists to expo-secure-store on every toggle (was in-memory
   // only) — mirrors web page.tsx's saveCollapsedAisles.
@@ -1036,7 +932,7 @@ export default function GroceriesSectionScreen() {
     return out;
   }, [flatData]);
 
-  const renderItem = React.useCallback<ListRenderItem<GroceryRow>>(
+  const renderRow = React.useCallback<ListRenderItem<GroceryRow>>(
     ({ item: row, index }) => {
       const prev = index > 0 ? flatData[index - 1] : undefined;
       const spacing = groceryRowSpacing(prev, row);
@@ -1186,7 +1082,7 @@ export default function GroceriesSectionScreen() {
                 selectMode={selectMode}
                 selected={selectedIds.has(row.item.id)}
                 onToggleSelect={toggleSelect}
-                showNeedAgain={searching}
+                showNeedAgain={listSearching}
                 // HOUP-317 parity with web: the aisle dot only earns its place
                 // in One list, where there are no aisle headers.
                 showAisleDot={sortMode === 'flat'}
@@ -1248,7 +1144,7 @@ export default function GroceriesSectionScreen() {
       selectMode,
       selectedIds,
       toggleSelect,
-      searching,
+      listSearching,
       sortMode,
       quickAdd,
       quickAddDrafts,
@@ -1285,7 +1181,6 @@ export default function GroceriesSectionScreen() {
       const s = await ensureSession(supabase, group.id, tracking, sessionSummedCents);
       if (s) {
         setSession(s);
-        setCachedSession(group.id, todayStr(), s);
       } else {
         toast.error(tracking === 'on' ? "Couldn't start tracking, try again" : "Couldn't save that, try again");
       }
@@ -1299,67 +1194,44 @@ export default function GroceriesSectionScreen() {
   // old one, if the save fails) replaces it when the write returns.
   const handleOverrideTotal = async (cents: number | null) => {
     if (!session) return;
-    const before = session;
-    setSession({ ...session, override_total_cents: cents });
-    const supabase = getCurrentSupabaseClient();
-    const s = await updateSession(supabase, session.id, { override_total_cents: cents });
-    setSession(s ?? before);
-    if (!s) toast.error("Couldn't change the total, try again");
+    if (!(await saveSession({ override_total_cents: cents }))) toast.error("Couldn't change the total, try again");
   };
   const handleStopTracking = async () => {
     if (!session) return;
-    const before = session;
-    setSession({ ...session, tracking: 'skipped' });
-    const supabase = getCurrentSupabaseClient();
-    const s = await updateSession(supabase, session.id, { tracking: 'skipped' });
-    setSession(s ?? before);
-    if (!s) toast.error("Couldn't stop tracking, try again");
+    if (!(await saveSession({ tracking: 'skipped' }))) toast.error("Couldn't stop tracking, try again");
   };
   // Done shopping (web page.tsx:560-598): freezes the session first (so its
   // Costs line survives), then flips every item bought today to Have it —
   // committed immediately, with a 5s undo toast that restores BOTH halves
   // (item statuses back to Got it, and the session reopened if this call
   // closed it).
-  const handleDoneShopping = async (sessionArg?: GrocerySession) => {
-    const activeSession = sessionArg ?? session;
-    if (!activeSession) return;
-    const supabase = getCurrentSupabaseClient();
-    const today = todayStr();
-    const todayBought = items.filter((i) => isBoughtToday(i, today));
+  const handleDoneShopping = async () => {
+    if (!session) return;
+    const todayBought = items.filter((i) => isBoughtToday(i));
     if (!todayBought.length) return;
-    const snapshot = todayBought.map((i) => ({ id: i.id, last_purchased_at: i.last_purchased_at }));
-    const didClose = activeSession.tracking === 'on' && !activeSession.closed_at;
-    if (didClose) {
-      const closed = await closeSession(supabase, activeSession.id);
-      if (!closed) {
-        toast.error("Couldn't finish shop, try again");
-        return;
-      }
-      setSession(closed);
+    const snapshot = todayBought.map((i) => ({ id: i.id, was: groceryStatusRestore(i) }));
+    const didClose = session.tracking === 'on' && !session.closed_at;
+    if (didClose && !(await saveSession({ closed_at: new Date().toISOString() }))) {
+      toast.error("Couldn't finish shop, try again");
+      return;
     }
-    const now = new Date().toISOString();
-    snapshot.forEach((s) => patchRow(s.id, { status: 'have', status_changed_at: now, last_purchased_at: null }));
+    const got = groceryStatusPatch('have');
+    snapshot.forEach((s) => patchRow(s.id, got));
     haptics.success();
     toast.message(`${snapshot.length} item${snapshot.length === 1 ? '' : 's'} marked Have it`, {
       duration: 5000,
       action: {
         label: 'Undo',
         onPress: () => {
-          snapshot.forEach((s) =>
-            patchRow(s.id, { status: 'bought', status_changed_at: new Date().toISOString(), last_purchased_at: s.last_purchased_at })
-          );
-          if (didClose) {
-            void updateSession(supabase, activeSession.id, { closed_at: null }).then((s) => {
-              if (s) setSession(s);
-            });
-          }
+          snapshot.forEach((s) => patchRow(s.id, s.was));
+          if (didClose) void saveSession({ closed_at: null });
         },
       },
     });
   };
   // Receipt entry point (HOUP-80 item 6, HOUP-226 full port): reuses the same
   // core sequence as capture-flow.tsx's "Grocery Bill" pipeline (uploadReceipt
-  // -> updateSession -> syncSession) rather than re-implementing it, but lets
+  // -> updateSession -> syncTripLine) rather than re-implementing it, but lets
   // the user pick camera/library/PDF here instead of routing through
   // CaptureFlow's wizard — this button's job is "attach a receipt to today's
   // already-active session," not "start a session from a picked file."
@@ -1376,14 +1248,13 @@ export default function GroceriesSectionScreen() {
   // Upload a picked receipt onto the trip, then read it (OCR via
   // /api/parse-receipt -> receipt_total_cents + retailer; applyReceiptLearning
   // writes learned prices straight to grocery_items, and groceryItems$'s own
-  // realtime subscription reflects them back). Returns the updated session,
-  // or null with `receiptError` set. Pass the session explicitly: the finish
-  // flow chains calls faster than `session` state updates.
-  const attachAndReadReceipt = async (source: 'camera' | 'library' | 'files', base: GrocerySession): Promise<GrocerySession | null> => {
-    if (!group) return null;
+  // realtime subscription reflects them back). False when it could
+  // not (with `receiptError` set) or nothing was picked.
+  const attachAndReadReceipt = async (source: 'camera' | 'library' | 'files', base: GrocerySession): Promise<boolean> => {
+    if (!group) return false;
     const result =
       source === 'camera' ? await pickFromCamera() : source === 'library' ? await pickFromLibrary() : await pickFromFiles();
-    if (result.permissionDenied || !result.files.length) return null;
+    if (result.permissionDenied || !result.files.length) return false;
     const picked: PickedFile = result.files[0];
     setReceiptBusy(true);
     setReceiptError(null);
@@ -1401,27 +1272,23 @@ export default function GroceriesSectionScreen() {
       const up = await uploadReceipt(supabase, group.id, base.session_date, input, base.id);
       if (!up) {
         setReceiptError('Receipt upload failed. Tap to try again.');
-        return null;
+        return false;
       }
-      let updated = (await updateSession(supabase, base.id, { receipt_path: up.path, receipt_name: up.name })) ?? base;
-      setSession(updated);
+      await saveSession({ receipt_path: up.path, receipt_name: up.name });
       const parsed = await parseReceiptFile(`data:${mimeType};base64,${base64}`, mimeType);
       if (!parsed) {
         setReceiptError("Couldn't read the receipt. Tap to try again.");
-        setCachedSession(group.id, todayStr(), updated);
-        return null;
+        return false;
       }
       const patch: Partial<GrocerySession> = {};
       if (parsed.total != null) patch.receipt_total_cents = Math.round(parsed.total * 100);
       if (parsed.retailer) patch.retailer = parsed.retailer;
-      if (Object.keys(patch).length) updated = (await updateSession(supabase, updated.id, patch)) ?? updated;
-      setSession(updated);
-      setCachedSession(group.id, todayStr(), updated);
+      if (Object.keys(patch).length) await saveSession(patch);
       await applyReceiptLearning(supabase, group.id, parsed, items);
-      return updated;
+      return true;
     } catch {
       setReceiptError('Receipt upload failed. Tap to try again.');
-      return null;
+      return false;
     } finally {
       setReceiptBusy(false);
     }
@@ -1439,20 +1306,10 @@ export default function GroceriesSectionScreen() {
   // the trip's effective total (receipt or override), then Done shopping.
   const handleFinish = async (source: FinishReceiptSource) => {
     if (!session || !group || receiptBusy) return;
-    let current: GrocerySession | null = session;
-    if (source) {
-      current = await attachAndReadReceipt(source, session);
-      if (!current) return;
-    }
-    try {
-      const supabase = getCurrentSupabaseClient();
-      // Modules: the trip's cost line needs costs and groceries (module-features.ts).
-      current = await syncSession(supabase, current, group.id, sessionSummedCents, isFeatureEnabled('costs.from-groceries', getEnabledModules()));
-    } catch (err) {
-      reportError('grocery session sync failed:', err);
-    }
+    if (source && !(await attachAndReadReceipt(source, session))) return;
+    await syncNow();
     setFinishOpen(false);
-    await handleDoneShopping(current);
+    await handleDoneShopping();
   };
 
   // Lede caption fragments (the estimate lives in the This trip summary).
@@ -1493,8 +1350,30 @@ export default function GroceriesSectionScreen() {
       onOpenMore={setMoreAnchor}
       onOpenCards={() => setCardsOpen(true)}
       onAddItem={() => openAdd()}
+      dimmed={showSearchCard}
     />
   );
+
+  // The search results card: right under the search bar (in the list
+  // header), above the keyboard. Need it keeps the query so the row flips to
+  // "On the list" in place; an add clears it, as before.
+  const searchResultsElement = showSearchCard ? (
+    <GroceriesSearchResults
+      results={searchAdd}
+      query={search}
+      customAisles={customAisles}
+      priceFor={priceFor}
+      onNeedAgain={needAgainFromSearch}
+      onAddLibrary={(s) => {
+        quickAdd(s.item_name, s.aisle ?? 'other', searchAdd);
+        setSearch('');
+      }}
+      onAddPlain={(name, aisle) => {
+        quickAdd(name, aisle, searchAdd);
+        setSearch('');
+      }}
+    />
+  ) : null;
 
   const listHeaderElement = (
     <GroceriesListHeader
@@ -1508,6 +1387,8 @@ export default function GroceriesSectionScreen() {
       search={search}
       onSearchChange={setSearch}
       onSearchSubmit={submitSearchAdd}
+      searchResults={searchResultsElement}
+      dimmed={showSearchCard}
       onSuggestAdd={needAgainWithPop}
       suggestions={suggestions}
       onSuggestSnooze={groceryUndo.snooze}
@@ -1545,28 +1426,6 @@ export default function GroceriesSectionScreen() {
     />
   );
 
-  // Search add panel: rendered as the list footer while a query is active
-  // (in place of the add-aisle control), so on-list matches stay directly
-  // under the search bar and the add options follow them. With no matches
-  // it's the only thing under the bar.
-  const searchAddElement = searching ? (
-    <GroceriesSearchAdd
-      noMatches={searchedItems.length === 0}
-      addName={searchAdd.addName}
-      addAisle={searchAdd.addAisle}
-      suggestions={searchAdd.librarySuggestions}
-      customAisles={customAisles}
-      quantity={searchAdd}
-      onAddSuggestion={(s) => {
-        quickAdd(s.item_name, s.aisle ?? 'other', searchAdd);
-        setSearch('');
-      }}
-      onAddPlain={(name, aisle) => {
-        quickAdd(name, aisle, searchAdd);
-        setSearch('');
-      }}
-    />
-  ) : null;
 
   // The track-today ask floats over the list (never pushes it down) while
   // nothing else owns the bottom edge: Select's bulk bar, Reorder, search.
@@ -1664,20 +1523,22 @@ export default function GroceriesSectionScreen() {
             </View>
           )}
 
-          {searchAddElement ?? addAisleFooterElement}
+          {searching ? null : addAisleFooterElement}
         </PageScroll>
       ) : (
+        <RowDimContext.Provider value={showSearchCard}>
         <PageList
           head={head}
           headGap={12}
           data={flatData}
           keyExtractor={(row) => row.id}
           getItemType={(row) => row.kind}
-          renderItem={renderItem}
+          renderItem={renderRow}
+          CellRendererComponent={DimCell}
           ListHeaderComponent={listHeaderElement}
           // HOUP-317: aisle-management chrome hidden in One list.
           ListFooterComponent={
-            searchAddElement ?? (
+            searching ? null : (
               <>
                 {tripSummaryElement}
                 {sortMode === 'flat' ? null : addAisleFooterElement}
@@ -1688,6 +1549,7 @@ export default function GroceriesSectionScreen() {
           ref={listRef}
           contentContainerStyle={{ paddingBottom: listPaddingBottom }}
         />
+        </RowDimContext.Provider>
       )}
 
       {/* The Groceries helper is More's first item, with its count; its brief loads only while More is open. */}
@@ -1790,8 +1652,8 @@ export default function GroceriesSectionScreen() {
         cards={cards}
         groupId={group.id}
         initialCardId={cards.length === 1 ? cards[0].id : null}
-        onSave={writeCard}
-        onDelete={(card) => softDeleteCard(card.id)}
+        onSave={saveCard}
+        onDelete={deleteCard}
       />
       <BulkAssignSheet open={bulkAssignOpen} onOpenChange={setBulkAssignOpen} memberProfiles={memberProfiles} onAssign={bulkAssign} />
       <SpectrumSweep play={clearedSweep} />

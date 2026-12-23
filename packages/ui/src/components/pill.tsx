@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { Platform, Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { PILL_TEXT_SIZES, PILL_TONES as T } from '@homeup/core';
 import { cacheByLook } from '../lib/key-cache';
 import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -9,11 +10,11 @@ import { useThemeMaterial } from '../theme/theme-provider';
 const pillVariants = cva('w-fit shrink-0 flex-row items-center gap-1 rounded-full border px-2', {
   variants: {
     variant: {
-      default: 'border-transparent bg-secondary',
-      outline: 'border-border bg-transparent',
-      primary: 'border-transparent bg-primary/15',
-      muted: 'border-transparent bg-muted',
-      destructive: 'border-transparent bg-destructive/15',
+      default: T.default.box,
+      outline: T.outline.box,
+      primary: T.primary.box,
+      muted: T.muted.box,
+      destructive: T.destructive.box,
     },
     size: {
       default: 'py-0.5',
@@ -31,16 +32,16 @@ const pillTextStyle = Platform.OS === 'android' ? { includeFontPadding: false } 
 // ("Comments"/"In progress"/"one-off" bottom-clipped in both Axis themes).
 // 1rem/0.9rem boxes make the default pill ≈20px tall, matching web's h-5 and
 // PortalChip's documented hit-slop math (Hearth PC3).
-const pillTextVariants = cva('text-[0.7rem] font-medium leading-[1rem]', {
+const pillTextVariants = cva([PILL_TEXT_SIZES.default, 'font-medium leading-[1rem]'], {
   variants: {
     variant: {
-      default: 'text-secondary-foreground',
-      outline: 'text-foreground',
-      primary: 'text-primary',
-      muted: 'text-muted-foreground',
-      destructive: 'text-destructive',
+      default: T.default.text,
+      outline: T.outline.text,
+      primary: T.primary.text,
+      muted: T.muted.text,
+      destructive: T.destructive.text,
     },
-    size: { default: '', sm: 'text-[0.65rem] leading-[0.9rem]' },
+    size: { default: '', sm: [PILL_TEXT_SIZES.sm, 'leading-[0.9rem]'] },
   },
   defaultVariants: { variant: 'default', size: 'default' },
 });

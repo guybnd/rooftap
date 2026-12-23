@@ -30,7 +30,7 @@ import { useDataCache } from "@/lib/data-cache";
 import { AppointmentModal } from "@/components/appointment-modal";
 import { cn } from "@/lib/utils";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
-import { apartmentPhotoUrlsFor, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers, rentTone, bookingDay } from '@homeup/core';
+import { apartmentPhotoUrlsFor, formatMoney, mapsDirectionsUrl, appointments$, apartments$, apartmentComments$, useReconnectSync, useStoreHelpers, rentTone, deleteListing, bookingDay } from '@homeup/core';
 import { dialog } from '@homeup/core';
 import { toast } from "@/lib/toast";
 import type { Agent, ApartmentWithScore, Appointment } from '@homeup/core';
@@ -106,7 +106,7 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
 
   const apts$ = apartments$(group?.id);
   useReconnectSync(apts$);
-  const { patchRow: patchApartment, softDeleteRow: softDeleteApartment } = useStoreHelpers(apts$, currentUserId);
+  const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
   const commentsStore$ = apartmentComments$(group?.id);
   useReconnectSync(commentsStore$);
   const { writeRow: writeComment } = useStoreHelpers(commentsStore$, currentUserId);
@@ -157,7 +157,7 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
     if (!(await dialog.confirm({ title: "Delete this apartment?", destructive: true }))) return;
 
     setDeleteError(false);
-    softDeleteApartment(apartment.id);
+    deleteListing(group?.id, apartment.id);
     onDelete?.(apartment.id);
   };
 
@@ -496,7 +496,7 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
                   placeholder="Add a comment..."
                   disabled={commentSubmitting}
                   autoFocus
-                  className="h-9 flex-1 min-w-0 rounded-lg border border-border bg-background px-2.5 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring/30"
+                  className="h-9 flex-1 min-w-0 rounded-lg border border-border bg-background px-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring/30"
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
                       setCommentOpen(false);

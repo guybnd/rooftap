@@ -91,6 +91,13 @@ describe('row helpers', () => {
     expect(setupPriceEdit(10, 'abc')).toBeUndefined();
   });
 
+  it('reads a price the way people type it', () => {
+    expect(setupPriceEdit(null, '1,200')).toBe(1200);
+    expect(setupPriceEdit(null, '49.95')).toBe(50);
+    expect(setupPriceEdit(null, '$80')).toBe(80);
+    expect(setupPriceEdit(80, '0')).toBe(0);
+  });
+
   it('works out the budget delta once both prices are known', () => {
     expect(setupPriceDelta({ est_price: 40, actual_price: 55 })).toBe(15);
     expect(setupPriceDelta({ est_price: 40, actual_price: null })).toBeNull();

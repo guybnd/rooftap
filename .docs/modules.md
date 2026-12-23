@@ -364,6 +364,7 @@ export const binsModule = defineModule({
 | `id`, `label`, `description`, `feeds`, `startingSets`, `iconId`, `defaultEnabled`, `requires`, `enhances`, `minSchema` | `MODULES` and `ModuleId` in `modules.ts`, so Settings > Tiles, the first-run picker and every module gate. |
 | `section` | `sections` and `getSectionByPath` in `sections.ts`, the section's colour, the phone tab routes (`tabRoutes` adds nav items that are tabs) and both apps' route tests. A module with no screen of its own leaves it out. |
 | `tables` | `TABLE_REACH`. A table with `sync` is a synced group store: `STORE_MODULES` syncs it while one of the listed modules is on, and the web app caches it in IndexedDB. |
+| `reminders` | `REMINDER_SOURCES` (`reminder-sources.ts`): the reminder to-dos the module writes into Tasks. Each has its `template_key` prefix and, when the module has a screen for it, the route it opens. Tasks, Home, the widget and the pushes read the name and the owner from here. `reminder-prefixes.test.ts` fails a prefix that no manifest lists. |
 | `tools` | `MCP_TOOLS`. The handlers live in `apps/web/src/lib/mcp/`. |
 | `noTools` | `MODULES_WITHOUT_TOOLS`, for a module with no tool. |
 | `settings` | `MODULE_SETTINGS` (section 16). |
@@ -394,8 +395,8 @@ The generator makes these files:
 | `packages/core/src/modules/<id>/<id>.test.ts` | Tests for the helpers. |
 | `packages/core/src/modules/<id>/slots.ts` | The search source, so the items show in the global search (section 17). |
 | `packages/core/src/data/stores/<id>-stores.ts` | The local-first group store. |
-| `apps/web/src/app/<id>/page.tsx` | The web screen. It binds the hook and renders `ListItem` rows with `useRowContextMenu`. |
-| `apps/mobile/src/app/(tabs)/<id>/index.tsx` | The phone screen. It binds the same hook and renders `ListItem` rows with `useRowMenuSheet`. |
+| `apps/web/src/app/<id>/page.tsx` | The web screen. It binds the hook and renders `ListItem` rows with `useRowContextMenu`. A page that is one list of named records uses `RecordListPage` instead, as Cars does. |
+| `apps/mobile/src/app/(tabs)/<id>/index.tsx` | The phone screen. It binds the same hook and renders `ListItem` rows with `useRowMenuSheet`, or uses the phone's `RecordListPage`. |
 | `apps/web/src/lib/mcp/tools/<id>-tools.ts` | The handlers for the read tool and the write tool. |
 | `supabase/migrations/<version>_<id>.sql` | The table, its grants, row level security, sync triggers and realtime. |
 | `whats-new/<date>-<id>.md` | The What's new entry. |

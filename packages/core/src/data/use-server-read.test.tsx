@@ -56,7 +56,7 @@ describe('useServerRead', () => {
 
   it('keeps the answer on this device with keep, for the first open after a cold start', async () => {
     const kept = new Map<string, string>();
-    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) });
+    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k), keys: () => [...kept.keys()] });
     const first = renderHook(() => useServerRead('t.keep', 'g1.u1', async () => ({ folders: ['Tax'] }), { keep: true }));
     await flush();
     first.unmount();
@@ -117,7 +117,7 @@ describe('useServerRead', () => {
 describe('clearServerReads', () => {
   it('removes every kept answer from the device and memory on sign-out', async () => {
     const kept = new Map<string, string>();
-    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) });
+    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k), keys: () => [...kept.keys()] });
     const a = renderHook(() => useServerRead('t.out', 'g1.u1', async () => ({ n: 1 }), { keep: true }));
     await flush();
     a.unmount();

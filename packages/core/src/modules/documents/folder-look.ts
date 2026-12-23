@@ -64,7 +64,7 @@ export const FOLDER_ICON_LABELS: Readonly<Record<FolderIcon, string>> = {
   insurance: 'Insurance', warranty: 'Warranty', travel: 'Travel', health: 'Health', baby: 'Baby', pet: 'Pet',
   school: 'School', work: 'Work', tools: 'Tools', money: 'Money', gift: 'Gift', photo: 'Photos', garden: 'Garden',
   furniture: 'Furniture', key: 'Key', kitchen: 'Kitchen', tv: 'TV', music: 'Music', sport: 'Sport', power: 'Power',
-  water: 'Water', book: 'Book',
+  water: 'Water', book: 'Book', lock: 'Lock',
 };
 
 export interface FolderFace {

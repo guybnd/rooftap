@@ -5,6 +5,7 @@
 // Both apps' event forms then apply it with the helpers below.
 
 import type { EventCategory } from '../../types';
+import { addDaysISO } from '../../date-utils';
 import type { ParsedEvent } from './ics-parser';
 
 /** What a link or ticket told us about an event. Dates and times are the wall clock at the venue. */
@@ -14,6 +15,7 @@ export interface ParsedEventDetails {
   start_date?: string;
   /** HH:MM, 24h. Absent when only the day is known. */
   start_time?: string;
+  /** With no times: the last day of an event over several days. */
   end_date?: string;
   end_time?: string;
   venue?: string;
@@ -108,16 +110,19 @@ function dateKey(d: Date): string {
 }
 
 /** A calendar file's event in the same shape. An all-day event has no times. */
-export function parsedEventFromIcs(event: ParsedEvent, rawIcs?: string): ParsedEventDetails {
-  // parseIcs reads a date-only DTSTART as local midnight; tell it apart by the raw value.
-  const allDay = rawIcs ? /DTSTART[^:\n]*:\d{8}\s*$/m.test(rawIcs) || /DTSTART;VALUE=DATE/i.test(rawIcs) : false;
+export function parsedEventFromIcs(event: ParsedEvent): ParsedEventDetails {
+  const { allDay } = event;
   const out: ParsedEventDetails = {};
   if (event.summary.trim()) out.title = event.summary.trim();
   if (event.dtstart) {
     out.start_date = dateKey(event.dtstart);
     if (!allDay) out.start_time = `${pad2(event.dtstart.getHours())}:${pad2(event.dtstart.getMinutes())}`;
   }
-  if (event.dtend && !allDay) {
+  if (event.dtend && allDay) {
+    // The file's end is the day after the last one.
+    const last = addDaysISO(dateKey(event.dtend), -1);
+    if (out.start_date && last > out.start_date) out.end_date = last;
+  } else if (event.dtend) {
     out.end_date = dateKey(event.dtend);
     out.end_time = `${pad2(event.dtend.getHours())}:${pad2(event.dtend.getMinutes())}`;
   }
@@ -142,6 +147,7 @@ export interface EventFormFields {
   category: EventCategory;
   start_date: string;
   start_time: string;
+  /** With `is_all_day` and no `end_time`: the last day of an event over several days. */
   end_date: string;
   end_time: string;
   is_all_day: boolean;
@@ -165,6 +171,7 @@ export function applyParsedEvent<T extends EventFormFields>(form: T, details: Pa
       next.end_date = details.end_date ?? details.start_date;
       next.end_time = details.end_time;
     }
+    if (next.is_all_day && details.end_date && details.end_date > details.start_date) next.end_date = details.end_date;
   }
   const location = parsedEventLocation(details);
   if (location) next.location = location;

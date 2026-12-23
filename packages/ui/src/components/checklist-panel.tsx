@@ -9,10 +9,8 @@
 // `useChecklistToggle` internally, so completion sync stays owned in one
 // place); band-fold state binds `useChecklistViewPrefs` keyed by the
 // checklist's own id — per LIST, not per surface, so folding here folds on the
-// detail screen too. Delete shows its own single-item undo pill via
-// `@homeup/ui`'s own toast (this panel has no access to the app-level
-// `createUndoToastPresenter` wrapper, and a single inline delete doesn't need
-// its batch-coalescing).
+// detail screen too. Delete shows its undo pill via
+// core's undo-toast.ts; quick deletes share one pill.
 //
 // Ticking an item shows an "Item checked" pill with Undo (quick ticks
 // coalesce into one pill with a count); the ticked row also lands at the top
@@ -21,13 +19,13 @@ import * as React from 'react';
 import { View } from 'react-native';
 import {
   checkedToastLabel,
-  createUndoBatchTracker,
+  createUndoToastPresenter,
+  deletedLabel,
   useChecklistItemActions,
   useChecklistViewPrefs,
   type Checklist,
-  type ChecklistTaskItem, undoToast
+  type ChecklistTaskItem,
 } from '@homeup/core';
-import { dismissToast, toast } from '../lib/toast-store';
 import { celebrate, remove, select, tick } from '../lib/haptics';
 import { ChecklistItemList } from './checklist-item-list';
 import { MeterTrack, useMeterFill } from './meter-track';
@@ -47,8 +45,6 @@ export function ChecklistMeter({ done, total }: { done: number; total: number })
     </MeterTrack>
   );
 }
-
-const TICK_UNDO_MS = 4000;
 
 export interface TaskChecklistPanelProps {
   checklist: Checklist;
@@ -77,31 +73,26 @@ export function TaskChecklistPanel({ checklist, items, currentUserId, onOpenFull
   // through a ref; uncheckItems reads the rows fresh from the store.
   const actionsRef = React.useRef(actions);
   actionsRef.current = actions;
-  const ticks = React.useMemo(() => {
-    let pillId: string | null = null;
-    const tracker = createUndoBatchTracker<string>(() => {
-      pillId = null;
-    }, TICK_UNDO_MS);
-    return {
-      add(id: string) {
-        tracker.add(id);
-        if (pillId) dismissToast(pillId);
-        // At the top: at the bottom it covered the Now card's slider and the
-        // end of the list being ticked (emulator audit, Dec 5).
-        pillId = toast.message(checkedToastLabel(tracker.count()), {
-          placement: 'top',
-          duration: TICK_UNDO_MS,
-          action: {
-            label: 'Undo',
-            onPress: () => {
-              pillId = null;
-              actionsRef.current.uncheckItems(tracker.restoreAll());
-            },
-          },
-        });
-      },
-    };
-  }, []);
+  const ticks = React.useMemo(
+    () =>
+      // At the top: at the bottom it covered the Now card's slider and the
+      // end of the list being ticked (emulator audit, Dec 5).
+      createUndoToastPresenter<string>({
+        placement: 'top',
+        message: checkedToastLabel,
+        restoreAll: (ids) => actionsRef.current.uncheckItems(ids),
+        keyOf: (id) => id,
+      }),
+    [],
+  );
+  const deletes = React.useMemo(
+    () =>
+      createUndoToastPresenter<ChecklistTaskItem>({
+        message: deletedLabel,
+        restoreAll: (rows) => actionsRef.current.restoreItems(rows),
+      }),
+    [],
+  );
 
   const handleToggle = (item: ChecklistTaskItem) => {
     // Read before the write: the store patches this same row object in place.
@@ -111,13 +102,13 @@ export function TaskChecklistPanel({ checklist, items, currentUserId, onOpenFull
     else if (ticking) tick();
     else select();
     actions.toggleItem(item);
-    if (ticking) ticks.add(item.id);
+    if (ticking) ticks.addAndShow(item.id);
   };
 
   const handleDelete = (item: ChecklistTaskItem) => {
     remove();
     actions.deleteItem(item);
-    undoToast('Item deleted', () => actions.restoreItems([item]));
+    deletes.addAndShow(item);
   };
 
   return (

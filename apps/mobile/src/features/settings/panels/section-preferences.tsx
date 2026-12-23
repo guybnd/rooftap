@@ -9,7 +9,7 @@
 // pattern this ticket's household-settings.tsx/costs-settings.tsx panels use.
 import * as React from 'react';
 import { View } from 'react-native';
-import { History, SlidersHorizontal } from '@homeup/ui/src/icons';
+import { SlidersHorizontal } from '@homeup/ui/src/icons';
 import { Button, Text } from '@homeup/ui';
 import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 import { getEnabledSections, useModules } from '@homeup/core';
@@ -17,11 +17,14 @@ import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
 import { sectionIcons } from '@/lib/section-icons';
 
+/** With nothing picked the phone opens on Home. "Last used" is the website's: a phone keeps no last section. */
+const PHONE_LAUNCH = 'home';
+
 export function SectionPreferences() {
   const { userSettings } = useDataCache();
   const { save, saving } = useSaveSettings();
   const modules = useModules();
-  const [selectedDefault, setSelectedDefault] = React.useState<string | null>(null);
+  const [selectedDefault, setSelectedDefault] = React.useState<string>(PHONE_LAUNCH);
   // Hydrate the radio selection once from the loaded settings row, then this
   // becomes the source of truth for local edits (mirrors household/costs
   // settings' single-hydrate-effect pattern).
@@ -30,10 +33,10 @@ export function SectionPreferences() {
   React.useEffect(() => {
     if (hydrated.current || !userSettings) return;
     hydrated.current = true;
-    setSelectedDefault(userSettings.default_section);
+    setSelectedDefault(userSettings.default_section ?? PHONE_LAUNCH);
   }, [userSettings]);
 
-  const hasChanged = selectedDefault !== (userSettings?.default_section ?? null);
+  const hasChanged = selectedDefault !== (userSettings?.default_section ?? PHONE_LAUNCH);
   const showCalendarEventsInTodo = userSettings?.calendar_show_pulled_events_in_todo ?? true;
 
   const handleSave = () => save({ default_section: selectedDefault });
@@ -45,13 +48,6 @@ export function SectionPreferences() {
         <SettingsLabel>Open on launch</SettingsLabel>
         {/* H4: the panel owns the one border level; this list is an inset fill. */}
         <SettingsInset accessibilityRole="radiogroup">
-          <SettingsChoiceRow
-            selected={selectedDefault === null}
-            onSelect={() => setSelectedDefault(null)}
-            leading={<History size={16} className="text-muted-foreground" />}
-            title="Last used"
-            description="The section you visited most recently"
-          />
           {getEnabledSections(modules.enabled).map((section) => {
             const Icon = sectionIcons[section.iconId];
             return (

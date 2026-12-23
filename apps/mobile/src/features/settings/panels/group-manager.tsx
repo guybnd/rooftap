@@ -14,7 +14,7 @@
 // anatomy (Hearth) rather than web's raw `divide-y` rows.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Check, Mail, Pencil, Plus, QrCode, Trash2, Users, WifiOff, X } from '@homeup/ui/src/icons';
+import { Check, Mail, Pencil, Plus, QrCode, Trash2, Users, X } from '@homeup/ui/src/icons';
 import { useRouter } from 'expo-router';
 import {
   Text,
@@ -446,12 +446,6 @@ export function GroupManager() {
                 <Text className="text-sm font-medium text-primary-foreground">Invite</Text>
               </Button>
             </View>
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 px-1">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-caption text-muted-foreground">Needs a connection</Text>
-              </View>
-            )}
             {inviteError && <Text className="px-1 text-caption text-destructive">{inviteError}</Text>}
           </View>
         )}

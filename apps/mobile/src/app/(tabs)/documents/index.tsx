@@ -22,7 +22,10 @@ import {
   groupDocumentsByCost,
   useDocumentListView,
   MY_FILES_VIEW,
-  type DocumentFolder,
+  cappedFolderCards,
+  folderCards,
+  folderRowMenu,
+  type FolderCardFacts,
   type DocumentSort,
   signedDocumentUrl,
   documentBucket,
@@ -45,13 +48,14 @@ import {
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { PageList } from '@/components/page-scroll';
+import { bringRowIntoView, PageList } from '@/components/page-scroll';
+import { useFoldedBarClearance } from '@/components/folded-bar';
 import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
-import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow } from '@/components/documents/folder-ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet } from '@homeup/ui';
+import { DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, ShowAllFolders } from '@/components/documents/folder-ui';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -81,8 +85,9 @@ const SORT_LABEL: Record<DocumentSort, string> = { recent: 'Newest', expiry: 'So
 // section's card.
 type DocRow =
   | { kind: 'label'; id: string; label: string; count: number; first: boolean }
-  | { kind: 'folder'; id: string; folder: DocumentFolder; pos: RowPos }
-  | { kind: 'myfiles'; id: string; count: number; pos: RowPos }
+  // Folder cards, two across (HOUP-1128): one row of the list per pair, so a long set stays virtual.
+  | { kind: 'cards'; id: string; pair: FolderCardFacts[] }
+  | { kind: 'more'; id: string; total: number }
   | { kind: 'doc'; id: string; doc: UnifiedDocument; pos: RowPos };
 
 function rowPos(index: number, length: number): RowPos {
@@ -200,10 +205,12 @@ export default function DocumentsSectionScreen() {
       LayoutAnimation.configureNext(LayoutAnimation.create(ROW_LEAVE_MS, 'easeInEaseOut', 'opacity'));
     },
   });
-  const { adopt, createFolder, renameFolder, askDeleteFolder, startMoveFolder, startMoveDocument, leavingKey, receivingFolderId, select } = filing;
+  const { adopt, askDeleteFolder, startMoveFolder, startMoveDocument, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
-  // Null when closed; { id: null } creates, { id } renames.
-  const [naming, setNaming] = React.useState<{ id: string | null; current: string } | null>(null);
+  // One menu sheet for every folder card, not one per card.
+  const folderMenu = useRowMenuSheet();
+  // "Show all" folders, for the level it was tapped on.
+  const [allCardsOf, setAllCardsOf] = React.useState<string | null | undefined>(undefined);
 
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [editingDoc, setEditingDoc] = React.useState<Document | null>(null);
@@ -219,14 +226,6 @@ export default function DocumentsSectionScreen() {
   // The store's own rows repaint by themselves (useRows), so only the
   // `document_links` table needs a realtime-triggered read.
   useGroupTableRefetch({ table: 'document_links', groupId, refetch: () => void load() });
-
-  const submitFolderName = (name: string) => {
-    const target = naming;
-    setNaming(null);
-    if (!target) return;
-    if (target.id) renameFolder(target.id, name);
-    else void createFolder(name);
-  };
 
   // Android back climbs out of a folder before it leaves the section; the
   // tabs navigator's history back would otherwise jump to another section.
@@ -308,17 +307,14 @@ export default function DocumentsSectionScreen() {
   // sit next to each other; the order is the pairing (no rail, §3).
   const flatData = React.useMemo<DocRow[]>(() => {
     const rows: DocRow[] = [];
-    // HOUP-851: "My files" leads the folders card at the top level while you
-    // have a Just me file. The header counts the rows the card shows.
-    const myFilesRow = justMeOn && browsing && folderId === null && myFiles.length > 0;
-    const cardLength = childFolders.length + (myFilesRow ? 1 : 0);
-    if (cardLength > 0) {
-      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: cardLength, first: true });
-      if (myFilesRow) rows.push({ kind: 'myfiles', id: 'myfiles', count: myFiles.length, pos: rowPos(0, cardLength) });
-      const offset = myFilesRow ? 1 : 0;
-      childFolders.forEach((folder, i) =>
-        rows.push({ kind: 'folder', id: `folder:${folder.id}`, folder, pos: rowPos(i + offset, cardLength) })
-      );
+    // HOUP-851: "My files" leads the cards at the top level while you have a
+    // Just me file. The header counts every card.
+    const cards = folderCards({ shown: childFolders, folders, documents: docs, myFiles: justMeOn && browsing && folderId === null ? myFiles.length : 0 });
+    if (cards.length > 0) {
+      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: cards.length, first: true });
+      const capped = cappedFolderCards(cards, allCardsOf === folderId, newFolderId);
+      for (let i = 0; i < capped.cards.length; i += 2) rows.push({ kind: 'cards', id: `cards:${i / 2}`, pair: capped.cards.slice(i, i + 2) });
+      if (capped.total > 0) rows.push({ kind: 'more', id: 'cards:more', total: capped.total });
     }
     for (const section of sections) {
       const ordered = groupDocumentsByCost(section.docs, costIdByKey);
@@ -326,10 +322,18 @@ export default function DocumentsSectionScreen() {
       ordered.forEach((doc, i) => rows.push({ kind: 'doc', id: doc.key, doc, pos: rowPos(i, ordered.length) }));
     }
     return rows;
-  }, [childFolders, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length]);
+  }, [childFolders, folders, docs, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length, allCardsOf, newFolderId]);
   // Each row's card, so a section's label and rows move as one in the page's arrive (HOUP-783).
   // The rows draw their own frame slice (they move on their own when filed away), so the slice around them draws none.
   const cards = useListCards(flatData);
+
+  const openFolderMenu = (id: string) => {
+    const folder = folders.find((f) => f.id === id);
+    if (!folder) return;
+    folderMenu.open(
+      folderRowMenu(folder, { open: id === folderId ? undefined : () => setFolderId(id), edit: () => filing.editFolder(folder), move: () => startMoveFolder(folder), remove: () => askDeleteFolder(id) })
+    );
+  };
 
   const renderItem = React.useCallback<ListRenderItem<DocRow>>(
     ({ item, index }) => {
@@ -340,36 +344,17 @@ export default function DocumentsSectionScreen() {
           </ListSlice>
         );
       }
-      if (item.kind === 'myfiles') {
+      if (item.kind === 'cards') {
         return (
-          <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
-            <MyFilesRow
-              count={item.count}
-              className={docFrameClass(item.pos)}
-              style={popFrame(item.pos)}
-              onOpen={() => setFolderId(MY_FILES_VIEW)}
-            />
+          <ListSlice card={cards.get(item.id) ?? item.id}>
+            <FolderCardPair pair={item.pair} leavingKey={leavingKey} receivingId={receivingFolderId} onOpen={setFolderId} onMenu={openFolderMenu} />
           </ListSlice>
         );
       }
-      if (item.kind === 'folder') {
-        const f = item.folder;
+      if (item.kind === 'more') {
         return (
-          <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
-          <FolderRow
-            key={item.pos}
-            folder={f}
-            folders={folders}
-            documents={docs}
-            className={docFrameClass(item.pos)}
-            style={popFrame(item.pos)}
-            onOpen={() => setFolderId(f.id)}
-            onRename={() => setNaming({ id: f.id, current: f.name })}
-            onMove={() => startMoveFolder(f)}
-            onDelete={() => askDeleteFolder(f.id)}
-            leaving={leavingKey === `folder:${f.id}`}
-            receiving={receivingFolderId === f.id}
-          />
+          <ListSlice card={cards.get(item.id) ?? item.id}>
+            <ShowAllFolders total={item.total} onPress={() => setAllCardsOf(folderId)} />
           </ListSlice>
         );
       }
@@ -409,7 +394,7 @@ export default function DocumentsSectionScreen() {
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, docs, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, select.on, select.keys, openingKey]
+    [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, folderId, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, select.on, select.keys, openingKey]
   );
 
   /** HOUP-1063: a saved picture starts a listing, the way a shared one did. */
@@ -454,6 +439,17 @@ export default function DocumentsSectionScreen() {
     if (kind === 'folder') void startMoveDocument(doc);
     else openEdit(doc);
   };
+
+  // New folder stays on the folded header, and the cards sort by name: from anywhere on the page, go to the new card.
+  const bar = useFoldedBarClearance();
+  React.useEffect(() => {
+    const id = folderToShow.current;
+    if (!id || !listRef.current) return;
+    const row = flatData.findIndex((r) => r.kind === 'cards' && r.pair.some((c) => c.id === id));
+    if (row < 0) return;
+    folderToShow.current = null;
+    bringRowIntoView(listRef.current, row, bar);
+  }, [flatData, folderToShow, bar]);
 
   // Stable memoized element (never an inline `() => <Header/>` closure) so the
   // SectionSearchBar TextInput inside it never remounts and loses focus mid-type.
@@ -539,7 +535,8 @@ export default function DocumentsSectionScreen() {
             folders={folders}
             folderId={folderId}
             onNavigateFolder={setFolderId}
-            onNewFolder={() => setNaming({ id: null, current: '' })}
+            onNewFolder={filing.newFolder}
+            onFolderMenu={openFolder ? () => openFolderMenu(openFolder.id) : null}
             browsing={browsing}
           />
         }
@@ -654,14 +651,8 @@ export default function DocumentsSectionScreen() {
         onSaved={() => void load()}
       />
 
-      <FolderNameSheet
-        open={naming !== null}
-        onOpenChange={(open) => { if (!open) setNaming(null); }}
-        title={naming?.id ? 'Rename folder' : 'New folder'}
-        initialValue={naming?.current ?? ''}
-        submitLabel={naming?.id ? 'Rename' : 'Create'}
-        onSubmit={submitFolderName}
-      />
+      <FolderLookSheet {...filing.folderSheet} />
+      {folderMenu.sheet}
 
       <FolderMoveSheet {...filing.moveSheet} />
       <FolderMoveSheet {...filing.bulkMoveSheet} />

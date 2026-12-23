@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Apartment, Checklist, ChecklistItem, ChecklistResponse, ChecklistTaskItem, SetupItem } from '../types';
-import { homeChecklistMaps, homeSetupProgress, liveRows, scoreApartments } from './use-home-data';
-
-const apt = (id: string) => ({ id, address: id }) as unknown as Apartment;
-const criterion = (id: string, weight: number) =>
-  ({ id, weight, is_dealbreaker: false, is_bonus: false, deleted: false }) as unknown as ChecklistItem;
-const response = (apartment_id: string, checklist_item_id: string, value: boolean | null) =>
-  ({ apartment_id, checklist_item_id, value }) as unknown as ChecklistResponse;
-
-describe('scoreApartments', () => {
-  it('scores a listing with answers and leaves an unanswered one unscored', () => {
-    const [a, b] = scoreApartments([apt('a'), apt('b')], [criterion('q1', 5), criterion('q2', 5)], [response('a', 'q1', true), response('a', 'q2', false)]);
-    expect(a.score?.percentage).toBe(50);
-    expect(b.score).toBeNull();
-  });
-});
+import type { Checklist, ChecklistTaskItem, SetupItem } from '../types';
+import { homeChecklistMaps, homeSetupProgress, liveRows } from './use-home-data';
 
 describe('homeChecklistMaps', () => {
   const checklist = (id: string, linked_task_id: string | null) => ({ id, linked_task_id }) as unknown as Checklist;

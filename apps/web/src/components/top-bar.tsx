@@ -49,6 +49,7 @@ export function TopBar({
   /** Whether a settings screen is open (the gear then reads as current). */
   onSettings: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const tabRef = useCallback(
@@ -113,6 +114,21 @@ export function TopBar({
     return () => observer.disconnect();
   }, [active, keys]);
 
+  // With more spaces than fit, the row scrolls: the open one sits in the
+  // middle, so its neighbours both ways are in reach, on every width.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const reveal = () => {
+      const tab = active ? tabRefs.current.get(active) : undefined;
+      if (tab) nav.scrollLeft = tab.offsetLeft + tab.offsetWidth / 2 - nav.clientWidth / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [active, keys]);
+
   // The space just arrived at pops its glyph once (not on first paint).
   const [arrival, setArrival] = useState<{ key: string | null; popped: string | null }>({ key: active, popped: null });
   if (arrival.key !== active) setArrival({ key: active, popped: active });
@@ -128,8 +144,18 @@ export function TopBar({
         <span className="hidden font-heading text-[17px] font-semibold tracking-tight xl:inline">Rooftap</span>
       </Link>
 
-      <nav aria-label="Tiles" className="flex min-w-0 flex-1 justify-center overflow-x-auto [scrollbar-width:none]">
-        <div ref={barRef} className="topbar-tabs relative flex items-stretch">
+      {/* Centred by its margins, never by `justify-center`: that would push the
+          first spaces out past the start, where no scroll reaches. */}
+      <nav
+        ref={navRef}
+        aria-label="Tiles"
+        className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
+        // A mouse wheel only turns up and down; here it moves along the row.
+        onWheel={(e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+        }}
+      >
+        <div ref={barRef} className="topbar-tabs relative mx-auto flex shrink-0 items-stretch">
           <TabGlide target={glideTarget} hue={active ? sectionHue(active) : undefined} />
           {sections.map((section) => {
             const Icon = sectionIcons[section.iconId];

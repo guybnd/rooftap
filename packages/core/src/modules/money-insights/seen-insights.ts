@@ -7,8 +7,9 @@
 
 import { useSyncExternalStore } from 'react';
 import { deviceKeyValue } from '../../data/store-environment';
+import { localPrefKey, onLocalPrefsPersonChange } from '../../local-prefs';
 
-const SEEN_KEY = 'homeup-insights-seen';
+const SEEN_KEY = localPrefKey('costs.insightsSeen');
 /** How many keys to remember; old insights fall off the end. */
 const KEEP = 200;
 const NONE: readonly string[] = [];
@@ -31,6 +32,12 @@ export function getSeenInsights(): readonly string[] {
   if (deviceKeyValue()) cache = stored;
   return stored;
 }
+
+// Someone else signed in: what they have seen.
+onLocalPrefsPersonChange(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
 
 /** Whether any of `keys` is new to this device. */
 export function hasUnseenInsights(keys: readonly string[], seen: readonly string[] = getSeenInsights()): boolean {

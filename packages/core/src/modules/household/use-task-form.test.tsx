@@ -8,11 +8,12 @@ import type { HouseholdTask } from '../../types';
 import { JUST_ME_ID } from './private-todo';
 import { useTaskForm, type TaskFormInput } from './use-task-form';
 
-const writeRow = vi.hoisted(() => vi.fn());
+const saveTaskDone = vi.hoisted(() => vi.fn());
 const live = vi.hoisted(() => ({ rows: [] as unknown[] }));
 vi.mock('../../modules-store', () => ({ useModules: () => ({ server: () => true, feature: () => true }) }));
 vi.mock('../../data/use-rows', () => ({ useRows: () => live.rows }));
-vi.mock('../../data/create-group-store', () => ({ useStoreHelpers: () => ({ patchRow: vi.fn(), writeRow }) }));
+vi.mock('../../data/create-group-store', () => ({ useStoreHelpers: () => ({ patchRow: vi.fn() }) }));
+vi.mock('./set-task-done', () => ({ saveTaskDone }));
 vi.mock('../../data/stores/household-tasks-store', () => ({ householdTasks$: () => ({}) }));
 
 const today = todayISO();
@@ -43,7 +44,7 @@ function open(input: Partial<TaskFormInput> = {}) {
 afterEach(() => {
   itemSheetDrafts.clear('household-task');
   live.rows = [];
-  writeRow.mockClear();
+  saveTaskDone.mockClear();
 });
 
 describe('useTaskForm', () => {
@@ -116,12 +117,14 @@ describe('useTaskForm', () => {
     expect(snoozed.onSave.mock.calls[0][0]).toMatchObject({ due_date: addDaysISO(today, 1), template_key: 'moving:keys' });
   });
 
-  it('Done keeps the edits and makes the next of a repeat', () => {
-    const { result, onSave } = open({ task: task({ recurrence_days: 7 }) });
+  it('Done ticks it off with the edits, through the one way a to-do is ticked', () => {
+    const { result, onSave, onClose } = open({ task: task({ recurrence_days: 7 }) });
     act(() => result.current.set({ priority: 'high' }));
     act(() => result.current.moves.find((m) => m.id === 'done')!.onPress());
-    expect(onSave.mock.calls[0][0]).toMatchObject({ done: true, priority: 'high' });
-    expect(writeRow).toHaveBeenCalledWith(expect.objectContaining({ done: false, due_date: addDaysISO(today, 7), priority: 'high' }));
+    expect(saveTaskDone).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', priority: 'high' }), true);
+    // A save of its own would carry the row from before the tick.
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('Just me is one person, and Anyone clears', () => {

@@ -63,10 +63,6 @@ const BASELINE: Record<string, number> = {
   // One household's day.
   "supabase/functions/notify-morning-summary/index.ts events": 1,
   "supabase/functions/notify-morning-summary/index.ts household_tasks": 1,
-  // The next hours or days, but over every household: page these before one server has thousands of them.
-  "supabase/functions/notify-due-tasks/index.ts household_tasks": 1,
-  "supabase/functions/notify-leave-time/index.ts events": 1,
-  "supabase/functions/notify-upcoming-events/index.ts events": 1,
 };
 
 function sourceFiles(): string[] {

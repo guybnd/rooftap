@@ -9,6 +9,7 @@ import {
   type Appointment,
   type GoogleCalendarEventWithAttribution,
   type GroupEvent,
+  useToday,
 } from '@homeup/core';
 import { Text, cn, haptics } from '@homeup/ui';
 import { groupEventFillClasses } from './day-grid';
@@ -35,6 +36,7 @@ interface MonthViewProps {
 // bars and counts are worked out once per month and data change, not per
 // cell on every render.
 export const MonthView = React.memo(function MonthView({ month, selectedDay, appointments, groupEvents, calendarEvents, taskCountFor, onPressDay }: MonthViewProps) {
+  useToday(); // the today mark moves on when the day turns
   const today = new Date();
   const year = month.getFullYear();
   const monthIndex = month.getMonth();

@@ -6,7 +6,7 @@ import { AgentSelector } from "@/components/agent-selector";
 import { UserScoreChip } from "@/components/apartment-card";
 import { PreliminaryScorePill } from "@/components/preliminary-score";
 import { cn } from "@/lib/utils";
-import type { ApartmentWithScore } from '@homeup/core';
+import { currencySymbol, type ApartmentWithScore } from '@homeup/core';
 
 // Hearth v2 pass: a standalone itinerary card (rounded-3xl, one border level)
 // laid out in three bands so nothing is squeezed at 390px: a head (stop
@@ -219,7 +219,7 @@ export function WaypointCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {apartment.rent_per_week != null && (
               <span className="text-sm font-semibold tabular-nums text-foreground">
-                ${apartment.rent_per_week}
+                {currencySymbol()}{apartment.rent_per_week}
                 <span className="text-xs font-normal text-muted-foreground">/wk</span>
               </span>
             )}
@@ -314,7 +314,7 @@ export function WaypointCard({
               placeholder="Add a comment"
               disabled={submitting}
               autoFocus
-              className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring/30"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring/30"
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setCommentOpen(false);

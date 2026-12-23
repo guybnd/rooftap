@@ -5,7 +5,7 @@
 
 import type { ScreenPanel } from '../../screen-panels';
 import type { CostItem } from '../../types';
-import type { CostMonth } from './cost-month';
+import { costPricedOn, type CostMonth } from './cost-month';
 import { costCategoryKey } from './cost-month-view';
 import { annualAmount } from './costs';
 import { billsDue, type BillDue } from './money-insights';
@@ -100,7 +100,7 @@ export function costKpis(input: { months: readonly CostMonth[]; month: CostMonth
     bills,
     billsCents: bills.reduce((s, b) => s + b.amountCents, 0),
     mover,
-    subscriptionsYearCents: Math.round(subs.reduce((s, i) => s + annualAmount(i), 0)),
+    subscriptionsYearCents: Math.round(subs.reduce((s, i) => s + annualAmount(costPricedOn(i, now)), 0)),
     subscriptions: subs.length,
   };
 }

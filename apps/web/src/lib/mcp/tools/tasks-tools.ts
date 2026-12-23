@@ -1,27 +1,29 @@
 import { z } from "zod";
 import {
   isTaskOwnerEnabled,
-  applyTaskCompletion,
   anchorRepeatRule,
   approxRepeatDays,
   firstRepeatDate,
   formatRepeatRule,
   parseRepeatRule,
+  repeatAnchorPatch,
   taskRepeatLabel,
   assigneePatch,
   assigneesOf,
   isAssignedTo,
   assistantTaskIsPrivate,
+  localDateTime,
   type ModuleId,
   type HouseholdTask,
 } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
-import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { basic, DETAIL, fail, notAllMembers, ok, PEOPLE, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
 import { latestUpdates, TAG, UPDATE_TABLES, updateTags, WAITING_ON, waitingInput, waitingNotes } from "./item-updates";
 import { type ToolData } from "../tool-data";
+import { setTaskDoneOnServer } from "../task-done";
 
 // To-dos. A private to-do is its assignee's (tool-data.ts). A bill or
 // document reminder whose module is off doesn't exist either
@@ -98,10 +100,11 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     },
     async ({ done, search, completed_since, detail }) => {
       const needle = search?.trim().toLowerCase();
+      const timeZone = await personTimeZone(admin, userId);
       const tasks = (await liveTasks(db, enabled))
         .filter((t) => done === undefined || t.done === done)
         .filter((t) => !needle || t.title.toLowerCase().includes(needle))
-        .filter((t) => !completed_since || (!!t.completed_at && t.completed_at.slice(0, 10) >= completed_since))
+        .filter((t) => !completed_since || (!!t.completed_at && localDateTime(t.completed_at, timeZone).date >= completed_since))
         .sort((a, b) => Number(a.done) - Number(b.done) || (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
       const ids = tasks.map((t) => t.id);
       const names = await memberNames(admin, groupId).catch(() => new Map<string, string>());
@@ -109,8 +112,8 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const [files, contacts, waiting, updates] = await Promise.all([
         enabled.has("documents") ? linkedFiles(db, "household_task", ids) : new Map<string, LinkedFile[]>(),
         enabled.has("contacts") ? linkedContacts(db, "household_task", ids) : new Map<string, LinkedContact[]>(),
-        waitingNotes(db, tasks, enabled.has("contacts")),
-        latestUpdates(db, "household_task", ids, nameOf),
+        waitingNotes(db, tasks, enabled.has("contacts"), timeZone),
+        latestUpdates(db, "household_task", ids, nameOf, timeZone),
       ]);
       const links = (id: string) => ({
         ...(files.has(id) ? { files: files.get(id) } : {}),
@@ -231,7 +234,9 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
     async ({ task_id, repeat_every_days, repeat_rule, assignee_user_ids, waiting_on, ...patch }) => {
       const task = await findTask(task_id);
       if (!task) return fail("Task not found");
-      if (assignee_user_ids !== undefined && (patch.private ?? task.private))
+      // "Just me" and naming the person themselves says one thing, as in the app.
+      const onlyMe = assignee_user_ids?.length === 1 && assignee_user_ids[0] === userId;
+      if (assignee_user_ids !== undefined && !onlyMe && (patch.private ?? task.private))
         return fail("A private to-do is only for you, so it can't have other people on it.");
       if (await notAllMembers(db, assignee_user_ids)) return fail("Someone in assignee_user_ids is not in this household");
       const updates: Record<string, unknown> = {};
@@ -251,6 +256,9 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
         updates.recurrence_days = repeat_rule === null && repeat_every_days === undefined ? null : (repeat_every_days ?? null);
         updates.repeat_rule = null;
       }
+      // "Push it to Monday" is a snooze: a repeating to-do still counts from its usual day.
+      if (updates.due_date !== undefined && updates.repeat_rule === undefined && updates.recurrence_days === undefined)
+        Object.assign(updates, repeatAnchorPatch(task, updates.due_date as string | null, "snoozed"));
       if (waiting_on !== undefined) {
         // Making it "Just me" makes it this person's (tool-data.ts).
         const owner = patch.private ? userId : "assigned_to" in updates ? (updates.assigned_to as string | null) : task.assigned_to;
@@ -269,36 +277,18 @@ export function tasksTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "complete_task",
     {
-      description: "Mark a household to-do done or not done. Ticking off a repeating to-do makes its next one, as the app does.",
+      description: "Mark a household to-do done or not done. Ticking off a repeating to-do makes its next one (with its checklist, unticked), and marking it not done takes that back unless someone has changed it, as the app does.",
       inputSchema: { task_id: z.string(), done: z.boolean() },
     },
     async ({ task_id, done }) => {
       const task = await findTask(task_id);
       if (!task) return fail("Task not found");
-      // Already in that state: change nothing, so a repeat never makes a second next one.
-      if (task.done === done) return ok({ ok: true, id: task_id, done });
-      const { update, createNextOccurrence } = applyTaskCompletion(task, done, {
-        nextId: crypto.randomUUID(),
-      });
-      // The service role has no signed-in person for the trigger to read, so say who.
-      await db.update("household_tasks", task_id, { ...update, completed_by: done ? userId : null });
-      let next: { id: string; due_date: string | null } | undefined;
-      if (createNextOccurrence) {
-        // The database stamps the times.
-        const row: Partial<HouseholdTask> = { ...createNextOccurrence };
-        delete row.created_at;
-        delete row.updated_at;
-        await db.insert("household_tasks", row);
-        next = {
-          id: createNextOccurrence.id,
-          due_date: createNextOccurrence.due_date,
-        };
-      }
+      const { next } = await setTaskDoneOnServer(ctx, db, task, done);
       return ok({
         ok: true,
         id: task_id,
         done,
-        ...(next ? { next } : {}),
+        ...(next ? { next: { id: next.id, due_date: next.due_date } } : {}),
       });
     },
     null,

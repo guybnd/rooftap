@@ -51,7 +51,7 @@ export function RewardsCardsSheet(props: RewardsCardsSheetProps) {
       {view.kind === 'list' && (
         <div className="space-y-3 pt-1">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Rewards cards</p>
-          <ListGroup className="border-0 bg-transparent shadow-none">
+          <ListGroup bordered={false}>
             {cards.map((card) => (
               <ListItem key={card.id} asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
                 <button type="button" onClick={() => sheet.show(card.id)} className="text-left">

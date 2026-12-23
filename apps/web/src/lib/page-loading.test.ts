@@ -16,6 +16,9 @@ const ALLOWED = new Set([
   "apps/web/src/app/share-target/page.tsx", // takes in a shared file
 ]);
 
+// The whole of the Cars, Places and Contacts pages.
+const LIST_PAGES = ["apps/mobile/src/components/record-list-page.tsx", "apps/web/src/components/record-list-page.tsx"];
+
 /** A return whose whole output is a spinner or the word Loading inside wrappers. */
 const OWN_WAIT = /return\s*\(?\s*(?:<(?:View|ScreenBackground|SafeAreaView|div|main|section)\b[^>]*>\s*)+(?:<Text\b[^>]*>\s*|<p\b[^>]*>\s*|<span\b[^>]*>\s*)?(?:<ActivityIndicator\b[^>]*\/>|<Loader2Icon\b[^>]*\/>|Loading(?:…|\.\.\.))/;
 
@@ -29,7 +32,7 @@ describe("a page that waits says when it has nothing saved", () => {
   });
 
   it("no screen draws its own", () => {
-    const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "apps/mobile/src/app", "apps/web/src/app"], { cwd: repoRoot, encoding: "utf8" });
+    const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "apps/mobile/src/app", "apps/web/src/app", ...LIST_PAGES], { cwd: repoRoot, encoding: "utf8" });
     const bad = out
       .split("\n")
       .filter((f) => f.endsWith(".tsx") && !/\.test\.tsx$/.test(f) && !ALLOWED.has(f))

@@ -10,6 +10,7 @@
 // creator of a private one. Modules: nothing is sent with Calendar off.
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
 import { createModuleLookup } from "../_shared/modules.ts";
+import { readAllRows } from "../_shared/read-all-rows.ts";
 import { MAX_LEAVE_ALERT_MINUTES, leavePushDue } from "../_shared/event-travel.ts";
 import { eventReaders, leaveDueReaders, leavePush, type LeaveEvent, type LeaveSettings } from "../_shared/notify-plans.ts";
 /** The longest trip worth looking ahead for, plus the longest alert lead time. */
@@ -25,16 +26,18 @@ Deno.serve(async (req) => {
   try {
     const admin = createAdmin();
     const now = new Date();
-    const { data, error } = await admin
-      .from("events")
-      .select("id, group_id, created_by, private, title, starts_at, location, travel_mode, travel_minutes")
-      .eq("deleted", false)
-      .not("travel_mode", "is", null)
-      .gt("starts_at", now.toISOString())
-      .lte("starts_at", new Date(now.getTime() + MAX_LOOKAHEAD_HOURS * 3_600_000).toISOString());
+    const { data, error } = await readAllRows<LeaveRow>(() =>
+      admin
+        .from("events")
+        .select("id, group_id, created_by, private, title, starts_at, location, travel_mode, travel_minutes")
+        .eq("deleted", false)
+        .not("travel_mode", "is", null)
+        .gt("starts_at", now.toISOString())
+        .lte("starts_at", new Date(now.getTime() + MAX_LOOKAHEAD_HOURS * 3_600_000).toISOString())
+    );
     if (error) throw error;
     // Anyone's earliest possible alert first: skip events nobody could be due for yet.
-    const candidates = ((data ?? []) as LeaveRow[]).filter((e) => leavePushDue(e, now, MAX_LEAVE_ALERT_MINUTES, null));
+    const candidates = (data ?? []).filter((e) => leavePushDue(e, now, MAX_LEAVE_ALERT_MINUTES, null));
     if (candidates.length === 0) return Response.json({ ok: true, events: 0, sent: 0, pruned: 0 });
 
     const modulesFor = createModuleLookup(admin);

@@ -123,6 +123,7 @@ export function TimelineCard({ api, onOpen }: { api: InsuranceApi; onOpen: (p: I
               <span className="absolute inset-y-0 left-0 rounded-[5px] bg-foreground/20" style={{ width: `${r.endPct}%` }} />
               {r.markPct != null && <span className={cn('absolute -inset-y-0.5 w-[3px] rounded-sm', r.next ? 'bg-foreground' : 'bg-foreground/60')} style={{ left: `${r.markPct}%` }} />}
               <span
+                data-on-fill={(r.markPct == null ? r.endPct > 40 : r.markPct > 78) || undefined}
                 className="absolute top-0 whitespace-nowrap text-[10px] font-medium leading-4"
                 style={r.markPct != null && r.markPct > 78 ? { right: `${100 - r.markPct + 1.5}%` } : { left: `${(r.markPct ?? 40) + 1.5}%` }}
               >

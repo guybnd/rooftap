@@ -4,7 +4,7 @@
 import type { CostCategory, CostCadence, CostItem } from '../../types';
 import type { CostInsightMarks, SubscriptionLine } from '../money-insights/cost-insights';
 import type { RowMenu } from '../../row-actions';
-import { type SpendingTransaction, costCategoryFromUp, type MakeCostPreview } from './up-bank';
+import type { MakeCostPreview } from './up-bank';
 import type { GoalStatusLine } from './cost-month-view';
 
 export interface CategoryPick {
@@ -61,11 +61,6 @@ export interface CostRowSheetState {
 
 /** Inside another card: a rule above instead of a frame. */
 export const GLANCE_BARE_CLASS = 'overflow-hidden border-y border-border/60';
-
-/** A latest payment's category: its cost line's, else the bank's. */
-export function latestCategory(t: SpendingTransaction, line: CostItem | undefined): CostCategory | null {
-  return line?.category ?? (t.category ? costCategoryFromUp(t.category) : null);
-}
 
 export const SPEND_VERDICT_CLASS = { under: 'text-success', usual: 'text-muted-foreground', over: 'text-warning' } as const;
 

@@ -16,11 +16,11 @@ import {
   schemePerkMeta,
   usePerkForm,
   useSchemeForm,
-  todayISO,
   useHouseholdCurrency,
   type PerkInput,
   type RewardScheme,
   type RewardsApi,
+  useToday,
 } from '@homeup/core';
 import { Chip } from './chip';
 
@@ -40,7 +40,7 @@ export function SchemeSheet({
   groupId: string;
 }) {
   const currency = useHouseholdCurrency();
-  const today = todayISO();
+  const today = useToday();
   const form = useSchemeForm({ scheme, rewards, groupId });
   const { name, website, storeInput, pasting, pasted, stores, perks, storeName, storeSuggestions, pastedNames, addStores } = form;
 

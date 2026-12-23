@@ -19,6 +19,7 @@ import {
   type ShopperWant,
 } from '../modules/shopper/shopper';
 import { useRows } from '../data/use-rows';
+import { useToday } from '../hooks/use-today';
 
 /** The Setup tile's summary and how many items are done. */
 export function useSetupTileSummary(groupId: string): SetupSummary & { done: number } {
@@ -80,7 +81,7 @@ export function useShopperGlance(groupId: string): ShopperGlance {
   useReconnectSync(snaps$);
   const wants = useRows(wants$, (w) => w.status === 'watching');
   const snaps = useRows(snaps$);
-  const today = todayISO();
+  const today = useToday();
   // Home draws again on every change to any of its stores: the price sums only run when these rows change.
   return useMemo(() => shopperGlance(wants, snaps, today), [wants, snaps, today]);
 }

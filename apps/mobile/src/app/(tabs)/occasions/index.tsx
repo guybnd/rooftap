@@ -22,7 +22,7 @@ import {
   GroupLabel,
   SkeletonPage,
   PageHead,
-  OfflineHint,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   OCCASIONS_PANELS,
@@ -60,6 +60,7 @@ import {
 import { useFoldedBarClearance } from '@/components/folded-bar';
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
+import { useOpenLink } from '@/lib/use-open-link';
 import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { IdeaCard } from '@/features/occasions/idea-card';
@@ -69,13 +70,13 @@ import { WishFormSheet } from '@/features/occasions/wish-form-sheet';
 import { FirstSteps } from '@/components/first-steps';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
-import { useFocusId } from '@/components/focus-flash';
+import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 
 type Previews = ReturnType<typeof useListPreviews>;
 
 
 export default function OccasionsScreen() {
-  const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
+  const { group, groupMembers, memberProfiles, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
   const modules = useModules();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const scrollRef = React.useRef<ScrollView>(null);
@@ -108,16 +109,8 @@ export default function OccasionsScreen() {
     scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - barClearance), animated: true });
   };
   // A link to one occasion (?focus=<id>, the Assistant's rows) opens it, once it has loaded.
-  const linked = useFocusId();
-  const openedLink = React.useRef<string | null>(null);
-  const linkedLoaded = !!linked && api.occasions.some((o) => o.id === linked);
-  React.useEffect(() => {
-    if (!linked || !linkedLoaded || openedLink.current === linked) return;
-    openedLink.current = linked;
-    const timer = setTimeout(() => openOccasion(linked), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linked, linkedLoaded]);
+  useFocusId();
+  useOpenLink('focus', openOccasion, { ready: (id) => api.occasions.some((o) => o.id === id), delayMs: FOCUS_SCROLL_DELAY_MS });
 
   if (cacheLoading || !pageReady(api.loaded, api.occasions)) {
     return (
@@ -141,7 +134,7 @@ export default function OccasionsScreen() {
             title="Occasions"
             actions={
               <>
-                {!isOnline && <OfflineHint />}
+                <OfflineNote />
                 {!empty && (
                   <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
                     <LayoutDashboard size={18} className="text-muted-foreground" />

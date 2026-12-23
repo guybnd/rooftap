@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getSection } from "@homeup/core";
 import "@/lib/use-save-settings"; // so a failed save here has its toast
-import { readLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
+import { readLocalPref, removeLocalPref, writeLocalPref } from "@/lib/local-prefs-web";
 
 // Same-tab broadcast so every useSectionSettings() instance (notably the sidebar,
 // which lives outside DataCacheProvider) reflects a visibility change immediately.
@@ -16,7 +16,8 @@ const SECTION_ORDER_EVENT = "homeup:section-order-changed";
 
 interface SectionSettings {
   defaultSection: string | null;
-  lastUsedSection: string;
+  /** null: none yet. */
+  lastUsedSection: string | null;
   hiddenSections: string[];
   sectionOrder: string[];
 }
@@ -40,6 +41,21 @@ function readOrderMirror(): string[] {
   return readStringArrayMirror("sections.order");
 }
 
+/** The last answers this browser kept, for when the account's could not be read. */
+function readMirrors(): SectionSettings {
+  return {
+    defaultSection: readLocalPref("sections.onLaunch"),
+    lastUsedSection: readLocalPref("sections.lastUsed"),
+    hiddenSections: readHiddenMirror(),
+    sectionOrder: readOrderMirror(),
+  };
+}
+
+function mirrorId(key: "sections.lastUsed" | "sections.onLaunch", id: string | null) {
+  if (id) writeLocalPref(key, id);
+  else removeLocalPref(key);
+}
+
 /** Mirrors a list to localStorage and tells every instance on the page (this one too), so the switcher changes with no reload. */
 function showHere(key: "sections.hidden" | "sections.order", event: string, ids: string[]) {
   try { writeLocalPref(key, JSON.stringify(ids)); } catch { /* noop */ }
@@ -49,7 +65,7 @@ function showHere(key: "sections.hidden" | "sections.order", event: string, ids:
 export function useSectionSettings() {
   const [settings, setSettings] = useState<SectionSettings>({
     defaultSection: null,
-    lastUsedSection: "household",
+    lastUsedSection: null,
     // Must match the server (which has no localStorage) for the first client
     // render, or the section switcher hydrates with a different tile order and
     // React throws a hydration mismatch. The localStorage mirror is applied in
@@ -67,15 +83,7 @@ export function useSectionSettings() {
   // a hidden section / stale order doesn't flash before the DB row loads — without
   // diverging from the server-rendered HTML.
   useEffect(() => {
-    const hidden = readHiddenMirror();
-    const order = readOrderMirror();
-    if (hidden.length || order.length) {
-      setSettings((prev) => ({
-        ...prev,
-        ...(hidden.length ? { hiddenSections: hidden } : {}),
-        ...(order.length ? { sectionOrder: order } : {}),
-      }));
-    }
+    setSettings(readMirrors());
   }, []);
 
   useEffect(() => {
@@ -163,52 +171,34 @@ export function useSectionSettings() {
         section_order: unknown;
       }>(supabase, user.id, "default_section, last_used_section, hidden_sections, section_order");
 
-      if (error && (error.code === "PGRST200" || error.message?.includes("400"))) {
-        // Columns don't exist yet, fall back to localStorage
-        const lastUsed = readLocalPref('sections.lastUsed') || "household";
-        setSettings({
-          defaultSection: null,
-          lastUsedSection: lastUsed,
-          hiddenSections: readHiddenMirror(),
-          sectionOrder: readOrderMirror(),
-        });
-      } else if (settings) {
-        const hidden = Array.isArray(settings.hidden_sections)
+      if (error) {
+        setSettings(readMirrors());
+      } else {
+        // No row yet: a new person, who has hidden and moved nothing. The
+        // mirrors are never asked, they may be someone else's.
+        const hidden = Array.isArray(settings?.hidden_sections)
           ? (settings.hidden_sections.filter((x: unknown) => typeof x === "string") as string[])
           : [];
-        const order = Array.isArray(settings.section_order)
+        const order = Array.isArray(settings?.section_order)
           ? (settings.section_order.filter((x: unknown) => typeof x === "string") as string[])
           : [];
+        const lastUsed = settings?.last_used_section || null;
         setSettings({
-          defaultSection: settings.default_section,
-          lastUsedSection: settings.last_used_section || "household",
+          defaultSection: settings?.default_section ?? null,
+          lastUsedSection: lastUsed,
           hiddenSections: hidden,
           sectionOrder: order,
         });
         // Sync with localStorage mirrors
-        writeLocalPref('sections.lastUsed', settings.last_used_section || "household");
+        mirrorId('sections.lastUsed', lastUsed);
+        mirrorId('sections.onLaunch', settings?.default_section ?? null);
         try { writeLocalPref('sections.hidden', JSON.stringify(hidden)); } catch { /* noop */ }
         try { writeLocalPref('sections.order', JSON.stringify(order)); } catch { /* noop */ }
-      } else {
-        // Initialize settings for new user
-        const lastUsed = readLocalPref('sections.lastUsed') || "household";
-        setSettings({
-          defaultSection: null,
-          lastUsedSection: lastUsed,
-          hiddenSections: readHiddenMirror(),
-          sectionOrder: readOrderMirror(),
-        });
       }
     } catch (error) {
       reportError("Failed to load section settings:", error);
       // Fall back to localStorage
-      const lastUsed = readLocalPref('sections.lastUsed') || "household";
-      setSettings({
-        defaultSection: null,
-        lastUsedSection: lastUsed,
-        hiddenSections: readHiddenMirror(),
-        sectionOrder: readOrderMirror(),
-      });
+      setSettings(readMirrors());
     } finally {
       setLoading(false);
     }
@@ -235,7 +225,7 @@ export function useSectionSettings() {
     setSettings((prev) => ({ ...prev, defaultSection: sectionId }));
     if (!(await saveSetting(createClient, { default_section: sectionId }))) {
       setSettings((prev) => ({ ...prev, defaultSection: before }));
-    }
+    } else mirrorId('sections.onLaunch', sectionId);
   }, []);
 
   const updateHiddenSections = useCallback(async (ids: string[]) => {

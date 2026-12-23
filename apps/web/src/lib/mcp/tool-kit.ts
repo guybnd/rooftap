@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { addDaysISO, findMember, type ModuleId } from "@homeup/core";
+import { DEFAULT_TIME_ZONE, addDaysISO, findMember, type ModuleId } from "@homeup/core";
 import { memberNames } from "@/lib/member-names";
-import { personTimeZone, todayIn } from "@/lib/meal-plan-server";
+import { personTimeZone, todayIn } from "@/lib/person-time-zone";
+import { outcomeUnknown } from "@/lib/unknown-outcome";
 import { toolData, type ToolData } from "./tool-data";
 
 // The shared parts of the Assistant's household tools: the tool types, the
@@ -19,6 +20,8 @@ export type Row = Record<string, unknown>;
 export interface ToolResult {
   content: { type: "text"; text: string }[];
   isError?: boolean;
+  /** With isError: no answer came, so the change may have been made all the same. */
+  unsure?: boolean;
   [key: string]: unknown;
 }
 
@@ -84,6 +87,12 @@ export function ok(body: unknown): ToolResult {
 
 export function fail(message: string): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify({ error: message }) }], isError: true };
+}
+
+/** A tool error for something that was thrown; says so when its outcome is unknown. */
+export function failWith(err: unknown, otherwise: string): ToolResult {
+  const said = err && typeof err === "object" ? (err as { message?: unknown }).message : null;
+  return { ...fail(typeof said === "string" && said ? said : otherwise), ...(outcomeUnknown(err) ? { unsure: true } : {}) };
 }
 
 export const NO_GROUP = "No household group";
@@ -230,7 +239,7 @@ export async function notAllMembers(db: ToolData, ids: readonly string[] | null 
 
 /** The person's today, in their time zone. */
 export async function personToday(admin: Admin, userId: string): Promise<string> {
-  return todayIn(await personTimeZone(admin, userId).catch(() => "UTC"));
+  return todayIn(await personTimeZone(admin, userId).catch(() => DEFAULT_TIME_ZONE));
 }
 
 /** Member names by user id; empty when they can't be read. */
@@ -279,7 +288,7 @@ export function toolRegistrar(ctx: HouseholdToolContext) {
           }
           return await handler(args);
         } catch (err) {
-          return fail(err instanceof Error ? err.message : "Something went wrong");
+          return failWith(err, "Something went wrong");
         }
       }) as HouseholdTool["handler"],
       ...(undo && {

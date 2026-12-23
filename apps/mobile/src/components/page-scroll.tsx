@@ -9,6 +9,7 @@ import { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps } from 'react-native-keyboard-controller';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
+import { useFoldedBarClearance } from '@/components/folded-bar';
 import { PAGE_HEAD_MARGIN, PageFoldContext, cn, useSectionId, type PageFold } from '@homeup/ui';
 
 /** The room between the head and the page's first block. */
@@ -78,16 +79,57 @@ export interface PageListProps<T> extends Omit<FlashListProps<T>, 'renderScrollC
   ref?: React.Ref<FlashListRef<T>>;
 }
 
+/**
+ * FlashList keeps the first row it shows where it is when rows come in above it. On a page at its top that hides the
+ * very rows that came (a new folder, a first pinned file) and folds the header. So while the first row is still in
+ * view under the folded bar, new rows push the page down instead. It stands before the list, so its effect runs
+ * before the list's own.
+ */
+function StayAtTop({ list, data }: { list: React.RefObject<FlashListRef<never> | null>; data: unknown }) {
+  const bar = useFoldedBarClearance();
+  React.useLayoutEffect(() => {
+    const at = list.current;
+    if (at && at.getAbsoluteLastScrollOffset() <= at.getFirstItemOffset() - bar) at.prepareForLayoutAnimationRender();
+  }, [list, data, bar]);
+  return null;
+}
+
+/** The capture button's lip over the foot of a page. */
+const FOOT = 32;
+
+/** Scrolls a page's list just far enough to show one row, clear of the folded bar (useFoldedBarClearance) and the foot. */
+export function bringRowIntoView<T>(list: FlashListRef<T>, index: number, bar: number) {
+  const row = list.getLayout(index);
+  if (!row) return;
+  const top = list.getFirstItemOffset() + row.y;
+  const at = list.getAbsoluteLastScrollOffset();
+  const lowest = top - bar;
+  const highest = top + row.height + FOOT - list.getWindowSize().height;
+  if (at > lowest) list.scrollToOffset({ offset: Math.max(0, lowest), animated: true });
+  else if (at < highest) list.scrollToOffset({ offset: highest, animated: true });
+}
+
 /** A page that is one long list, under its folding header. */
 export function PageList<T>({ head, headGap = HEAD_GAP, keyboard = false, contentContainerStyle, ref, ...props }: PageListProps<T>) {
   const { fold, scroller, height } = usePageFold(headGap);
+  const list = React.useRef<FlashListRef<T>>(null);
+  const both = React.useCallback(
+    (node: FlashListRef<T> | null) => {
+      // Kept while React swaps the handle: StayAtTop reads it in the middle of that.
+      if (node) list.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
   const room = typeof keyboard === 'number' ? ({ bottomOffset: keyboard } as object) : null;
   return (
     <PageFoldContext.Provider value={fold}>
       {head}
       <ScrollerContext.Provider value={scroller}>
+        <StayAtTop list={list as React.RefObject<FlashListRef<never> | null>} data={props.data} />
         <FlashList
-          ref={ref}
+          ref={both}
           keyboardShouldPersistTaps="handled"
           {...props}
           {...room}

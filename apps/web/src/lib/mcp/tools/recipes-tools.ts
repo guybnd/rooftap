@@ -18,13 +18,15 @@ import {
   stapleKeys,
   type IngredientAlias,
   type RecipeStaple,
-  buildNeededGroceryItem,
-  groceryStatusPatch,
+  buildLibraryMap,
+  fetchItemLibrary,
+  recipeLineWrite,
+  recipeShoppingLines,
+  sharedNeed,
   ingredientMatchKey,
   matchIngredientToGrocery,
   norm,
   recipeCuisines,
-  recipeNoteFor,
   stepsFromInstructions,
   type GroceryItem,
   type Recipe,
@@ -37,6 +39,7 @@ import {
 } from "@homeup/core";
 import { basic, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
+import { groceryWas } from "./groceries-tools";
 import { copyRecipePhoto, removeStoredRecipePhoto } from "@/lib/recipe-photo-server";
 
 // Recipes and cooking: "what can I cook", saving a recipe, putting its
@@ -291,51 +294,43 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         loadRecipeMatch(db),
       ]);
       const ingredients = ingredientRows.sort((a, b) => a.position - b.position);
-      const added: string[] = [];
-      // Each grocery it put on the list, so the chat can show and open them.
-      const items: { id: string; module: "groceries"; link: string }[] = [];
       const skipped: { name: string; reason: string }[] = [];
+      const skip = (name: string, reason: string) => {
+        if (!skipped.some((s) => s.name === name && s.reason === reason)) skipped.push({ name, reason });
+      };
+      const wanted: RecipeIngredient[] = [];
       for (const ing of ingredients) {
         const own = ingredientMatchKey(ing);
-        if (isStaple(own, staples) || isStaple(ing.name, staples)) {
-          skipped.push({ name: own, reason: "staple" });
-          continue;
-        }
         // A name the household taught ("arborio rice" is our "Risotto rice").
         const key = aliases.get(norm(own)) ?? own;
         const match = matchIngredientToGrocery(key, groceries);
-        if (match?.status === "needed") {
-          skipped.push({ name: key, reason: "already on the list" });
-          continue;
-        }
-        if (match && !include_stocked) {
-          skipped.push({ name: key, reason: "in stock" });
-          continue;
-        }
-        const note = recipeNoteFor(ing, recipe.title);
-        if (match) {
-          await db.update("grocery_items", match.id, {
-            ...groceryStatusPatch("needed"),
-            recipe_note: note,
-            recipe_source_id: recipe.id,
-            updated_by: userId,
-          });
-          items.push({ id: match.id, module: "groceries", link: focusLink("grocery", match.id) });
-        } else {
-          const row = buildNeededGroceryItem({
-            groupId,
-            name: key,
-            recipeNote: note,
-            recipeSourceId: recipe.id,
-            createdBy: userId,
-            quantity: ing.quantity,
-            unit: ing.unit,
-          });
-          await db.insert("grocery_items", row);
-          items.push({ id: row.id, module: "groceries", link: focusLink("grocery", row.id) });
-        }
-        added.push(key);
+        if ([own, key, ing.name].some((n) => isStaple(n, staples))) skip(own, "staple");
+        else if (match?.status === "needed") skip(key, "already on the list");
+        else if (match && !include_stocked) skip(key, "in stock");
+        else wanted.push({ ...ing, item_name: key });
       }
+      // The app's own fold (recipeShoppingLines): an ingredient named twice is one row with both amounts.
+      const lines = recipeShoppingLines(wanted, groceries, recipe.title, staples, include_stocked);
+      const library = lines.some((l) => !l.match) ? buildLibraryMap(await fetchItemLibrary(admin, groupId)) : undefined;
+      // Each grocery it put on the list, so the chat can show and open them, and what a stocked one was, for Undo.
+      const items: { id: string; module: "groceries"; link: string; outcome: string; was?: Record<string, unknown> }[] = [];
+      for (const line of lines) {
+        const write = recipeLineWrite(line, { groupId, recipeId: recipe.id, createdBy: userId, library });
+        const id = write.kind === "patch" ? write.id : write.item.id;
+        const outcome = line.match ? { outcome: "back_on_list", was: groceryWas(line.match, ["status"]) } : { outcome: "added" };
+        if (write.kind === "patch") await db.update("grocery_items", id, write.patch);
+        else {
+          const { quantity, unit } = sharedNeed([{ ingredients: line.ingredients, title: recipe.title }]);
+          await db.insert("grocery_items", { ...write.item, quantity, unit });
+        }
+        items.push({
+          id,
+          module: "groceries",
+          link: focusLink("grocery", id),
+          ...outcome,
+        });
+      }
+      const added = lines.map((l) => l.name);
       return ok({ recipe: recipe.title, added, skipped, items });
     },
     null,

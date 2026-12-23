@@ -9,6 +9,7 @@
 //
 // The pure part of the module: the row types and the view helpers both apps'
 // screens and the Assistant's tools use. Hooks are in use-places.ts.
+import { recordRowMenu, type RecordListKind, type RecordRowHandlers } from '../../record-list';
 import type { RowMenu } from '../../row-actions';
 import type { Document } from '../../types';
 import { compareStrings } from '../../sort';
@@ -197,8 +198,15 @@ export function clampRentDay(month: string, status: RentStatus, day: string | nu
   return day < first ? first : day > last ? last : day;
 }
 
-/** The day a newly logged month came in: today for this month, else the 1st. */
-export function rentDefaultDay(month: string, today: string): string {
+/**
+ * The day to keep when a month is marked in or late: the one it has, else
+ * today for this month and the 1st for another. Late rent did not come in on
+ * the 1st, so a late month never keeps or takes that day: it stays open until
+ * the person picks one.
+ */
+export function rentDefaultDay(month: string, status: RentStatus, current: string | null | undefined, today: string): string | null {
+  if (current && !(status === 'late' && current === monthStartISO(month))) return current;
+  if (status === 'late' && month.slice(0, 7) !== today.slice(0, 7)) return null;
   return month.slice(0, 7) === today.slice(0, 7) ? today : monthStartISO(month);
 }
 
@@ -314,26 +322,12 @@ export function placeMeta(p: Pick<Place, 'role' | 'country'>): string {
   return [PLACE_ROLE_LABEL[p.role], p.country ? countryName(p.country) : null].filter(Boolean).join(' · ');
 }
 
-export interface PlaceRowHandlers {
-  onOpen?: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}
-
 /**
  * The row's menu (Hearth §13.7): web draws it on a right-click
  * (useRowContextMenu), the phone on a long press (useRowMenuSheet).
  */
-export function placeRowMenu(p: Place, h: PlaceRowHandlers): RowMenu {
-  return {
-    title: p.name,
-    kind: 'Place',
-    actions: [
-      h.onOpen && { id: 'open', label: 'Open', group: 'open', icon: 'open', run: h.onOpen },
-      h.onEdit && { id: 'edit', label: 'Edit', group: 'edit', icon: 'edit', run: h.onEdit },
-      h.onDelete && { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', run: h.onDelete },
-    ],
-  };
+export function placeRowMenu(p: Place, h: RecordRowHandlers): RowMenu {
+  return recordRowMenu(p.name, 'Place', h);
 }
 
 /** A country code from free input: two letters, upper case, or null. */
@@ -341,3 +335,13 @@ export function placeCountry(input: string | null | undefined): string | null {
   const code = input?.trim().toUpperCase();
   return code && /^[A-Z]{2}$/.test(code) ? code : null;
 }
+
+/** What the Places page says. */
+export const PLACES_LIST: RecordListKind<Place> = {
+  sectionId: 'places',
+  title: 'Places',
+  lede: placesLede,
+  empty: { title: 'No places yet', description: 'Add a flat you let out or a place you rent, then assign its rent, lease, policies and contacts.', add: 'Add a place' },
+  meta: placeMeta,
+  menu: placeRowMenu,
+};

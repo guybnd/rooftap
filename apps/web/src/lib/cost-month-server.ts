@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { actualsSinceOf, costBankLinks, costMonths, ledgerRows, listCostItems, type CostBankLink, type CostInsightMarks, type CostItem, type CostMonth } from "@homeup/core";
+import { actualsSinceOf, costBankLinks, costMonths, ledgerRows, listCostItems, timeZoneOrDefault, type CostBankLink, type CostInsightMarks, type CostItem, type CostMonth } from "@homeup/core";
 import { bankLinkRows, visibleBankTransactions } from "@/lib/up-bank";
 import { MACHINE_LOCALE } from "@homeup/core";
 
@@ -79,7 +79,8 @@ export async function householdCostMonths(
     .eq("user_id", userId)
     .maybeSingle();
   const s = (settings ?? {}) as { timezone?: string | null; costs_budget_monthly?: number | null; money_insight_marks?: CostInsightMarks | null };
-  const tz = zoneOffsetMinutes(s.timezone);
+  const timeZone = timeZoneOrDefault(s.timezone);
+  const tz = zoneOffsetMinutes(timeZone);
   // costMonth reads the calendar from a Date's local fields; on a UTC server
   // shifting the instant by the zone's offset gives the person's wall clock.
   const wall = new Date(Date.now() - tz * 60_000);
@@ -97,10 +98,10 @@ export async function householdCostMonths(
   const now = new Date(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(), wall.getUTCHours(), wall.getUTCMinutes());
   const input = {
     items,
-    ledger: ledgerRows(rows, tz),
+    ledger: ledgerRows(rows, timeZone),
     now: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
     linked: new Set(links.map((l) => l.cost_item_id)),
-    since: actualsSinceOf(rows, tz),
+    since: actualsSinceOf(rows, timeZone),
   };
   return {
     months: costMonths(input, keysFor(now)),
@@ -108,6 +109,6 @@ export async function householdCostMonths(
     goalCents: s.costs_budget_monthly ?? null,
     now,
     marks: s.money_insight_marks ?? {},
-    links: costBankLinks(rows, links),
+    links: costBankLinks(rows, links, timeZone),
   };
 }

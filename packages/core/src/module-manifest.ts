@@ -160,6 +160,31 @@ export interface ManifestHelper {
   share?: 'optional' | 'never';
 }
 
+/**
+ * A reminder to-do the module writes into household_tasks. Its template_key is
+ * `<prefix>:<originId>:<sub>`, and that prefix is all a to-do says about where
+ * it came from, so every prefix core or a migration writes is declared here
+ * (reminder-sources.ts reads them, reminder-sources.test.ts checks the lot).
+ */
+export interface ManifestReminder {
+  /** What core calls it (reminderKey). */
+  kind: string;
+  /** The first part of its template_key. */
+  prefix: string;
+  /**
+   * The module's own screen for it. With one, the reminder belongs to this
+   * module: it shows while the module is on, whether or not Tasks is. Without
+   * one it is a plain Tasks to-do.
+   */
+  href?: string;
+  /** The query that opens the very item the reminder is about, when the screen takes one. */
+  itemParam?: string;
+  /** The section whose tile it wears, when the module has none of its own. */
+  section?: string;
+  /** The word Home and the widget say for it. "Reminder" when unset. */
+  feedLabel?: string;
+}
+
 export interface ModuleManifest {
   /** Kebab-case id, also the folder name and the `group_modules.module_id`. */
   id: string;
@@ -201,6 +226,8 @@ export interface ModuleManifest {
   section?: ManifestSection;
   tables?: Readonly<Record<string, ManifestTable>>;
   tools?: readonly ManifestTool[];
+  /** The reminder to-dos it writes into Tasks. */
+  reminders?: readonly ManifestReminder[];
   /** Why the module has no household tool. A module needs tools or this reason (assistant-reach.test.ts). */
   noTools?: string;
   /** Its settings panels, in the order Settings and the screen's settings sheet show them (module-settings.ts). */

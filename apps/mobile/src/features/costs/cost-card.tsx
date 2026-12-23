@@ -290,7 +290,7 @@ function CostRowView({
       onUpdate(updated);
       if (updated.end_date || updated.discount_end_date || item.end_date || item.discount_end_date) {
         try {
-          void syncCostReminders(updated, getCurrentSupabaseClient()).catch(() => {});
+          void syncCostReminders(updated, getCurrentSupabaseClient(), item).catch(() => {});
         } catch {
           // Client not bound yet; the local edit still went through.
         }
@@ -436,7 +436,7 @@ function CostRowView({
         )}
 
         {!selectMode && portalChips.length > 0 && (
-          <PortalChipRow chips={portalChips} className="mt-1.5" overflowTitle="More" />
+          <PortalChipRow rowId={item.id} chips={portalChips} className="mt-1.5" overflowTitle="More" />
         )}
         {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
         {!selectMode && commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
@@ -455,6 +455,7 @@ function CostRowView({
         </View>
         {!selectMode && (
           <AssigneePicker
+            rowId={item.id}
             value={item.assigned_to}
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}

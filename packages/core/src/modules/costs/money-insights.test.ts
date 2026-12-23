@@ -76,7 +76,7 @@ describe('isBill', () => {
 
 describe('nextDue and billsDue', () => {
   it('steps a cadence from the last payment', () => {
-    const due = nextDue(line({ id: 'a', name: 'Netflix' }), local(2026, 10, 1), NOW);
+    const due = nextDue(line({ id: 'a', name: 'Netflix' }), { costItemId: 'a', match: 'NETFLIX', keepAmount: false, count: 1, lastPaidAt: local(2026, 10, 1), lastAmountCents: null }, NOW);
     expect(due?.getMonth()).toBe(10);
     expect(due?.getDate()).toBe(1);
   });

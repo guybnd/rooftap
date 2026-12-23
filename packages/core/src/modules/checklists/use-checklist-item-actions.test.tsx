@@ -16,7 +16,7 @@ const writeItem = vi.fn();
 const patchItem = vi.fn();
 const softDeleteItem = vi.fn();
 const patchList = vi.fn();
-const patchTask = vi.fn();
+const setTaskDone = vi.fn();
 // What the stores hold right now (`peek()`), for reads that must not trust a render's copy.
 let storedLists: Record<string, Checklist> = {};
 let storedItems: Record<string, ChecklistTaskItem> = {};
@@ -24,9 +24,11 @@ let storedItems: Record<string, ChecklistTaskItem> = {};
 vi.mock('../../data/stores', () => ({
   checklists$: () => ({ __tag: 'checklists', peek: () => storedLists }),
   checklistItems$: () => ({ __tag: 'checklistItems', peek: () => storedItems }),
-  householdTasks$: () => ({ __tag: 'householdTasks' }),
   costItems$: () => ({ __tag: 'costItems' }),
 }));
+
+// Finishing or reopening the linked to-do is set-task-done.ts's own test.
+vi.mock('../household/set-task-done', () => ({ setTaskDone: (...args: unknown[]) => setTaskDone(...args) }));
 
 vi.mock('../../data/create-group-store', () => ({
   useStoreHelpers: (store$: { __tag: string }) => {
@@ -35,8 +37,6 @@ vi.mock('../../data/create-group-store', () => ({
         return { writeRow: writeItem, patchRow: patchItem, softDeleteRow: softDeleteItem };
       case 'checklists':
         return { writeRow: vi.fn(), patchRow: patchList, softDeleteRow: vi.fn() };
-      case 'householdTasks':
-        return { writeRow: vi.fn(), patchRow: patchTask, softDeleteRow: vi.fn() };
       case 'costItems':
         return { writeRow: vi.fn(), patchRow: vi.fn(), softDeleteRow: vi.fn() };
       default:
@@ -96,7 +96,7 @@ beforeEach(() => {
   patchItem.mockClear();
   softDeleteItem.mockClear();
   patchList.mockClear();
-  patchTask.mockClear();
+  setTaskDone.mockClear();
 });
 
 describe('addItems', () => {
@@ -114,7 +114,7 @@ describe('addItems', () => {
     expect(created).toHaveLength(1);
     expect(created[0].label).toBe('Eggs');
     // Adding an unchecked item to a fully-checked list un-completes the linked to-do.
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: false, completed_at: null }));
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, false);
   });
 
   it('re-opens a done linked task and clears completed_at on a completed non-repeating list', () => {
@@ -126,7 +126,7 @@ describe('addItems', () => {
       result.current.addItems(['Eggs']);
     });
 
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: false, completed_at: null }));
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, false);
     expect(patchList).toHaveBeenCalledWith('list-1', expect.objectContaining({ completed_at: null }));
   });
 
@@ -141,7 +141,7 @@ describe('addItems', () => {
 
     expect(created).toEqual([]);
     expect(writeItem).not.toHaveBeenCalled();
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 });
 
@@ -158,7 +158,7 @@ describe('deleteItem', () => {
     expect(softDeleteItem).toHaveBeenCalledWith('a');
     // D8: deleting the ONLY remaining item leaves an empty projection — the
     // guard skips the sync rather than un-ticking the linked to-do.
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 
   it('syncs against the remaining projection when other items are left', () => {
@@ -172,7 +172,7 @@ describe('deleteItem', () => {
     });
 
     // Remaining projection is [b] (done) -> the list completes.
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: true }));
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, true);
   });
 });
 
@@ -193,7 +193,7 @@ describe('uncheckItems', () => {
     // Only `a` is still checked: its uncheck patch plus clearing the cost link.
     expect(new Set(patchItem.mock.calls.map(([id]) => id))).toEqual(new Set(['a']));
     expect(patchItem).toHaveBeenCalledWith('a', { linked_cost_item_id: null });
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: false }));
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, false);
   });
 
   it('is a no-op when nothing is still checked', () => {
@@ -205,7 +205,7 @@ describe('uncheckItems', () => {
     });
 
     expect(patchItem).not.toHaveBeenCalled();
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 });
 
@@ -228,8 +228,8 @@ describe('restoreItems', () => {
     expect(patchItem).toHaveBeenCalledWith('a', { deleted: false });
     expect(patchItem).toHaveBeenCalledWith('b', { deleted: false });
     // One sync over the full restored projection (c + a + b, all done) -> complete.
-    expect(patchTask).toHaveBeenCalledTimes(1);
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: true }));
+    expect(setTaskDone).toHaveBeenCalledTimes(1);
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, true);
   });
 
   it('is a no-op with an empty batch', () => {
@@ -241,7 +241,7 @@ describe('restoreItems', () => {
     });
 
     expect(patchItem).not.toHaveBeenCalled();
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 
   it('freshness contract: a restoreItems closure captured before a re-render writes against CURRENT items, not its stale render-time capture', () => {
@@ -269,7 +269,7 @@ describe('restoreItems', () => {
     // incomplete. Reading fresh state (`items: []` at call time) projects
     // [c(done)] only -> complete. These diverge, so this assertion fails loudly
     // if the ref-based freshness regresses back to a plain closure capture.
-    expect(patchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ done: true }));
+    expect(setTaskDone).toHaveBeenCalledWith({ id: 'task-1', group_id: 'group-1' }, true);
   });
 });
 
@@ -284,7 +284,7 @@ describe('renameItem / repriceItem', () => {
     });
 
     expect(patchItem).toHaveBeenCalledWith('a', { label: 'Bread' });
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 
   it('renameItem is a no-op (revert) on an empty submit', () => {
@@ -309,6 +309,6 @@ describe('renameItem / repriceItem', () => {
     });
 
     expect(patchItem).toHaveBeenCalledWith('a', { cost_cents: 450 });
-    expect(patchTask).not.toHaveBeenCalled();
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 });

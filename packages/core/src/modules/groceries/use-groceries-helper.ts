@@ -13,11 +13,10 @@ import { groceryItems$ } from '../../data/stores/grocery-items-store';
 import { mealPlanEntries$ } from '../../data/stores/meal-plan-store';
 import { recipeIngredients$ } from '../../data/stores/recipe-ingredients-store';
 import { recipes$ } from '../../data/stores/recipes-store';
-import { groceryNeededAgainPatch } from '../../home/home-groceries';
+import { groceryStatusPatch } from './grocery-items';
 import type { BriefRow, BriefSection, HelperBriefState } from '../../module-helpers';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
-import type { MealPlanEntry } from '../meals/meal-plan';
-import { buildNeededGroceryItem, recipeNoteFor } from '../recipes/recipes';
+import { missingIngredientItem, type MealPlanEntry } from '../meals/meal-plan';
 import { useRecipeMatch } from '../recipes/use-recipe-match';
 import { briefMissing, groceriesBrief } from './helper-brief';
 import { useRows } from '../../data/use-rows';
@@ -65,22 +64,12 @@ export function useGroceriesHelper(input: {
     (key: string) => {
       const m = missing?.find((x) => x.key === key);
       if (!m || !groupId) return;
-      writeRow(
-        buildNeededGroceryItem({
-          groupId,
-          name: m.key,
-          recipeNote: recipeNoteFor(m.ingredient, m.recipeTitle),
-          recipeSourceId: m.recipeId,
-          createdBy: currentUserId ?? null,
-          quantity: m.ingredient.quantity,
-          unit: m.ingredient.unit,
-        })
-      );
+      writeRow(missingIngredientItem(m, { groupId, createdBy: currentUserId ?? null }));
     },
     [missing, groupId, writeRow, currentUserId]
   );
 
-  const act = useCallback((id: string) => patchRow(id, groceryNeededAgainPatch(new Date().toISOString())), [patchRow]);
+  const act = useCallback((id: string) => patchRow(id, groceryStatusPatch('needed')), [patchRow]);
 
   // A missing ingredient swiped away is one the household has: it goes in
   // as Have it, so no dinner asks for it again until it runs low. Running
@@ -92,16 +81,8 @@ export function useGroceriesHelper(input: {
       if (row.kind === 'item') return patchRow(row.id, { re_add_dismissed_at: now });
       const m = missing?.find((x) => x.key === row.key);
       if (!m || !groupId) return;
-      writeRow(
-        buildNeededGroceryItem({
-          groupId,
-          name: m.key,
-          recipeNote: recipeNoteFor(m.ingredient, m.recipeTitle),
-          recipeSourceId: m.recipeId,
-          createdBy: currentUserId ?? null,
-          status: 'have',
-        })
-      );
+      // How much there is of it is unknown, so no amount.
+      writeRow(missingIngredientItem({ ...m, quantity: null, unit: null }, { groupId, createdBy: currentUserId ?? null, status: 'have' }));
     },
     [patchRow, missing, groupId, writeRow, currentUserId]
   );

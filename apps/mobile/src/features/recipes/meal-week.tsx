@@ -22,6 +22,7 @@ import {
   Text,
   cn,
   PageHead,
+  OfflineNote,
 } from '@homeup/ui';
 import {
   cookName,
@@ -92,9 +93,11 @@ export function MealWeek({
       {page.canDraft && (
         <Button variant="outline" onPress={() => void runDraft()} disabled={drafting || !isOnline} className="self-start" accessibilityLabel="Draft my week">
           {drafting ? <ActivityIndicator size="small" /> : <Sparkles size={14} className="text-foreground" />}
-          <Text className="text-sm font-medium text-foreground">{drafting ? 'Drafting your week' : isOnline ? 'Draft my week' : 'Draft my week (needs a connection)'}</Text>
+          <Text className="text-sm font-medium text-foreground">{drafting ? 'Drafting your week' : 'Draft my week'}</Text>
         </Button>
       )}
+
+      {(page.canDraft || draft) && <OfflineNote about="control" />}
 
       {draft ? (
         <>

@@ -38,6 +38,7 @@ import {
   useStoreAnswered,
   currencySymbol,
   updateHomeProfile,
+  saveListingField,
   type Apartment,
   useRows,
   pageReady,
@@ -141,20 +142,15 @@ export default function ApartmentPage() {
   }
 
   const saveField = async (field: string, value: unknown) => {
-    patchApartment(apartment.id, { [field]: value } as Partial<Apartment>);
-    if (field === "address" || field === "suburb") {
-      const address = field === "address" ? (value as string) : apartment.address;
-      const suburb = field === "suburb" ? (value as string) : apartment.suburb;
-      const coords = await geocodeAddress(address, suburb);
-      if (coords) {
-        patchApartment(apartment.id, { lat: coords.lat, lng: coords.lng });
-        fetchNearestPoiDistancesClient(coords.lat, coords.lng).then((distances) => {
-          if (distances.nearest_supermarket_m != null || distances.nearest_transport_m != null) {
-            patchApartment(apartment.id, distances);
-          }
-        });
-      }
-    }
+    await saveListingField({
+      id: apartment.id,
+      field: field as keyof Apartment,
+      value: value as Apartment[keyof Apartment],
+      read: () => apts$.peek()?.[apartment.id],
+      patch: patchApartment,
+      geocode: geocodeAddress,
+      nearby: fetchNearestPoiDistancesClient,
+    });
     toast.success("Updated");
   };
 

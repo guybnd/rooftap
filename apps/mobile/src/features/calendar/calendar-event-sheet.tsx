@@ -7,17 +7,7 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Building2, Clock, ExternalLink, EyeOff, ListPlus, MapPin, Search, Share2 } from '@homeup/ui/src/icons';
 import type { Apartment, GoogleCalendarEventWithAttribution } from '@homeup/core';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
-import { displayLocale, type MemberProfiles, memberLabel } from '@homeup/core';
-
-function formatTimeRange(ev: GoogleCalendarEventWithAttribution): string {
-  const start = new Date(ev.starts_at);
-  if (ev.is_all_day) {
-    return `${start.toLocaleDateString(displayLocale(), { weekday: 'long', month: 'long', day: 'numeric' })} · All day`;
-  }
-  const end = ev.ends_at ? new Date(ev.ends_at) : null;
-  const startLabel = `${start.toLocaleDateString(displayLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${start.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' })}`;
-  return end ? `${startLabel} – ${end.toLocaleTimeString(displayLocale(), { hour: 'numeric', minute: '2-digit' })}` : startLabel;
-}
+import { calendarEventWhen, type MemberProfiles, memberLabel } from '@homeup/core';
 
 export interface CalendarEventSheetProps {
   event: GoogleCalendarEventWithAttribution | null;
@@ -77,7 +67,7 @@ export function CalendarEventSheet({
 
             <View className="flex-row items-center gap-2">
               <Clock size={14} className="text-muted-foreground" />
-              <Text className="text-body text-muted-foreground">{formatTimeRange(event)}</Text>
+              <Text className="text-body text-muted-foreground">{calendarEventWhen(event)}</Text>
             </View>
             {event.location && (
               <View className="flex-row items-center gap-2">

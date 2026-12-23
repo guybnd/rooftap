@@ -7,7 +7,6 @@ import { ReplyNotificationRows } from "@/components/assistant-settings";
 import { Bell, BellRing, Smartphone } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
 import { useSaveSettings } from "@/lib/use-save-settings";
-import { OfflineHint } from "@/components/offline-hint";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { enableWebPush, readWebPush, type WebPushSupport } from "@/lib/web-push";
 import {
@@ -131,7 +130,6 @@ export function NotificationsSettings() {
           />
         </SettingsInset>
       )}
-      {support.state === "ready" && !isOnline && <OfflineHint />}
 
       {error && <p className="text-xs text-destructive">{error}</p>}
     </SettingsPanel>
@@ -202,7 +200,7 @@ export function NotificationKinds() {
 
 /** How long before leaving an event's "time to leave" push comes (user_settings.leave_alert_minutes). */
 function LeaveAlertSetting() {
-  const { userSettings, isOnline } = useDataCache();
+  const { userSettings } = useDataCache();
   const { save, failed } = useSaveSettings();
   const modules = useModules();
   const saved = String(leaveAlertMinutes(userSettings));
@@ -222,7 +220,6 @@ function LeaveAlertSetting() {
         <p className="mt-0.5 text-xs text-muted-foreground">
           How long before you need to set off, for events with Getting there on.
         </p>
-        {!isOnline && <OfflineHint />}
       </div>
       <SegmentedControl
         ariaLabel="Time to leave alert"

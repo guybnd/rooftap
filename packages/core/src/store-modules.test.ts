@@ -38,7 +38,7 @@ describe('store modules', () => {
   it('keeps tasks syncing for bill and document reminders with Tasks off', () => {
     expect(isStoreSynced('household_tasks', allOnBut('household'))).toBe(true);
     expect(isStoreSynced('household_tasks', allOnBut('household', 'costs'))).toBe(true);
-    expect(isStoreSynced('household_tasks', allOnBut('household', 'costs', 'documents'))).toBe(false);
+    expect(isStoreSynced('household_tasks', allOnBut('household', 'costs', 'documents', 'home-care', 'insurance'))).toBe(false);
   });
 
   it('syncs a table no module claims', () => {

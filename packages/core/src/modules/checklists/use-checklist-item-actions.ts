@@ -24,7 +24,7 @@ import type { Checklist, ChecklistTaskItem } from '../../types';
 import { checklistItems$ } from '../../data/stores';
 import { useStoreHelpers } from '../../data/create-group-store';
 import { useChecklistToggle } from './use-checklist-toggle';
-import { buildAppendedItems, liveItems, renameItemPatch, setItemCostPatch } from './checklists';
+import { buildAppendedItems, completion, liveItems, renameItemPatch, setItemCostPatch } from './checklists';
 
 export interface UseChecklistItemActionsResult {
   toggleItem: (item: ChecklistTaskItem) => void;
@@ -74,7 +74,7 @@ export function useChecklistItemActions(
       });
       if (rows.length === 0) return [];
       rows.forEach((row) => writeItem(row));
-      syncNow(liveItems([...liveItemsNow, ...rows]));
+      syncNow(liveItems([...liveItemsNow, ...rows]), completion(liveItemsNow).complete);
       return rows;
     },
     [writeItem],
@@ -94,7 +94,10 @@ export function useChecklistItemActions(
       if (restored.length === 0) return;
       restored.forEach((it) => patchItem(it.id, { deleted: false } as Partial<ChecklistTaskItem>));
       const { items: liveItemsNow, syncCompletion: syncNow } = stateRef.current;
-      syncNow(liveItems([...liveItemsNow, ...restored.map((it) => ({ ...it, deleted: false }))]));
+      syncNow(
+        liveItems([...liveItemsNow, ...restored.map((it) => ({ ...it, deleted: false }))]),
+        completion(liveItemsNow).complete,
+      );
     },
     [patchItem],
   );

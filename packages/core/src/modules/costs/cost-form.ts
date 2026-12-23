@@ -4,7 +4,7 @@
 // these turn an item into the form, and the form back into the row it saves.
 
 import type { CostCadence, CostCategory, CostItem } from '../../types';
-import { todayISO } from '../../date-utils';
+import { costStartDate } from './costs';
 import { withPriceChange } from './cost-month';
 
 export interface CostForm {
@@ -46,7 +46,7 @@ export function costFormFrom(
  * must not outlive the recurrence. `start_date` and `provider` stay, since a
  * one-off's date anchors it in the month and a grocery line's provider is the
  * shop. A new cost with no date is dated today (FLUX-1575), so it shows in
- * this month. `priceChange` (recurring only) adds "the price changes from".
+ * this month, and so is a one-off that lost its date (costStartDate). `priceChange` (recurring only) adds "the price changes from".
  */
 export function costRowFromForm(
   form: CostForm,
@@ -69,7 +69,7 @@ export function costRowFromForm(
     cadence: form.cadence,
     is_estimate: form.is_estimate,
     provider: form.provider.trim() || null,
-    start_date: form.start_date || (item?.id ? null : opts.today ?? todayISO()),
+    start_date: costStartDate(item?.id ? form.cadence : 'one_off', form.start_date, opts.today),
     end_date: recurring ? form.end_date || null : null,
     discount_end_date: recurring ? form.discount_end_date || null : null,
     notes: form.notes.trim() || null,
@@ -104,19 +104,17 @@ export type NewCostLine = Partial<CostItem> & Pick<CostItem, 'name' | 'category'
 
 /**
  * A line the Costs screen adds in one tap (from Home Search's rent, Home
- * Setup's total, or a suggestion). Only a genuine one-off actual gets an
- * occurrence date; recurring anchors (rent) and estimates (setup) have none.
+ * Setup's total, or a suggestion), dated today unless it brings a date: a
+ * one-off with none belongs to no month, and a recurring one has no due days.
  */
 export function newCostLine(
   line: NewCostLine,
   opts: { id: string; groupId: string; createdBy: string | null; today?: string }
 ): CostItem {
-  const oneOffActual = line.cadence === 'one_off' && !(line.is_estimate ?? false);
   return {
     id: opts.id,
     group_id: opts.groupId,
     is_estimate: false,
-    start_date: oneOffActual ? opts.today ?? todayISO() : null,
     end_date: null,
     discount_end_date: null,
     provider: null,
@@ -129,6 +127,7 @@ export function newCostLine(
     created_at: null as unknown as string,
     updated_at: null as unknown as string,
     ...line,
+    start_date: costStartDate('one_off', line.start_date, opts.today),
   };
 }
 

@@ -11,7 +11,7 @@ import {
   type ShopperWant,
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
-import { pruneSourceCache, runLookup } from "@/lib/shopper/lookup";
+import { nothingAnswered, pruneSourceCache, runLookup } from "@/lib/shopper/lookup";
 import { cronRoute, refuse } from "@/lib/api-route";
 
 // HOUP-434: the daily price check. Vercel Cron calls it (apps/web/vercel.json)
@@ -99,11 +99,12 @@ export const GET = cronRoute({}, async ({ admin, request, query }) => {
       }
       const results = await Promise.allSettled(due.slice(i, i + PARALLEL).map(({ want, group }) => runLookup(admin, want, group)));
       results.forEach((r, j) => {
-        if (r.status === "fulfilled") checked++;
+        if (r.status === "fulfilled" && !nothingAnswered(r.value)) checked++;
         else {
           failed++;
           // A failed check moves on too, so it isn't asked again in the same run.
           offset++;
+          if (r.status === "fulfilled") return;
           console.warn(`shopper refresh failed for ${due[i + j].want.id}:`, r.reason instanceof Error ? r.reason.message : r.reason);
         }
       });

@@ -42,7 +42,8 @@ import {
 import { syncedGroupId } from '../store-modules';
 import { readableRows, useRows } from '../data/use-rows';
 import { todayISO } from '../date-utils';
-import { calculateScore } from '../modules/search/scoring';
+import { useViewings } from '../modules/search/listings';
+import { scoreApartments } from '../modules/search/scoring';
 import { completion, completionLabel } from '../modules/checklists/checklists';
 import { countNeeded } from '../modules/groceries/groceries';
 import {
@@ -51,6 +52,7 @@ import {
   type ShopperPriceSnapshot,
   type ShopperWant,
 } from '../modules/shopper/shopper';
+import { useToday } from '../hooks/use-today';
 
 /**
  * The store's rows that are really there. A local cache can briefly hold a
@@ -59,24 +61,6 @@ import {
  */
 export function liveRows<T extends { deleted: boolean }>(record: Record<string, T | undefined> | undefined): T[] {
   return readableRows(record);
-}
-
-/** Each listing with its checklist score, or null before anyone answered its checklist. */
-export function scoreApartments(
-  apartments: Apartment[],
-  checklistItems: ChecklistItem[],
-  responses: ChecklistResponse[]
-): ApartmentWithScore[] {
-  const responsesByApartment = new Map<string, Record<string, boolean | null>>();
-  for (const r of responses) {
-    if (!responsesByApartment.has(r.apartment_id)) responsesByApartment.set(r.apartment_id, {});
-    responsesByApartment.get(r.apartment_id)![r.checklist_item_id] = r.value;
-  }
-  return apartments.map((apt) => {
-    const resp = responsesByApartment.get(apt.id) ?? {};
-    const hasResponses = Object.keys(resp).length > 0;
-    return { ...apt, score: hasResponses ? calculateScore(checklistItems, resp) : null };
-  });
 }
 
 export interface TaskChecklistLink {
@@ -168,8 +152,8 @@ export function useHomeData(groupId: string | null | undefined, enabledModules: 
 
   const tasks = useRows<HouseholdTask>(tasks$);
   const events = useRows<GroupEvent>(events$);
-  const appointments = useRows<Appointment>(appointmentsStore$);
   const apartments = useRows<Apartment>(apartmentsStore$);
+  const appointments = useViewings(useRows<Appointment>(appointmentsStore$), apartments);
   const searchChecklistItems = useRows<ChecklistItem>(searchChecklistItems$);
   const searchResponses = useRows<ChecklistResponse>(searchResponses$);
   const costItems = useRows<CostItem>(costs$);
@@ -185,9 +169,10 @@ export function useHomeData(groupId: string | null | undefined, enabledModules: 
     [apartments, searchChecklistItems, searchResponses]
   );
   const checklistMaps = useMemo(() => homeChecklistMaps(checklists, checklistTaskItems), [checklists, checklistTaskItems]);
+  const today = useToday();
   const shopperShortcut = useMemo(
-    () => shopperShortcutValue(summarizeWants(shopperWantsList, shopperSnapsList, todayISO())),
-    [shopperWantsList, shopperSnapsList]
+    () => shopperShortcutValue(summarizeWants(shopperWantsList, shopperSnapsList, today)),
+    [shopperWantsList, shopperSnapsList, today]
   );
   const setup = useMemo(() => homeSetupProgress(setupItems), [setupItems]);
 

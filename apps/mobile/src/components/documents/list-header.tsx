@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowUpDown, ChevronDown, Plus, X } from '@homeup/ui/src/icons';
+import { ArrowUpDown, ChevronDown, MoreHorizontal, Plus, X } from '@homeup/ui/src/icons';
 import { Text, Button, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
@@ -53,6 +53,8 @@ export interface DocumentsHeadProps {
   folderId: string | null;
   onNavigateFolder: (id: string | null) => void;
   onNewFolder: () => void;
+  /** The open folder's menu (edit, move, delete); null at the top level. */
+  onFolderMenu: (() => void) | null;
   browsing: boolean;
 }
 
@@ -62,13 +64,18 @@ export interface DocumentsHeadProps {
  * the tab bar's capture FAB. While a search or filter spans the whole tree the path would lie, so it reads plain
  * "Documents" then.
  */
-export function DocumentsHead({ lede, onAddDocument, folders, folderId, onNavigateFolder, onNewFolder, browsing }: DocumentsHeadProps) {
+export function DocumentsHead({ lede, onAddDocument, folders, folderId, onNavigateFolder, onNewFolder, onFolderMenu, browsing }: DocumentsHeadProps) {
   return (
     <PageHead
       className="gap-3"
       title={<FolderPath folders={folders} folderId={browsing ? folderId : null} onNavigate={onNavigateFolder} />}
       actions={
         <>
+          {browsing && onFolderMenu && (
+            <Pressable onPress={onFolderMenu} hitSlop={6} accessibilityRole="button" accessibilityLabel="Folder actions" className="h-9 w-9 items-center justify-center rounded-full">
+              <MoreHorizontal size={16} className="text-muted-foreground" />
+            </Pressable>
+          )}
           {browsing && folderId !== MY_FILES_VIEW && <NewFolderButton onPress={onNewFolder} />}
           <Button size="sm" hitSlop={4} onPress={onAddDocument} accessibilityLabel="Add document">
             <Plus size={14} className="text-primary-foreground" />

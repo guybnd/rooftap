@@ -1,6 +1,7 @@
 import { FEEDBACK_MAX, SEND_FEEDBACK_TOOL } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { submitFeedback } from "@/lib/feedback";
+import { failWith } from "@/lib/mcp/tool-kit";
 import type { AssistantTool } from "./tools";
 
 // The assistant's way to pass feedback to the Rooftap team: an idea, a
@@ -29,7 +30,7 @@ export function feedbackTool(admin: SupabaseClient, userId: string, groupId: str
         const { id } = await submitFeedback(admin, { userId, groupId, message });
         return { content: [{ type: "text", text: JSON.stringify({ ok: true, id, sent_to: "the Rooftap team" }) }] };
       } catch (e) {
-        return { content: [{ type: "text", text: JSON.stringify({ error: e instanceof Error ? e.message : "Feedback not sent" }) }], isError: true };
+        return failWith(e, "Feedback not sent");
       }
     },
   };

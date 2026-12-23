@@ -18,6 +18,11 @@ export function costDateLabel(d: Date, now: Date = new Date()): string {
   return formatDate(d, { month: 'short', day: 'numeric' });
 }
 
+/** A cost that is over: put away, or past its contract's last day. */
+export function isCostEnded(item: Pick<CostItem, 'archived' | 'end_date'>, today: string): boolean {
+  return item.archived || (!!item.end_date && item.end_date < today);
+}
+
 /** An expiry fragment for a cost row ("Discount ends in 20d", "Contract ended 3d ago"). */
 export function expiryLabel(kind: 'Contract' | 'Discount', days: number): string {
   if (days < 0) return `${kind} ended ${Math.abs(days)}d ago`;

@@ -8,6 +8,7 @@
 // wrong picture reads worse than none.
 import { useSyncExternalStore } from 'react';
 import { deviceKeyValue } from './data/store-environment';
+import { localPrefKey } from './local-prefs';
 
 /** The keyword icons, named after their Phosphor icon. */
 export type PopKeywordIcon =
@@ -93,7 +94,7 @@ export function popKeywordIcon(text: string | null | undefined): PopKeywordIcon 
 }
 
 // ── Device choice ──────────────────────────────────────────────────────────
-const KEY = 'homeup-pop-keywords';
+const KEY = localPrefKey('pop.keywords');
 let current: boolean | null = null;
 const listeners = new Set<() => void>();
 

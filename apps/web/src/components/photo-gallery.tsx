@@ -3,8 +3,9 @@
 import { useEffect, useRef, type ChangeEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star, AlertCircle } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { FullScreenLayer } from "@/components/ui/full-screen-layer";
 import { useDataCache } from "@/lib/data-cache";
-import { OfflineHint } from "@/components/offline-hint";
+import { OfflineNote } from "@/components/ui/offline-note";
 import { cn } from "@/lib/utils";
 import imageCompression from "browser-image-compression";
 import { ROOM_OPTIONS, usePhotoGallery, type Photo, type PhotoFile, type PhotoGalleryProps } from '@homeup/core';
@@ -50,7 +51,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
           )}
         </h2>
         <div className="flex items-center gap-2">
-          {!isOnline && <OfflineHint />}
+          <OfflineNote about="control" />
           <Button
             variant="outline"
             className="h-9 min-w-9 rounded-lg px-2.5"
@@ -160,7 +161,7 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
           {isOnline ? (
             <span className="mt-0.5 text-xs text-muted-foreground">Tap to take the first one</span>
           ) : (
-            <OfflineHint className="mt-1.5 justify-center" />
+            <OfflineNote about="control" className="mt-1.5 justify-center" />
           )}
         </button>
       ) : (
@@ -272,9 +273,9 @@ function Lightbox({ photos, photoUrls, currentIndex, onClose, onNavigate, onSetM
   const photo = photos[currentIndex];
 
   return (
-    <div
+    <FullScreenLayer
       ref={containerRef}
-      className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center"
+      className="bg-black/95 flex flex-col items-center justify-center"
       onClick={handleBackdropClick}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -367,6 +368,6 @@ function Lightbox({ photos, photoUrls, currentIndex, onClose, onNavigate, onSetM
           </button>
         </div>
       </div>
-    </div>
+    </FullScreenLayer>
   );
 }

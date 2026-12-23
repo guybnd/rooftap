@@ -13,6 +13,7 @@ import {
   withAskAgain,
   RECENT_WINDOW_CHOICES,
   householdCurrency,
+  parsePriceInput,
   readRecentSpendPrefs,
   recentWindowLabel,
   toggleRecentWindow,
@@ -41,8 +42,7 @@ export function CostsSettings() {
 
   const change = (val: string) => {
     setDraft(val);
-    const dollars = val ? Number(val) : null;
-    void save({ costs_budget_monthly: dollars && dollars > 0 ? Math.round(dollars * 100) : null }, 700);
+    void save({ costs_budget_monthly: parsePriceInput(val) }, 700);
   };
 
   return (

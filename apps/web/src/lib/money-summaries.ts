@@ -6,8 +6,8 @@ import {
   bankActualsOf,
   costActuals,
   costBankLinks,
-  monthKeyAt,
   monthKeys,
+  paymentMonth,
   monthlyMoneyRecap,
   moneySummariesDue,
   resolveEnabledModules,
@@ -18,6 +18,7 @@ import {
   type CostItem,
   type MoneySummaryKind,
   type MoneySummaryPrefs,
+  timeZoneOrDefault,
 } from "@homeup/core";
 import { postHouseholdRoutine } from "@/lib/assistant/service";
 import { notifyHousehold } from "@/lib/assistant/reads";
@@ -40,7 +41,7 @@ const LOOKBACK_MS = 120 * DAY_MS;
 
 interface Asker {
   userId: string;
-  timezone: string | null;
+  timezone: string;
   /** A connection that shares Up with the household, for the bank digest. */
   conn?: UpConnectionRow;
 }
@@ -77,9 +78,9 @@ export async function runMoneySummaries(
     admin.from("up_bank_connections").select("*"),
     admin.from("user_settings").select("*"),
   ]);
-  const prefsOf = new Map<string, { prefs: MoneySummaryPrefs | null; timezone: string | null }>();
+  const prefsOf = new Map<string, { prefs: MoneySummaryPrefs | null; timezone: string }>();
   for (const s of (settings ?? []) as { user_id: string; timezone?: string | null; money_summaries?: MoneySummaryPrefs | null }[]) {
-    prefsOf.set(s.user_id, { prefs: s.money_summaries ?? null, timezone: s.timezone ?? null });
+    prefsOf.set(s.user_id, { prefs: s.money_summaries ?? null, timezone: timeZoneOrDefault(s.timezone) });
   }
   const connOf = new Map<string, UpConnectionRow>();
   for (const c of (conns ?? []) as UpConnectionRow[]) {
@@ -87,7 +88,7 @@ export async function runMoneySummaries(
     connOf.set(`${c.group_id}|${c.user_id}`, c);
     // Never set in Costs: the connection's own switch decides the weekly note.
     if (prefsOf.get(c.user_id)?.prefs?.weekly == null && c.weekly_digest !== false) {
-      ask(c.group_id, "weekly", { userId: c.user_id, timezone: prefsOf.get(c.user_id)?.timezone ?? null, conn: c });
+      ask(c.group_id, "weekly", { userId: c.user_id, timezone: timeZoneOrDefault(prefsOf.get(c.user_id)?.timezone), conn: c });
     }
   }
   const asking = [...prefsOf].filter(([, p]) => p.prefs?.weekly || p.prefs?.monthly);
@@ -139,8 +140,8 @@ async function noteFor(admin: SupabaseClient, groupId: string, kind: MoneySummar
 }
 
 /** The bank's weekly digest: the week's shared spending, nudges, bills ahead and the month's forecast. */
-async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, groupId: string, timezone: string | null, now: Date): Promise<string | null> {
-  const tz = zoneOffsetMinutes(timezone || "UTC", now);
+async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, groupId: string, timezone: string, now: Date): Promise<string | null> {
+  const tz = zoneOffsetMinutes(timezone, now);
   // Household scope reads what each person shares, whoever is looking.
   const [rows, accounts, rules, { data: items }] = await Promise.all([
     visibleBankTransactions(admin, {
@@ -154,9 +155,9 @@ async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, gr
     bankLinkRows(admin, groupId),
     admin.from("cost_items").select("*").eq("group_id", groupId).eq("deleted", false),
   ]);
-  const links = costBankLinks(rows, rules);
-  const bank = bankActualsOf(costActuals(rows, tz), links, actualsSinceOf(rows, tz));
-  const month = monthKeyAt(now.toISOString(), tz);
+  const links = costBankLinks(rows, rules, timezone);
+  const bank = bankActualsOf(costActuals(rows, timezone), links, actualsSinceOf(rows, timezone));
+  const month = paymentMonth({ occurred_at: now.toISOString() }, timezone);
   const weekFrom = new Date(now.getTime() - 7 * DAY_MS).toISOString();
   return weeklyMoneyDigest({
     items: (items ?? []) as CostItem[],
@@ -165,7 +166,7 @@ async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, gr
     accounts: summariseAccounts(accounts).accounts,
     week: rows.filter((r) => r.occurred_at >= weekFrom),
     monthSpentCents: summariseSpending(
-      rows.filter((r) => monthKeyAt(r.occurred_at, tz) === month),
+      rows.filter((r) => paymentMonth(r, timezone) === month),
       month,
     ).spentCents,
     // Local clock time on the server's clock, so dates read in the household's days.

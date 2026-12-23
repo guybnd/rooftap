@@ -29,7 +29,7 @@
 // measure()'s page-relative delta into a content-relative scroll target, a
 // non-issue once the target is addressed by flattened-data index instead of a
 // live-measured ref.
-import { reportError, pageReady, memberLabel, type TaskGroupBy, useHelperOn } from '@homeup/core';
+import { reportError, pageReady, useToday, memberLabel, type TaskGroupBy, useHelperOn } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
@@ -75,7 +75,7 @@ import {
 } from '@homeup/ui';
 import {
   type TaskSnooze,
-  applyTaskCompletion,
+  setTaskDone,
   bucketTasksByDueDate,
   checklistItemsByChecklistId,
   checklistsById,
@@ -94,17 +94,14 @@ import {
   upcomingWindowDays,
   syncMovingTaskDates,
   taskFieldPatch,
-  todayISO,
   usePendingIds,
   useReconnectSync,
   useStoreHelpers,
   useStoreLoaded,
   useEntityCommentCounts,
-  useCommentsSheetForPush,
   isTaskOwnerEnabled,
   useModules,
   type Checklist,
-  type ChecklistTaskItem,
   type HouseholdTask,
   type TaskEditableField,
   type TaskRepeatFields,
@@ -129,7 +126,6 @@ import { useModuleSettingsSheet } from '@/features/settings/module-settings-shee
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { perfMark } from '@/lib/perf-log';
 import { whyRender } from '@/lib/why-render';
-import { randomUUID } from '@/lib/uuid';
 import { isFlagParamSet } from '@/lib/route-params';
 import { createHouseholdTaskModalCallbacks } from '@/features/tasks/deferred-sheet-close';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
@@ -138,6 +134,7 @@ import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
 import { isWaitingHeld, useWaitingStickers, wasJustAdded } from '@homeup/core';
 import { ArriveView, DropIn, ListSlice, RowHost, flattenGroups, groupFrameClass, usePopGroupFrame, rowSpacingClassName, useListCards, type SectionRow, type SectionTone } from '@homeup/ui';
+import { CommentLink } from '@/components/comment-link';
 import { FirstSteps } from '@/components/first-steps';
 import { useRows } from '@homeup/core';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
@@ -388,9 +385,6 @@ export default function TasksSectionScreen() {
 
   const focusParam = useLocalSearchParams<{ focus?: string }>().focus;
   const focusId = Array.isArray(focusParam) ? focusParam[0] : focusParam;
-  // HOUP-876: a tag push adds &comment=<id>: the row opens its comments and that one glows.
-  const commentParam = useLocalSearchParams<{ comment?: string }>().comment;
-  const focusComment = (Array.isArray(commentParam) ? commentParam[0] : commentParam) ?? null;
   const addParam = useLocalSearchParams<{ add?: string }>().add;
   const addRequested = isFlagParamSet(addParam);
 
@@ -591,9 +585,7 @@ export default function TasksSectionScreen() {
 
   const handleToggleComplete = (task: HouseholdTask) => {
     const nextDone = !task.done;
-    const { update, createNextOccurrence } = applyTaskCompletion(task, nextDone, { nextId: randomUUID() });
-    patchRow(task.id, update);
-    if (createNextOccurrence) writeRow(createNextOccurrence);
+    setTaskDone(task, nextDone);
     if (nextDone) tickOffTracker.schedule(task.id, () => {});
     else tickOffTracker.cancel(task.id);
   };
@@ -658,25 +650,8 @@ export default function TasksSectionScreen() {
     commentTaskIds
   );
 
-  // HOUP-918: a comment push opens this to-do's comments at the comment as
-  // soon as the to-do is loaded, even if its row never mounts (FlashList only
-  // draws what is near the screen; a Who filter can hide the row).
-  const pushTask = focusComment && focusId ? tasks.find((t) => t.id === focusId) : undefined;
-  useCommentsSheetForPush(
-    pushTask
-      ? {
-          kind: 'task',
-          entityId: pushTask.id,
-          title: pushTask.title,
-          privacy: { private: pushTask.private, owner: pushTask.assigned_to },
-          onChanged: taskCommentCounts.refresh,
-        }
-      : null,
-    focusComment
-  );
-
   // The local day, so the memoised buckets below move on at midnight.
-  const today = todayISO();
+  const today = useToday();
   const justAdded = React.useMemo(
     () =>
       newTaskIds
@@ -842,7 +817,6 @@ export default function TasksSectionScreen() {
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
             focused={task.id === focusId}
-            focusComment={focusComment}
             onToggleComplete={handleToggleComplete}
             onEdit={(t) => { setEditingTask(t); setModalOpen(true); }}
             onDelete={(t) => { softDeleteRow(t.id); taskDeleteUndo.addAndShow(t); }}
@@ -869,7 +843,6 @@ export default function TasksSectionScreen() {
       flatData,
       newTaskIds,
       focusId,
-      focusComment,
       effectiveShowLater,
       groupMembers,
       memberProfiles,
@@ -964,6 +937,7 @@ export default function TasksSectionScreen() {
 
   return (
     <ScreenBackground>
+      <CommentLink kind="task" items={tasks} />
       <PageList
         head={
           <TasksHead

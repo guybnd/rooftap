@@ -41,7 +41,7 @@ import {
   haptics,
   useHoldFill,
   type PortalChipDef,
-  GroceryGlyph, MeterTrack, memoRow, useInGroupCard, usePopStatusFill } from '@homeup/ui';
+  GroceryGlyph, MeterTrack, memoRow, useInGroupCard, usePopStatusFill, useRowState } from '@homeup/ui';
 import {
   getAisleColor,
   getGroceryEmoji,
@@ -98,11 +98,6 @@ interface GroceryItemCardProps {
 // HOUP-198: matches task-row.tsx's hold-to-edit timing (HOUP-144).
 const LONG_PRESS_MS = 500;
 
-function isDecimalUnit(unit: string | null | undefined): boolean {
-  const u = (unit ?? '').toLowerCase().trim();
-  return u === 'kg' || u === 'l' || u === 'litre' || u === 'litres' || u === 'liter' || u === 'liters';
-}
-
 // Compact chip styling shared by the row's qty/price DragNumberField
 // instances — strips the form field's border/padding down to an inline
 // meta/trailing fragment.
@@ -137,12 +132,12 @@ function GroceryItemCardView({
   // (see swipe-actions.tsx header comment for why a bare ListItem.onLongPress
   // never reliably fires here, nested inside SwipeActions' Pan GestureDetector).
   const holdFill = useHoldFill(LONG_PRESS_MS);
-  const [quickMenuOpen, setQuickMenuOpen] = React.useState(false);
+  const [quickMenuOpen, setQuickMenuOpen] = useRowState(item.id, false);
   // PC5/PC6: the recipe portal falls back to a neutral note sheet when the
   // item has no real recipe entity to navigate to (recipe_note without a
   // recipe_source_id) — mirrors web grocery-item-card.tsx:951-966. Today's
   // tap was dead (onOpen was a no-op in this case).
-  const [noteSheetOpen, setNoteSheetOpen] = React.useState(false);
+  const [noteSheetOpen, setNoteSheetOpen] = useRowState(item.id, false);
   // Modules: the recipe chip (and its note sheet) needs recipes and groceries (module-features.ts).
   const recipeLinked = useModuleFeature('recipes.groceries');
 
@@ -216,13 +211,14 @@ function GroceryItemCardView({
   if (showQty) {
     metaParts.push(
       <DragNumberField
+        rowId={item.id}
         key="qty"
         value={qtyValue}
         onChange={(v) => onPatch(item.id, { quantity: v ?? 0 })}
         step={unitQtyStep(item.unit)}
         min={0}
         max={unitQtyMax(item.unit)}
-        precision={isDecimalUnit(item.unit) ? 2 : 0}
+        precision={2}
         trimTrailingZeros
         suffix={item.unit || undefined}
         hideIcon
@@ -337,6 +333,7 @@ function GroceryItemCardView({
             // via the shared primitive. EditableText's nested Pressable
             // claims the touch when tapped directly on the name.
             <EditableText
+              rowId={item.id}
               value={item.name}
               onCommit={(v) => {
                 const next = v.trim();
@@ -378,7 +375,7 @@ function GroceryItemCardView({
         )}
         {recipeChips.length > 0 && (
           <View pointerEvents={reorderMode ? 'none' : 'auto'} className={cn(reorderMode && 'opacity-50')}>
-            <PortalChipRow chips={recipeChips} className="mt-1.5" overflowTitle="Recipe" />
+            <PortalChipRow rowId={item.id} chips={recipeChips} className="mt-1.5" overflowTitle="Recipe" />
           </View>
         )}
       </ListItemContent>
@@ -398,6 +395,7 @@ function GroceryItemCardView({
         {showAisleDot && <View className={cn('h-2 w-2 rounded-full', dot)} />}
         {effectivePriceCents != null && (
           <PopoverNumberField
+            rowId={item.id}
             value={effectivePriceCents / 100}
             onChange={handlePriceChange}
             step={0.5}
@@ -425,7 +423,7 @@ function GroceryItemCardView({
   // PC5/PC6 fallback: a recipe note with no real recipe entity to link to
   // opens its text in a neutral bottom sheet instead of inventing a route.
   const noteSheet = recipeLinked && !hasRecipeRoute && item.recipe_note ? (
-    <BottomSheet open={noteSheetOpen} onOpenChange={setNoteSheetOpen}>
+    <BottomSheet key={item.id} open={noteSheetOpen} onOpenChange={setNoteSheetOpen}>
       <View className="gap-2 px-4 pb-2">
         <View className="flex-row items-center gap-2">
           <ChefHat size={16} className="text-muted-foreground" />
@@ -477,6 +475,7 @@ function GroceryItemCardView({
       </SwipeActions>
       {noteSheet}
       <GroceryItemQuickMenu
+        key={item.id}
         open={quickMenuOpen}
         onOpenChange={setQuickMenuOpen}
         item={item}

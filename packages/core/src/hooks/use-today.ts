@@ -10,9 +10,10 @@
 // and a return to the app (the store environment's foreground signal) checks
 // the day too, since a phone that slept through midnight may skip the timer.
 //
-// Rows never call todayISO() in render: apps/mobile/src/lib/day-clock-guard.test.ts
-// counts calls in row and card files against a baseline that only shrinks.
-import { useSyncExternalStore } from 'react';
+// Nothing reads the day in render any other way, and nothing keeps the day it
+// opened on: day-clock-guard.test.ts (apps/mobile/src/lib) counts both against
+// baselines that only shrink.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { toISODate as toISO } from '../date-utils';
 import { getStoreEnvironment, storeEnvironmentReady } from '../data/store-environment';
 
@@ -68,7 +69,11 @@ export function createDayClock(options: DayClockOptions = {}): DayClock {
   }
 
   return {
-    get: () => today,
+    get: () => {
+      // With no listener no timer keeps the day, so a first render reads it fresh.
+      if (listeners.size === 0) today = toISO(now());
+      return today;
+    },
     check,
     subscribe(listener) {
       listeners.add(listener);
@@ -100,4 +105,27 @@ export const dayClock = createDayClock();
  */
 export function useToday(clock: DayClock = dayClock): string {
   return useSyncExternalStore(clock.subscribe, clock.get, clock.get);
+}
+
+/**
+ * A picked day, week or month (its first day or YYYY-MM key) that starts on the
+ * current one. Left on the current one it moves on with it, so a screen open
+ * over midnight or New Year follows the calendar; a pick of another one stays.
+ */
+export function usePickedPeriod(current: string): [string, (next: string) => void] {
+  const [picked, setPicked] = useState<string | null>(null);
+  const pick = useCallback((next: string) => setPicked(next === current ? null : next), [current]);
+  return [picked ?? current, pick];
+}
+
+/** Runs `onTurn` with the old and new day when the local day turns while the caller is mounted. */
+export function useDayTurn(onTurn: (was: string, is: string) => void, clock: DayClock = dayClock): void {
+  const today = useToday(clock);
+  const last = useRef(today);
+  useEffect(() => {
+    const was = last.current;
+    if (was === today) return;
+    last.current = today;
+    onTurn(was, today);
+  });
 }

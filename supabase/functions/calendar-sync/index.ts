@@ -28,12 +28,10 @@ import {
   pushEntityForMember,
   removeMemberPush,
   resolveTargetMembers,
-  shouldBePushed,
 } from "../calendar-push/index.ts";
+import { shouldBePushed, type EntityRecord, type EntityType } from "../_shared/calendar-push-rules.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
 
-type EntityType = "task" | "appointment";
-type EntityRecord = Record<string, any>;
 type PushedMapping = { user_id: string; entity_type: string; entity_id: string; gcal_event_id: string; synced_at: string };
 
 // FLUX-228: these are now per-connection (pull_window_past_days/
@@ -319,6 +317,13 @@ async function reconcilePush(
         continue;
       }
 
+      // Deleted in the app: the event goes too, also one whose own signal was lost.
+      if (entity.deleted === true) {
+        await removeMemberPush(admin, mapping.entity_type as EntityType, mapping.entity_id, mapping.user_id);
+        revoked++;
+        continue;
+      }
+
       // Re-check eligibility on every reconcile pass, not just staleness — a
       // mapping can go stale because the member fell OUT of eligibility
       // (reassigned away, flipped private, left the group), and staleness
@@ -356,7 +361,7 @@ async function reconcilePush(
   }
 
   const [{ data: appointments, error: apErr }, { data: tasks, error: taskErr }] = await Promise.all([
-    readAllRows<EntityRecord>(() => admin.from("appointments").select("*")),
+    readAllRows<EntityRecord>(() => admin.from("appointments").select("*").eq("deleted", false)),
     readAllRows<EntityRecord>(() => admin.from("household_tasks").select("*").eq("deleted", false)),
   ]);
   if (apErr) throw apErr;

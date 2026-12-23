@@ -27,14 +27,25 @@ const SINGULAR_EXCEPTIONS = new Set([
   "hummus", "asparagus", "couscous", "molasses", "watercress", "series",
 ]);
 
-/** Singularize a single word conservatively (guards real -s/-us/-is/-ss words). */
-function singularizeWord(word: string): string {
+// Plurals the endings below would cut wrong, and that lists and recipes really use.
+const IRREGULAR_SINGULARS = new Map([
+  ["leaves", "leaf"], ["loaves", "loaf"], ["halves", "half"],
+  ["cookies", "cookie"], ["brownies", "brownie"], ["smoothies", "smoothie"], ["pies", "pie"], ["veggies", "veggie"],
+]);
+
+/**
+ * Singularize a single word conservatively (guards real -s/-us/-is/-ss words).
+ * The one plural rule for food names: recipe matching folds words with it too.
+ */
+export function singularizeWord(word: string): string {
   const w = word.toLowerCase();
   if (w.length <= 3) return word;
   if (SINGULAR_EXCEPTIONS.has(w)) return word;
+  const irregular = IRREGULAR_SINGULARS.get(w);
+  if (irregular) return irregular;
   if (/(ss|us|is|os)$/.test(w)) return word;               // kiss, hummus, basis, kudos
   if (/ies$/.test(w)) return word.slice(0, -3) + "y";       // berries -> berry
-  if (/(ches|shes|xes|zes|ses|oes)$/.test(w)) return word.slice(0, -2); // boxes->box, tomatoes->tomato
+  if (/(ches|shes|xes|zes|sses|oes)$/.test(w)) return word.slice(0, -2); // boxes->box, tomatoes->tomato (but cheeses->cheese)
   if (/s$/.test(w)) return word.slice(0, -1);               // bananas -> banana
   return word;
 }
@@ -394,6 +405,11 @@ function findDefault(name: string): ShelfLifeDefault | null {
     if (target.includes(key) || key.includes(target)) return entry;
   }
   return null;
+}
+
+/** Whether the catalog lists exactly this name (singular or plural), with no guess at part of it. */
+export function isCatalogName(name: string): boolean {
+  return indexDefaults().exact.has(canonicalizeItemName(name));
 }
 
 /** Find shelf life for an item name by fuzzy match against defaults. */

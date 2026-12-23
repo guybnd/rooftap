@@ -23,24 +23,21 @@ import {
 } from '@homeup/ui';
 import {
   checklists$,
-  checklistItems$,
   checklistTemplates$,
   checklistTemplateItems$,
   householdTasks$,
   useReconnectSync,
-  useStoreHelpers,
   useStoreLoaded,
   useModules,
   CHECKLIST_TYPES,
   typeMeta,
   typeDescription,
   buildChecklist,
-  buildLinkedTask,
+  saveNewChecklist,
   instantiateTemplate,
   useStarterTemplates,
   liveItems,
   compareStrings,
-  type Checklist,
   type ChecklistTemplate,
   type ChecklistType,
   pageReady,
@@ -63,7 +60,6 @@ export default function NewChecklistScreen() {
   const logCostsOn = modules.feature('costs.from-checklists');
 
   const lists$ = checklists$(group?.id);
-  const items$ = checklistItems$(group?.id);
   const templates$ = checklistTemplates$(group?.id);
   const templateItems$ = checklistTemplateItems$(group?.id);
   const tasks$ = householdTasks$(syncTask ? group?.id : undefined);
@@ -72,9 +68,6 @@ export default function NewChecklistScreen() {
   useReconnectSync(templateItems$);
   useReconnectSync(tasks$);
 
-  const { writeRow: writeList, patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
-  const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
-  const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
   const storeLoaded = useStoreLoaded(templates$);
 
   const templates = use$(() =>
@@ -85,7 +78,7 @@ export default function NewChecklistScreen() {
   const templateItems = useRows(templateItems$);
 
   // The starters are offered here too, before anyone has opened the templates page.
-  useStarterTemplates(group?.id, currentUserId, getCurrentSupabaseClient);
+  useStarterTemplates(group?.id, currentUserId);
 
   const [title, setTitle] = React.useState('');
   const [type, setType] = React.useState<ChecklistType>('plain');
@@ -94,13 +87,6 @@ export default function NewChecklistScreen() {
   const presetDate = typeof dateParam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : '';
   const [dated, setDated] = React.useState(!!presetDate);
   const [date, setDate] = React.useState(presetDate);
-
-  const linkTaskIfDated = (checklist: Checklist) => {
-    if (!syncTask || !checklist.scheduled_date) return;
-    const task = buildLinkedTask({ checklist, createdBy: currentUserId });
-    writeTask(task);
-    patchList(checklist.id, { linked_task_id: task.id } as Partial<Checklist>);
-  };
 
   const createFromScratch = () => {
     if (!group?.id || !title.trim()) return;
@@ -111,8 +97,7 @@ export default function NewChecklistScreen() {
       scheduledDate: dated && date ? date : null,
       createdBy: currentUserId,
     });
-    writeList(checklist);
-    linkTaskIfDated(checklist);
+    saveNewChecklist(checklist, [], { linkTasks: syncTask });
     router.push(`/checklists/${checklist.id}` as Href);
   };
 
@@ -125,9 +110,7 @@ export default function NewChecklistScreen() {
       scheduledDate: dated && date ? date : null,
       createdBy: currentUserId,
     });
-    writeList(checklist);
-    items.forEach(writeItem);
-    linkTaskIfDated(checklist);
+    saveNewChecklist(checklist, items, { linkTasks: syncTask });
     router.push(`/checklists/${checklist.id}` as Href);
   };
 

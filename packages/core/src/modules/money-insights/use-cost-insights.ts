@@ -12,6 +12,8 @@ import { costInsights, type CostInsightMarks, type CostInsights } from './cost-i
 import { moneyNudges } from '../costs/money-insights';
 import { useBankActuals, useCostMonths, useUpOverview } from '../costs/up-overview';
 import type { CostItem } from '../../types';
+import { parseLocalISODate } from '../../hero';
+import { useToday } from '../../hooks/use-today';
 
 /** The last three finished months and this one. */
 const BACK = 3;
@@ -19,11 +21,13 @@ const BACK = 3;
 export function useCostInsights(items: readonly CostItem[], opts: { goalCents?: number | null; marks?: CostInsightMarks | null }): CostInsights {
   const { data, scope } = useUpOverview();
   const bank = useBankActuals();
-  const keys = useMemo(() => monthKeys(new Date(), -BACK, BACK + 1), []);
+  const today = useToday();
+  const thisMonth = today.slice(0, 7);
+  const keys = useMemo(() => monthKeys(parseLocalISODate(`${thisMonth}-01`), -BACK, BACK + 1), [thisMonth]);
   const months = useCostMonths(items, keys);
   const { goalCents, marks } = opts;
   return useMemo(() => {
-    const now = new Date();
+    const now = parseLocalISODate(today);
     const targets = costTargets(items);
     const live = items.filter((i) => !i.deleted && !targets.has(i.id));
     // Months before the bank data starts only hold costs added by hand: leave
@@ -34,7 +38,7 @@ export function useCostInsights(items: readonly CostItem[], opts: { goalCents?: 
       ? moneyNudges({ items: live, links: data.links, bank, accounts: scope === 'mine' ? [] : data.accounts ?? [], now }, 20)
       : [];
     return costInsights({ items: live, months: shown, nudges, goalCents, marks: marks ?? undefined, now });
-  }, [items, months, data, bank, scope, goalCents, marks]);
+  }, [items, months, data, bank, scope, goalCents, marks, today]);
 }
 
 /**

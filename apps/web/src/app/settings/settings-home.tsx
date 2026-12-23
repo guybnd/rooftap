@@ -9,6 +9,7 @@
 import { useModules, type SettingsTabId } from "@homeup/core";
 import { useDataCache } from "@/lib/data-cache";
 import { SettingsFold, SettingsTint } from "@/components/settings-panel";
+import { OfflineNote } from "@/components/ui/offline-note";
 import { SettingsTabBar } from "@/components/settings-tab-bar";
 import { settingsTabs, visiblePanels } from "./settings-registry";
 import SettingsLoading from "./loading";
@@ -27,6 +28,7 @@ export function SettingsHome({ tab: tabId }: { tab: SettingsTabId }) {
         <h1 className="px-1 font-heading text-3xl font-semibold">Settings</h1>
         <SettingsTabBar active={tab.id} />
       </div>
+      <OfflineNote about="settings" className="px-1" />
       {loading ? (
         <SettingsLoading />
       ) : (

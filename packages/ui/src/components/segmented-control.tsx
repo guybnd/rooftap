@@ -7,7 +7,7 @@ import { Check } from '../icons';
 import { cn } from '../lib/cn';
 import { select } from '../lib/haptics';
 import { popSticker, usePopPage, useSketchControl } from '../theme/sketch';
-import { popDropShadow, type PopLook, type SegmentOption } from '@homeup/core';
+import { SEGMENT_SIZES, SEGMENT_TONES, popDropShadow, type PopLook, type SegmentOption } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopPressable } from '../primitives/pop-press';
 import { cacheByLook } from '../lib/key-cache';
@@ -158,15 +158,13 @@ export function SegmentedControl<T extends string>({
             className={cn(
               'flex-row items-center justify-center gap-1.5 rounded-md',
               wrap || fitContent ? 'flex-none' : 'flex-1',
-              size === 'sm' ? 'px-2 py-1' : 'px-3 py-1.5',
+              SEGMENT_SIZES[size].box,
               // Every segment carries a 1px border (transparent when idle) so
               // picking one never changes widths: Android kept the old width
               // and wrapped "To buy" to "To" when the border moved away.
               'border',
               active
-                ? tone === 'accent'
-                  ? 'border-primary/40 bg-primary/15'
-                  : 'bg-background shadow-sm border-border'
+                ? [SEGMENT_TONES[tone].box, tone === 'accent' ? 'border-primary/40' : 'border-border']
                 : // shadow-none sets the same CSS variable as shadow-sm, so a
                   // segment's first pick doesn't make NativeWind remount it
                   // (HOUP-678).
@@ -200,8 +198,8 @@ export function SegmentedControl<T extends string>({
                 numberOfLines={1}
                 className={cn(
                   'font-medium',
-                  size === 'sm' ? 'text-xs' : 'text-sm',
-                  active ? (tone === 'accent' ? 'text-primary' : 'text-foreground') : 'text-muted-foreground'
+                  SEGMENT_SIZES[size].text,
+                  active ? SEGMENT_TONES[tone].text : 'text-muted-foreground'
                 )}
                 style={bar ? [popBarText(look), active && POP_PICKED_WEIGHT] : pop ? (active ? popPickedText(look) : popIdleText(look)) : isSketch && active ? SKETCH_PICKED_TEXT : undefined}
               >

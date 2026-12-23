@@ -4,7 +4,7 @@
 // these out, so web (apps/web/src/app/costs) and the phone
 // (apps/mobile/src/features/costs) can't drift apart.
 
-import { CATEGORY_META } from './costs';
+import { CADENCE_LABEL, CATEGORY_META } from './costs';
 import { formatMoney } from '../../money-format';
 import { costCategoryLabel, type CostMonth, type CostMonthLine } from './cost-month';
 import { bankDayLabel, bankMatchParts, type BankTransactionView } from './up-bank';
@@ -64,8 +64,12 @@ export function costCategoryKey(category: CostCategory | null): string {
  * line up month to month) and what's to come. With a category picked, its
  * shops and costs instead, each in a shade of the category's colour, in the
  * order `lineRank` gives (biggest over the chart first).
+ *
+ * `paid` is the month's own total, refunds taken off. A refund has no segment
+ * to draw, so the segments can add up to more: `drawn` is their sum, for the
+ * chart's scale.
  */
-export function monthBar(m: CostMonth, focus: string | null, lineRank: ReadonlyMap<string, number>): { paid: number; toCome: number; segments: BarSegment[] } {
+export function monthBar(m: CostMonth, focus: string | null, lineRank: ReadonlyMap<string, number>): { paid: number; drawn: number; toCome: number; segments: BarSegment[] } {
   const cats = m.categories.filter((c) => !focus || costCategoryKey(c.category) === focus);
   const toCome = focus ? cats.reduce((s, c) => s + c.toComeCents, 0) : m.toComeCents;
   if (focus) {
@@ -74,14 +78,25 @@ export function monthBar(m: CostMonth, focus: string | null, lineRank: ReadonlyM
       .filter((l) => l.paidCents > 0)
       .sort((a, b) => (lineRank.get(a.key) ?? 99) - (lineRank.get(b.key) ?? 99))
       .map((l) => ({ key: l.key, category: c.category, cents: l.paidCents, label: l.name, shade: lineRank.get(l.key) ?? 0 }));
-    return { paid: c?.paidCents ?? 0, toCome, segments };
+    return { paid: c?.paidCents ?? 0, drawn: sumSegments(segments), toCome, segments };
   }
   const rank = (c: CostCategory | null) => (c ? CATEGORY_ORDER.indexOf(c) : CATEGORY_ORDER.length);
   const segments = cats
     .filter((c) => c.paidCents > 0)
     .sort((a, b) => rank(a.category) - rank(b.category))
     .map((c) => ({ key: costCategoryKey(c.category), category: c.category, cents: c.paidCents, label: costCategoryLabel(c.category), shade: 0 }));
-  return { paid: segments.reduce((s, x) => s + x.cents, 0), toCome, segments };
+  return { paid: m.paidCents, drawn: sumSegments(segments), toCome, segments };
+}
+
+function sumSegments(segments: BarSegment[]): number {
+  return segments.reduce((s, x) => s + x.cents, 0);
+}
+
+/** The spend bar's categories with each one's part of the bar. The parts fill it exactly, also when another category is a refund. */
+export function spendBarParts(m: CostMonth): { category: CostCategory | null; paidCents: number; percent: number }[] {
+  const paid = m.categories.filter((c) => c.paidCents > 0);
+  const total = paid.reduce((s, c) => s + c.paidCents, 0);
+  return paid.map((c) => ({ category: c.category, paidCents: c.paidCents, percent: (c.paidCents / total) * 100 }));
 }
 
 /** A picked category's lines ranked by what they paid over the chart, biggest first. */
@@ -95,12 +110,30 @@ export function lineRanks(months: CostMonth[], focus: string | null): Map<string
   return new Map([...totals.entries()].sort((a, b) => b[1] - a[1]).map(([k], i) => [k, i]));
 }
 
-/** A line's second row: "5 payments · last Tue", "Paid Oct 1", "Due Oct 28", "Usual for the rest of October". */
+/** The amount a line's row and its sheet show: what was paid (below zero after a refund), else "~" what is to come, else the cost's own price. */
+export function costLineAmountLabel(l: Pick<CostMonthLine, 'kind' | 'paidCents' | 'toComeCents' | 'item'>): string {
+  if (l.paidCents !== 0) return formatMoney(l.paidCents);
+  const cadence = l.item && l.kind !== 'shop' && l.item.cadence !== 'one_off' ? CADENCE_LABEL[l.item.cadence] : '';
+  if (l.toComeCents > 0) return `~${formatMoney(l.toComeCents)}${cadence}`;
+  // A shop's own cost line only remembers its category, so its amount is never the row's.
+  return l.kind === 'shop' || !l.item ? formatMoney(0) : `${formatMoney(l.item.amount)}${cadence}`;
+}
+
+/** A line that adds nothing the household has paid yet: drawn quieter. */
+export function costLineIsGhost(l: Pick<CostMonthLine, 'kind' | 'paidCents' | 'toComeCents' | 'undated'>): boolean {
+  return l.kind === 'usual' || l.kind === 'target' || !!l.undated || (l.paidCents === 0 && l.toComeCents > 0);
+}
+
+/** A line's second row: "5 payments · last Tue", "Paid Oct 1", "Due Oct 28", "Usual for the rest of October", "Not counted yet, add a date". */
 export function lineMeta(l: CostMonthLine, name: string, now: Date = new Date()): string | null {
   if (l.kind === 'usual') return `Usual for the rest of ${name}`;
   if (l.kind === 'target') return 'A plan the payments replaced, not counted';
+  if (l.undated) return 'Not counted yet, add a date';
+  // Only a refund, or more back than was spent.
+  if (l.kind === 'shop' && l.paidCents < 0) return `Refund${l.date ? ` · last ${bankDayLabel(l.date, now)}` : ''}`;
   if (l.kind === 'shop') return `${l.count} payment${l.count === 1 ? '' : 's'}${l.date ? ` · last ${bankDayLabel(l.date, now)}` : ''}`;
   if (l.kind === 'recurring') {
+    if (l.paidCents < 0) return `Refund ${l.date ? costDayLabel(l.date) : ''}`.trim();
     if (l.paidCents > 0) return `Paid ${l.date ? costDayLabel(l.date) : ''}`.trim();
     return l.date ? `Due ${costDayLabel(l.date)}` : 'Due';
   }

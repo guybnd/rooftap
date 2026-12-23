@@ -224,9 +224,6 @@ export function ApiKeysSettings() {
       description="Third-party keys for the whole server, shared by every household on it. Only server operators see this. A saved key works from the next request, no restart needed."
     >
       {loadError && <Text className="px-1 text-caption text-destructive">{loadError}</Text>}
-      {!isOnline && (
-        <Text className="px-1 text-caption text-muted-foreground">You&apos;re offline. Reconnect to test or save keys.</Text>
-      )}
 
       <FormSection>
         {KEY_ROWS.filter((row) => !(aiPanel && AI_KEY_NAMES.has(row.key))).map((row) => (

@@ -26,6 +26,7 @@ import {
   DOCUMENTS_HUE,
   DOCUMENT_MAX_BYTES,
   type DocumentUploadInput,
+  expiryDaysOf,
 } from './documents';
 import { ALL_MODULE_IDS } from '../../modules';
 import { configureDocumentStorage, type DocumentStorageEnvironment } from './document-storage';
@@ -320,6 +321,7 @@ function makeListingSupabase(rowsByTable: Record<string, unknown[]>) {
       select: () => builder,
       eq: () => builder,
       not: () => builder,
+      in: () => builder,
       order: () => builder,
       limit: () => builder,
       then: (resolve: (r: QueryResult) => unknown) => resolve({ data: rowsByTable[table] ?? [], error: null }),
@@ -364,6 +366,13 @@ describe('listUnifiedDocuments legacy sources', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const docs = await listUnifiedDocuments(supabase as any, 'group-1', []);
     expect(docs.map((d) => d.key).sort()).toEqual(['cost_documents:cd-1', 'grocery_sessions:gs-1']);
+  });
+
+  it('a file deleted in Documents does not come back from the bill row it left', async () => {
+    const supabase = makeListingSupabase({ ...legacyRows, documents: [{ id: 'd1', storage_path: 'g/bill.pdf' }] });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const docs = await listUnifiedDocuments(supabase as any, 'group-1', []);
+    expect(docs.map((d) => d.key)).toEqual(['grocery_sessions:gs-1']);
   });
 
   it.each(offEach)('with %s off, drops only the silo that needs it and skips its query', async (off, enabled) => {
@@ -463,6 +472,25 @@ describe('documentExpiryCounts', () => {
         { expiryDate: null },
       ])
     ).toEqual({ soon: 1, expired: 2 });
+  });
+});
+
+describe('expiryDaysOf counts calendar days on this device', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['a Melbourne morning', 'Australia/Melbourne', '2026-12-22T22:00:00Z'], // 23 Dec, 9 AM
+    ['a Los Angeles evening', 'America/Los_Angeles', '2026-12-24T03:00:00Z'], // 23 Dec, 7 PM
+  ])('on %s', (_name, zone, now) => {
+    process.env.TZ = zone;
+    vi.useFakeTimers({ now: new Date(now) });
+    expect(expiryDaysOf({ expiryDate: '2026-12-23' })).toBe(0);
+    expect(expiryDaysOf({ expiryDate: '2026-12-24' })).toBe(1);
+    expect(expiryDaysOf({ expiryDate: '2026-12-22' })).toBe(-1);
   });
 });
 

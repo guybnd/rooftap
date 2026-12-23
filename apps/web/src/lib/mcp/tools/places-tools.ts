@@ -9,13 +9,12 @@ import {
   clampRentDay,
   rentYearCells,
   sortPlaces,
-  todayISO,
   type AssetLink,
   type CostItem,
   type Place,
   type PlaceRentMonth,
 } from "@homeup/core";
-import { ISO_DATE, compact, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
+import { ISO_DATE, compact, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { linkedFiles, type LinkedFile } from "./linked-files";
 import { linkedContacts, type LinkedContact } from "./linked-contacts";
 import { ASSET_TARGETS, assetAssignParts, namedAssetItems, nonEmpty, visibleAssetItems, type AssetTarget } from "./asset-link-tools";
@@ -38,7 +37,7 @@ const PLACE_ROLE = z
   .describe("we_are_paid: a flat or house the household lets out. we_pay: one it pays for (a rental it lives in, a storage unit).");
 
 export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
-  const { userId } = ctx;
+  const { admin, userId } = ctx;
   const { tools, tool, db } = toolRegistrar(ctx);
 
   tool(
@@ -60,7 +59,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ctx.enabled.has("contacts") ? linkedContacts(db, "place", ids) : new Map<string, LinkedContact[]>(),
       ]);
       const items = await visibleAssetItems(db, ctx.enabled, links);
-      const today = todayISO();
+      const today = await personToday(admin, userId);
       const costRows = [...items.cost_line.values()] as unknown as CostItem[];
       return ok({
         places: places.map((p) => {
@@ -228,7 +227,7 @@ export function placesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         if (live.length) await db.remove("place_rent_months", id);
         return ok({ ok: true, place: p.name, month, status });
       }
-      const fields = { status, came_in_on: clampRentDay(key, status, came_in_on ?? null, todayISO()) };
+      const fields = { status, came_in_on: clampRentDay(key, status, came_in_on ?? null, await personToday(admin, userId)) };
       if (live.length) await db.update("place_rent_months", id, fields);
       else {
         try {

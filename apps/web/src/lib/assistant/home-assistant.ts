@@ -21,6 +21,8 @@ import { billingMode } from "@/lib/limits";
 import { publicDial } from "@/lib/public-fetch";
 import { decryptHouseholdKey } from "@/lib/ai/household-keys";
 import type { ToolResult } from "@/lib/mcp/household-tools";
+import { failWith } from "@/lib/mcp/tool-kit";
+import { UnknownOutcomeError, outcomeUnknown } from "@/lib/unknown-outcome";
 import type { AssistantTool } from "./tools";
 
 // HOUP-449: the assistant's Home Assistant tools. Rooftap is an MCP client
@@ -190,7 +192,8 @@ function staleSession(err: unknown): boolean {
  * for a minute after use and shared, because the handshake is a round trip
  * or two of its own, and a turn that looks something up and then switches
  * a light would otherwise pay it twice. `fresh` connects just for this call
- * (a new address or token being tried).
+ * (a new address or token being tried). An UnknownOutcomeError means `work`
+ * was sent and no answer came back.
  */
 async function withHomeAssistant<T>(
   base: string,
@@ -219,15 +222,18 @@ async function withHomeAssistant<T>(
       pool.set(key, entry);
     }
     if (entry.timer) clearTimeout(entry.timer);
+    let sent = false;
     try {
-      const result = await withTimeout(work(await entry.client), what);
+      const client = await entry.client;
+      sent = true;
+      const result = await withTimeout(work(client), what);
       entry.timer = setTimeout(() => drop(key), IDLE_CLOSE_MS);
       entry.timer.unref?.();
       return result;
     } catch (err) {
       drop(key);
       if (reused && attempt === 0 && staleSession(err)) continue;
-      throw new Error(friendlyError(err));
+      throw sent && outcomeUnknown(err) ? new UnknownOutcomeError(friendlyError(err)) : new Error(friendlyError(err));
     }
   }
 }
@@ -402,7 +408,7 @@ export async function homeAssistantTools(
               await withHomeAssistant(connection.url, token, t.name, (client) => client.callTool({ name: t.name, arguments: args }))
             );
           } catch (err) {
-            return { content: [{ type: "text", text: JSON.stringify({ error: err instanceof Error ? err.message : "Home Assistant failed" }) }], isError: true };
+            return failWith(err, "Home Assistant failed");
           }
         },
       },

@@ -32,6 +32,8 @@ import { useStillMotion } from '../theme/theme-provider';
 import { useTouchLayer } from '../primitives/touch-layer';
 
 export interface PeelCommand {
+  /** A stable name for the move, so other parts find it without reading its label (the Graphite tray finds 'later'). */
+  id?: 'later';
   /** One word, the way the stickers in the mocks are lettered. */
   label: string;
   /** What it does. The line closes either way. */

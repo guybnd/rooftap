@@ -11,7 +11,7 @@ import type {
 } from '../../types';
 import type { CalendarEntry } from '../../slots/types';
 import { daysBetweenISO, toISODate } from '../../date-utils';
-import { getEventsForDay, isEventStartDay } from './calendar-overlap';
+import { getEventsForDay, isAllDayOn } from './calendar-overlap';
 import { formatDate, formatTime } from '../../locale';
 
 /** Same local calendar day. */
@@ -67,15 +67,10 @@ function appointmentsOn(appointments: Appointment[], date: Date): Appointment[] 
   return appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), date));
 }
 
-// Google events never span days the way household events can, so they match on their start day.
-function calendarEventsOn(events: GoogleCalendarEventWithAttribution[], date: Date): GoogleCalendarEventWithAttribution[] {
-  return events.filter((ev) => isSameLocalDay(new Date(ev.starts_at), date));
-}
-
 /** The week strip's presence dot: does the day hold anything at all, a due to-do included? */
 export function calendarDayHasItems(date: Date, sources: CalendarDaySources): boolean {
   if (appointmentsOn(sources.appointments, date).length > 0) return true;
-  if (calendarEventsOn(sources.calendarEvents, date).length > 0) return true;
+  if (getEventsForDay(sources.calendarEvents, date).length > 0) return true;
   if (getEventsForDay(sources.groupEvents, date).length > 0) return true;
   const key = toISODate(date);
   return (sources.tasks ?? []).some((t) => t.due_date === key);
@@ -86,7 +81,7 @@ export function calendarDayCount(date: Date, sources: CalendarDaySources): numbe
   return (
     appointmentsOn(sources.appointments, date).length +
     getEventsForDay(sources.groupEvents, date).length +
-    calendarEventsOn(sources.calendarEvents, date).length
+    getEventsForDay(sources.calendarEvents, date).length
   );
 }
 
@@ -99,11 +94,11 @@ const hourOf = (iso: string) => {
 export function timedStartHours(date: Date, sources: CalendarDaySources): number[] {
   return [
     ...appointmentsOn(sources.appointments, date).map((a) => hourOf(a.scheduled_at)),
-    ...calendarEventsOn(sources.calendarEvents, date)
-      .filter((ev) => !ev.is_all_day)
+    ...getEventsForDay(sources.calendarEvents, date)
+      .filter((ev) => !isAllDayOn(ev, date))
       .map((ev) => hourOf(ev.starts_at)),
     ...getEventsForDay(sources.groupEvents, date)
-      .filter((ev) => !ev.is_all_day && isEventStartDay(ev, date))
+      .filter((ev) => !isAllDayOn(ev, date))
       .map((ev) => hourOf(ev.starts_at)),
   ];
 }
@@ -175,19 +170,20 @@ export function calendarAgenda(date: Date, sources: CalendarAgendaSources): Cale
     });
   });
 
-  calendarEventsOn(sources.calendarEvents, date).forEach((ev) => {
+  getEventsForDay(sources.calendarEvents, date).forEach((ev) => {
+    const allDay = isAllDayOn(ev, date);
     const d = new Date(ev.starts_at);
     items.push({
       kind: 'calendarEvent',
       key: `gcal-${ev.id}`,
-      sortMinutes: ev.is_all_day ? -1 : minutesOf(d),
-      timeLabel: ev.is_all_day ? ALL_DAY : formatClockTime(d),
+      sortMinutes: allDay ? -1 : minutesOf(d),
+      timeLabel: allDay ? ALL_DAY : formatClockTime(d),
       calendarEvent: ev,
     });
   });
 
   getEventsForDay(sources.groupEvents, date).forEach((ev) => {
-    const allDay = ev.is_all_day || !isEventStartDay(ev, date);
+    const allDay = isAllDayOn(ev, date);
     const d = new Date(ev.starts_at);
     items.push({
       kind: 'event',

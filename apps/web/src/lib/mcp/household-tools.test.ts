@@ -7,6 +7,8 @@ import { MCP_TOOLS } from "@/lib/mcp-tools";
 import { costCategoryFrom, householdTools } from "./household-tools";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { fakeAdmin } from "./fake-admin";
+import { DEFAULT_TIME_ZONE, groceryAisleFor } from "@homeup/core";
+import { todayIn } from "@/lib/person-time-zone";
 
 const ctx = {
   admin: {} as ReturnType<typeof createAdminClient>,
@@ -98,6 +100,19 @@ describe("recipe tools", () => {
     expect(body.skipped).toContainEqual({ name: "Salt", reason: "staple" });
   });
 
+  it("puts an ingredient named twice on the list once, with both amounts", async () => {
+    const tables = base();
+    (tables.recipe_ingredients as Row[]).push(
+      { id: "i7", recipe_id: "r1", group_id: "g1", name: "garlic clove", item_name: "garlic", quantity: 2, unit: null, position: 7, deleted: false },
+      { id: "i8", recipe_id: "r1", group_id: "g1", name: "garlic, crushed", item_name: "Garlic", quantity: 1, unit: null, position: 8, deleted: false },
+    );
+    const { body } = await run(tables, "add_recipe_to_groceries", { recipe_id: "r1", include_stocked: true });
+    expect(body.added).toEqual(["lasagna sheets", "Milk", "garlic"]);
+    expect(tables.grocery_items.filter((g) => /garlic/i.test(String(g.name)))).toMatchObject([{ quantity: 3, aisle: groceryAisleFor("garlic") }]);
+    expect(body.items.map((i: Row) => i.outcome)).toEqual(["added", "back_on_list", "added"]);
+    expect(body.items[1].was).toEqual({ status: "have" });
+  });
+
   it("refuses a recipe from another household", async () => {
     const { res } = await run(base(), "add_recipe_to_groceries", { recipe_id: "r2" });
     expect(res.isError).toBe(true);
@@ -105,7 +120,7 @@ describe("recipe tools", () => {
 });
 
 describe("meal plan tools", () => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(DEFAULT_TIME_ZONE);
   const base = () => ({
     recipes: [
       { id: "r1", group_id: "g1", title: "Lasagna", cuisines: [], prep_minutes: 20, cook_minutes: 40, draft: false, deleted: false },
@@ -207,6 +222,25 @@ describe("checklist tools", () => {
     expect(tables.checklists[0].completed_at).toBeNull();
   });
 
+  it("finishing a repeating to-do through its list makes the next one with a fresh list, and unticking takes both back", async () => {
+    const tables = base();
+    tables.household_tasks = [
+      { id: "t1", group_id: "g1", title: "Packing", due_date: "2099-01-01", recurrence_days: 7, linked_checklist_id: "c1", private: false, assigned_to: "u1", assignees: ["u1", "u2"], done: false, completed_at: null, deleted: false } as never,
+    ];
+    await run(tables, "check_checklist_item", { item_id: "b" });
+    const next = tables.household_tasks[1] as Row;
+    expect(next).toMatchObject({ due_date: "2099-01-08", assignees: ["u1", "u2"], done: false });
+    const copied = (tables.checklist_task_items as Row[]).filter((i) => i.checklist_id === next.linked_checklist_id);
+    expect(copied.map((i) => [i.label, i.is_done])).toEqual([["Passports", false], ["Chargers", false]]);
+
+    await run(tables, "check_checklist_item", { item_id: "b", done: false });
+    expect(tables.household_tasks[0]).toMatchObject({ done: false, completed_by: null });
+    expect(tables.household_tasks[1]).toMatchObject({ deleted: true });
+    await run(tables, "check_checklist_item", { item_id: "b" });
+    expect(tables.household_tasks).toHaveLength(2);
+    expect(tables.household_tasks[1]).toMatchObject({ deleted: false, done: false });
+  });
+
   it("lists open checklists with their items", async () => {
     const { body } = await run(base(), "get_checklists", {});
     expect(body[0].items.map((i: Row) => i.label)).toEqual(["Passports", "Chargers"]);
@@ -251,6 +285,23 @@ describe("task tools", () => {
     const t = householdTools({ ...ctx, admin: fakeAdmin(shared), groupId: "g1", shared: true }).find((x) => x.name === "create_task")!;
     await t.handler({ title: "Bins" });
     expect(shared.household_tasks[0]).toMatchObject({ private: false });
+  });
+
+  it("\"make it private\" makes a to-do or a grocery the asker's own, as the Just me switch does", async () => {
+    const tables: Record<string, Row[]> = {
+      household_tasks: [bins({ assigned_to: "u2", assignees: ["u2", "u1"] })],
+      grocery_items: [{ id: "c", group_id: "g1", name: "Chocolate", status: "needed", private: false, assigned_to: null, deleted: false }],
+      group_members: [{ group_id: "g1", user_id: "u1" }, { group_id: "g1", user_id: "u2" }],
+    };
+    const mine = { private: true, assigned_to: "u1" };
+    await run(tables, "update_task", { task_id: "t1", private: true });
+    expect(tables.household_tasks[0]).toMatchObject({ ...mine, assignees: ["u1"] });
+    await run(tables, "update_grocery_item", { grocery_item_id: "c", private: true });
+    expect(tables.grocery_items[0]).toMatchObject(mine);
+    // Naming the person themselves is the same ask; naming anyone else is not.
+    expect((await run(tables, "update_task", { task_id: "t1", private: true, assignee_user_ids: ["u1"] })).body.error).toBeUndefined();
+    expect((await run(tables, "update_task", { task_id: "t1", assignee_user_ids: ["u2"] })).body.error).toMatch(/only for you/);
+    expect(tables.household_tasks[0]).toMatchObject(mine);
   });
 
   it("creates a repeating to-do", async () => {
@@ -325,6 +376,50 @@ describe("task tools", () => {
     expect(tables.household_tasks).toHaveLength(2);
   });
 
+  it("tick, untick, tick through the Assistant leaves one next to-do", async () => {
+    const tables: Record<string, Row[]> = { household_tasks: [bins()] };
+    for (const done of [true, false, true]) await run(tables, "complete_task", { task_id: "t1", done });
+    expect(tables.household_tasks.filter((t) => !t.done && !t.deleted)).toHaveLength(1);
+    expect(tables.household_tasks).toHaveLength(2);
+  });
+
+  it("works out the next one from the person's day, not the server's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // 23:30 UTC on the 23rd is already the morning of the 24th in Melbourne.
+      vi.setSystemTime(new Date("2026-12-23T23:30:00Z"));
+      const next = async (timezone: string) => {
+        const tables: Record<string, Row[]> = {
+          household_tasks: [bins({ due_date: "2026-12-20", recurrence_days: 1 })],
+          user_settings: [{ user_id: "u1", timezone }],
+        };
+        return (await run(tables, "complete_task", { task_id: "t1", done: true })).body.next.due_date;
+      };
+      expect(await next("Australia/Melbourne")).toBe("2026-12-24");
+      expect(await next("UTC")).toBe("2026-12-23");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("completed_since counts the person's days", async () => {
+    const tables: Record<string, Row[]> = {
+      household_tasks: [bins({ done: true, completed_at: "2026-12-23T23:30:00Z" })],
+      user_settings: [{ user_id: "u1", timezone: "Australia/Melbourne" }],
+    };
+    expect((await run(tables, "get_tasks", { completed_since: "2026-12-24" })).body).toHaveLength(1);
+  });
+
+  it("moving a repeating to-do's date keeps the day it counts from, where the server has the column", async () => {
+    const tables: Record<string, Row[]> = {
+      household_tasks: [bins({ due_date: "2099-01-02", repeat_rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR", repeat_anchor: null })],
+    };
+    await run(tables, "update_task", { task_id: "t1", due_date: "2099-01-05" });
+    expect(tables.household_tasks[0]).toMatchObject({ due_date: "2099-01-05", repeat_anchor: "2099-01-02" });
+    const { body } = await run(tables, "complete_task", { task_id: "t1", done: true });
+    expect(body.next.due_date).toBe("2099-01-16");
+  });
+
   it("says who ticked off a to-do, newest first, and filters by title", async () => {
     const tables: Record<string, Row[]> = {
       household_tasks: [
@@ -343,7 +438,7 @@ describe("task tools", () => {
   });
 
   it("lists what's due and overdue in the agenda", async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIn(DEFAULT_TIME_ZONE);
     const day = (n: number) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
     const tables: Record<string, Row[]> = {
       household_tasks: [
@@ -514,7 +609,7 @@ describe("grocery tools", () => {
   it("puts a stocked item back on the list instead of adding it twice", async () => {
     const tables = { grocery_items: [item({ id: "m", name: "Milk", status: "have", last_purchased_at: "2026-11-01" })] };
     const { body } = await run(tables, "create_grocery_item", { name: "milk", quantity: 2 });
-    expect(body).toEqual({ outcome: "back_on_list", id: "m", name: "Milk" });
+    expect(body).toEqual({ outcome: "back_on_list", id: "m", name: "Milk", was: { status: "have", quantity: null } });
     expect(tables.grocery_items).toHaveLength(1);
     expect(tables.grocery_items[0]).toMatchObject({ status: "needed", quantity: 2, last_purchased_at: null });
   });
@@ -537,5 +632,59 @@ describe("grocery tools", () => {
     const tables: Record<string, Row[]> = { grocery_items: [item({ id: "b", name: "Bread", status: "needed", status_changed_at: null })] };
     await run(tables, "update_grocery_item", { grocery_item_id: "b", status: "have" });
     expect(typeof tables.grocery_items[0].status_changed_at).toBe("string");
+  });
+
+  it("\"we have butter\" and \"we got milk\" set the status asked for, with the fields given", async () => {
+    const tables: Record<string, Row[]> = {
+      grocery_items: [item({ id: "b", name: "Butter", status: "needed" }), item({ id: "m", name: "Milk", status: "needed", price_cents: 360 })],
+    };
+    expect((await run(tables, "create_grocery_item", { name: "butter", status: "have" })).body).toMatchObject({ outcome: "updated", was: { status: "needed" } });
+    expect(tables.grocery_items[0]).toMatchObject({ status: "have", last_purchased_at: null });
+    await run(tables, "create_grocery_item", { name: "Milk", status: "bought", price_cents: 999 });
+    expect(tables.grocery_items[1]).toMatchObject({ status: "bought", price_cents: 999, last_price: 999 });
+    expect(tables.grocery_items[1].last_purchased_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect((await run(tables, "create_grocery_item", { name: "Milk", status: "bought" })).body.outcome).toBe("already_there");
+    expect(tables.grocery_items).toHaveLength(2);
+  });
+
+  it("an egg is the Eggs already there", async () => {
+    const tables: Record<string, Row[]> = { grocery_items: [item({ id: "e", name: "Eggs", status: "have" })] };
+    expect((await run(tables, "create_grocery_item", { name: "egg" })).body).toMatchObject({ outcome: "back_on_list", id: "e" });
+  });
+
+  it("just for me never takes over the item everyone shares", async () => {
+    const tables: Record<string, Row[]> = { grocery_items: [item({ id: "c", name: "Chocolate", status: "have" })] };
+    expect((await run(tables, "create_grocery_item", { name: "Chocolate", private: true })).body.outcome).toBe("added");
+    expect(tables.grocery_items[0]).toMatchObject({ id: "c", private: false, status: "have" });
+    expect(tables.grocery_items[1]).toMatchObject({ private: true, assigned_to: "u1" });
+  });
+
+  it("puts a new item in the aisle quick add would, or the one it is told", async () => {
+    const tables: Record<string, Row[]> = {
+      grocery_items: [],
+      grocery_aisles: [{ id: "a", group_id: "g1", name: "Baby stuff", color: "pink", sort_order: 0 }],
+      grocery_item_library: [{ group_id: "g1", item_name: "Zzqx", aisle: "frozen" }],
+    };
+    const aisleOf = async (args: Row) => (await run(tables, "create_grocery_item", args)).body.aisle;
+    expect(await aisleOf({ name: "Mozzarella" })).toBe(groceryAisleFor("Mozzarella"));
+    expect(groceryAisleFor("Mozzarella")).toBe("dairy_eggs");
+    expect(await aisleOf({ name: "zzqx" })).toBe("frozen");
+    expect(await aisleOf({ name: "Yoghurt cups", aisle: "Dairy" })).toBe("dairy_eggs");
+    expect(await aisleOf({ name: "Wipes", aisle: "baby stuff" })).toBe("Baby stuff");
+    // An aisle no screen has is not stored.
+    expect(await aisleOf({ name: "Butter", aisle: "Aisle 7" })).toBe("dairy_eggs");
+    const id = tables.grocery_items[0].id;
+    expect((await run(tables, "update_grocery_item", { grocery_item_id: id, aisle: "Aisle 7" })).res.isError).toBe(true);
+    await run(tables, "update_grocery_item", { grocery_item_id: id, aisle: "Meat & Seafood" });
+    expect(tables.grocery_items[0].aisle).toBe("meat_seafood");
+  });
+
+  it("marking an item bought stamps the day, and Undo puts the old one back", async () => {
+    const tables: Record<string, Row[]> = { grocery_items: [item({ id: "b", name: "Bread", status: "needed", price_cents: 400 })] };
+    await run(tables, "update_grocery_item", { grocery_item_id: "b", status: "bought" });
+    expect(tables.grocery_items[0]).toMatchObject({ last_price: 400 });
+    expect(tables.grocery_items[0].last_purchased_at).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await run(tables, "update_grocery_item", { grocery_item_id: "b", status: "bought", since: "2026-12-01" });
+    expect(tables.grocery_items[0]).toMatchObject({ last_purchased_at: "2026-12-01", last_price: 400 });
   });
 });

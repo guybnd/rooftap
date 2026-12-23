@@ -162,9 +162,18 @@ export function utcDayKey(date: Date): string {
  */
 export function zonedDateTime(at: Date, timeZone: string): { date: string; time: string } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat(MACHINE_LOCALE, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    cachedDateFormat(MACHINE_LOCALE, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/** Whether a region writes the month before the day ("12/31/2026"), for reading dates that could be either. */
+export function monthComesFirst(region?: string | null): boolean {
+  const order = cachedDateFormat(displayLocale(region), { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' })
+    .formatToParts(JAN)
+    .map((p) => p.type)
+    .filter((t) => t === 'year' || t === 'month' || t === 'day');
+  return order[0] === 'month';
 }

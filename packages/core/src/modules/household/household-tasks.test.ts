@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyTaskCompletion,
   bucketTasksByDueDate,
   DEFAULT_UPCOMING_WINDOW_DAYS,
-  nextOccurrenceISO,
   splitUpcomingByWindow,
   taskFieldPatch,
   upcomingWindowDays,
@@ -32,30 +30,6 @@ function task(overrides: Partial<HouseholdTask>): HouseholdTask {
     ...overrides,
   };
 }
-
-describe('nextOccurrenceISO', () => {
-  it('advances from the due date by recurrence_days', () => {
-    // Due date is deliberately in the future so the "never in the past"
-    // rollover below is a no-op here — that behavior gets its own test.
-    const future = new Date();
-    future.setDate(future.getDate() + 30);
-    const futureISO = future.toISOString().slice(0, 10);
-    const [y, m, d] = futureISO.split('-').map(Number);
-    const expected = new Date(y, m - 1, d + 7);
-    const expectedISO = `${expected.getFullYear()}-${String(expected.getMonth() + 1).padStart(2, '0')}-${String(expected.getDate()).padStart(2, '0')}`;
-    expect(nextOccurrenceISO(futureISO, 7)).toBe(expectedISO);
-  });
-
-  it('falls back to today when there is no due date', () => {
-    const today = new Date().toISOString().slice(0, 10);
-    expect(nextOccurrenceISO(null, 1) >= today).toBe(true);
-  });
-
-  it('rolls forward past today for a due date long in the past', () => {
-    const today = new Date().toISOString().slice(0, 10);
-    expect(nextOccurrenceISO('2020-01-01', 7) >= today).toBe(true);
-  });
-});
 
 describe('bucketTasksByDueDate', () => {
   it('separates done tasks regardless of due date', () => {
@@ -122,43 +96,6 @@ describe('upcomingWindowDays', () => {
   });
 });
 
-describe('applyTaskCompletion', () => {
-  it('done -> open clears completed_at and never creates a next occurrence', () => {
-    const result = applyTaskCompletion(task({ done: true, completed_at: '2026-06-15T09:00:00.000Z', recurrence_days: 7 }), false, { nextId: 'next-1' });
-    expect(result).toEqual({ update: { done: false, completed_at: null }, createNextOccurrence: null });
-  });
-
-  it('open -> done stamps completed_at and creates no next occurrence for a non-recurring task', () => {
-    const now = new Date('2026-06-20T10:00:00.000Z');
-    const result = applyTaskCompletion(task({ recurrence_days: null }), true, { nextId: 'next-1', now });
-    expect(result.update).toEqual({ done: true, completed_at: now.toISOString() });
-    expect(result.createNextOccurrence).toBeNull();
-  });
-
-  it('completing a recurring task creates exactly one next occurrence with the supplied id', () => {
-    const now = new Date('2026-06-20T10:00:00.000Z');
-    const source = task({ id: 'src', due_date: '2026-06-20', recurrence_days: 7, title: 'Water plants', assigned_to: 'user-1' });
-    const result = applyTaskCompletion(source, true, { nextId: 'preassigned-next', now });
-    expect(result.createNextOccurrence).toMatchObject({
-      id: 'preassigned-next',
-      title: 'Water plants',
-      due_date: nextOccurrenceISO('2026-06-20', 7),
-      recurrence_days: 7,
-      done: false,
-      completed_at: null,
-      assigned_to: 'user-1',
-    });
-  });
-
-  it('replaying the same completion event with the same preassigned id is idempotent at the call level (same next id every time)', () => {
-    const source = task({ due_date: '2026-06-20', recurrence_days: 7 });
-    const first = applyTaskCompletion(source, true, { nextId: 'stable-id' });
-    const second = applyTaskCompletion(source, true, { nextId: 'stable-id' });
-    expect(first.createNextOccurrence?.id).toBe('stable-id');
-    expect(second.createNextOccurrence?.id).toBe('stable-id');
-  });
-});
-
 describe('taskFieldPatch', () => {
   it('trims a title and refuses an empty one', () => {
     expect(taskFieldPatch(task({}), 'title', '  Call the plumber ')).toEqual({ title: 'Call the plumber' });
@@ -169,6 +106,11 @@ describe('taskFieldPatch', () => {
     expect(taskFieldPatch(task({ due_date: '2026-06-20' }), 'due_date', '')).toEqual({ due_date: null });
     expect(taskFieldPatch(task({ notes: 'x' }), 'notes', '  ')).toEqual({ notes: null });
     expect(taskFieldPatch(task({}), 'notes', ' Ring first ')).toEqual({ notes: 'Ring first' });
+  });
+
+  it('a date picked by hand starts the repeat again from there', () => {
+    expect(taskFieldPatch(task({ repeat_anchor: '2026-06-19' }), 'due_date', '2026-06-24')).toEqual({ due_date: '2026-06-24', repeat_anchor: null });
+    expect(taskFieldPatch(task({}), 'due_date', '2026-06-24')).toEqual({ due_date: '2026-06-24' });
   });
 
   it('detaches a moving-template task from the template when its date is set by hand', () => {

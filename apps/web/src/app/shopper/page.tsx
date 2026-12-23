@@ -45,7 +45,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle } fro
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
-import { OfflineHint } from '@/components/offline-hint';
+import { OfflineNote } from '@/components/ui/offline-note';
 import { WantRow } from './want-row';
 import { WantFormSheet } from './want-form-sheet';
 import { ScoutBriefSheet } from './scout-brief-sheet';
@@ -159,7 +159,6 @@ export default function ShopperPage() {
         caption={caption}
         actions={
           <>
-            {!isOnline && <OfflineHint />}
             <ModuleSettingsButton moduleId="shopper" />
             {scoutOn && (
               <button
@@ -183,6 +182,7 @@ export default function ShopperPage() {
           </>
         }
       />
+      <OfflineNote about="prices" />
 
       {(recentRuns.length > 0 || archivedRuns > 0) && (
         <div className="space-y-1.5">

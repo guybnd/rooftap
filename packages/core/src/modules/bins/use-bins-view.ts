@@ -8,6 +8,8 @@ import { useMemo, useRef, useState } from 'react';
 import { todayISO } from '../../date-utils';
 import {
   binDraftsFrom,
+  binRotationAnchor,
+  binTurn,
   newBinStreamDraft,
   realignBinAnchor,
   upcomingBinCollections,
@@ -29,10 +31,11 @@ import {
 } from './bins-view';
 import type { BinsApi } from './use-bins';
 import { compareStrings } from '../../sort';
+import { useToday } from '../../hooks/use-today';
 
 /** The Bins screen: what the Hero, strip, coming collections and changes show. */
 export function useBinsScreen(bins: BinsApi, currentUserId: string | null | undefined, nameOf: (id: string | null) => string) {
-  const today = todayISO();
+  const today = useToday();
   const { streams, changes, night } = bins;
   const upcoming = useMemo(() => upcomingBinCollections(streams, changes, today, 6), [streams, changes, today]);
   const stripDays = useMemo(() => binStripDays(streams, changes, today), [streams, changes, today]);
@@ -46,8 +49,8 @@ export function useBinsScreen(bins: BinsApi, currentUserId: string | null | unde
 
   /** Marks tonight's bins out; `onDone` gets the undo for the app's toast. */
   const markOut = (onDone: (undo: () => void) => void) => {
-    if (!night.collection) return;
-    bins.markOut(night.collection.date);
+    if (!night.goesOut) return;
+    bins.markOut(night.goesOut.date);
     onDone(() => bins.undoOut());
   };
 
@@ -119,7 +122,13 @@ export function useBinSetup(input: {
       return { ...s, key: k, id: existing?.id };
     });
     setStreams(merged);
-    setChanges(setup.changes.map((c) => ({ ...c, key: key('rc'), streamKey: c.streamKey === null ? null : (keyMap.get(c.streamKey) ?? null) })));
+    // Null is every bin, so a change for a bin that isn't there is left out.
+    setChanges(
+      setup.changes.flatMap((c) => {
+        const streamKey = c.streamKey === null ? null : keyMap.get(c.streamKey);
+        return streamKey === undefined ? [] : [{ ...c, key: key('rc'), streamKey }];
+      }),
+    );
     setReadNote(binReadNote(setup, merged.length));
     setMethod(source === 'council' ? 'council' : 'home-assistant');
   };
@@ -170,6 +179,12 @@ export function useBinSetup(input: {
     applyRead(result.setup, 'home-assistant');
   };
 
+  // The same collection the page names, so both say the same person.
+  const dueDate = bins.night.goesOut?.dueDate ?? today;
+  const rotationAnchor = binRotationAnchor(bins.plan, rotation, today, dueDate);
+  /** Whose turn it is this week, with the rotation as it is on the sheet. */
+  const turnNow = binTurn({ rotation, rotation_anchor: rotationAnchor }, dueDate);
+
   const toggleMember = (id: string) => setRotation((r) => (r.includes(id) ? r.filter((m) => m !== id) : [...r, id]));
   const streamLabel = (k: string | null) => (k === null ? 'Every bin' : (streams.find((s) => s.key === k)?.name ?? 'Bin'));
 
@@ -183,7 +198,7 @@ export function useBinSetup(input: {
       remindAt,
       pushAt: pushOn ? pushAt : null,
       rotation,
-      rotationAnchor: rotation.length > 1 ? (rotation[0] === bins.plan?.rotation[0] ? bins.plan?.rotation_anchor : today) : null,
+      rotationAnchor,
       source: method,
     });
     return true;
@@ -201,6 +216,7 @@ export function useBinSetup(input: {
     pushAt,
     setPushAt,
     rotation,
+    turnNow,
     reading,
     readNote,
     readError,

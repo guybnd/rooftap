@@ -45,7 +45,7 @@ export function SectionSearchBar({
             onSubmit(value);
           }
         } : undefined}
-        className="w-full rounded-lg bg-muted/40 border border-white/[0.03] px-9 py-2 text-sm placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-ring/20 focus:bg-muted/60 transition-all duration-150"
+        className="w-full rounded-lg bg-muted/40 border border-white/[0.03] px-9 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring/20 focus:bg-muted/60 transition-all duration-150"
       />
       {value && (
         <button

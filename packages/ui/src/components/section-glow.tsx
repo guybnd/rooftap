@@ -196,7 +196,7 @@ export function TabGround({ sectionId, driftX = GLOW_DRIFT_REST, children }: Tab
       <KitGround />
       <BackgroundTexture kind={material.textureKind} opacity={material.textureOpacity} color={material.textureColor} />
       {material.sectionGlow && <GlowBlend section={glow} driftX={driftX} />}
-      <PageGraffiti sectionId={sectionId} />
+      <PageGraffiti sectionId={sectionId} driftX={driftX} />
       <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>
       {popGround && <PopStatusScrim color={popGround.backgroundColor} />}
     </View>

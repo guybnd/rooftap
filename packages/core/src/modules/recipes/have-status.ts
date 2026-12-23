@@ -4,31 +4,10 @@
 // both, per recipe, on every render. These helpers give the same answers from
 // one pass over the ingredients and one index of the grocery list.
 import type { GroceryItem, RecipeIngredient } from '../../types';
-import { ingredientMatchKey, norm } from './recipes';
+import { isInStock } from '../groceries/grocery-items';
+import { groceryMatchIndex, matchFromIndex, type GroceryMatchIndex } from '../groceries/grocery-match';
+import { ingredientMatchKey } from './recipes';
 import { isStaple } from './scan-match';
-
-/**
- * The grocery list keyed by normalized name: the first live item per name,
- * which is the item matchIngredientToGrocery's `find` returns.
- */
-export type GroceryMatchIndex = ReadonlyMap<string, GroceryItem>;
-
-export function groceryMatchIndex(items: readonly GroceryItem[]): GroceryMatchIndex {
-  const index = new Map<string, GroceryItem>();
-  for (const item of items) {
-    if (item.deleted) continue;
-    const n = norm(item.name);
-    if (!index.has(n)) index.set(n, item);
-  }
-  return index;
-}
-
-/** matchIngredientToGrocery(name, items), looked up in groceryMatchIndex(items). */
-export function matchFromIndex(name: string, index: GroceryMatchIndex): GroceryItem | null {
-  const n = norm(name);
-  if (!n) return null;
-  return index.get(n) ?? null;
-}
 
 export interface RecipeHaveStatus {
   /** recipeHaveCount().have */
@@ -53,7 +32,7 @@ export function recipeHaveStatus(
     total++;
     const key = ingredientMatchKey(ing);
     if (withStaples && (isStaple(key, staples) || isStaple(ing.name, staples))) have++;
-    else if (matchFromIndex(key, index)?.status === 'have') have++;
+    else if (isInStock(matchFromIndex(key, index))) have++;
   }
   return { have, total, canMake: total > 0 && have === total };
 }

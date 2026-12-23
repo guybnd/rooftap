@@ -2,6 +2,7 @@ import { authGateway } from '../auth/gateway';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ApartmentPreliminaryScore, Group, GroupInvitation, GroupMember, UserSettings } from "../types";
 import type { GroupModuleRow } from "../modules";
+import { followDeviceTimeZone } from "../time-zone";
 
 // FLUX-1549: classify a Supabase getUser() failure as "auth unavailable"
 // (network blip, unreachable auth server, expired token that failed to
@@ -43,8 +44,8 @@ export interface FetchGroupDataResult {
   // "membership" record want this even when `group` comes back null.
   membership: { group_id: string; role: string } | null;
   // HOUP-178: set when the membership lookup, the group auto-create insert,
-  // or the get_member_profiles RPC genuinely errored (not "zero rows"). A
-  // caller must not treat `hasMembership: false` alongside a set fetchError
+  // the group, its members, their profiles or the person's settings genuinely
+  // errored (not "zero rows"). A caller must not treat `hasMembership: false` alongside a set fetchError
   // as "signed in, no group" — the query failed and the real membership
   // state is unknown; keep whatever was previously painted and surface this
   // instead of silently collapsing to an empty/no-group screen.
@@ -185,9 +186,8 @@ export async function fetchGroupData(
     const members = (membersRes.data as GroupMember[]) ?? [];
     const sentData: GroupInvitation[] = (sentInvRes.data as GroupInvitation[]) ?? [];
 
-    if (groupRes.error) {
-      fetchError = fetchError ?? groupRes.error.message;
-    }
+    const failed = groupRes.error ?? membersRes.error ?? settingsRes.error;
+    if (failed) fetchError = fetchError ?? failed.message;
 
     const profiles: Record<string, { email: string; name: string | null; avatar: string | null }> = {};
     if (members.length > 0) {
@@ -224,6 +224,9 @@ export async function fetchGroupData(
     ? null
     : ((prelimScoresRes.data as ApartmentPreliminaryScore[]) ?? []);
 
+  const savedSettings = settingsRes.data as UserSettings | null;
+  const userSettings = user && !settingsRes.error ? followDeviceTimeZone(supabase, user.id, savedSettings) : savedSettings;
+
   return {
     currentUserId: user?.id ?? null,
     authUnavailable: false,
@@ -236,7 +239,7 @@ export async function fetchGroupData(
     isGroupOwner,
     sentInvitations,
     pendingInvitations,
-    userSettings: settingsRes.data as UserSettings | null,
+    userSettings,
     preliminaryScores,
     groupModules,
   };

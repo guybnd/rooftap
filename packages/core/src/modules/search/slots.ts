@@ -5,10 +5,13 @@
 
 import { useMemo } from 'react';
 import { apartmentChecklistItems$, apartments$, appointments$ } from '../../data/stores';
+import { toISODate } from '../../date-utils';
 import type { GlobalHit } from '../../hooks/use-global-search-index';
+import { useModules } from '../../modules-store';
 import { useSlotRows } from '../../slots/rows';
 import type { SearchSource } from '../../slots/types';
 import type { Appointment, ChecklistItem } from '../../types';
+import { viewingsWithListing } from './listings';
 
 type ListingRow = { id: string; address: string; suburb?: string | null; main_location?: string | null; notes?: string | null; deleted?: boolean };
 
@@ -16,21 +19,22 @@ export function homeSearchHits(input: {
   appointments: readonly Appointment[];
   apartments: readonly ListingRow[];
   checklistItems: readonly ChecklistItem[];
+  /** Viewings show on the Calendar (`calendar.viewings`); without it they open Home Search's own list. */
+  onCalendar: boolean;
 }): GlobalHit[] {
   const apartments = input.apartments.filter((a) => !a.deleted);
   const hits: GlobalHit[] = [];
-  for (const a of input.appointments) {
+  for (const a of viewingsWithListing([...input.appointments], apartments)) {
     if (a.deleted) continue;
     const apt = apartments.find((ap) => ap.id === a.apartment_id);
     hits.push({
-      section: 'calendar',
-      sectionId: 'calendar',
-      sectionLabel: 'Calendar',
+      ...(input.onCalendar
+        ? { section: 'calendar', sectionId: 'calendar', sectionLabel: 'Calendar', href: `/calendar?date=${toISODate(new Date(a.scheduled_at))}` }
+        : { section: 'viewings', sectionId: 'search', sectionLabel: 'Home Search', href: '/appointments' }),
       id: a.id,
       title: apt?.address || a.notes || 'Viewing',
       subtitle: a.status,
       keywords: [a.notes].filter(Boolean).join(' '),
-      href: '/calendar',
     });
   }
   // The viewing checklist and the Checklists section are two different
@@ -69,9 +73,10 @@ export const homeSearchSearchSource: SearchSource = {
     const appointments = useSlotRows(appointments$, groupId, active);
     const apartments = useSlotRows(apartments$, groupId, active);
     const checklistItems = useSlotRows(apartmentChecklistItems$, groupId, active);
+    const onCalendar = useModules().feature('calendar.viewings');
     return useMemo(
-      () => ({ hits: homeSearchHits({ appointments, apartments, checklistItems }) }),
-      [appointments, apartments, checklistItems],
+      () => ({ hits: homeSearchHits({ appointments, apartments, checklistItems, onCalendar }) }),
+      [appointments, apartments, checklistItems, onCalendar],
     );
   },
 };

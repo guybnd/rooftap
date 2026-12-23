@@ -1,5 +1,6 @@
 import { MEMORY_MAX, oneLine, REMEMBER_TOOL } from "@homeup/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fail, failWith } from "@/lib/mcp/tool-kit";
 import type { AssistantTool } from "./tools";
 
 /** Facts as assistant_memories rows, from a reply's markers or a held one the person said yes to. */
@@ -26,9 +27,10 @@ export function rememberTool(admin: SupabaseClient, who: { groupId: string; user
     gate: "propose",
     run: async (args) => {
       const rows = rememberedRows([typeof args.fact === "string" ? args.fact : ""], who).filter((r) => r.text);
-      const error = rows.length ? (await admin.from("assistant_memories").insert(rows)).error?.message : "Nothing to remember";
+      if (!rows.length) return fail("Nothing to remember");
+      const { error } = await admin.from("assistant_memories").insert(rows);
       return error
-        ? { content: [{ type: "text", text: JSON.stringify({ error }) }], isError: true }
+        ? failWith(error, "Not saved")
         : { content: [{ type: "text", text: JSON.stringify({ ok: true, remembered: rows[0].text }) }] };
     },
   };

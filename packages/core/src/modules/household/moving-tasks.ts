@@ -181,7 +181,7 @@ export async function fetchTaskTemplateKeys(supabase: SupabaseClient, groupId: s
  */
 export async function fetchOpenTasksDueBefore(supabase: SupabaseClient, groupId: string, beforeDate: string): Promise<HouseholdTask[]> {
   const { data } = await readAllRows<HouseholdTask>(() =>
-    supabase.from('household_tasks').select('*').eq('group_id', groupId).eq('done', false).lt('due_date', beforeDate),
+    supabase.from('household_tasks').select('*').eq('group_id', groupId).eq('done', false).eq('deleted', false).lt('due_date', beforeDate),
   );
   return data ?? [];
 }

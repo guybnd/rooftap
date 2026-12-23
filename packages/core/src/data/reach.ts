@@ -19,10 +19,14 @@ export const SLOW_ANSWER_MS = 5_000;
 /** Tracked: read it with `.get()` in a Legend selector, or through useReachable (use-reachable.ts). */
 export const reachable$ = observable(true);
 
+/** The device's own network, which is what the buttons that need it are gated on. */
+export const deviceOnline$ = observable(true);
+
 let deviceOnline = true;
 let answering = true;
 
 function settle(): void {
+  if (deviceOnline$.peek() !== deviceOnline) deviceOnline$.set(deviceOnline);
   const next = deviceOnline && answering;
   if (reachable$.peek() !== next) reachable$.set(next);
 }

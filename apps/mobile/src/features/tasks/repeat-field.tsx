@@ -20,14 +20,14 @@ import {
   repeatValueLabel,
   rulePatch,
   selectedRepeatChoice,
-  todayISO,
   type RepeatDraft,
   type TaskRepeatFields,
   type RepeatFieldProps,
+  useToday,
 } from '@homeup/core';
 
 export function RepeatField({ value, dueDate, rules, onChange, inline = false }: RepeatFieldProps) {
-  const today = todayISO();
+  const today = useToday();
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState<RepeatDraft | null>(null);
   const choices = React.useMemo(() => repeatChoices(dueDate, today, rules), [dueDate, today, rules]);

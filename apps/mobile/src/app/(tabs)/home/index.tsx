@@ -141,14 +141,14 @@ import {
   useEventSave,
   useStoreHelpers,
   type TaskSnooze,
-  applyTaskCompletion,
+  setTaskDone,
+  taskFieldPatch,
   type HeroItem,
   type HeroRange,
   type HouseholdTask,
   type GroupEvent,
   hasVisibleReminders,
   upcomingWindowDays,
-  ALL_CLEAR_MOMENT_STORAGE_KEY,
   earnedAllClear,
   feedRowWhen,
   rowSourceLabel,
@@ -182,6 +182,7 @@ import {
   todayBarCardFill,
   type MemberProfiles,
   type HomeSpaceProps,
+  useToday,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -206,7 +207,7 @@ import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowConte
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, localDateISO, memberColors } from '@homeup/core';
+import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -215,9 +216,8 @@ import { upBankApi } from '@/features/costs/up-bank-api';
 import { EventModal } from '@/features/calendar/event-modal';
 import { EventRowGestures } from '@/features/home/event-row-gestures';
 import { useHomeHiddenEvents } from '@/lib/home-hidden-events';
-import { randomUUID } from '@/lib/uuid';
 import { sectionIconFor } from '@/lib/section-icons';
-import { nativeStoreEnvironment } from '@/lib/legend/environment';
+import { readLocalPref, writeLocalPref } from '@/lib/local-prefs';
 import { perfMark } from '@/lib/perf-log';
 import { BootMark, markBoot } from '@/lib/boot-timeline';
 import { displayLocale } from '@homeup/core';
@@ -533,8 +533,6 @@ function HomeSectionBody() {
   const viewingsVisible = searchVisible && gates.viewings;
   const taskChecklistsVisible = gates.taskChecklists;
   const costsVisible = gates.costs;
-  const documentsVisible = gates.documents;
-  const careVisible = gates.care;
   const eventsVisible = gates.events;
   // Holding an event's row edits it here, Budget line and all (use-event-save.ts).
   const { linkedCostOf, saveEvent, deleteEvent } = useEventSave(eventsVisible ? group?.id : undefined, currentUserId, modules.feature('calendar.budget'));
@@ -557,7 +555,7 @@ function HomeSectionBody() {
   // are the agenda's only sources and with all of them off it goes too.
   const agendaVisible =
     householdVisible ||
-    hasVisibleReminders(tasks, { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible }) ||
+    hasVisibleReminders(tasks, gates.reminders) ||
     viewingsVisible ||
     eventsVisible;
 
@@ -569,16 +567,10 @@ function HomeSectionBody() {
   // wrapped in useMemo so they only recompute when their actual inputs change.
   // `now` stays a plain per-render `new Date()` for the live "current instant"
   // reads below (streak/tips/countdown; never a hook dependency). `todayISOStr`
-  // is its own memo (computed once per mount) rather than derived from `now`
-  // inline, so it's a stable string dependency the React Compiler can track —
-  // deriving it from a fresh, non-memoized Date each render tripped
-  // `react-hooks/preserve-manual-memoization` ("this dependency may be mutated
-  // later"). Trade-off: "today" is fixed at mount instead of ticking over
-  // exactly at midnight if this screen is left open continuously — accepted,
-  // since any data change (tasks/appointments) or a re-navigation already
-  // remounts/refreshes it.
+  // comes from the shared day clock, so the whole feed moves on at midnight and
+  // when the app comes back on a new day.
   const now = new Date();
-  const todayISOStr = React.useMemo(() => localDateISO(new Date()), []);
+  const todayISOStr = useToday();
   const memberIds = React.useMemo(() => groupMembers.map((m) => m.user_id), [groupMembers]);
 
   // ── Weather + tips + streak (HOUP-85) ─────────────────────────────────────
@@ -604,12 +596,12 @@ function HomeSectionBody() {
         groupEvents: homeEvents,
         groupEventsVisible: eventsVisible,
         viewerId: currentUserId,
-        reminderOwnersVisible: { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible },
+        reminderOwnersVisible: gates.reminders,
         taskChecklistsVisible,
         checklistByTaskId,
         extraItems: moduleAgenda.items,
       }),
-    [tasks, appointmentsList, apartmentsList, homeEvents, eventsVisible, currentUserId, todayISOStr, householdVisible, viewingsVisible, costsVisible, documentsVisible, careVisible, taskChecklistsVisible, checklistByTaskId, moduleAgenda.items]
+    [tasks, appointmentsList, apartmentsList, homeEvents, eventsVisible, currentUserId, todayISOStr, householdVisible, viewingsVisible, gates.reminders, taskChecklistsVisible, checklistByTaskId, moduleAgenda.items]
   );
 
   const popTop = material.pop;
@@ -718,18 +710,9 @@ function HomeSectionBody() {
   const todayItemsNow = React.useRef(todayItems);
   todayItemsNow.current = todayItems;
   const maybeShowAllClear = (finishedId: string, afterMs = 0) => {
-    let lastShown: string | null = null;
-    try {
-      lastShown = nativeStoreEnvironment.keyValue.getItem(ALL_CLEAR_MOMENT_STORAGE_KEY);
-    } catch {
-      // kv-store unavailable: the moment may show again today, which is harmless.
-    }
+    const lastShown = readLocalPref('home.allClearShown');
     if (!earnedAllClear(todayItemsNow.current, finishedId, lastShown, todayISOStr, new Date())) return;
-    try {
-      nativeStoreEnvironment.keyValue.setItem(ALL_CLEAR_MOMENT_STORAGE_KEY, todayISOStr);
-    } catch {
-      // As above.
-    }
+    writeLocalPref('home.allClearShown', todayISOStr);
     const show = () => {
       allClearTimer.current = null;
       setAllClearOpen(true);
@@ -800,7 +783,7 @@ function HomeSectionBody() {
         groupEvents: homeEvents,
         groupEventsVisible: eventsVisible,
         viewerId: currentUserId,
-        reminderOwnersVisible: { costs: costsVisible, documents: documentsVisible, 'home-care': careVisible },
+        reminderOwnersVisible: gates.reminders,
         taskChecklistsVisible,
         range,
         // The Upcoming range reaches the user's window (Settings, default 90 days).
@@ -808,7 +791,7 @@ function HomeSectionBody() {
         checklistByTaskId,
         extraItems: moduleAgenda.items,
       }),
-    [tasks, appointmentsList, apartmentsList, homeEvents, eventsVisible, currentUserId, todayISOStr, householdVisible, viewingsVisible, costsVisible, documentsVisible, careVisible, taskChecklistsVisible, userSettings, checklistByTaskId, moduleAgenda.items]
+    [tasks, appointmentsList, apartmentsList, homeEvents, eventsVisible, currentUserId, todayISOStr, householdVisible, viewingsVisible, gates.reminders, taskChecklistsVisible, userSettings, checklistByTaskId, moduleAgenda.items]
   );
   const heroItems = React.useMemo(() => heroItemsFor(heroRange), [heroItemsFor, heroRange]);
 
@@ -1062,15 +1045,25 @@ function HomeSectionBody() {
   // turning the filter off doesn't rebuild the feed and every Space.
   const showIf = (on: boolean) => (on ? undefined : HIDDEN);
 
-  const handleToggleComplete = (task: HouseholdTask, allClearAfterMs = 0) => {
+  /** Ticks or reopens a to-do; the result undoes it, also before the write below has run. */
+  const handleToggleComplete = (task: HouseholdTask, allClearAfterMs = 0): (() => void) => {
+    let undone = false;
+    let undoWrite: (() => void) | null = null;
     const write = () => {
-      const { update, createNextOccurrence } = applyTaskCompletion(task, !task.done, { nextId: randomUUID() });
-      patchRow(task.id, update);
-      if (createNextOccurrence) writeRow(createNextOccurrence);
+      if (undone) return;
+      undoWrite = setTaskDone(task, !task.done);
       if (!task.done) maybeShowAllClear(task.id, allClearAfterMs);
     };
+    const undo = () => {
+      undone = true;
+      clearPendingDone(task.id);
+      undoWrite?.();
+    };
     if (task.done) clearPendingDone(task.id);
-    if (!material.pop || task.done) return write();
+    if (!material.pop || task.done) {
+      write();
+      return undo;
+    }
     // Pop: the count rolls and the row leaves at the stamp's hit. The screen is
     // told first and drawn, then the write follows, because the write can
     // hold the phone for a moment and would take the move with it.
@@ -1079,16 +1072,13 @@ function HomeSectionBody() {
     const wait = popRowLeaveWaitMs(task.id);
     if (wait > 0) setTimeout(write, wait);
     else afterNextFrame(write);
+    return undo;
   };
 
-  // The slide is deliberate, but a slip is still one tap from undone: the
-  // toast un-ticks it (a spawned next occurrence stays, as a row undo does).
+  // The slide is deliberate, but a slip is still one tap from undone.
   const finishFromNowCard = (task: HouseholdTask) => {
-    handleToggleComplete(task, material.pop ? POP_CARD_LEAVE_MS : 0);
-    toast.message('Done', {
-      duration: 4000,
-      action: { label: 'Undo', onPress: () => handleToggleComplete({ ...task, done: true }) },
-    });
+    const undo = handleToggleComplete(task, material.pop ? POP_CARD_LEAVE_MS : 0);
+    toast.message('Done', { duration: 4000, action: { label: 'Undo', onPress: undo } });
   };
 
   // Another module's item (bin night): finishing it goes through its source, and Undo takes it back.
@@ -1161,20 +1151,8 @@ function HomeSectionBody() {
   };
 
   const handleFieldChange = (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => {
-    const payload: Partial<HouseholdTask> = {};
-    if (field === 'title') {
-      if (!value.trim()) return;
-      payload.title = value.trim();
-    } else if (field === 'due_date') {
-      payload.due_date = value || null;
-      if (task.template_key && task.offset_days != null) {
-        payload.template_key = null;
-        payload.offset_days = null;
-      }
-    } else if (field === 'notes') {
-      payload.notes = value.trim() || null;
-    }
-    patchRow(task.id, payload);
+    const patch = taskFieldPatch(task, field, value);
+    if (patch) patchRow(task.id, patch);
   };
 
   const renderHeroRow = (item: HeroItem) => {

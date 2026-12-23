@@ -53,6 +53,8 @@ interface Part {
 }
 
 export interface PageHeadProps extends Omit<HeroLedeProps, "value" | "size" | "trailing"> {
+  /** The head's opacity while the page shows something over it (Groceries' search card). The folded bar's ground stays solid. */
+  dim?: number;
   /** The page's buttons. They stay on the folded bar. */
   actions?: ReactNode;
   /** The lede's number. Without one the head is a plain block of the page. */
@@ -67,7 +69,7 @@ export interface PageHeadProps extends Omit<HeroLedeProps, "value" | "size" | "t
   children?: ReactNode;
 }
 
-export function PageHead({ actions, value, actionsAt = "end", title, above, children, className, ...lede }: PageHeadProps) {
+export function PageHead({ actions, value, actionsAt = "end", title, above, children, className, dim, ...lede }: PageHeadProps) {
   const on = useMediaQuery(`(max-width: ${DESKTOP_MIN_WIDTH - 1}px)`);
   const { theme } = useTheme();
   const pop = isPopTheme(theme);
@@ -246,7 +248,8 @@ export function PageHead({ actions, value, actionsAt = "end", title, above, chil
           />
         </div>
       )}
-      <div className={cn(on && "relative")}>
+      {/* The dim sits on the contents, never on the ground, so the folded bar stays solid. */}
+      <div className={cn(on && "relative")} style={dim !== undefined ? { opacity: dim } : undefined}>
         {above && (
           <div data-head-part="fade" className="mb-4">
             {above}

@@ -7,8 +7,11 @@
 
 import { envRandomUUID } from '../../data/store-environment';
 import { addDaysISO, daysBetweenISO, formatTime12h, toISODate } from '../../date-utils';
+import { eventDays, type EventSpan } from '../../event-days';
 import { freshnessWindow } from '../groceries/groceries';
-import { ingredientMatchKey, matchIngredientToGrocery, norm } from '../recipes/recipes';
+import { isInStock } from '../groceries/grocery-items';
+import { groceryNameKey, matchGrocery } from '../groceries/grocery-match';
+import { buildNeededGroceryItem, ingredientMatchKey, sharedNeed } from '../recipes/recipes';
 import { withoutStaples } from '../recipes/scan-match';
 import { lookupDefaultShelfLife } from '../groceries/shelf-life-defaults';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
@@ -373,8 +376,29 @@ export function buildMealPlanEntry(input: {
 export interface MissingIngredient {
   /** The key the grocery list matches on (item_name ?? name). */
   key: string;
+  /** The first planned recipe that needs it, and its line. */
   ingredient: RecipeIngredient;
   recipe: Recipe;
+  /** What every planned dish needs of it together; null when the units don't add up (the note then has each). */
+  quantity: number | null;
+  unit: string | null;
+  /** "2 for Lasagne, 2 for Banana bread". */
+  note: string;
+}
+
+/** The grocery row that puts a missing ingredient on the list (or, swiped away as "Have it", in stock). */
+export function missingIngredientItem(
+  m: Pick<MissingIngredient, 'key' | 'quantity' | 'unit' | 'note'> & { recipeId: string },
+  input: { groupId: string; createdBy: string | null; status?: GroceryItem['status'] },
+): GroceryItem {
+  return buildNeededGroceryItem({
+    ...input,
+    name: m.key,
+    recipeNote: m.note,
+    recipeSourceId: m.recipeId,
+    quantity: m.quantity,
+    unit: m.unit,
+  });
 }
 
 export interface WeekShopping {
@@ -388,8 +412,8 @@ export interface WeekShopping {
  * What the planned recipes from `fromDate` on still need, compared with the
  * grocery list the same way "Add missing" on a recipe does: an ingredient on
  * the list as needed counts as on the list, one in stock (have or bought) is
- * left alone, anything else is missing. Each ingredient counts once, however
- * many nights use it.
+ * left alone, anything else is missing. An ingredient several dishes use is
+ * one line, with what they all need of it (a dish planned twice counts twice).
  */
 export function weekShopping(input: {
   entries: Iterable<MealPlanEntry>;
@@ -401,7 +425,7 @@ export function weekShopping(input: {
   staples?: ReadonlySet<string>;
 }): WeekShopping {
   const seen = new Set<string>();
-  const missing: MissingIngredient[] = [];
+  const missing = new Map<string, { key: string; ingredient: RecipeIngredient; recipe: Recipe; needs: Map<string, { title: string; ingredients: RecipeIngredient[] }> }>();
   let onList = 0;
   const entries = [...input.entries].filter((e) => !e.deleted && e.date >= input.fromDate && e.recipe_id).sort((a, b) => compareStrings(a.date, b.date));
   for (const entry of entries) {
@@ -411,15 +435,23 @@ export function weekShopping(input: {
       if (ing.deleted) continue;
       if (input.staples && withoutStaples([ing], input.staples).length === 0) continue;
       const key = ingredientMatchKey(ing);
-      const n = norm(key);
-      if (!n || seen.has(n)) continue;
+      const n = groceryNameKey(key);
+      if (!n) continue;
+      const line = missing.get(n);
+      if (line) {
+        const need = line.needs.get(recipe.id);
+        if (need) need.ingredients.push(ing);
+        else line.needs.set(recipe.id, { title: recipe.title, ingredients: [ing] });
+        continue;
+      }
+      if (seen.has(n)) continue;
       seen.add(n);
-      const match = matchIngredientToGrocery(key, input.groceryItems as GroceryItem[]);
+      const match = matchGrocery(key, input.groceryItems);
       if (match?.status === 'needed') onList++;
-      else if (!match) missing.push({ key, ingredient: ing, recipe });
+      else if (!isInStock(match)) missing.set(n, { key, ingredient: ing, recipe, needs: new Map([[recipe.id, { title: recipe.title, ingredients: [ing] }]]) });
     }
   }
-  return { missing, onList };
+  return { missing: [...missing.values()].map(({ needs, ...line }) => ({ ...line, ...sharedNeed([...needs.values()]) })), onList };
 }
 
 // ── Calendar hints ──────────────────────────────────────────────────────────
@@ -467,17 +499,26 @@ export function localDateTime(iso: string, timeZone?: string): { date: string; t
   return zonedDateTime(d, timeZone);
 }
 
-/** Calendar events as agenda items, in `timeZone` (server) or the device's zone (apps). */
+/**
+ * Calendar events between two days (both included) as agenda items, in
+ * `timeZone` (server) or the device's zone (apps). An event over several days
+ * is on each of them; only its first day carries a time.
+ */
 export function agendaFromEvents(
-  events: readonly { title: string; starts_at: string; is_all_day: boolean; deleted?: boolean }[],
+  events: readonly (EventSpan & { title: string; deleted?: boolean })[],
+  from: string,
+  to: string,
   timeZone?: string,
 ): MealAgendaItem[] {
   return events
     .filter((e) => !e.deleted && e.starts_at)
-    .map((e) => {
-      if (e.is_all_day) return { title: e.title, date: e.starts_at.slice(0, 10), time: null };
-      const { date, time } = localDateTime(e.starts_at, timeZone);
-      return { title: e.title, date, time };
+    .flatMap((e) => {
+      const { first, last } = eventDays(e, timeZone);
+      const out: MealAgendaItem[] = [];
+      for (let date = first > from ? first : from; date <= last && date <= to; date = addDaysISO(date, 1)) {
+        out.push({ title: e.title, date, time: e.is_all_day || date !== first ? null : localDateTime(e.starts_at, timeZone).time });
+      }
+      return out;
     });
 }
 

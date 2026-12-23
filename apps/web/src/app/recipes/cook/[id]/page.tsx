@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { FullScreenLayer } from '@/components/ui/full-screen-layer';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, ChefHat } from "@/components/ui/icons";
 import { ingredientPillLabel, stepSpeech, useCookPage } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -92,7 +93,7 @@ export default function CookModePage() {
 
   if (!group || !recipe) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-6 text-muted-foreground">
+      <FullScreenLayer className="flex items-center justify-center bg-background p-6 text-muted-foreground">
         {group && ready ? (
           <span>
             Recipe not found.{' '}
@@ -103,7 +104,7 @@ export default function CookModePage() {
         ) : (
           <LoadingPage />
         )}
-      </div>
+      </FullScreenLayer>
     );
   }
 
@@ -115,8 +116,8 @@ export default function CookModePage() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col bg-background"
+    <FullScreenLayer
+      className="flex flex-col bg-background"
       onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
       onTouchEnd={(e) => {
         const t = touch.current;
@@ -271,6 +272,6 @@ export default function CookModePage() {
         </button>
         )}
       </div>
-    </div>
+    </FullScreenLayer>
   );
 }

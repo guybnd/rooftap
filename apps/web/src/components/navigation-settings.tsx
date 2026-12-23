@@ -99,7 +99,7 @@ export function NavigationSettings() {
           {/* Hearth H4: the panel already owns this view's one border level,
               so the section list here is the inset FILL (no second border):
               ListGroup's own border/shadow/bg-card are overridden. */}
-          <ListGroup className="rounded-xl border-0 bg-muted/30 shadow-none divide-border/60">
+          <ListGroup bordered={false} className="rounded-xl bg-muted/30 divide-border/60">
             {orderedSections.map((section) => {
               const isHidden = hidden.includes(section.id);
               const isCurrent = section.id === currentSection.id;

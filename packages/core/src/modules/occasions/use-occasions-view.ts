@@ -9,12 +9,13 @@ import { liveRow, mergeEdit } from '../../data/edited-row';
 import { envRandomUUID } from '../../data/store-environment';
 import { giftIdeas$, occasions$, wishlistItems$ } from '../../data/stores/occasions-stores';
 import { dialog } from '../../dialog-store';
-import { parsePriceInput } from '../shopper/shopper';
+import { parsePriceInput } from '../../money-format';
 import {
   buildGiftIdea,
   buildOccasion,
   buildWishlistItem,
   defaultHiddenFrom,
+  ideaKeptFrom,
   keepFromHints,
   memberFirstName,
   revealDay,
@@ -164,24 +165,28 @@ export function useIdeaForm(input: {
   const [price, setPrice] = useState(idea?.price_cents ? String(idea.price_cents / 100) : '');
   const [url, setUrl] = useState(idea?.url ?? '');
   const [notes, setNotes] = useState(idea?.notes ?? '');
-  const [hidden, setHidden] = useState<string[]>(idea ? idea.hidden_from : defaultHiddenFrom(startFor, currentUserId, memberIds));
+  const [keep, setKeep] = useState<string[]>(idea ? idea.hidden_from : defaultHiddenFrom(startFor, currentUserId, memberIds));
   const [hiddenTouched, setHiddenTouched] = useState(!!idea);
   const [inBudget, setInBudget] = useState(!!api.linkedCostOf(idea));
   const [watch, setWatch] = useState(false);
   const [tried, setTried] = useState(false);
 
   const chosen = occasionId ? api.occasionById.get(occasionId) ?? null : null;
+  const createdBy = idea ? idea.created_by : currentUserId;
+  const byOccasion = ideaKeptFrom({ chosen: [], occasion: chosen, me: currentUserId, createdBy });
+  const hidden = ideaKeptFrom({ chosen: keep, occasion: chosen, me: currentUserId, createdBy });
   const priceCents = parsePriceInput(price);
   const hasWant = !!api.linkedWantOf(idea);
   const hints = keepFromHints({
     names: hidden.map((id) => memberFirstName(id, profiles)),
+    occasionNames: byOccasion.map((id) => memberFirstName(id, profiles)),
     revealOn: revealDay(chosen, api.today),
     budget: features.costs && inBudget,
   });
 
   const pickFor = (userId: string | null) => {
     setForUserId(userId);
-    if (!hiddenTouched) setHidden(defaultHiddenFrom(userId, currentUserId, memberIds));
+    if (!hiddenTouched) setKeep(defaultHiddenFrom(userId, currentUserId, memberIds));
   };
 
   const pickOccasion = (o: Occasion | null) => {
@@ -197,7 +202,7 @@ export function useIdeaForm(input: {
 
   const keepFrom = (userId: string, on: boolean) => {
     setHiddenTouched(true);
-    setHidden((h) => (on ? [...h, userId] : h.filter((id) => id !== userId)));
+    setKeep((h) => (on ? [...h, userId] : h.filter((id) => id !== userId)));
   };
 
   const submit = (): boolean => {
@@ -212,8 +217,7 @@ export function useIdeaForm(input: {
       price_cents: priceCents,
       url: url.trim() || null,
       notes: notes.trim() || null,
-      // Never kept from yourself: you would lose it too.
-      hidden_from: hidden.filter((id) => id !== currentUserId),
+      hidden_from: hidden,
     };
     const next: GiftIdea = opened
       ? mergeEdit(liveRow(giftIdeas$, opened), opened, { ...opened, ...fields }, [['for_user_id', 'for_name']])
@@ -241,6 +245,8 @@ export function useIdeaForm(input: {
     notes,
     setNotes,
     hidden,
+    /** Kept from them by the occasion: the switch is on and stays on. */
+    lockedFrom: byOccasion,
     keepFrom,
     hints,
     hasWant,
@@ -341,7 +347,8 @@ export function useGiftIdeaCard(input: {
     if (idea && (idea[field] ?? null) !== value) save({ [field]: value });
   };
 
-  const hidden = idea?.hidden_from ?? [];
+  const byOccasion = ideaKeptFrom({ chosen: [], occasion, me: currentUserId, createdBy: idea?.created_by });
+  const hidden = ideaKeptFrom({ chosen: idea?.hidden_from ?? [], occasion, me: currentUserId, createdBy: idea?.created_by });
   return {
     idea,
     occasion,
@@ -350,8 +357,12 @@ export function useGiftIdeaCard(input: {
     hasWant: !!want,
     /** Everyone but you: the "Keep it from" switches. */
     others: memberIds.filter((m) => m !== currentUserId),
+    /** Who it is kept from, and whose switch the occasion holds on. */
+    hidden,
+    lockedFrom: byOccasion,
     hints: keepFromHints({
       names: hidden.map((m) => memberFirstName(m, profiles)),
+      occasionNames: byOccasion.map((m) => memberFirstName(m, profiles)),
       revealOn: revealDay(occasion, api.today),
       budget: features.costs && inBudget,
     }),

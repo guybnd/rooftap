@@ -15,6 +15,7 @@ import { occasions$ } from '../../data/stores';
 import type { CalendarEntry, CalendarRange, CalendarSource, HomeAgendaSource, SearchSource } from '../../slots/types';
 import { occasionKindLabel, occasionTitle, occasionsOnDay, type Occasion } from './occasions';
 import { useOccasionDays } from './use-occasions';
+import { useToday } from '../../hooks/use-today';
 
 /** The occasions in range as calendar entries, titled for this person ("Your birthday"). */
 export function occasionsCalendarEntries(
@@ -80,7 +81,7 @@ export const occasionsHomeAgendaSource: HomeAgendaSource = {
   feature: 'hub.occasions',
   useAgenda({ groupId, currentUserId }) {
     const occasions = useOccasionDays(groupId);
-    const today = todayISO();
+    const today = useToday();
     return useMemo(() => ({ items: occasionsHomeAgendaItems(occasions, currentUserId ?? null, today) }), [occasions, currentUserId, today]);
   },
 };

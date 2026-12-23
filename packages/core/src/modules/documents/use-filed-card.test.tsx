@@ -66,9 +66,9 @@ describe('useFiledCard', () => {
     expect(result.current.suggestionCount).toBe(2);
     await act(async () => result.current.acceptAll());
     expect(syncReminder).toHaveBeenCalledTimes(2);
-    const calls = syncReminder.mock.calls as unknown as [unknown, { templateKey: string; date: string; dueOnDate: boolean }][];
+    const calls = syncReminder.mock.calls as unknown as [unknown, { templateKey: string; date: string; due: string }][];
     expect(calls.map((c) => c[1].templateKey)).toEqual(['doc-reminder:d1:read-0', 'doc-reminder:d1:read-1']);
-    expect(calls.every((c) => c[1].dueOnDate)).toBe(true);
+    expect(calls.map((c) => c[1].due)).toEqual(['2027-09-27', '2027-10-20']);
     expect(result.current.suggestionCount).toBe(0);
     expect((store$.d1.peek().metadata as { read: { answered: number[] } }).read.answered).toEqual([0, 1]);
   });
@@ -86,10 +86,28 @@ describe('useFiledCard', () => {
     const { result } = renderHook(() => useFiledCard({ supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], api, onFailed }));
     await act(async () => result.current.take(result.current.entries[0], result.current.entries[0].suggestions[0]));
     await act(async () => result.current.undo());
-    expect(deleteReminders).toHaveBeenCalledWith(expect.anything(), 'g1', ['doc-reminder:d1:read-0']);
+    expect(deleteReminders).toHaveBeenCalledWith(expect.anything(), 'g1', ['doc-reminder:d1:expiry', 'doc-reminder:d1:read-0']);
     expect(store$.d1.peek()).toMatchObject({ title: 'AAMI Home New Policy Details', doc_type: 'other', folder_id: null, expiry_date: null, tags: [] });
     expect(result.current.open).toBe(false);
     expect(filedWasUndone('d1')).toBe(true);
+  });
+
+  it('Undo also removes the reminder the edit form made, which the card knows nothing of', async () => {
+    open();
+    store$.d1.expiry_date.set('2027-06-20');
+    const { result } = renderHook(() => useFiledCard({ supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], api, onFailed }));
+    await act(async () => result.current.undo());
+    expect(deleteReminders).toHaveBeenCalledWith(expect.anything(), 'g1', ['doc-reminder:d1:expiry']);
+    expect(store$.d1.peek().expiry_date).toBeNull();
+  });
+
+  it('says so when a reminder could not be removed, and still puts the file back', async () => {
+    open();
+    deleteReminders.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useFiledCard({ supabase: supabase().client, groupId: 'g1', userId: 'u1', folders: [], api, onFailed }));
+    await act(async () => result.current.undo());
+    expect(onFailed).toHaveBeenCalledWith('Could not remove the reminder. Delete it in Tasks.');
+    expect(store$.d1.peek().expiry_date).toBeNull();
   });
 
   it('Undo also puts back a file the store has not pulled yet', async () => {

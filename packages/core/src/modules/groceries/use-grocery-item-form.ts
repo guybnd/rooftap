@@ -9,8 +9,8 @@ import { liveRow, mergeEdit } from '../../data/edited-row';
 import { envRandomUUID } from '../../data/store-environment';
 import { groceryItems$ } from '../../data/stores/grocery-items-store';
 import { useItemForm } from '../../hooks/use-item-form';
-import { clearRecipeNoteOnLeaveNeeded } from '../recipes/recipes';
 import { AISLE_ORDER, getAisleMeta } from './groceries';
+import { groceryStatusPatch } from './grocery-items';
 import { resolveItemDefaults, type LibraryOverride } from './item-library';
 
 export interface GroceryItemForm {
@@ -97,7 +97,6 @@ export function useGroceryItemForm({
 
   const submit = () => {
     if (!canSubmit) return;
-    const now = new Date().toISOString();
     const live = item && liveRow(groceryItems$, item);
     const fieldsOf = (f: GroceryItemForm) => ({
       name: f.name.trim(),
@@ -114,9 +113,8 @@ export function useGroceryItemForm({
     });
     const fields = fieldsOf(form);
     const changed = JSON.stringify(fields) !== JSON.stringify(fieldsOf(start));
-    // A status picked here is a new status now, and a recipe's note is for the shop
-    // it was added for: it goes when the item is no longer needed.
-    const moved = form.status !== start.status && form.status !== live?.status ? { status_changed_at: now, ...clearRecipeNoteOnLeaveNeeded(form.status) } : {};
+    // A status picked here is a new status now, with all that goes with it (when it was bought, the recipe's note).
+    const moved = form.status !== start.status && form.status !== live?.status ? groceryStatusPatch(form.status, { priceCents: fields.price_cents }) : {};
     onSave(
       live
         ? { ...mergeEdit(live, { ...live, ...fieldsOf(start) }, { ...live, ...fields }), ...moved, ...(changed ? { updated_by: currentUserId } : {}) }
@@ -125,7 +123,6 @@ export function useGroceryItemForm({
             group_id: groupId,
             ...fields,
             updated_by: currentUserId,
-            status_changed_at: now,
             private: false,
             template_key: null,
             sort_order: 0,
@@ -135,13 +132,13 @@ export function useGroceryItemForm({
             updated_at: null as unknown as string,
             deleted: false,
             recurrence_days: null,
-            last_purchased_at: null,
             last_price: null,
             lowest_price: null,
             recipe_note: null,
             recipe_source_id: null,
             re_add_snoozed_until: null,
             re_add_dismissed_at: null,
+            ...groceryStatusPatch(form.status, { priceCents: fields.price_cents }),
           },
     );
     onClose();

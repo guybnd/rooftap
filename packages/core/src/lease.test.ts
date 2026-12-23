@@ -1,5 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   LEASE_REMINDER_TITLE,
   describeLease,
@@ -10,6 +9,7 @@ import {
   syncLeaseReminder,
 } from './lease';
 import { parseReminderKey } from './reminders';
+import { fakeHouseholdTasks } from './test/fake-household-tasks';
 import { taskOwnerModule } from './task-modules';
 import { setAppLocaleRegion } from './locale';
 
@@ -105,37 +105,15 @@ describe('the lease reminder key', () => {
   });
 });
 
-// A minimal household_tasks fake: one optional existing row, recording writes.
-function fakeSupabase(existing: { id: string } | null) {
-  const writes: { op: string; payload?: unknown; id?: unknown }[] = [];
-  const from = vi.fn(() => {
-    const chain: Record<string, unknown> = {};
-    chain.select = () => chain;
-    chain.eq = (col: string, val: unknown) => {
-      const pending = writes[writes.length - 1];
-      if (col === 'id' && pending && pending.id === undefined) pending.id = val;
-      return chain;
-    };
-    chain.maybeSingle = async () => ({ data: existing, error: null });
-    chain.single = async () => ({ data: { id: 'new-task' }, error: null });
-    chain.delete = () => { writes.push({ op: 'delete' }); return chain; };
-    chain.update = (payload: unknown) => { writes.push({ op: 'update', payload }); return chain; };
-    chain.insert = (payload: unknown) => { writes.push({ op: 'insert', payload }); return chain; };
-    chain.then = (resolve: (v: unknown) => void) => resolve({ error: null });
-    return chain;
-  });
-  return { client: { from } as unknown as SupabaseClient, writes };
-}
-
 describe('syncLeaseReminder', () => {
   const terms = { leaseEndDate: '2027-01-11', noticeDays: 30 };
+  const none = { leaseEndDate: null, noticeDays: null };
 
   it('inserts one reminder for a new lease', async () => {
-    const { client, writes } = fakeSupabase(null);
-    expect(await syncLeaseReminder(client, { groupId: 'g', terms, today: TODAY })).toBe('new-task');
-    expect(writes).toHaveLength(1);
-    expect(writes[0].op).toBe('insert');
-    expect(writes[0].payload).toMatchObject({
+    const { client, rows } = fakeHouseholdTasks();
+    expect(await syncLeaseReminder(client, { groupId: 'g', terms, was: none, today: TODAY })).toBe('t1');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
       group_id: 'g',
       title: LEASE_REMINDER_TITLE,
       due_date: '2026-11-28',
@@ -144,20 +122,17 @@ describe('syncLeaseReminder', () => {
     });
   });
 
-  it('moves an existing reminder, reopening it only for a new lease term', async () => {
-    const moved = fakeSupabase({ id: 't1' });
-    await syncLeaseReminder(moved.client, { groupId: 'g', terms, today: TODAY });
-    expect(moved.writes[0]).toMatchObject({ op: 'update', id: 't1' });
-    expect(moved.writes[0].payload).not.toHaveProperty('done');
-
-    const renewed = fakeSupabase({ id: 't1' });
-    await syncLeaseReminder(renewed.client, { groupId: 'g', terms, reopen: true, today: TODAY });
-    expect(renewed.writes[0].payload).toMatchObject({ done: false, completed_at: null, due_date: '2026-11-28' });
+  it('leaves a ticked one ticked until there is a new lease term', async () => {
+    const { client, rows } = fakeHouseholdTasks([{ template_key: leaseReminderKey('g'), done: true }]);
+    await syncLeaseReminder(client, { groupId: 'g', terms: { ...terms, noticeDays: 60 }, was: terms, today: TODAY });
+    expect(rows.map((r) => r.done)).toEqual([true]);
+    await syncLeaseReminder(client, { groupId: 'g', terms: { ...terms, leaseEndDate: '2028-01-11' }, was: terms, today: TODAY });
+    expect(rows.map((r) => r.done)).toEqual([true, false]);
   });
 
   it('removes the reminder when the date is cleared', async () => {
-    const { client, writes } = fakeSupabase({ id: 't1' });
-    expect(await syncLeaseReminder(client, { groupId: 'g', terms: { leaseEndDate: null, noticeDays: 30 }, today: TODAY })).toBeNull();
-    expect(writes).toEqual([{ op: 'delete', id: 't1' }]);
+    const { client, rows } = fakeHouseholdTasks([{ template_key: leaseReminderKey('g') }]);
+    expect(await syncLeaseReminder(client, { groupId: 'g', terms: { leaseEndDate: null, noticeDays: 30 }, was: terms, today: TODAY })).toBeNull();
+    expect(rows).toEqual([]);
   });
 });

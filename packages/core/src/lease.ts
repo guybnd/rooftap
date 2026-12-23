@@ -8,7 +8,7 @@
 // describeLease and save through syncLeaseReminder, so they can't drift.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDaysISO, daysBetweenISO, todayISO } from './date-utils';
-import { REMINDER_LEAD_DAYS, reminderKey } from './reminders';
+import { REMINDER_LEAD_DAYS, reminderKey, syncReminder } from './reminders';
 import { formatDate } from './locale';
 
 export const LEASE_REMINDER_TITLE = 'Renew the lease or give notice';
@@ -139,54 +139,23 @@ export function leaseReminderKey(groupId: string): string {
 
 /**
  * Create, move or remove the household's lease reminder to match its lease
- * terms. Idempotent via the template_key. A changed lease end date is a new
- * lease term, so `reopen` brings back a reminder that was already ticked off.
- * Returns the task id, or null when there is no reminder.
+ * terms. `was` is the terms before the save. A changed lease end date is a new
+ * lease term, so it brings a new reminder even when the last one was ticked
+ * off. Returns the task id, or null when there is no reminder.
  */
 export async function syncLeaseReminder(
   supabase: SupabaseClient,
-  { groupId, terms, reopen = false, today = todayISO() }: { groupId: string; terms: LeaseTerms; reopen?: boolean; today?: string },
+  { groupId, terms, was, today = todayISO() }: { groupId: string; terms: LeaseTerms; was: LeaseTerms; today?: string },
 ): Promise<string | null> {
-  const templateKey = leaseReminderKey(groupId);
-  const { data: existing, error: readError } = await supabase
-    .from('household_tasks')
-    .select('id')
-    .eq('group_id', groupId)
-    .eq('template_key', templateKey)
-    .maybeSingle();
-  if (readError) throw readError;
-
   const due = leaseReminderDueDate(terms, today);
-  if (!due) {
-    if (existing) {
-      const { error } = await supabase.from('household_tasks').delete().eq('id', existing.id);
-      if (error) throw error;
-    }
-    return null;
-  }
-
-  const fields = { title: LEASE_REMINDER_TITLE, due_date: due, notes: leaseReminderNotes(terms, today) };
-  if (existing) {
-    const patch = reopen ? { ...fields, done: false, completed_at: null } : fields;
-    const { error } = await supabase.from('household_tasks').update(patch).eq('id', existing.id);
-    if (error) throw error;
-    return existing.id as string;
-  }
-
-  const { data: inserted, error } = await supabase
-    .from('household_tasks')
-    .insert({
-      group_id: groupId,
-      ...fields,
-      recurrence_days: null,
-      done: false,
-      assigned_to: null,
-      private: false,
-      template_key: templateKey,
-      sort_order: 0,
-    })
-    .select('id')
-    .single();
-  if (error) throw error;
-  return (inserted?.id as string) ?? null;
+  return syncReminder(supabase, {
+    groupId,
+    templateKey: leaseReminderKey(groupId),
+    date: due ? (terms.leaseEndDate as string) : null,
+    due: due ?? undefined,
+    dueFrom: getLeaseStatus(terms, today).noticeDeadline,
+    title: LEASE_REMINDER_TITLE,
+    notes: due ? leaseReminderNotes(terms, today) : undefined,
+    previous: { date: was.leaseEndDate ?? null, dueFrom: getLeaseStatus(was, today).noticeDeadline },
+  });
 }

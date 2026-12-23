@@ -7,6 +7,7 @@
 import * as React from 'react';
 import { Pressable, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { cn } from '../lib/cn';
+import { useRowState } from '../lib/use-row-state';
 
 export interface EditableTextProps {
   value: string;
@@ -27,6 +28,8 @@ export interface EditableTextProps {
   inputClassName?: string;
   keyboardType?: KeyboardTypeOptions;
   accessibilityLabel?: string;
+  /** The row's item, for a field in a list row: another item in the same cell closes it with nothing saved (useRowState). */
+  rowId?: string;
 }
 
 const defaultHasChanged = (next: string, prev: string) => next !== prev;
@@ -46,9 +49,10 @@ export function EditableText({
   inputClassName,
   keyboardType,
   accessibilityLabel,
+  rowId,
 }: EditableTextProps) {
   const isControlled = editingProp !== undefined;
-  const [internalEditing, setInternalEditing] = React.useState(false);
+  const [internalEditing, setInternalEditing] = useRowState(rowId, false);
   const editing = isControlled ? editingProp : internalEditing;
   const [draft, setDraft] = React.useState(value);
   const inputRef = React.useRef<TextInput>(null);
@@ -58,7 +62,8 @@ export function EditableText({
       if (!isControlled) setInternalEditing(next);
       onEditingChange?.(next);
     },
-    [isControlled, onEditingChange]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setInternalEditing is the row's (useRowState)
+    [isControlled, onEditingChange, rowId]
   );
 
   // Only reset the draft when an edit session STARTS, not on every value

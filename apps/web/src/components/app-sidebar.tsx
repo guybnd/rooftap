@@ -11,6 +11,7 @@ import Image from "next/image";
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { Settings, Menu, X, LogOut, User, ArrowLeft } from "@/components/ui/icons";
 import { useState, useEffect, useLayoutEffect } from "react";
+import { isPublicPage } from "@/lib/public-pages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { DataCacheProvider } from "@/lib/data-cache";
@@ -184,6 +185,11 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
     (s) => !hiddenSections.includes(s.id) || s.id === currentSection.id
   );
   const onSettings = pathname.startsWith("/settings");
+  // The page's place along the nav: the glow drifts there and the doodles swipe in from that side.
+  const groundDriftX = glowDriftX(
+    visibleSections.map((s) => s.id),
+    currentSection.id
+  );
   // HOUP-50: the Settings tap opens the menu in place — it no longer computes
   // a deep-link href for the tap itself (see `openSettingsMenu` below).
   // HOUP-42: on /settings/** routes the mobile drawer shows the settings menu
@@ -222,16 +228,8 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", handleKey);
   }, [open]);
 
-  const isAuthPage =
-    pathname === "/login" ||
-    pathname === "/callback" ||
-    segment === "landing" ||
-    pathname.startsWith("/oauth/") ||
-    // Account screens that work signed out (sign up, reset, invites, deletion).
-    ["/signup", "/forgot-password", "/reset-password", "/delete-account"].includes(pathname) ||
-    // Public pages with their own header: legal pages, self-host, the tester sign-up.
-    ["/privacy", "/terms", "/self-host", "/testers"].includes(pathname) ||
-    pathname.startsWith("/join/");
+  // Pages with their own header, and MCP sign-in consent.
+  const isAuthPage = isPublicPage(pathname) || segment === "landing" || pathname.startsWith("/oauth/");
   if (isAuthPage) return <>{children}</>;
 
   const isActive = (href: string) => {
@@ -565,15 +563,9 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
             switch shifts the page and blends into the next section's hue on
             the same timing (globals.css .section-glow). */}
         <div className="relative isolate flex min-h-0 flex-1 flex-col">
-          <SectionGlow
-            sectionId={currentSection.id}
-            driftX={glowDriftX(
-              visibleSections.map((s) => s.id),
-              currentSection.id
-            )}
-          />
-          {/* Pop graffiti (HOUP-888): the page's doodles on the same ground, holding still like the glow. */}
-          {!onSettings && <PageGraffiti sectionId={currentSection.id} />}
+          <SectionGlow sectionId={currentSection.id} driftX={groundDriftX} />
+          {/* Pop graffiti (HOUP-888): the page's doodles on the same ground, holding still like the glow; they draw in the way the page moved. */}
+          {!onSettings && <PageGraffiti sectionId={currentSection.id} driftX={groundDriftX} />}
           {!onSettings && <SectionSubnav section={currentSection} isActive={isActive} />}
           <div
             className="route-transition-region relative isolate flex-1 overflow-y-auto origin-top transition-[transform,filter] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)]"

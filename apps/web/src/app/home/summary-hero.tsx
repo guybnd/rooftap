@@ -445,7 +445,7 @@ export function SummaryHero({
                   hours={sky.ahead}
                   ink={GRAPHITE_COLORS.text}
                   iconInk={GRAPHITE_SKY_CHART.dotFill}
-                  tempStyle={GRAPHITE_SKY_FACE}
+                  faceStyle={GRAPHITE_SKY_FACE}
                 >
                   <WeatherPill
                     Icon={iconAndLabelForCode(sky.weatherCode).Icon}

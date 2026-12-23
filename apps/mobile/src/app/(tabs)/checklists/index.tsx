@@ -36,11 +36,9 @@ import {
   checklistItems$,
   householdTasks$,
   useReconnectSync,
-  useStoreHelpers,
   useStoreLoaded,
   useModules,
-  cloneRun,
-  buildLinkedTask,
+  startChecklistAgain,
   type Checklist,
   type ChecklistTaskItem,
   pageReady,
@@ -67,9 +65,6 @@ export default function ChecklistsSectionScreen() {
   useReconnectSync(items$);
   useReconnectSync(tasks$);
 
-  const { writeRow: writeList, patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
-  const { writeRow: writeItem } = useStoreHelpers(items$, currentUserId);
-  const { writeRow: writeTask } = useStoreHelpers(tasks$, currentUserId);
   const storeLoaded = useStoreLoaded(lists$, items$);
 
   // useRows: the same rows until one really changes, so the memos below hold.
@@ -111,24 +106,11 @@ export default function ChecklistsSectionScreen() {
 
   // "Start again": clone a completed list into a fresh unchecked run, archive
   // the source, re-link a dashboard to-do if it had one, and open the new run.
-  const startAgain = React.useCallback((source: Checklist) => {
-    const sourceItems = itemsByList.get(source.id) ?? [];
-    const { checklist, items: freshItems } = cloneRun({
-      source,
-      items: sourceItems,
-      scheduledDate: source.scheduled_date,
-      createdBy: currentUserId,
-    });
-    writeList(checklist);
-    freshItems.forEach(writeItem);
-    if (syncTask && checklist.scheduled_date) {
-      const task = buildLinkedTask({ checklist, createdBy: currentUserId });
-      writeTask(task);
-      patchList(checklist.id, { linked_task_id: task.id } as Partial<Checklist>);
-    }
-    patchList(source.id, { completed_at: new Date().toISOString() } as Partial<Checklist>);
-    router.push(`/checklists/${checklist.id}` as Href);
-  }, [itemsByList, currentUserId, writeList, writeItem, syncTask, writeTask, patchList, router]);
+  const startAgain = React.useCallback(
+    (source: Checklist) =>
+      router.push(`/checklists/${startChecklistAgain(source, { linkTasks: syncTask, userId: currentUserId }).id}` as Href),
+    [currentUserId, syncTask, router],
+  );
 
   // Stable between renders that change no row: FlashList then skips the rows.
   const renderItem = React.useCallback<ListRenderItem<SectionRow<Checklist>>>(({ item: row, index }) => {

@@ -25,7 +25,7 @@ import {
   readTodaySession,
   isBoughtToday,
   syncCostLine,
-  syncSession,
+  syncTripLine,
   updateSession,
   type ParsedReceipt,
 } from '../groceries/grocery-sessions';
@@ -260,7 +260,7 @@ export async function addFileToTodaysShop(args: ActionArgs): Promise<FileActionD
       done.retailer = bill?.retailer ?? null;
       if (saved.override_total_cents != null) done.typedTotal = true;
       // Groceries keeps the sum of its items itself; this only brings the cost line up to the bill.
-      await syncSession(supabase, saved, row.group_id, saved.summed_total_cents);
+      await syncTripLine(supabase, saved, row.group_id);
     });
     if (bill) {
       // Learning prices is a bonus: the bill is already in.
@@ -279,7 +279,7 @@ export async function addFileToTodaysShop(args: ActionArgs): Promise<FileActionD
 
 /** Adds the file's reminder before its end date, the same one the edit form keeps in step. */
 export async function addFileReminder({ supabase, row }: Pick<ActionArgs, 'supabase' | 'row'>): Promise<FileActionDone> {
-  const id = await syncDocumentReminder(supabase, { id: row.id, groupId: row.group_id, name: row.title || row.filename, expiryDate: row.expiry_date });
+  const id = await syncDocumentReminder(supabase, { id: row.id, groupId: row.group_id, name: row.title || row.filename, expiryDate: row.expiry_date, asked: true });
   if (!id) throw new Error('Could not add the reminder.');
   return { kind: 'reminder', id, amount: null };
 }
@@ -321,7 +321,7 @@ async function takeBillOffShop(supabase: SupabaseClient, groupId: string, done: 
     if (done.before?.shop === 'none') await supabase.from('grocery_sessions').delete().eq('id', next.id);
     return;
   }
-  await syncSession(supabase, next, groupId, next.summed_total_cents);
+  await syncTripLine(supabase, next, groupId);
 }
 
 /** Does one offer. The reason it failed goes to the log, and the card shows plain words. */
