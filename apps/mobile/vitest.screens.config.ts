@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { testLimits } from '@homeup/config/vitest-limits.mjs';
 import { defineConfig } from 'vitest/config';
 
 // Screen render tests (src/test/*.screen.test.tsx): the real phone screens on
@@ -16,7 +17,6 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.screen.test.tsx'],
     setupFiles: ['src/test/screen-setup.tsx'],
-    // The first screen pays the cold transform of react-native-web, the UI kit and core.
-    testTimeout: 30000,
+    ...testLimits,
   },
 });

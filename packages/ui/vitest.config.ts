@@ -1,3 +1,4 @@
+import { testLimits } from '@homeup/config/vitest-limits.mjs';
 import { defineConfig } from 'vitest/config';
 
 // HOUP-68: covers the token-bridge (oklch -> RGB triplet, theme-vars caching)
@@ -8,6 +9,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    ...testLimits,
     include: ['src/**/*.test.ts'],
     // HOUP-1020: lucide runs through vite, so a test's react-native-svg mock reaches it.
     server: { deps: { inline: ['lucide-react-native'] } },

@@ -5,6 +5,8 @@
   "main": "eslint-preset.js",
   "files": [
     "tsconfig.base.json",
-    "eslint-preset.js"
+    "eslint-preset.js",
+    "vitest-limits.mjs",
+    "vitest-limits.d.mts"
   ]
 }

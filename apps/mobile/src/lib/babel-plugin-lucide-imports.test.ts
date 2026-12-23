@@ -54,7 +54,7 @@ describe('babel-plugin-lucide-imports', () => {
     expect(out).toContain('lucide-react-native/dist/esm/icons/bell.js');
   });
 
-  it('leaves no barrel import anywhere in the app or packages/ui source', { timeout: 60_000 }, () => {
+  it('leaves no barrel import anywhere in the app or packages/ui source', () => {
     const roots = [resolve(here, '..'), resolve(here, '../../../../packages/ui/src')];
     const offenders = roots
       .flatMap(sourceFiles)

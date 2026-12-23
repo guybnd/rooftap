@@ -165,10 +165,6 @@ async function pollUntil(predicate: () => boolean, budgetMs = 60000): Promise<vo
   }
 }
 
-// Real-time limit per test. A cold import of @homeup/core alone took over
-// 10 s on a loaded runner, so this is far above what an idle run needs.
-const LOADED_RUNNER_TIMEOUT = 180_000;
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function waitForInitialLoad(store$: any): Promise<void> {
   // `syncedSupabase`'s `list()` fetch is lazy — it only fires once something
@@ -274,7 +270,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // 'id') collapses every attempt into exactly one row — no duplicate/ghost
     // row regardless of how many retries fired before reconnect.
     expect(table("grocery_items")).toHaveLength(1);
-  }, LOADED_RUNNER_TIMEOUT);
+  });
 
   it("keeps two groups' local caches isolated (HOUP-70 group-scoping fix)", async () => {
     const { groceryItems$ } = await importStores();
@@ -306,7 +302,7 @@ describe("createGroupStore — offline write / reconnect / group isolation (HOUP
     // local table — each group's client-side view contains only its own rows.
     expect(storeA$["b-1"].peek()).toBeUndefined();
     expect(storeB$["a-1"].peek()).toBeUndefined();
-  }, LOADED_RUNNER_TIMEOUT);
+  });
 });
 
 // HOUP-267: reconcileDeletedRows against a REAL synced-observable push path
@@ -388,7 +384,7 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
       .slice(upsertsBeforeReconcile)
       .filter((call) => call.table === "grocery_items" && call.payload.id === itemId);
     expect(redundantWrites).toEqual([]);
-  }, LOADED_RUNNER_TIMEOUT);
+  });
   it("saves a checklist's items when they reach the server before the checklist does", async () => {
     // A checklist made from a template writes the checklist and its items to
     // two stores, which push on their own. The server refuses an item whose
@@ -431,5 +427,5 @@ describe("reconcileDeletedRows — synced-observable push path (HOUP-267)", () =
     await pollUntil(() => table("checklists")[0]?.scheduled_date === "2026-10-30");
     await sleep(900);
     expect((lists$["list-1"].peek() as Row).scheduled_date).toBe("2026-10-30");
-  }, LOADED_RUNNER_TIMEOUT);
+  });
 });

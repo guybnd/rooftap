@@ -70,7 +70,7 @@ async function call(body: unknown) {
 
 beforeAll(async () => {
   await import("./route");
-}, 30_000);
+});
 
 beforeEach(() => {
   s3Configured = true;

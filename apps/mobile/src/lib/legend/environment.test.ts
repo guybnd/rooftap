@@ -78,7 +78,7 @@ describe('nativeStoreEnvironment', () => {
   // later imports after vi.resetModules() reuse the transform cache.
   beforeAll(async () => {
     await import('./environment');
-  }, 120_000);
+  });
 
   beforeEach(() => {
     vi.resetModules();

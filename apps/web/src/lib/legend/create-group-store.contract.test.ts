@@ -137,7 +137,7 @@ describe.skipIf(!real)("createGroupStore against a real database", () => {
       const local = store$[id].peek() as Row | undefined;
       return !local || local.deleted === true;
     });
-  }, 30_000);
+  });
 
   it("still restores a deleted row from a device that saw the delete", async () => {
     const { groceryItems$ } = await freshDevice();
@@ -159,7 +159,7 @@ describe.skipIf(!real)("createGroupStore against a real database", () => {
     const local = store$[id].peek() as Row | undefined;
     store$[id].set({ ...(local ?? { id, group_id: groupId, name: "Eggs", created_at: "x" }), deleted: false });
     await pollUntil(async () => (await serverRow("grocery_items", id))?.deleted === false);
-  }, 30_000);
+  });
 
   it("saves a checklist's items when they reach the server before the checklist (foreign key)", async () => {
     const { checklists$, checklistItems$ } = await freshDevice();
@@ -180,7 +180,7 @@ describe.skipIf(!real)("createGroupStore against a real database", () => {
       const { data } = await admin!.from("checklist_task_items").select("id").eq("checklist_id", listId);
       return (data ?? []).length === itemIds.length;
     }, 25_000);
-  }, 40_000);
+  });
 
   it("drops a write the server refuses for good (unique index) and keeps syncing the rest", async () => {
     const { costItems$ } = await freshDevice();
@@ -199,7 +199,7 @@ describe.skipIf(!real)("createGroupStore against a real database", () => {
     expect(await serverRow("cost_items", b)).toBeNull();
     const { data } = await admin!.from("cost_items").select("id").eq("bank_payee_key", key);
     expect(data).toHaveLength(1);
-  }, 30_000);
+  });
 
   it("leaves no blank or deleted rows after a full pull over tombstones", async () => {
     const live = crypto.randomUUID();
@@ -223,5 +223,5 @@ describe.skipIf(!real)("createGroupStore against a real database", () => {
     await syncState(store$).peek().sync();
     await pollUntil(() => store$[live].peek() === undefined);
     expect(Object.values((store$.peek() ?? {}) as Record<string, unknown>)).toEqual([]);
-  }, 30_000);
+  });
 });

@@ -220,7 +220,7 @@ describe('pure guard decisions', () => {
   beforeEach(async () => {
     vi.resetModules();
     mod = await import('./widgetTaskHandler');
-  }, 90_000);
+  });
 
   const taskPayload = { id: 'task-1', snapshotVersion: 4, snapshotDone: false, snapshotSourceUpdatedAt: '2026-08-01T00:00:00.000Z' };
   const groceryPayload = { id: 'grocery-1', snapshotVersion: 4, snapshotStatus: 'needed' as const, snapshotSourceUpdatedAt: '2026-08-01T00:00:00.000Z' };

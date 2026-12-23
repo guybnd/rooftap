@@ -136,5 +136,5 @@ describe('every phone icon', () => {
     expect(filled).toBe(shapes);
     // Every merge that holds today; a regression in the merging shows here first.
     expect(paths).toBeLessThanOrEqual(used.length + 4);
-  }, 30_000);
+  });
 });

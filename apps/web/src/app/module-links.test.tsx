@@ -57,8 +57,6 @@ const GROUP = "group-a";
 const USER = "user-1";
 const now = new Date();
 const TODAY = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-// Each crawl mounts its surface once per control on it.
-const CRAWL_TIMEOUT_MS = 60_000;
 
 vi.mock("@/lib/data-cache", () => {
   const cache = {
@@ -464,7 +462,7 @@ describe.each(Object.keys(SURFACES))("module links: %s", (name) => {
     setModuleRows(rowsWithOn(ALL_MODULE_IDS));
     const modules = new Set([...(await crawl(surface))].map(linkedModule));
     expect(reaches.filter((m) => !modules.has(m))).toEqual([]);
-  }, CRAWL_TIMEOUT_MS);
+  });
 
   it.each([
     ["the base modules", BASE_MODULES],
@@ -477,5 +475,5 @@ describe.each(Object.keys(SURFACES))("module links: %s", (name) => {
       return m !== null && !(on as readonly string[]).includes(m);
     });
     expect(off).toEqual([]);
-  }, CRAWL_TIMEOUT_MS);
+  });
 });
