@@ -195,6 +195,16 @@ describe('addFileToTodaysShop', () => {
     expect(removed).toHaveBeenCalledTimes(1);
   });
 
+  // The shop was done and opened again for a second one: the bill is in what the day carried over.
+  it.each([['tracked already', true], ['started by the bill', false]])('Undo after a second shop takes the bill off the day (a shop %s)', async (_what, before) => {
+    if (!before) shop = null;
+    const done = await add(20);
+    stored.current = shop = { ...shop!, carried_cents: 2000, receipt_total_cents: null, summed_total_cents: 400 };
+    await undoFileAction(supabase, doc, done);
+    expect(shop).toMatchObject({ carried_cents: 0, receipt_total_cents: null, tracking: before ? 'on' : 'skipped' });
+    if (!before) expect(syncCostLine).toHaveBeenLastCalledWith(supabase, expect.objectContaining({ carried_cents: 0, summed_total_cents: 0 }), 'g1');
+  });
+
   it('says it failed, and takes the link back, when the shop could not be saved', async () => {
     json.mockResolvedValue({ total: 20 });
     updateSession.mockImplementationOnce(async () => null as never);

@@ -55,7 +55,7 @@ import {
   X,
 } from '@homeup/ui/src/icons';
 import { Text, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
-import { GRAPHITE_GROUP, groceryItems$, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, useGroceryTrip, groceryStatusPatch, groceryStatusRestore, uploadReceipt, applyReceiptLearning, formatMoney, useLoyaltyWallet, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog, grocerySearchEnter, GROCERY_SEARCH_CARD, useGrocerySearchCard } from '@homeup/core';
+import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, useGroceryTrip, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, useLoyaltyWallet, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog, grocerySearchEnter, GROCERY_SEARCH_CARD, useGrocerySearchCard } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -352,7 +352,7 @@ export default function GroceriesSectionScreen() {
   // Today's shop: its session, total and cost line, and yesterday's Got it
   // items turning into Have it (core useGroceryTrip, shared with web). Until
   // `sessionKnown` a null session only means "not read yet": the Track ask waits.
-  const { session, sessionKnown, trip, setSession, saveSession, syncNow } = useGroceryTrip({
+  const { session, sessionKnown, trip, setSession, saveSession, syncNow, finish: finishTrip } = useGroceryTrip({
     getClient: getCurrentSupabaseClient,
     groupId: group?.id,
     userId: currentUserId,
@@ -1200,33 +1200,20 @@ export default function GroceriesSectionScreen() {
     if (!session) return;
     if (!(await saveSession({ tracking: 'skipped' }))) toast.error("Couldn't stop tracking, try again");
   };
-  // Done shopping (web page.tsx:560-598): freezes the session first (so its
-  // Costs line survives), then flips every item bought today to Have it —
-  // committed immediately, with a 5s undo toast that restores BOTH halves
-  // (item statuses back to Got it, and the session reopened if this call
-  // closed it).
+  // Done shopping, as on the web: the trip freezes its total and turns what it
+  // counted into Have it (core useGroceryTrip `finish`). Committed immediately,
+  // with a 5s undo toast that restores both halves.
   const handleDoneShopping = async () => {
-    if (!session) return;
-    const todayBought = items.filter((i) => isBoughtToday(i));
-    if (!todayBought.length) return;
-    const snapshot = todayBought.map((i) => ({ id: i.id, was: groceryStatusRestore(i) }));
-    const didClose = session.tracking === 'on' && !session.closed_at;
-    if (didClose && !(await saveSession({ closed_at: new Date().toISOString() }))) {
+    if (!session || !items.some((i) => isBoughtToday(i))) return;
+    const finished = await finishTrip();
+    if (!finished) {
       toast.error("Couldn't finish shop, try again");
       return;
     }
-    const got = groceryStatusPatch('have');
-    snapshot.forEach((s) => patchRow(s.id, got));
     haptics.success();
-    toast.message(`${snapshot.length} item${snapshot.length === 1 ? '' : 's'} marked Have it`, {
+    toast.message(`${finished.count} item${finished.count === 1 ? '' : 's'} marked Have it`, {
       duration: 5000,
-      action: {
-        label: 'Undo',
-        onPress: () => {
-          snapshot.forEach((s) => patchRow(s.id, s.was));
-          if (didClose) void saveSession({ closed_at: null });
-        },
-      },
+      action: { label: 'Undo', onPress: finished.undo },
     });
   };
   // Receipt entry point (HOUP-80 item 6, HOUP-226 full port): reuses the same

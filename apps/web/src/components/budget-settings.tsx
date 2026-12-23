@@ -1,38 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { householdCurrency, useRentBudget } from "@homeup/core";
 import { useDataCache } from "@/lib/data-cache";
-import { useSaveSettings } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsPanel } from "@/components/settings-panel";
 import { Banknote } from "@/components/ui/icons";
-import { householdCurrency } from "@homeup/core";
-
 export function BudgetSettings() {
   const { userSettings, group } = useDataCache();
-  const { save: saveSettings, saving, failed } = useSaveSettings();
   const currencyCode = householdCurrency(group);
-  const [min, setMin] = useState("");
-  const [max, setMax] = useState("");
-
-  useEffect(() => {
-    setMin(userSettings?.rent_min?.toString() ?? "");
-    setMax(userSettings?.rent_max?.toString() ?? "");
-  }, [userSettings, failed]);
-
-  const save = (rentMin: string, rentMax: string) =>
-    void saveSettings({ rent_min: rentMin ? parseInt(rentMin, 10) : null, rent_max: rentMax ? parseInt(rentMax, 10) : null }, 800);
-
-  const handleMinChange = (val: string) => {
-    setMin(val);
-    save(val, max);
-  };
-
-  const handleMaxChange = (val: string) => {
-    setMax(val);
-    save(min, val);
-  };
+  const { min, max, saving, changeMin, changeMax } = useRentBudget(userSettings);
 
   return (
     <SettingsPanel
@@ -49,7 +26,7 @@ export function BudgetSettings() {
               placeholder="Min"
               aria-label="Minimum weekly rent"
               value={min}
-              onChange={(e) => handleMinChange(e.target.value)}
+              onChange={(e) => changeMin(e.target.value)}
               min={0}
               className="h-9 min-w-0 flex-1 tabular-nums"
             />
@@ -60,7 +37,7 @@ export function BudgetSettings() {
               placeholder="Max"
               aria-label="Maximum weekly rent"
               value={max}
-              onChange={(e) => handleMaxChange(e.target.value)}
+              onChange={(e) => changeMax(e.target.value)}
               min={0}
               className="h-9 min-w-0 flex-1 tabular-nums"
             />

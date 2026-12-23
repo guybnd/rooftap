@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from "@/components/ui/icons";
 import type { RibbonHour } from '@homeup/core';
-import { POP_HEADER_BAND, POP_SKY_BAND, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, displayLocale } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, formatDate } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
@@ -269,13 +269,13 @@ export function PopSkyBand({
 
 
 
-/** The date under "to do today" in the Pop header (round 4 top A, HOUP-883): "Fri, Dec 11". Phone twin: features/home/sky.tsx. */
+/** The date under "to do today" in the Pop header (round 4 top A, HOUP-883), in the household's order: "Fri, 11 Dec", "Fri, Dec 11" in the US. Phone twin: features/home/sky.tsx. */
 export function PopHeaderDate({ now }: { now: Date }) {
   const look = usePopLook();
   const B = POP_SKY_BAND;
   return (
     <span className="block font-semibold" style={{ fontSize: B.datePx, color: look.dark ? look.text : B.dateInk, opacity: look.dark ? 0.8 : 1 }}>
-      {now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
+      {formatDate(now, { weekday: 'short', month: 'short', day: 'numeric' })}
     </span>
   );
 }

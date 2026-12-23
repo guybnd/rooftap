@@ -32,7 +32,7 @@ export function rewardsSearchHits(
       ]
         .filter(Boolean)
         .join(' '),
-      href: '/rewards',
+      href: `/rewards?open=${s.id}`,
     }));
 }
 

@@ -8,6 +8,7 @@ import type { ScreenPanel } from '../../screen-panels';
 import { daysBetweenISO } from '../../date-utils';
 import { compareStrings } from '../../sort';
 import {
+  ideasForOccasion,
   isGiftSettled,
   isOwnOccasion,
   nextOccasionDay,
@@ -71,8 +72,7 @@ export function occasionsKpis(input: { occasions: readonly Occasion[]; ideas: re
   let budget = 0;
   let anyBudget = false;
   for (const u of month) {
-    const own = ideas.filter((i) => !i.deleted && i.occasion_id === u.occasion.id);
-    spentCents += occasionSpend(own).spent;
+    spentCents += occasionSpend(ideasForOccasion(ideas, u.occasion, today)).spent;
     if (u.occasion.budget_cents != null) {
       anyBudget = true;
       budget += u.occasion.budget_cents;
@@ -80,7 +80,7 @@ export function occasionsKpis(input: { occasions: readonly Occasion[]; ideas: re
   }
   const noGift = soon
     .filter((u) => !isOwnOccasion(u.occasion, me))
-    .filter((u) => !ideas.some((i) => !i.deleted && i.occasion_id === u.occasion.id && isGiftSettled(i)))
+    .filter((u) => !ideasForOccasion(ideas, u.occasion, today).some(isGiftSettled))
     .map((u) => u.occasion);
   const openWishes = wishlist.filter((w) => !w.deleted && w.user_id !== me && !takenBy(w, ideas as GiftIdea[])).length;
   return { soon: soon.length, thisMonth: month.length, spentCents, budgetCents: anyBudget ? budget : null, noGift, openWishes };
@@ -154,7 +154,7 @@ export function occasionPeople(input: {
     if (seen.has(key)) continue;
     seen.add(key);
     const own = isOwnOccasion(o, me);
-    const mine = own ? [] : ideas.filter((i) => !i.deleted && i.occasion_id === o.id);
+    const mine = own ? [] : ideasForOccasion(ideas, o, today);
     const rank = (s: GiftIdeaStatus) => (s === 'bought' || s === 'booked' ? 0 : s === 'watching' ? 1 : 2);
     cards.push({
       key,
@@ -172,9 +172,4 @@ export function occasionPeople(input: {
     if (cards.length >= limit) break;
   }
   return cards;
-}
-
-/** "in 9 days", "tomorrow", "today". */
-export function inDaysLabel(days: number): string {
-  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
 }

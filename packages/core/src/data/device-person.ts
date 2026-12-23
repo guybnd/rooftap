@@ -94,6 +94,11 @@ export function takePushBack(who: string): boolean {
   return true;
 }
 
+/** Whether the device is this person's, with no clean-up of the last person's push address still to do. */
+export function isDeviceOf(who: string): boolean {
+  return read(PERSON_KEY) === who;
+}
+
 /** Call after push is turned on here: the address is this person's now, so an unfinished clean-up must not end it. */
 export function pushIsOn(): void {
   const who = cachePerson();

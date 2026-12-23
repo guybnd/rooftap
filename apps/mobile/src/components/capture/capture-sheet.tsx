@@ -473,6 +473,7 @@ export function CaptureSheet() {
             open={!!grocery}
             onOpenChange={(next) => !next && closeEditor()}
             item={grocery?.item}
+            need={grocery?.need}
             groupId={groupId}
             currentUserId={currentUserId}
             defaultName={grocery?.name || undefined}

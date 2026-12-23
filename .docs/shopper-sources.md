@@ -144,6 +144,7 @@ Households share search results. A source is asked once per item name, region an
 `GET /api/shopper/refresh` re-checks watched items in households that have Shopper switched on. It needs `Authorization: Bearer $CRON_SECRET`.
 
 - With billing off (self-hosted), and for Plus households, every watched item is checked each day.
+- When a price drops to an item's target, the person who set the target gets one push notification. The next one comes only after the price rises above the target and drops again. Each person can turn this off in Settings, Notifications.
 - A Free household on a hosted server gets its first 10 watched items checked every 3 days. An item whose best price is within 10% of its target or budget is checked each day. The other items are checked when someone opens them.
 - The check works through the items a few at a time. When it runs short of time, it calls itself again for the rest, up to 30 times.
 

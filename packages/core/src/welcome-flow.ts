@@ -11,7 +11,7 @@
 // Invite is left or the flow is skipped, because saving them ends
 // needsModulePicker and so the flow; until then it opens again next time.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Group } from './types';
 import { useModulePicker, saveModuleChoices, type UseModulePicker } from './modules-store';
@@ -25,7 +25,9 @@ import {
   suggestedHomeName,
   type HomePlace,
 } from './first-run';
-import { renameGroup, setHomePlace } from './data/group-admin';
+import { renameGroup, setGroupRegion, setHomePlace } from './data/group-admin';
+import { DEFAULT_REGION, currencyForCountry } from './region';
+import { countryName } from './modules/insurance/insurance';
 import { fetchInviteLink, inviteUrl } from './data/household-invites';
 import { firstWeekSteps, type FirstWeekStep } from './first-week';
 import { isFeatureEnabled } from './module-features';
@@ -35,7 +37,7 @@ export type WelcomeGetJson = (path: string) => Promise<{ ok: boolean; status: nu
 
 export interface WelcomeFlowInput {
   supabase: SupabaseClient | null;
-  group: Pick<Group, 'id' | 'name' | 'home_address'> | null;
+  group: Pick<Group, 'id' | 'name' | 'home_address' | 'region'> | null;
   isOwner: boolean;
   pendingInvitations: number;
   userId: string | null;
@@ -65,6 +67,8 @@ export interface WelcomeFlow extends UseModulePicker {
   setAddress: (address: string) => void;
   /** Why the address can't be used, under the field; null when fine. */
   addressNote: string | null;
+  /** Which country's shops, holidays and money the home starts with, said on the Where step. */
+  countryNote: string;
   locating: boolean;
   /** Fill the address from where the device is. */
   useHere: () => Promise<void>;
@@ -106,6 +110,15 @@ export function useWelcomeFlow(input: WelcomeFlowInput): WelcomeFlow {
   const name = (homeName ?? startName).trim();
   const addressValue = address ?? group?.home_address ?? '';
 
+  // Every home is made with the default region. Until an address or a person says otherwise, the device's country is a better start.
+  const [here] = useState(() => deviceCountry());
+  const [regionSaved, setRegionSaved] = useState<string | null>(null);
+  const region = regionSaved ?? group?.region ?? DEFAULT_REGION;
+  // An address given here settles it: the household as this screen was handed it does not know that address yet.
+  const placed = useRef(false);
+  const guess = here && here !== region && region === DEFAULT_REGION && !group?.home_address ? here : null;
+  const startsIn = place?.country ?? guess ?? region;
+
   // The invite link is made the first time Invite shows, not before.
   const onInvite = picker.open && picker.step === 'invite';
   useEffect(() => {
@@ -138,17 +151,28 @@ export function useWelcomeFlow(input: WelcomeFlowInput): WelcomeFlow {
     return res.ok ? readHomePlace(res.json) : null;
   };
 
+  /** With no address to go by, the home starts in the device's country, and its money with it. */
+  const saveCountry = async (): Promise<void> => {
+    if (!supabase || !group || !guess || placed.current) return;
+    if (await setGroupRegion(supabase, group.id, guess)) input.onError("Couldn't save your country. You can set it in Settings.");
+    else setRegionSaved(guess);
+  };
+
   const saveWhere = async (): Promise<boolean> => {
     if (!supabase || !group) return false;
     const typed = addressValue.trim();
-    if (!typed) return true;
+    if (!typed) {
+      await saveCountry();
+      return true;
+    }
     let found = place && place.label === typed ? place : null;
     if (!found) {
-      const answer = await findPlace(homePlaceQuery({ q: typed, country: deviceCountry() }));
+      const answer = await findPlace(homePlaceQuery({ q: typed, country: here }));
       if (answer === 'old-server') {
         // A server from before this flow: keep the words, without a point.
         const error = await setHomePlace(supabase, group.id, { address: typed, lat: null, lng: null });
         if (error) input.onError("Couldn't save the address. Try again.");
+        else await saveCountry();
         return !error;
       }
       if (!answer) {
@@ -167,6 +191,8 @@ export function useWelcomeFlow(input: WelcomeFlowInput): WelcomeFlow {
       input.onError("Couldn't save the address. Try again.");
       return false;
     }
+    placed.current = true;
+    if (found.country) setRegionSaved(found.country);
     return true;
   };
 
@@ -203,7 +229,7 @@ export function useWelcomeFlow(input: WelcomeFlowInput): WelcomeFlow {
     // unsaved bring the flow back next time.
     picker.dismiss();
     if (picker.step === 'home' || (group && isPlaceholderHomeName(group.name))) await saveName();
-    await saveTiles();
+    await Promise.all([saveTiles(), saveCountry()]);
     input.refresh();
   };
 
@@ -264,8 +290,10 @@ export function useWelcomeFlow(input: WelcomeFlowInput): WelcomeFlow {
     markShared: () => setShared(true),
     pass: () => {
       setAddressNote(null);
+      void saveCountry();
       picker.next();
     },
+    countryNote: WELCOME_COPY.whereCountry(countryName(startsIn), currencyForCountry(startsIn)),
     advance,
     skip,
     finish: picker.dismiss,

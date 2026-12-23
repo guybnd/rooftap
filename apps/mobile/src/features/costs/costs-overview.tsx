@@ -57,6 +57,7 @@ import {
   costCategoryKey,
   costDayLabel,
   lineMeta,
+  lineMetaTone, LINE_META_CLASS,
   lineRanks,
   monthBar,
   foldBarCategories,
@@ -99,8 +100,11 @@ import {
   usePaymentCategory,
   useHelperOn,
   undoToast,
+  categoryAmounts,
+  categoryMeta,
 } from '@homeup/core';
 import { CategoryPickerSheet } from './category-picker';
+import { ArchivedCosts } from './archived-costs';
 import { CostRowSheet } from './cost-row-sheet';
 import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
 import { TransactionSheet } from './money-view';
@@ -143,6 +147,8 @@ export interface CostsOverviewProps {
   onOpenPayments: (() => void) | null;
   /** Archive is offered (the server has 'costs.redesign'). */
   canArchive: boolean;
+  /** The archived costs, listed at the end of the page. */
+  archived: CostItem[];
   nameOf: (userId: string) => string;
   onSetAmount: (item: CostItem, cents: number) => void;
   /** Saves a change to a cost line (a move to another category). */
@@ -295,7 +301,7 @@ export function CostsOverview(props: CostsOverviewProps) {
   };
   const categoryMenu = (c: CostMonthCategory) => {
     haptics.commit();
-    setRowSheet({ category: c.category, amount: formatMoney(c.paidCents), meta: name, menu: costCategoryMenu({ category: c.category, monthName: name, onAsk: ask, onAdd }) });
+    setRowSheet({ category: c.category, amount: formatMoney(categoryAmounts(c).cents), meta: name, menu: costCategoryMenu({ category: c.category, monthName: name, onAsk: ask, onAdd }) });
   };
 
   return (
@@ -409,6 +415,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                   divided={n > 0}
                   isOpen={!!focus || open.has(c.category ?? 'none')}
                   monthName={name}
+                  when={month.when}
                   onToggle={() => toggle(c.category ?? 'none')}
                   trend={trends.get(costCategoryKey(c.category))}
                   onLongPress={() => categoryMenu(c)}
@@ -434,6 +441,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                 divided={false}
                 isOpen={open.has('income')}
                 monthName={name}
+                when={month.when}
                 onToggle={() => toggle('income')}
                 onLongPress={() => categoryMenu(month.income!)}
                 onLine={(l) => (l.kind === 'shop' ? setShop(l) : l.item ? onOpenItem(l.item) : undefined)}
@@ -452,6 +460,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       )}
 
       {props.footer}
+      <ArchivedCosts items={props.archived} onOpen={onOpenItem} onBringBack={(item) => onArchive(item, false)} />
 
       <ShopSheet
         line={shop}
@@ -724,6 +733,7 @@ function CategoryRow({
   divided,
   isOpen,
   monthName: name,
+  when,
   onToggle,
   onLongPress,
   onLine,
@@ -740,6 +750,7 @@ function CategoryRow({
   divided: boolean;
   isOpen: boolean;
   monthName: string;
+  when: CostMonth['when'];
   onToggle: () => void;
   onLongPress: () => void;
   onLine: (l: CostMonthLine) => void;
@@ -756,16 +767,8 @@ function CategoryRow({
   trend?: CategoryTrend;
 }) {
   const rowRule = usePopRowRule();
-  const payments = c.lines.filter((l) => l.kind === 'shop').reduce((s, l) => s + l.count, 0);
-  const shops = c.lines.filter((l) => l.kind === 'shop').length;
-  const due = c.lines.filter((l) => l.kind === 'recurring' && l.toComeCents > 0 && l.paidCents === 0);
-  const meta = [
-    payments ? `${payments} payment${payments === 1 ? '' : 's'}${shops > 1 ? ` · ${shops} shops` : ''}` : null,
-    due.length === 1 && due[0].date ? `Due ${costDayLabel(due[0].date)}` : due.length > 1 ? `${due.length} due` : null,
-    !payments && !due.length ? `${c.lines.filter((l) => l.kind !== 'usual').length} cost${c.lines.length === 1 ? '' : 's'}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const meta = categoryMeta(c, when);
+  const { cents, toComeCents } = categoryAmounts(c);
   return (
     <View className={cn(divided && 'border-t border-border/60')} style={divided ? rowRule : undefined}>
       <Pressable
@@ -790,11 +793,11 @@ function CategoryRow({
         <View className="items-end">
           <Text className={cn('text-sm font-semibold', income ? 'text-success' : 'text-foreground')} style={TABULAR}>
             {income ? '+' : ''}
-            {formatMoney(c.paidCents)}
+            {formatMoney(cents)}
           </Text>
-          {c.toComeCents > 0 ? (
+          {toComeCents > 0 ? (
             <Text className="text-xs text-muted-foreground" style={TABULAR}>
-              ~{formatMoney(c.toComeCents)} to come
+              ~{formatMoney(toComeCents)} to come
             </Text>
           ) : null}
         </View>
@@ -826,6 +829,7 @@ function CategoryRow({
     </View>
   );
 }
+
 
 function LineRow({
   l,
@@ -877,7 +881,7 @@ function LineRow({
           {SourceIcon ? <SourceIcon size={11} className="text-muted-foreground" /> : null}
         </View>
         {meta ? (
-          <Text numberOfLines={1} className={cn('text-xs', l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents !== 0 ? 'text-success' : 'text-muted-foreground')} style={TABULAR}>
+          <Text numberOfLines={1} className={cn('text-xs', LINE_META_CLASS[lineMetaTone(l)])} style={TABULAR}>
             {meta}
           </Text>
         ) : null}

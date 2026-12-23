@@ -30,11 +30,43 @@ export function isBoughtToday(item: GroceryItem, date = todayStr()): boolean {
   return item.status === 'bought' && (item.last_purchased_at ?? '').slice(0, 10) === date;
 }
 
-/** Effective total: manual override wins, then receipt, then the summed typical prices. */
+/**
+ * The day's total: a typed total wins. Otherwise it is the day's earlier shops
+ * plus this one, by its receipt or else the summed typical prices.
+ */
 export function effectiveSessionTotal(
-  s: Pick<GrocerySession, 'override_total_cents' | 'receipt_total_cents' | 'summed_total_cents'>
+  s: Pick<GrocerySession, 'override_total_cents' | 'receipt_total_cents' | 'summed_total_cents' | 'carried_cents'>
 ): number {
-  return s.override_total_cents ?? s.receipt_total_cents ?? s.summed_total_cents ?? 0;
+  return s.override_total_cents ?? (s.carried_cents ?? 0) + (s.receipt_total_cents ?? s.summed_total_cents ?? 0);
+}
+
+/** Whether a finished trip can open again. Not on a server from before `carried_cents`: its total would go down to the second shop's. */
+export const canReopenTrip = (s: GrocerySession | null | undefined): s is GrocerySession =>
+  !!s && s.tracking === 'on' && !!s.closed_at && s.carried_cents !== undefined;
+
+/**
+ * Opens a finished trip again for a second shop that day. Its total so far is
+ * carried, since its items are at home by now and no longer in the cart. Null
+ * when someone else opened it meanwhile: read again. Throws when it could not
+ * be saved.
+ */
+export async function reopenTrip(supabase: SupabaseClient, session: GrocerySession): Promise<GrocerySession | null> {
+  const { data, error } = await supabase
+    .from('grocery_sessions')
+    .update({
+      carried_cents: effectiveSessionTotal(session),
+      summed_total_cents: 0,
+      receipt_total_cents: null,
+      override_total_cents: null,
+      closed_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', session.id)
+    .eq('closed_at', session.closed_at)
+    .select()
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as GrocerySession) ?? null;
 }
 
 /**

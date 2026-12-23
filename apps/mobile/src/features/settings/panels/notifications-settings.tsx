@@ -19,10 +19,12 @@ import {
   leaveAlertMinutes,
   toggleSnoozePick,
   useModules,
+  usePriceAlertSwitch,
+  useUserSetting,
   type ModuleId,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings } from '@/lib/use-save-settings';
+import { useSettingsApp } from '@/lib/use-save-settings';
 import { readSnoozePick, saveSnoozePick } from '@/lib/notification-snooze';
 import { TOKEN_KEY, enablePush } from '@/lib/push-registration';
 import { api } from '@/lib/api-client';
@@ -143,6 +145,8 @@ function KindRow({ title, description }: { title: string; description: string })
 /** Every push the app sends, grouped by module, with the switches each one has. */
 export function NotificationKinds() {
   const modules = useModules();
+  const { userSettings, isOnline } = useDataCache();
+  const priceAlert = usePriceAlertSwitch(userSettings, useSettingsApp());
   const has = (id: ModuleId) => modules.enabled.has(id);
   const assistant = has('assistant') && modules.server('assistant.reply-notifications');
   if (!has('household') && !has('calendar') && !assistant && !has('shopper')) return null;
@@ -183,6 +187,7 @@ export function NotificationKinds() {
           <SettingsLabel>Shopper</SettingsLabel>
           <SettingsInset>
             <KindRow title="Scout results" description="When a search you started has its picks." />
+            {priceAlert && <SettingsSwitchRow {...priceAlert} disabled={!isOnline} />}
           </SettingsInset>
         </View>
       )}
@@ -233,17 +238,9 @@ export function SnoozeSettings() {
 /** How long before leaving an event's "time to leave" push comes (user_settings.leave_alert_minutes). */
 function LeaveAlertSetting() {
   const { userSettings } = useDataCache();
-  const { save, failed } = useSaveSettings();
   const modules = useModules();
-  const saved = String(leaveAlertMinutes(userSettings));
-  const [value, setValue] = React.useState(saved);
-  React.useEffect(() => setValue(saved), [saved, failed]);
+  const [minutes, setMinutes] = useUserSetting('leave_alert_minutes', leaveAlertMinutes(userSettings), useSettingsApp());
   if (!modules.enabled.has('calendar')) return null;
-
-  const change = (next: string) => {
-    setValue(next);
-    void save({ leave_alert_minutes: Number(next) });
-  };
 
   // The control sits under the text at full width: beside the label it ran
   // past the card's edge on a phone.
@@ -257,8 +254,8 @@ function LeaveAlertSetting() {
       </View>
       <SegmentedControl
         options={LEAVE_ALERT_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
-        value={value}
-        onChange={change}
+        value={String(minutes)}
+        onChange={(next) => setMinutes(Number(next))}
         size="sm"
         accessibilityLabel="Time to leave alert"
       />

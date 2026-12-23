@@ -7,8 +7,10 @@ import type { RowMenu } from '../../row-actions';
 import type { ShopperWant } from '../shopper/shopper';
 import {
   GIFT_IDEA_STATUSES,
+  daysToOccasion,
   ideaStatusLine,
   ideasForOccasion,
+  inDaysLabel,
   isGiftSettled,
   isOwnOccasion,
   keptFromLabel,
@@ -18,12 +20,15 @@ import {
   occasionSpend,
   occasionTitle,
   occasionWhenLabel,
+  pastGiftDay,
+  pastGifts,
   personName,
   weekdayDayMonthLabel,
   type GiftIdea,
   type GiftIdeaStatus,
   type MemberProfileMap,
   type Occasion,
+  type PastGifts,
   type WishlistItem,
 } from './occasions';
 
@@ -64,30 +69,37 @@ export function othersWishlists(wishlist: readonly WishlistItem[], me: string | 
 }
 
 /**
- * The occasion in focus: its heading, ideas, and the line over them ("Kept
- * from Tegan" when every idea is kept from the person it's for, then the
- * budget). On your own day, `own` is true and the ideas stay out of sight.
+ * The occasion in focus: its heading, ideas, and the row over them: the
+ * title, "In 363 days, no gift yet" (with who it is kept from when every idea
+ * is kept from the person it's for) and "$0 of $250". Gifts of the years
+ * before are in `past`. On your own day, `own` is true and the ideas stay out
+ * of sight.
  */
-export function occasionFocusView(occasion: Occasion, ideas: GiftIdea[], me: string, profiles: MemberProfileMap) {
+export function occasionFocusView(occasion: Occasion, ideas: readonly GiftIdea[], me: string, profiles: MemberProfileMap, today: string) {
   const own = isOwnOccasion(occasion, me);
-  const list = ideasForOccasion(ideas, occasion.id);
+  const list = ideasForOccasion(ideas, occasion, today);
   const who = personName({ userId: occasion.person_id, name: occasion.person_name }, profiles);
   const person = occasion.person_id && occasion.person_id !== me ? occasion.person_id : null;
   const allKept = !!person && list.length > 0 && list.every((i) => i.hidden_from.includes(person));
   const kept = allKept ? keptFromLabel([person], profiles) : null;
-  const { spent } = occasionSpend(list);
-  const budget = occasion.budget_cents
-    ? spent
-      ? `${formatMoney(spent)} of ${formatMoney(occasion.budget_cents)}`
-      : `${formatMoney(occasion.budget_cents)} budget`
-    : null;
+  const days = daysToOccasion(occasion, today);
+  const when = days === null ? 'Passed' : `${inDaysLabel(days).charAt(0).toUpperCase()}${inDaysLabel(days).slice(1)}`;
+  const line = days !== null && !list.some(isGiftSettled) ? `${when}, no gift yet` : when;
   return {
     own,
     ideas: list,
     allKept,
     heading: own ? occasionTitle(occasion, me) : who ? `Ideas for ${who}` : occasion.title,
-    head: [kept, budget].filter(Boolean).join(' · '),
+    title: occasionTitle(occasion, me),
+    line: [line, kept?.replace(/^Kept/, 'kept')].filter(Boolean).join(' · '),
+    budget: occasion.budget_cents ? `${formatMoney(occasionSpend(list).spent)} of ${formatMoney(occasion.budget_cents)}` : null,
+    past: own ? [] : pastGifts(ideas, occasion, today),
   };
+}
+
+/** "Fiddle leaf fig, Scarf": a past year's gifts on its folded row. */
+export function pastGiftsLine(past: Pick<PastGifts, 'ideas'>): string {
+  return past.ideas.map((i) => i.title).join(', ');
 }
 
 /** "for Sam", only when the idea is for someone other than the occasion's person (Christmas lists). */
@@ -143,10 +155,11 @@ export interface GiftBudgetMeter {
   legend: { part: 'bought' | 'idea'; label: string }[];
 }
 
-export function giftBudgetMeter(idea: GiftIdea, occasion: Occasion | null, ideas: readonly GiftIdea[]): GiftBudgetMeter | null {
-  if (!occasion?.budget_cents || idea.occasion_id !== occasion.id) return null;
+export function giftBudgetMeter(idea: GiftIdea, occasion: Occasion | null, ideas: readonly GiftIdea[], today: string): GiftBudgetMeter | null {
+  // A past year's gift is on nobody's budget any more.
+  if (!occasion?.budget_cents || idea.occasion_id !== occasion.id || pastGiftDay(idea, occasion, today)) return null;
   const budget = occasion.budget_cents;
-  const others = ideas.filter((i) => i.occasion_id === occasion.id && i.id !== idea.id);
+  const others = ideasForOccasion(ideas, occasion, today).filter((i) => i.id !== idea.id);
   let bought = occasionSpend(others).spent;
   let thisIdea = idea.price_cents ?? 0;
   if (isGiftSettled(idea)) {
@@ -212,7 +225,7 @@ export function giftIdeaCardView(input: {
     status: idea.status,
     settled: isGiftSettled(idea),
     kept: keptFromLabel(idea.hidden_from, profiles),
-    meter: giftBudgetMeter(idea, occasion, ideas),
+    meter: giftBudgetMeter(idea, occasion, ideas, today),
     bestPrice,
     bestHint,
     fromWishlist: idea.wishlist_item_id ? (who ? `From ${who}'s wishlist` : 'From a wishlist') : null,

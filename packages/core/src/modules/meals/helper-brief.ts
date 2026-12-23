@@ -11,7 +11,7 @@ import { WEEK_NIGHTS, dishesTitle, mealDishesByDate, type MealPlanEntry } from '
 
 export function dinnersBrief(input: { entries: readonly MealPlanEntry[]; recipes: readonly Recipe[]; today: string }): HelperBrief {
   const recipesById = new Map(input.recipes.filter((r) => r && !r.deleted).map((r) => [r.id, r]));
-  const byDate = mealDishesByDate(input.entries);
+  const byDate = mealDishesByDate(input.entries, recipesById);
   const rows: BriefRow[] = [];
   const open: string[] = [];
   for (let i = 0; i < WEEK_NIGHTS; i++) {

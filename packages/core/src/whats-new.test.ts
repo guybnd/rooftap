@@ -56,6 +56,16 @@ describe('seen state', () => {
     expect([...seen]).toEqual(['old']);
   });
 
+  // HOUP-1146: a fresh sign-up was greeted with "23 new things since you last looked".
+  it('has nothing new for an account made today, and only later news for one made this week', () => {
+    const list = [...entries, entry('today', { date: '2026-10-21' }), entry('monday', { date: '2026-10-19' })];
+    expect(resolveSeen(null, list, '2026-10-21', '2026-10-21').seen.size).toBe(list.length);
+    const { seen } = resolveSeen(null, list, '2026-10-21', '2026-10-19');
+    expect([seen.has('monday'), seen.has('today')]).toEqual([true, false]);
+    // An older account on a new device still gets the last week.
+    expect(resolveSeen(null, list, '2026-10-21', '2026-01-01').seen).toEqual(new Set(['old']));
+  });
+
   it('reads stored ids', () => {
     expect(resolveSeen('["new"]', entries, '2026-10-21')).toEqual({ seen: new Set(['new']), seeded: false });
   });

@@ -5,8 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { POP_LOOKS } from './pop-look';
 import { POP_STATUS } from './pop-palette';
-import { POP_INK, POP_PAGES, POP_SKY, popCalm, popDeepShade, popPage, popTile, popTints } from './pop-theme';
+import { POP_INK, POP_PAGES, POP_SKY, popCalm, popDeepShade, popMutedOn, popPage, popTile, popTints } from './pop-theme';
 import type { NamedHue } from './section-hues';
+import { THEME_TOKENS } from './theme-colors';
+import { oklchToHex } from './widget-colors';
 
 /** The night look's colours under short names. */
 const NIGHT = POP_LOOKS.night;
@@ -26,6 +28,12 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** `top` at `alpha` over `under`. */
+function tint(top: string, under: string, alpha: number): string {
+  const at = (hex: string, shift: number) => (parseInt(hex.replace('#', ''), 16) >> shift) & 255;
+  return `#${[16, 8, 0].map((s) => Math.round(at(top, s) * alpha + at(under, s) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 const AA = 4.5;
 /** Rule 5 and audit pick nightlow A: icons, outlines, shadows and meter tracks need 3:1. */
 const SHAPE = 3;
@@ -43,6 +51,8 @@ describe('Pop contrast (WCAG AA)', () => {
     for (const block of BLOCKS) {
       expect(contrast(VAPOR.ink, block), `ink on ${block}`).toBeGreaterThanOrEqual(AA);
       expect(contrast(VAPOR.inkSoft, block), `soft ink on ${block}`).toBeGreaterThanOrEqual(AA);
+      // A pill or a meter's chip inside the block keeps the block's ink letters, so its ground stays bright.
+      expect(contrast(VAPOR.inkSoft, popMutedOn(block, VAPOR.ink)), `soft ink on a chip in ${block}`).toBeGreaterThanOrEqual(AA);
     }
   });
 
@@ -69,6 +79,17 @@ describe('Pop contrast (WCAG AA)', () => {
     for (const fill of [tile.cardFill, tile.sticker, tints.buttonFill, tints.fieldFill, tints.markHero, tints.markLabel, tints.ground]) {
       expect(contrast(POP_INK, fill), `${hue} ink on ${fill}`).toBeGreaterThanOrEqual(AA);
     }
+  });
+
+  it.each(HUES)('Pop day %s: small coral letters read on a panel, on the ground, on their own tint and on the section card', (hue) => {
+    const { link, linkOnTile, panel } = POP_LOOKS.day;
+    const coral = oklchToHex(THEME_TOKENS['pop-day'].colors.primary);
+    // `bg-primary/15` behind "Have" or "Start timer", the strongest tint such words sit on.
+    for (const ground of [panel, tint(coral, panel, 0.15), popTints(popPage(hue, POP_LOOKS.day)).ground]) {
+      expect(contrast(link!, ground), `${hue} ${link} on ${ground}`).toBeGreaterThanOrEqual(AA);
+    }
+    const card = popTile(hue, POP_LOOKS.day).cardFill;
+    expect(contrast(linkOnTile!, card), `${hue} ${linkOnTile} on ${card}`).toBeGreaterThanOrEqual(AA);
   });
 
   it.each(HUES)('Vapor %s: calm blocks still carry ink text', (hue) => {

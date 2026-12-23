@@ -26,6 +26,7 @@ import { formatMoney } from '../../money-format';
 import { costCategoryLabel, costPriceOn, type CostMonth, type CostMonthLine } from '../costs/cost-month';
 import { moneyNudgeCopy, relativeDay, type MoneyNudge } from '../costs/money-insights';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
+import type { SegmentOption } from '../../ui-parts';
 import { compareStrings } from '../../sort';
 
 const DAY_MS = 86_400_000;
@@ -120,6 +121,9 @@ export function askAgainLabel(months: number): string {
   if (months === 12) return '1 year';
   return `${months} month${months === 1 ? '' : 's'}`;
 }
+
+/** The choices as Settings shows them, in the shared pick-one control. */
+export const ASK_AGAIN_OPTIONS: SegmentOption<string>[] = ASK_AGAIN_CHOICES.map((m) => ({ value: String(m), label: askAgainLabel(m) }));
 
 /** Keep or cancel a subscription; the same choice again clears it. */
 export function withSubscriptionDecision(
@@ -306,9 +310,11 @@ export function costInsights(input: CostInsightsInput): CostInsights {
     }
     const months = Math.min(3, past.length);
     const paidNow = new Map(current.categories.map((c) => [c.category, c.paidCents]));
+    // A plan counts whole from its day on, so within it the category is neither ahead nor under.
+    const withinPlan = new Set(current.categories.filter((c) => c.planCents && c.paidCents <= c.planCents).map((c) => c.category));
     const under: (CostInsight & { rank: number; saved: number })[] = [];
     for (const [category, total] of usual) {
-      if (BILLS.has(category)) continue;
+      if (BILLS.has(category) || withinPlan.has(category)) continue;
       const full = total / months;
       const byNow = Math.round(full * share);
       const paid = paidNow.get(category) ?? 0;
@@ -392,7 +398,7 @@ function subscriptionLines(input: CostInsightsInput, marks: CostInsightMarks, no
   for (const m of recent) {
     const c = m.categories.find((x) => x.category === 'subscription');
     for (const line of c?.lines ?? []) {
-      if (line.kind === 'usual' || line.kind === 'target') continue;
+      if (line.kind === 'usual' || line.kind === 'target' || line.item?.archived) continue;
       const id = line.item && line.item.cadence !== 'one_off' ? line.item.id : line.vendor ? squash(line.vendor) : line.item?.id ?? line.key;
       const entry = seen.get(id) ?? { name: line.name, item: line.item, byMonth: new Map<string, CostMonthLine>() };
       entry.byMonth.set(m.month, line);

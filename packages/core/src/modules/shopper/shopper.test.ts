@@ -98,9 +98,15 @@ describe('dealVerdict', () => {
     expect(v.underUsual).toBeCloseTo(0.5);
   });
 
-  it('rates a new low as great', () => {
-    const series = [...flat(2000_00), { day: TODAY, cents: 1999_00 }];
-    expect(dealVerdict(1999_00, series, TODAY).rating).toBe('great');
+  it('rates a new low that is a real drop as great', () => {
+    const at = (cents: number) => dealVerdict(cents, [...flat(2000_00), { day: TODAY, cents }], TODAY);
+    expect(at(1890_00).rating).toBe('great');
+    expect(at(1999_00)).toMatchObject({ rating: 'fair', isLow: true });
+  });
+
+  it('rates a price that never moved, or settled on its low long ago, as fair (HOUP-1146)', () => {
+    expect(dealVerdict(2000_00, flat(2000_00), TODAY)).toMatchObject({ rating: 'fair', isLow: true });
+    expect(dealVerdict(1500_00, [...flat(1500_00, 60), { day: day(-80), cents: 2000_00 }], TODAY).rating).toBe('fair');
   });
 
   it('rates 15% or more under the median as great', () => {

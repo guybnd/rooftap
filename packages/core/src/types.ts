@@ -244,6 +244,8 @@ export interface UserSettings {
   tasks_default_private?: boolean;
   /** Minutes before leaving that a "time to leave" push comes: 30 or 60. Null = an hour (event-travel.ts). */
   leave_alert_minutes?: number | null;
+  /** A push when a watched price drops to a target this person set; on by default. Absent on servers older than 'shopper.price-alerts'. */
+  price_alerts?: boolean;
   /** The morning summary push is on (default). Absent on servers older than 'notify.morning-summary'. */
   morning_summary?: boolean;
   /** Its time, "HH:MM" in the person's time zone; 07:30 by default. */
@@ -420,6 +422,8 @@ export interface CostItem {
   bank_source?: 'up' | null;
   /** Kept so the bank's payments still find it, but left out of every total. Missing before 20261022170000_cost_redesign. */
   archived?: boolean;
+  /** The day it was archived (YYYY-MM-DD): it counts up to that day. The server fills it in. Missing before 20261223170000_cost_archive_day. */
+  archived_on?: string | null;
   /** Prices a recurring cost takes from a date on (YYYY-MM-DD), oldest first. Missing before 20261022170000_cost_redesign. */
   price_changes?: { from: string; amount: number }[] | null;
 }
@@ -613,6 +617,9 @@ export interface GrocerySession {
   // session-sync effect freezes summed_total_cents instead of recomputing it
   // (and deleting the Costs line) once today's items flip to "have".
   closed_at: string | null;
+  // What the day's earlier shops came to: a finished trip that opens again for
+  // a second shop keeps its total here (HOUP-1146). Missing on an older server.
+  carried_cents?: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;

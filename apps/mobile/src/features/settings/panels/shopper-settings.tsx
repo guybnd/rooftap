@@ -5,32 +5,13 @@
 // Web twin: apps/web/src/components/shopper-settings.tsx.
 import * as React from 'react';
 import { ShoppingBag } from '@homeup/ui/src/icons';
-import { Text, toast } from '@homeup/ui';
-import { sourceCapabilityLabel, useModules, type ShopperSourceInfo } from '@homeup/core';
-import { setSourceEnabled, shopperSources } from '@/features/shopper/shopper-api';
+import { Text } from '@homeup/ui';
+import { sourceCapabilityLabel, useShopperSources } from '@homeup/core';
+import { shopperApi } from '@/features/shopper/shopper-api';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 export function ShopperSettings() {
-  const modules = useModules();
-  const canSwitch = modules.server('shopper.source-switches');
-  const [sources, setSources] = React.useState<ShopperSourceInfo[] | null>(null);
-  const [failed, setFailed] = React.useState(false);
-
-  React.useEffect(() => {
-    shopperSources()
-      .then(setSources)
-      .catch(() => setFailed(true));
-  }, []);
-
-  const toggle = async (id: string, enabled: boolean) => {
-    setSources((prev) => prev?.map((s) => (s.id === id ? { ...s, enabled } : s)) ?? prev);
-    try {
-      await setSourceEnabled(id, enabled);
-    } catch (err) {
-      setSources((prev) => prev?.map((s) => (s.id === id ? { ...s, enabled: !enabled } : s)) ?? prev);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
+  const { sources, failed, canSwitch, toggle } = useShopperSources(shopperApi);
 
   return (
     <SettingsPanel
@@ -53,7 +34,7 @@ export function ShopperSettings() {
               description={[sourceCapabilityLabel(s.capabilities), s.attribution].filter(Boolean).join(' · ')}
               checked={s.enabled !== false}
               disabled={!canSwitch}
-              onChange={(next) => void toggle(s.id, next)}
+              onChange={(next) => toggle(s.id, next)}
             />
           ))}
         </SettingsInset>

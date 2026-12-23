@@ -19,54 +19,11 @@ import {
   ListItemTrailing,
   Text,
   cn, CardBox } from '@homeup/ui';
-import {
-  compareSites,
-  policyMoney,
-  parseMoneyInput,
-  renewalChangeLine,
-  renewalChecks,
-  renewButtonLabel,
-  todayISO,
-  INSURANCE_ADVICE_NOTE,
-  type InsuranceApi,
-  type InsurancePolicy,
-  quotePricePlaceholder,
-} from '@homeup/core';
+import { policyMoney, renewButtonLabel, INSURANCE_ADVICE_NOTE, type RenewalSheetProps, useRenewalSheet, quotePricePlaceholder } from '@homeup/core';
 
-export function RenewalSheet({
-  open,
-  onOpenChange,
-  policy,
-  api,
-  region,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  policy: InsurancePolicy;
-  api: InsuranceApi;
-  region?: string | null;
-}) {
-  const [price, setPrice] = React.useState('');
-  const [quoteFrom, setQuoteFrom] = React.useState('');
-  const [quotePrice, setQuotePrice] = React.useState('');
-  const changeLine = renewalChangeLine(policy, api.home);
-  const rising = (policy.renewal_premium_cents ?? 0) > (policy.premium_cents ?? Infinity);
-  const checks = renewalChecks(policy, api.home);
-  const sites = compareSites(policy.kind, policy.country ?? region ?? undefined);
-
-  const savePrice = () => {
-    const cents = parseMoneyInput(price);
-    if (cents == null) return;
-    api.patch(policy.id, { renewal_premium_cents: cents });
-    setPrice('');
-  };
-  const addQuote = () => {
-    const cents = parseMoneyInput(quotePrice);
-    if (!quoteFrom.trim() || cents == null) return;
-    api.logQuote(policy, { provider: quoteFrom.trim(), cents, on: todayISO() });
-    setQuoteFrom('');
-    setQuotePrice('');
-  };
+export function RenewalSheet({ open, onOpenChange, policy, api, region }: RenewalSheetProps) {
+  const sheet = useRenewalSheet({ policy, api, region, onOpenChange });
+  const { changeLine, rising, checks, sites, price, setPrice, savePrice, quoteFrom, setQuoteFrom, quotePrice, setQuotePrice, addQuote } = sheet;
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} className="pb-4" keyboardAware>
@@ -85,7 +42,7 @@ export function RenewalSheet({
               <View className="flex-1">
                 <Input keyboardType="decimal-pad" value={price} onChangeText={setPrice} placeholder="Renewal price, from the letter" accessibilityLabel="Renewal price" className="tabular-nums" onSubmitEditing={savePrice} />
               </View>
-              <Button variant="secondary" onPress={savePrice} disabled={parseMoneyInput(price) == null}>
+              <Button variant="secondary" onPress={savePrice} disabled={!sheet.canSavePrice}>
                 <Text className="text-sm font-medium text-secondary-foreground">Save</Text>
               </Button>
             </View>
@@ -104,7 +61,7 @@ export function RenewalSheet({
           </CardBox>
         )}
 
-        {(sites.length > 0 || !!policy.claims_phone) && (
+        {(sites.length > 0 || !!sheet.claimsHref) && (
           <View className="gap-2">
             <Text className="px-1 text-sm font-medium text-muted-foreground">Places to compare</Text>
             <ListGroup>
@@ -121,8 +78,8 @@ export function RenewalSheet({
                   </ListItemTrailing>
                 </ListItem>
               ))}
-              {policy.claims_phone ? (
-                <ListItem accessibilityRole="link" onPress={() => void Linking.openURL(`tel:${policy.claims_phone!.replace(/\s+/g, '')}`)}>
+              {sheet.claimsHref ? (
+                <ListItem accessibilityRole="link" onPress={() => void Linking.openURL(sheet.claimsHref!)}>
                   <ListItemContent>
                     <ListItemTitle>Call {policy.provider ?? 'your insurer'}</ListItemTitle>
                     <ListItemMeta>
@@ -164,7 +121,7 @@ export function RenewalSheet({
             <View className="w-24">
               <Input keyboardType="decimal-pad" value={quotePrice} onChangeText={setQuotePrice} placeholder={quotePricePlaceholder(policy)} accessibilityLabel="Quote price" className="tabular-nums" />
             </View>
-            <Button variant="secondary" onPress={addQuote} disabled={!quoteFrom.trim() || parseMoneyInput(quotePrice) == null}>
+            <Button variant="secondary" onPress={addQuote} disabled={!sheet.canAddQuote}>
               <Text className="text-sm font-medium text-secondary-foreground">Add</Text>
             </Button>
           </View>
@@ -178,10 +135,7 @@ export function RenewalSheet({
         {policy.renews_on ? (
           <Button
             className="h-11 rounded-full"
-            onPress={() => {
-              api.renew(policy);
-              onOpenChange(false);
-            }}
+            onPress={sheet.renew}
           >
             <Text className="text-sm font-medium text-primary-foreground">{renewButtonLabel(policy, api.home)}</Text>
           </Button>

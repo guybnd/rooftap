@@ -1,6 +1,6 @@
 // HOUP-908: home search reads and writes that screens used to run by hand.
 // Web and phone call these, so neither queries the tables itself.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import type { Agent, Apartment, ApartmentPreliminaryScore } from '../../types';
 
 /**
@@ -12,17 +12,11 @@ export async function setPreliminaryScore(
   apartmentId: string,
   myScore: Pick<ApartmentPreliminaryScore, 'id'> | undefined,
   score: number | null,
-): Promise<void> {
-  if (score === null && myScore) {
-    await supabase.from('apartment_preliminary_scores').delete().eq('id', myScore.id);
-  } else if (score !== null && myScore) {
-    await supabase
-      .from('apartment_preliminary_scores')
-      .update({ score, updated_at: new Date().toISOString() })
-      .eq('id', myScore.id);
-  } else if (score !== null) {
-    await supabase.from('apartment_preliminary_scores').insert({ apartment_id: apartmentId, score });
-  }
+): Promise<PostgrestError | null> {
+  const table = supabase.from('apartment_preliminary_scores');
+  if (score === null) return myScore ? (await table.delete().eq('id', myScore.id)).error : null;
+  if (myScore) return (await table.update({ score, updated_at: new Date().toISOString() }).eq('id', myScore.id)).error;
+  return (await table.insert({ apartment_id: apartmentId, score })).error;
 }
 
 /**

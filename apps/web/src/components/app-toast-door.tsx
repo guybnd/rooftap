@@ -2,6 +2,7 @@
 
 // Plugs the web app's toast into core's message door (core app-toast.ts), so a
 // shared hook can say something to the person. Mounted once in the root layout.
+import "@/lib/use-save-settings"; // core settings hooks save through this app from any page
 import { setAppToast, type AppToastOptions } from "@homeup/core";
 import { toast } from "@/lib/toast";
 

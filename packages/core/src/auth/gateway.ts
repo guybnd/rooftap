@@ -26,7 +26,10 @@ export const authGateway = {
   signInWithPassword: (c: AuthClient, ...a: Parameters<Auth['signInWithPassword']>) => c.auth.signInWithPassword(...a),
   signInWithOAuth: (c: AuthClient, ...a: Parameters<Auth['signInWithOAuth']>) => c.auth.signInWithOAuth(...a),
   signUp: (c: AuthClient, ...a: Parameters<Auth['signUp']>) => c.auth.signUp(...a),
-  signOut: (c: AuthClient, ...a: Parameters<Auth['signOut']>) => c.auth.signOut(...a),
+  /** Ends this device's session only. (Supabase's own default ends every session of the account.) */
+  signOut: (c: AuthClient) => c.auth.signOut({ scope: 'local' }),
+  /** Ends every session of the account but this one. Refresh stops at once; an access token out there lasts up to an hour. */
+  signOutOthers: (c: AuthClient) => c.auth.signOut({ scope: 'others' }),
   /** Finishes a sign-in link or Google sign-in that came back with a code. */
   exchangeCodeForSession: (c: AuthClient, ...a: Parameters<Auth['exchangeCodeForSession']>) => c.auth.exchangeCodeForSession(...a),
   verifyOtp: (c: AuthClient, ...a: Parameters<Auth['verifyOtp']>) => c.auth.verifyOtp(...a),

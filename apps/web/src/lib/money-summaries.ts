@@ -7,12 +7,10 @@ import {
   costActuals,
   costBankLinks,
   monthKeys,
-  paymentMonth,
   monthlyMoneyRecap,
   moneySummariesDue,
   resolveEnabledModules,
   summariseAccounts,
-  summariseSpending,
   weeklyCostsSummary,
   weeklyMoneyDigest,
   type CostItem,
@@ -143,7 +141,7 @@ async function noteFor(admin: SupabaseClient, groupId: string, kind: MoneySummar
 async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, groupId: string, timezone: string, now: Date): Promise<string | null> {
   const tz = zoneOffsetMinutes(timezone, now);
   // Household scope reads what each person shares, whoever is looking.
-  const [rows, accounts, rules, { data: items }] = await Promise.all([
+  const [rows, accounts, rules, { data: items }, months] = await Promise.all([
     visibleBankTransactions(admin, {
       userId: conn.user_id,
       groupId,
@@ -154,10 +152,10 @@ async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, gr
     visibleBankAccounts(admin, conn.user_id, groupId, "household"),
     bankLinkRows(admin, groupId),
     admin.from("cost_items").select("*").eq("group_id", groupId).eq("deleted", false),
+    householdCostMonths(admin, conn.user_id, groupId, (wall) => monthKeys(wall, 0, 1)),
   ]);
   const links = costBankLinks(rows, rules, timezone);
   const bank = bankActualsOf(costActuals(rows, timezone), links, actualsSinceOf(rows, timezone));
-  const month = paymentMonth({ occurred_at: now.toISOString() }, timezone);
   const weekFrom = new Date(now.getTime() - 7 * DAY_MS).toISOString();
   return weeklyMoneyDigest({
     items: (items ?? []) as CostItem[],
@@ -165,10 +163,7 @@ async function bankWeeklyDigest(admin: SupabaseClient, conn: UpConnectionRow, gr
     bank,
     accounts: summariseAccounts(accounts).accounts,
     week: rows.filter((r) => r.occurred_at >= weekFrom),
-    monthSpentCents: summariseSpending(
-      rows.filter((r) => paymentMonth(r, timezone) === month),
-      month,
-    ).spentCents,
+    month: months.months[0],
     // Local clock time on the server's clock, so dates read in the household's days.
     now: new Date(now.getTime() - (tz - now.getTimezoneOffset()) * 60_000),
   });

@@ -17,6 +17,9 @@ import { occasionKindLabel, occasionTitle, occasionsOnDay, type Occasion } from 
 import { useOccasionDays } from './use-occasions';
 import { useToday } from '../../hooks/use-today';
 
+/** Opens Occasions at one of its days. */
+const occasionHref = (id: string) => `/occasions?focus=${encodeURIComponent(id)}`;
+
 /** The occasions in range as calendar entries, titled for this person ("Your birthday"). */
 export function occasionsCalendarEntries(
   occasions: readonly Occasion[],
@@ -35,7 +38,7 @@ export function occasionsCalendarEntries(
         time: null,
         title: o.title,
         subtitle: occasionKindLabel(o.kind),
-        href: '/occasions',
+        href: occasionHref(o.id),
       });
     }
   }
@@ -97,7 +100,7 @@ export function occasionsSearchHits(occasions: readonly Occasion[]): GlobalHit[]
       title: o.title,
       subtitle: occasionKindLabel(o.kind),
       keywords: '',
-      href: '/occasions',
+      href: occasionHref(o.id),
     }));
 }
 

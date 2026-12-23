@@ -6,74 +6,37 @@
 // can see and edit memories. Budgets and usage live in assistant-spending.tsx
 // (HOUP-444).
 // Web twin: apps/web/src/components/assistant-settings.tsx.
-import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from '@homeup/ui/src/icons';
-import { Button, Input, SearchablePicker, SegmentedControl, Text, toast } from '@homeup/ui';
+import { Button, Input, SearchablePicker, SegmentedControl, Text } from '@homeup/ui';
 import {
+  ASSISTANT_MODEL_FIELDS,
   DEFAULT_TRUST,
   HELPER_INSTRUCTIONS_MAX,
-  MODULE_HELPERS,
+  HELPER_SHARE_OPTIONS,
   TRUST_OPTIONS,
-  helperAvailable,
-  helperCanShare,
-  parseHelperSettings,
   aiModelPickerOptions,
-  shownModelPick,
-  type AiModelChoices,
   assistantModules,
+  helperCanShare,
+  shownModelPick,
+  useAssistantHelpers,
+  useAssistantMemories,
+  useAssistantSettings,
   useModules,
-  type AssistantMemory,
-  type AssistantNotifyPrefs,
-  type AssistantSettings as Settings,
+  useReplyNotifyPrefs,
+  useTypedModels,
+  type HelperShare,
   type ModuleId,
   type TrustLevel,
-  type HelperShare,
-  HELPER_SHARE_OPTIONS,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
-/** The household's assistant settings, shared by the General and Helpers tabs. Each tab loads its own copy. */
-function useAssistantSettings() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
-  // The server's model choices; missing on a server from before them, which keeps the free-text fields.
-  const [choices, setChoices] = useState<AiModelChoices | null>(null);
-
-  useEffect(() => {
-    assistantApi
-      .settings()
-      .then((res) => {
-        setSettings(res.settings);
-        setIsOwner(res.isOwner);
-        setChoices(res.models ?? null);
-      })
-      .catch(() => {});
-  }, []);
-
-  const save = async (patch: Partial<Settings>) => {
-    if (!settings) return;
-    const before = settings;
-    setSettings({ ...settings, ...patch, trust: { ...settings.trust, ...patch.trust } });
-    try {
-      setSettings((await assistantApi.saveSettings(patch)).settings);
-    } catch (err) {
-      setSettings(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  return { settings, isOwner, choices, save };
-}
-
 /** General tab: what it may do, which models it uses, and your own reply pushes. */
 export function AssistantSettings() {
   const modules = useModules();
-  const { settings, isOwner, choices, save } = useAssistantSettings();
-  // The free-text model fields while someone types; until then they show the saved models.
-  const [typed, setTyped] = useState<{ chat: string; quick: string } | null>(null);
-  const models = typed ?? { chat: settings?.chatModel ?? '', quick: settings?.quickModel ?? '' };
+  const { settings, isOwner, choices, save } = useAssistantSettings(assistantApi);
+  const model = useTypedModels(settings, save);
 
   const reachable = assistantModules(modules.enabled);
 
@@ -125,17 +88,16 @@ export function AssistantSettings() {
         {settings && (
           <View className="gap-3">
             {choices ? (
-              (['chat', 'quick'] as const).map((job) => {
-                const field = job === 'chat' ? 'chatModel' : 'quickModel';
+              ASSISTANT_MODEL_FIELDS.map(({ field, job, label, pickerLabel }) => {
                 const shown = shownModelPick(settings[field], choices[job]);
                 const fallback = choices.defaults[job];
                 const options = aiModelPickerOptions(choices[job], fallback ? `Server default (${fallback.label})` : 'Server default');
                 if (shown.extra) options.push(shown.extra);
                 return (
                   <View key={job} className="gap-1">
-                    <Text className="px-1 text-xs text-muted-foreground">{job === 'chat' ? 'Chats and the household thread' : 'Quick asks'}</Text>
+                    <Text className="px-1 text-xs text-muted-foreground">{label}</Text>
                     <SearchablePicker
-                      ariaLabel={job === 'chat' ? 'Model for chats' : 'Model for quick asks'}
+                      ariaLabel={pickerLabel}
                       options={options}
                       value={shown.value}
                       disabled={!isOwner}
@@ -146,36 +108,23 @@ export function AssistantSettings() {
                 );
               })
             ) : (
-              <>
-                <View className="gap-1">
-                  <Text className="px-1 text-xs text-muted-foreground">Chats and the household thread</Text>
-                  <Input
-                    value={models.chat}
-                    editable={isOwner}
-                    placeholder="Server default"
-                    autoCapitalize="none"
-                    onChangeText={(chat) => setTyped({ ...models, chat })}
-                    onEndEditing={() => {
-                      if (models.chat.trim() !== (settings.chatModel ?? '')) void save({ chatModel: models.chat.trim() || null });
-                    }}
-                    className="h-11"
-                  />
-                </View>
-                <View className="gap-1">
-                  <Text className="px-1 text-xs text-muted-foreground">Quick asks</Text>
-                  <Input
-                    value={models.quick}
-                    editable={isOwner}
-                    placeholder="Server default"
-                    autoCapitalize="none"
-                    onChangeText={(quick) => setTyped({ ...models, quick })}
-                    onEndEditing={() => {
-                      if (models.quick.trim() !== (settings.quickModel ?? '')) void save({ quickModel: models.quick.trim() || null });
-                    }}
-                    className="h-11"
-                  />
-                </View>
-              </>
+              ASSISTANT_MODEL_FIELDS.map(({ field, label }) => {
+                const typed = model(field);
+                return (
+                  <View key={field} className="gap-1">
+                    <Text className="px-1 text-xs text-muted-foreground">{label}</Text>
+                    <Input
+                      value={typed.text}
+                      editable={isOwner}
+                      placeholder="Server default"
+                      autoCapitalize="none"
+                      onChangeText={typed.type}
+                      onEndEditing={typed.leave}
+                      className="h-11"
+                    />
+                  </View>
+                );
+              })
             )}
             <SettingsInset>
               <SettingsSwitchRow
@@ -196,35 +145,7 @@ export function AssistantSettings() {
 
 /** Memories tab: facts the assistant keeps about the home. Anyone in the home can add or remove them. */
 export function AssistantMemories() {
-  const [memories, setMemories] = useState<AssistantMemory[]>([]);
-  const [draft, setDraft] = useState('');
-
-  useEffect(() => {
-    assistantApi.memories().then(setMemories).catch(() => {});
-  }, []);
-
-  const addMemory = async () => {
-    const text = draft.trim();
-    if (!text) return;
-    try {
-      const { memory } = await assistantApi.addMemory(text);
-      setMemories((m) => [...m, memory]);
-      setDraft('');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const removeMemory = async (id: string) => {
-    const before = memories;
-    setMemories((m) => m.filter((x) => x.id !== id));
-    try {
-      await assistantApi.removeMemory(id);
-    } catch {
-      setMemories(before);
-      toast.error('Could not remove that.');
-    }
-  };
+  const { memories, draft, setDraft, add, remove } = useAssistantMemories(assistantApi);
 
   return (
     <SettingsPanel icon={Brain} title="Memories" description="Facts the assistant keeps about your home. It adds its own as it learns; remove any you don't want.">
@@ -238,7 +159,7 @@ export function AssistantMemories() {
               </View>
               {m.canRemove !== false && (
                 <Pressable
-                  onPress={() => void removeMemory(m.id)}
+                  onPress={() => void remove(m.id)}
                   accessibilityRole="button"
                   accessibilityLabel="Remove memory"
                   className="size-11 items-center justify-center rounded-lg"
@@ -256,10 +177,10 @@ export function AssistantMemories() {
           maxLength={500}
           placeholder="e.g. Bins go out on Tuesday night"
           onChangeText={setDraft}
-          onSubmitEditing={() => void addMemory()}
+          onSubmitEditing={() => void add()}
           className="h-11 flex-1"
         />
-        <Button onPress={() => void addMemory()} disabled={!draft.trim()} className="h-11 px-3.5">
+        <Button onPress={() => void add()} disabled={!draft.trim()} className="h-11 px-3.5">
           <Text className="text-sm font-medium text-primary-foreground">Add</Text>
         </Button>
       </View>
@@ -274,15 +195,8 @@ export function AssistantMemories() {
  * always stays just you.
  */
 export function AssistantHelpers() {
-  const modules = useModules();
-  const { settings, isOwner, save } = useAssistantSettings();
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  if (!modules.server('assistant.shared-helpers')) return null;
-  const helpers = MODULE_HELPERS.filter((h) => helperAvailable(h.id, (id) => modules.isEnabled(id)));
-  if (!settings) return null;
-  const stored = (id: string) => parseHelperSettings(settings.helpers[id]);
-  const saveHelper = (id: string, patch: { shared?: boolean; instructions?: string }) =>
-    save({ helpers: { ...settings.helpers, [id]: { ...stored(id), ...patch } } });
+  const { helpers, isOwner, helper } = useAssistantHelpers(assistantApi);
+  if (!helpers) return null;
   return (
     <SettingsPanel
       icon={Sparkles}
@@ -298,8 +212,7 @@ export function AssistantHelpers() {
       ) : (
         <View className="gap-3">
           {helpers.map((h) => {
-            const current = stored(h.id);
-            const draft = notes[h.id] ?? current.instructions;
+            const own = helper(h.id);
             const canShare = helperCanShare(h);
             return (
               <SettingsInset key={h.id}>
@@ -311,30 +224,26 @@ export function AssistantHelpers() {
                   {canShare && (
                     <SegmentedControl<HelperShare>
                       accessibilityLabel={`Who sees the ${h.label} chat`}
-                      value={current.shared ? 'home' : 'me'}
+                      value={own.share}
                       options={HELPER_SHARE_OPTIONS}
-                      onChange={(v) => {
-                        if (isOwner) void saveHelper(h.id, { shared: v === 'home' });
-                      }}
+                      onChange={own.setShare}
                     />
                   )}
                   <View className="gap-1">
                     <Input
-                      value={draft}
+                      value={own.notes}
                       editable={isOwner}
                       maxLength={HELPER_INSTRUCTIONS_MAX}
                       multiline
                       textAlignVertical="top"
                       accessibilityLabel={`Notes for the ${h.label}`}
                       placeholder={isOwner ? 'Notes, e.g. We shop at Aldi on Saturdays. No pork.' : 'No notes'}
-                      onChangeText={(text) => setNotes((n) => ({ ...n, [h.id]: text }))}
-                      onEndEditing={() => {
-                        if (draft.trim() !== current.instructions) void saveHelper(h.id, { instructions: draft.trim() });
-                      }}
+                      onChangeText={own.typeNotes}
+                      onEndEditing={own.saveNotes}
                       className="h-auto min-h-[72px] py-2"
                     />
-                    {isOwner && draft.length > HELPER_INSTRUCTIONS_MAX - 80 ? (
-                      <Text className="px-1 text-[11px] tabular-nums text-muted-foreground">{HELPER_INSTRUCTIONS_MAX - draft.length} left</Text>
+                    {isOwner && own.notes.length > HELPER_INSTRUCTIONS_MAX - 80 ? (
+                      <Text className="px-1 text-[11px] tabular-nums text-muted-foreground">{HELPER_INSTRUCTIONS_MAX - own.notes.length} left</Text>
                     ) : null}
                   </View>
                 </View>
@@ -361,36 +270,17 @@ function ReplyNotifications() {
  * so every switch for a push lives in one place too.
  */
 export function ReplyNotificationRows({ description }: { description?: string }) {
-  const [prefs, setPrefs] = useState<AssistantNotifyPrefs | null>(null);
-  useEffect(() => {
-    assistantApi
-      .notifyPrefs()
-      .then((res) => setPrefs(res.prefs))
-      .catch(() => {});
-  }, []);
-
-  const save = async (patch: Partial<AssistantNotifyPrefs>) => {
-    if (!prefs) return;
-    const before = prefs;
-    setPrefs({ ...prefs, ...patch });
-    try {
-      setPrefs((await assistantApi.saveNotifyPrefs(patch)).prefs);
-    } catch (err) {
-      setPrefs(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
+  const { prefs, save } = useReplyNotifyPrefs(assistantApi);
   if (!prefs) return null;
   return (
     <SettingsInset>
-      <SettingsSwitchRow title="Send a notification" description={description} checked={prefs.replies} onChange={(replies) => void save({ replies })} />
+      <SettingsSwitchRow title="Send a notification" description={description} checked={prefs.replies} onChange={(replies) => save({ replies })} />
       <SettingsSwitchRow
         title="Include the answer"
         description={'Off shows only "Rooftap answered".'}
         checked={prefs.preview}
         disabled={!prefs.replies}
-        onChange={(preview) => void save({ preview })}
+        onChange={(preview) => save({ preview })}
       />
     </SettingsInset>
   );

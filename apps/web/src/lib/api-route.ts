@@ -33,7 +33,8 @@ import { requireModules } from "@/lib/server-modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/supabase/session";
 
-export { errorText, refuse } from "@/lib/api-answer";
+export { errorText } from "@homeup/core";
+export { refuse } from "@/lib/api-answer";
 
 /** What a person reads when a route fails in a way nobody planned for: never the error itself. */
 export const SERVER_ERROR = "Something went wrong on Rooftap's side. Try again.";

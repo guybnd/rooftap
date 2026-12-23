@@ -5,7 +5,7 @@
 
 import type { CostItem, HouseholdTask } from '../../types';
 import { compareStrings } from '../../sort';
-import { utcDayKey } from '../../locale';
+import { formatDate, utcDayKey } from '../../locale';
 
 export type ShopperWantStatus = 'watching' | 'idea' | 'bought';
 
@@ -17,8 +17,12 @@ export interface ShopperWant {
   title: string;
   /** What sources search for; null means the title. */
   query: string | null;
-  /** Alert when the cheapest offer is at or under this. */
+  /** Alert when the cheapest offer is at or under this (price-alert.ts). */
   target_cents: number | null;
+  /** Who set the target, so who the alert goes to. The database fills it in. Missing before 20261223172000_price_alert. */
+  target_set_by?: string | null;
+  /** The price they were last told about; empty while it is above the target. Only the server writes it. */
+  target_notified_cents?: number | null;
   /** The most the household wants to spend. */
   budget_cents: number | null;
   status: ShopperWantStatus;
@@ -145,8 +149,9 @@ export interface DealVerdict {
 }
 
 /**
- * The one deal formula (tickets.md): Great at or below the 90-day low or 15%+
- * under the median; Good 5 to 15% under; Fair within 5%; Wait above. Fewer
+ * The one deal formula (tickets.md): Great at 15% or more under the median, or
+ * at the 90-day low when that is a real drop (5% or more under); Good 5 to 15%
+ * under; Fair within 5%, so a price that never moved is Fair; Wait above. Fewer
  * than DEAL_MIN_HISTORY_DAYS days of prices gives no rating. History before
  * today counts toward the low, so a new low is Great on the day it happens.
  */
@@ -158,7 +163,7 @@ export function dealVerdict(nowCents: number | null, series: readonly DailyPrice
   const isLow = nowCents <= stats.low;
   if (stats.days < DEAL_MIN_HISTORY_DAYS) return { rating: null, underUsual, stats, isLow };
   let rating: DealRating;
-  if (isLow || (underUsual ?? 0) >= 0.15) rating = 'great';
+  if ((underUsual ?? 0) >= 0.15 || (isLow && (underUsual ?? 0) >= 0.05)) rating = 'great';
   else if ((underUsual ?? 0) >= 0.05) rating = 'good';
   else if ((underUsual ?? 0) >= -0.05) rating = 'fair';
   else rating = 'wait';
@@ -450,5 +455,5 @@ export function priceChartScale(series: readonly DailyPrice[], width: number, he
 /** "28 Oct" from a YYYY-MM-DD day, in the device's locale. */
 export function priceDayLabel(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return formatDate(new Date(y, m - 1, d), { day: 'numeric', month: 'short' });
 }

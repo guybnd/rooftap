@@ -5,27 +5,22 @@
 // allowance and a lookups-only switch), by feature and by model. The meter is
 // local to the budget it measures (H3). Owners change things; everyone sees.
 // Web twin: apps/web/src/components/assistant-spending.tsx.
-import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from '@homeup/ui/src/icons';
-import { Input, ProgressBar, SegmentedControl, Switch, Text, cn, toast } from '@homeup/ui';
+import { Input, ProgressBar, SegmentedControl, Switch, Text, cn } from '@homeup/ui';
 import {
-  budgetPercent,
-  checkBudget,
+  ASSISTANT_NUMBER_SETTINGS,
+  AT_LIMIT_HELP,
+  budgetMeter,
   formatCents,
   formatMicros,
   formatTokens,
-  microsToCents,
-  parsePriceInput,
-  shiftUsageMonth,
-  usageMonth,
-  usageMonthLabel,
-  type AssistantSettings,
-  type AssistantUsage,
+  useAssistantSpending,
+  useMoneyField,
+  useNumberField,
   type AtLimit,
   type UsageSlice,
   SPENDING_METER_CLASS,
-  budgetCentsText,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsLabel, SettingsPanel } from './settings-panel';
@@ -39,9 +34,9 @@ const AT_LIMIT: { value: AtLimit; label: string }[] = [
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 function BudgetMeter({ spentMicros, budgetCents, warnAtPercent }: { spentMicros: number; budgetCents: number | null; warnAtPercent: number }) {
-  if (budgetCents === null) return null;
-  const tone = checkBudget(microsToCents(spentMicros), budgetCents, 'warn', warnAtPercent).status;
-  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={SPENDING_METER_CLASS[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
+  const meter = budgetMeter(spentMicros, budgetCents, warnAtPercent);
+  if (!meter) return null;
+  return <ProgressBar value={meter.percent} total={100} fillClassName={SPENDING_METER_CLASS[meter.tone]} status={meter.tone === 'ok' ? 'fine' : undefined} />;
 }
 
 function NumberRow({
@@ -61,8 +56,7 @@ function NumberRow({
   disabled: boolean;
   onSave: (n: number) => void;
 }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const field = useNumberField(value, { min, max, onSave });
   return (
     <View className="min-h-[52px] flex-row items-center gap-3 px-3.5 py-2.5">
       <View className="min-w-0 flex-1">
@@ -72,14 +66,10 @@ function NumberRow({
       <Input
         keyboardType="number-pad"
         accessibilityLabel={title}
-        value={text}
+        value={field.text}
         editable={!disabled}
-        onChangeText={(t) => setText(t.replace(/[^0-9]/g, ''))}
-        onEndEditing={() => {
-          const n = Math.min(max, Math.max(min, Number(text) || min));
-          setText(String(n));
-          if (n !== value) onSave(n);
-        }}
+        onChangeText={field.type}
+        onEndEditing={field.leave}
         className="h-11 w-20 text-right"
         style={TABULAR}
       />
@@ -100,8 +90,7 @@ function MoneyInput({
   disabled: boolean;
   onSave: (cents: number | null) => void;
 }) {
-  const [text, setText] = useState(budgetCentsText(value));
-  useEffect(() => setText(budgetCentsText(value)), [value]);
+  const field = useMoneyField(value, onSave);
   return (
     <View className="w-28 flex-row items-center rounded-lg border border-input pl-2.5">
       <Text className="text-sm text-muted-foreground">$</Text>
@@ -109,14 +98,10 @@ function MoneyInput({
         keyboardType="decimal-pad"
         accessibilityLabel={label}
         placeholder={placeholder}
-        value={text}
+        value={field.text}
         editable={!disabled}
-        onChangeText={setText}
-        onEndEditing={() => {
-          const cents = text.trim() ? parsePriceInput(text) : null;
-          if (cents !== value) onSave(cents);
-          else setText(budgetCentsText(cents));
-        }}
+        onChangeText={field.type}
+        onEndEditing={field.leave}
         className="h-11 flex-1 border-0 text-right"
         style={TABULAR}
       />
@@ -151,63 +136,8 @@ function Slices({ label, slices }: { label: string; slices: UsageSlice[] }) {
 }
 
 export function AssistantSpending() {
-  const [settings, setSettings] = useState<AssistantSettings | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
-  const [month, setMonth] = useState(usageMonth());
-  const [usage, setUsage] = useState<AssistantUsage | null>(null);
-
-  useEffect(() => {
-    assistantApi
-      .settings()
-      .then((res) => {
-        setSettings(res.settings);
-        setIsOwner(res.isOwner);
-      })
-      .catch(() => {});
-  }, []);
-
-  const loadUsage = useCallback(() => {
-    assistantApi.usage(month).then(setUsage).catch(() => setUsage(null));
-  }, [month]);
-  useEffect(loadUsage, [loadUsage]);
-
-  const save = async (patch: Partial<AssistantSettings>) => {
-    if (!settings) return;
-    const before = settings;
-    setSettings({ ...settings, ...patch });
-    try {
-      setSettings((await assistantApi.saveSettings(patch)).settings);
-      if ('monthlyBudgetCents' in patch || 'warnAtPercent' in patch) loadUsage();
-    } catch (err) {
-      setSettings(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const saveLimit = async (userId: string, patch: { monthlyBudgetCents?: number | null; readOnly?: boolean }) => {
-    if (!usage) return;
-    const before = usage;
-    setUsage({
-      ...usage,
-      members: usage.members.map((m) =>
-        m.userId === userId
-          ? {
-              ...m,
-              ...(patch.monthlyBudgetCents !== undefined ? { budgetCents: patch.monthlyBudgetCents } : {}),
-              ...(patch.readOnly !== undefined ? { readOnly: patch.readOnly } : {}),
-            }
-          : m
-      ),
-    });
-    try {
-      await assistantApi.saveMemberLimit(userId, patch);
-    } catch (err) {
-      setUsage(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const current = month === usageMonth();
+  const spending = useAssistantSpending(assistantApi);
+  const { settings, isOwner, usage, save } = spending;
   const total = usage?.summary.costMicros ?? 0;
 
   return (
@@ -225,7 +155,7 @@ export function AssistantSpending() {
                 placeholder="None"
                 label="Monthly budget"
                 disabled={!isOwner}
-                onSave={(monthlyBudgetCents) => void save({ monthlyBudgetCents })}
+                onSave={(monthlyBudgetCents) => save({ monthlyBudgetCents })}
               />
             </View>
             <View className="gap-2 px-3.5 py-3">
@@ -235,44 +165,16 @@ export function AssistantSpending() {
                 value={settings.atLimit}
                 options={AT_LIMIT}
                 onChange={(atLimit) => {
-                  if (isOwner) void save({ atLimit });
+                  if (isOwner) save({ atLimit });
                 }}
               />
               <Text className="text-xs text-muted-foreground">
-                {settings.atLimit === 'warn'
-                  ? "Keeps going and tells you it's over."
-                  : settings.atLimit === 'cheap'
-                    ? 'Switches to the quick-ask model for the rest of the month.'
-                    : 'Stops until next month or until an owner raises the budget.'}
+                {AT_LIMIT_HELP[settings.atLimit]}
               </Text>
             </View>
-            <NumberRow
-              title="Warn at"
-              caption="Percent of a budget or allowance."
-              value={settings.warnAtPercent}
-              min={1}
-              max={100}
-              disabled={!isOwner}
-              onSave={(warnAtPercent) => void save({ warnAtPercent })}
-            />
-            <NumberRow
-              title="Messages remembered"
-              caption="Recent messages sent with each reply. Fewer costs less."
-              value={settings.contextMessages}
-              min={2}
-              max={100}
-              disabled={!isOwner}
-              onSave={(contextMessages) => void save({ contextMessages })}
-            />
-            <NumberRow
-              title="Quick asks stay open"
-              caption="Minutes a quick ask takes follow-ups after the last message."
-              value={settings.quickAskIdleMinutes}
-              min={1}
-              max={1440}
-              disabled={!isOwner}
-              onSave={(quickAskIdleMinutes) => void save({ quickAskIdleMinutes })}
-            />
+            {ASSISTANT_NUMBER_SETTINGS.map(({ field, ...row }) => (
+              <NumberRow key={field} {...row} value={settings[field]} disabled={!isOwner} onSave={(n) => save({ [field]: n })} />
+            ))}
           </SettingsInset>
         )}
       </SettingsPanel>
@@ -283,20 +185,20 @@ export function AssistantSpending() {
         action={
           <View className="flex-row items-center">
             <Pressable
-              onPress={() => setMonth((m) => shiftUsageMonth(m, -1))}
+              onPress={spending.earlier}
               accessibilityRole="button"
               accessibilityLabel="Previous month"
               className="size-11 items-center justify-center"
             >
               <ChevronLeft size={16} className="text-muted-foreground" />
             </Pressable>
-            <Text className="text-xs text-muted-foreground">{usageMonthLabel(month)}</Text>
+            <Text className="text-xs text-muted-foreground">{spending.monthLabel}</Text>
             <Pressable
-              onPress={() => setMonth((m) => shiftUsageMonth(m, 1))}
-              disabled={current}
+              onPress={spending.later}
+              disabled={spending.isThisMonth}
               accessibilityRole="button"
               accessibilityLabel="Next month"
-              className={cn('size-11 items-center justify-center', current && 'opacity-30')}
+              className={cn('size-11 items-center justify-center', spending.isThisMonth && 'opacity-30')}
             >
               <ChevronRight size={16} className="text-muted-foreground" />
             </Pressable>
@@ -343,14 +245,14 @@ export function AssistantSpending() {
                         placeholder="No limit"
                         label={`${m.name}'s monthly allowance`}
                         disabled={!isOwner}
-                        onSave={(monthlyBudgetCents) => void saveLimit(m.userId, { monthlyBudgetCents })}
+                        onSave={(monthlyBudgetCents) => spending.saveLimit(m.userId, { monthlyBudgetCents })}
                       />
                       <Text className="min-w-0 flex-1 text-right text-xs text-muted-foreground">Lookups only</Text>
                       <Switch
                         checked={m.readOnly}
                         disabled={!isOwner}
                         label={`${m.name}: lookups only`}
-                        onChange={(readOnly) => void saveLimit(m.userId, { readOnly })}
+                        onChange={(readOnly) => spending.saveLimit(m.userId, { readOnly })}
                       />
                     </View>
                   </View>

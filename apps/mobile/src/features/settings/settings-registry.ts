@@ -6,6 +6,7 @@
 // component refs).
 import type { ComponentType } from 'react';
 import { CONNECTORS, SETTINGS_TABS, moduleSettingsTabs, type ConnectorPanelId, type ModuleId, type SettingsPanelId, type SettingsTabId } from '@homeup/core';
+import { OwnAccountSettings } from './panels/own-account-settings';
 import { AppearanceSettings, HapticsSettings, MotionSettings, SoundsSettings } from './panels/appearance-settings';
 import { SectionPreferences } from './panels/section-preferences';
 import { HomeProfileSettings } from './panels/home-profile-settings';
@@ -69,7 +70,7 @@ export interface SettingsTab {
 const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, 'fold' | 'panels'>> = {
   you: {
     fold: true,
-    panels: [AppearanceSettings, MotionSettings, HapticsSettings, SoundsSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, SnoozeSettings, NavigationSettings, SectionPreferences],
+    panels: [OwnAccountSettings, AppearanceSettings, MotionSettings, HapticsSettings, SoundsSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, SnoozeSettings, NavigationSettings, SectionPreferences],
   },
   house: { fold: false, panels: [GroupManager, UsersManager, HomeProfileSettings] },
   tiles: { fold: false, panels: [ModulesSettings] },

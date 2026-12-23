@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag } from "@/components/ui/icons";
-import { formatMoney, hitTarget, wantStatusWord, type ShopperRowSummary } from '@homeup/core';
+import { formatMoney, wantFragment, wantStatusWord, type ShopperRowSummary } from '@homeup/core';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
@@ -32,16 +32,7 @@ export function WantRow({
   const { want, verdict, trend } = row;
   const href = `/shopper/${want.id}`;
   const status = wantStatusWord(row);
-  const fragment =
-    want.status === 'bought'
-      ? want.bought_at
-        ? `bought ${new Date(want.bought_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-        : 'bought'
-      : want.target_cents != null && !hitTarget(want)
-        ? `target ${formatMoney(want.target_cents, { currency })}`
-        : verdict.stats && verdict.rating
-          ? `usual ${formatMoney(verdict.stats.median, { currency })}`
-          : want.best_store ?? null;
+  const fragment = wantFragment(row, currency);
 
   // Hearth §13.7 "Row menu": right-click with a mouse.
   const rowMenu = useRowContextMenu(() => ({

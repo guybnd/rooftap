@@ -95,6 +95,14 @@ export interface PopLightLook extends PopLookBase {
   ground: null;
   grid: null;
   fixed: null;
+  /**
+   * Small letters in the interactive colour (`text-primary`): the theme's
+   * coral a step darker, so they read on a panel, on the ground and on their
+   * own faint tint. Fills, rings and big shapes keep the theme's coral.
+   */
+  link: string;
+  /** The same letters on a card in its section's own colour. */
+  linkOnTile: string;
 }
 
 /** A dark look: one ground for every page, and bright blocks in five colours of its own. */
@@ -121,6 +129,9 @@ export interface PopDarkLook extends PopLookBase {
     meter: PopBlockName;
     chartSoft: PopBlockName;
   };
+  /** A dark look's own interactive colour reads as it is. */
+  link: null;
+  linkOnTile: null;
 }
 
 export type PopLook = PopLightLook | PopDarkLook;
@@ -135,6 +146,8 @@ const DAY: PopLightLook = {
   ground: null,
   grid: null,
   fixed: null,
+  link: '#C43009',
+  linkOnTile: '#A62300',
   ink: INK,
   inkSoft: '#3D3D3D',
   text: INK,
@@ -193,6 +206,8 @@ const NIGHT: PopDarkLook = {
   ground: '#1A0034',
   grid: 'rgba(90, 205, 245, 0.12)',
   fixed: { accent: 'pink', button: 'cyan', main: 'lemon', hero: 'lemon', heroDrop: 'pink', meter: 'mint', chartSoft: 'lavender' },
+  link: null,
+  linkOnTile: null,
   ink: NIGHT_INK,
   inkSoft: '#3B2466',
   text: '#FFFFFF',

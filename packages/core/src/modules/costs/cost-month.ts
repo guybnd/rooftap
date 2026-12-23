@@ -10,7 +10,12 @@
 //   is income. A payment counts once, whatever cost line it's filed under.
 // - Costs added by hand: a one-off on its date, a recurring one on each of
 //   its dates at that date's price. Before today that's spent; after, it's to
-//   come. An archived cost never counts.
+//   come. An archived cost counts up to the day it was archived (HOUP-1148).
+// - An estimate added by hand (a grocery budget) counts together with what was
+//   really spent in its category: the larger of the two (HOUP-1147). Its line
+//   holds the rest of the plan.
+// - A bill the bank pays counts its own amount in the months before the bank's
+//   payments begin, marked as planned (HOUP-1149).
 // - In the current month and months ahead: each recurring cost the bank pays
 //   that hasn't been paid yet (to come), and what's left of each category's
 //   usual shop spend (the last three finished months, the latest counting
@@ -18,7 +23,7 @@
 // A cost line the bank made for a shop (bank_source, one-off) only remembers
 // that shop's category: its payments count, its own amount never does.
 
-import { CATEGORY_META, costTargets, isOneOff, EVERYDAY_WEIGHTS, monthlyAmount } from './costs';
+import { BILL_CATEGORIES, CATEGORY_META, costTargets, isOneOff, EVERYDAY_WEIGHTS, monthlyAmount } from './costs';
 import { occurrencesIn, paymentBill, paymentCategory, shopCategories } from './month-spending';
 import { shopKey } from './up-bank';
 import type { BankTransactionView } from './up-bank';
@@ -127,6 +132,10 @@ export interface CostMonthLine {
   category?: CostCategory | null;
   /** A one-off with no date: it belongs to no month, so it shows in this one, uncounted, to be fixed. */
   undated?: boolean;
+  /** An estimate's month, when some of it was spent: the line holds what is left of it. */
+  planCents?: number;
+  /** A bill the bank pays, in a month before its payments begin: the typed amount, not a payment. */
+  planned?: boolean;
 }
 
 export interface CostMonthCategory {
@@ -135,6 +144,10 @@ export interface CostMonthCategory {
   paidCents: number;
   toComeCents: number;
   lines: CostMonthLine[];
+  /** The month's estimates added by hand, which already count here. */
+  planCents?: number;
+  /** What was really spent so far, while an estimate still covers it: the row shows the plan and names this. */
+  planSpentCents?: number;
 }
 
 export interface CostMonth {
@@ -183,13 +196,16 @@ export function costMonth(input: CostMonthInput): CostMonth {
   const end = new Date(y, m, 0);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
+  const hasPassed = (d: Date | null) => when === 'past' || (when === 'current' && (!d || d <= today));
+
   const live = items.filter((i) => !i.deleted);
   const byId = new Map(live.map((i) => [i.id, i]));
   const linked = new Set<string>(input.linked ?? []);
   for (const r of ledger) if (r.costItemId) linked.add(r.costItemId);
   for (const i of live) if (i.bank_source) linked.add(i.id);
   const targets = costTargets(live);
-  const counts = (i: CostItem) => !i.archived && !targets.has(i.id);
+  /** An archived cost has no dates after the day it was archived. A server without `archived_on` can't say when, so there it never counts. */
+  const charges = (item: CostItem) => chargesIn(item, start, end).filter(({ date }) => !item.archived || (date ? dayKey(date) <= item.archived_on! : month <= item.archived_on!.slice(0, 7)));
 
   const shops = shopCategories(ledger, byId);
   const paymentOf = (r: LedgerRow) => ({ category: r.sourceCategory, costItemId: r.costItemId, costCategory: r.category, description: r.vendor });
@@ -240,21 +256,35 @@ export function costMonth(input: CostMonthInput): CostMonth {
     if (!rec && category) shopPaid[category] = (shopPaid[category] ?? 0) + net;
   }
 
+  // Estimates wait until their category's own costs are in.
+  const plans: CostItem[] = [];
+  const spent = new Map<CostCategory, { now: number; ahead: number }>(Object.entries(shopPaid).map(([c, now]) => [c as CostCategory, { now, ahead: 0 }]));
   for (const item of live) {
+    if (item.archived && !item.archived_on) continue;
     if (targets.has(item.id)) {
-      if (chargesIn(item, start, end).length) {
+      if (charges(item).length) {
         lineIn(item.category, `t:${item.id}`, () => ({ kind: 'target', key: `t:${item.id}`, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item, source: 'manual' }));
       }
       continue;
     }
-    if (!counts(item)) continue;
     if (linked.has(item.id)) {
-      // The bank pays it: what it should take this month, less what came out.
-      if (isOneOff(item) || when === 'past') continue;
-      const charges = chargesIn(item, start, end);
-      const dates = charges.map((c) => c.date);
-      const due = charges.reduce((s, c) => s + c.cents, 0);
+      if (isOneOff(item)) continue;
+      const own = charges(item);
+      const dates = own.map((c) => c.date);
+      const due = own.reduce((s, c) => s + c.cents, 0);
       const key = `r:${item.id}`;
+      if (when === 'past') {
+        // Before the bank's payments begin it can't say what was paid: the plan stands in, unless one did come through.
+        if (!input.since || month >= input.since || due <= 0) continue;
+        const last = dates[dates.length - 1];
+        const line = lineIn(item.category, key, () => ({ kind: 'recurring', key, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: last ? dayKey(last) : null, item, source: 'manual' }));
+        // The month the payments begin in may miss a weekly bill's first ones: the plan stands in for those.
+        const missed = own.slice(0, Math.max(0, own.length - line.count)).reduce((s, c) => s + c.cents, 0);
+        if (missed) Object.assign(line, { paidCents: line.paidCents + missed, planned: true });
+        continue;
+      }
+      // The bank pays it: what it should take this month, less what came out.
+      if (item.archived) continue;
       const line = lineIn(item.category, key, () => ({ kind: 'recurring', key, name: item.name, paidCents: 0, toComeCents: 0, count: 0, date: null, item, source: 'up' }));
       line.toComeCents = Math.max(0, due - line.paidCents);
       if (line.toComeCents > 0) {
@@ -269,10 +299,20 @@ export function costMonth(input: CostMonthInput): CostMonth {
       }
       continue;
     }
+    // Money in is no spending an estimate covers: pay that came in besides it counts on its own.
+    if (item.is_estimate && !isOneOff(item) && item.category !== INCOME) {
+      plans.push(item);
+      continue;
+    }
     // Added by hand: each date in the month, spent once it's passed.
-    chargesIn(item, start, end).forEach(({ date: d, cents }, n) => {
+    charges(item).forEach(({ date: d, cents }, n) => {
       if (cents <= 0) return;
-      const passed = when === 'past' || (when === 'current' && (!d || d <= today));
+      const passed = hasPassed(d);
+      if (isOneOff(item) && !item.is_estimate) {
+        const own = spent.get(item.category) ?? { now: 0, ahead: 0 };
+        own[passed ? 'now' : 'ahead'] += cents;
+        spent.set(item.category, own);
+      }
       const key = `c:${item.id}:${n}`;
       lineIn(item.category, key, () => ({
         kind: 'cost',
@@ -288,10 +328,47 @@ export function costMonth(input: CostMonthInput): CostMonth {
     });
   }
 
-  // Each category's usual shop spend, from finished months the ledger covers.
+  // An estimate and the spending it was a guess at: the larger of the two.
+  const planIn = (category: CostCategory, cents: number): CostMonthCategory => {
+    const c = cats.get(category)!;
+    c.planCents = (c.planCents ?? 0) + cents;
+    return c;
+  };
+  for (const item of plans) {
+    const own = charges(item).filter((c) => c.cents > 0);
+    if (!own.length) continue;
+    const plan = own.reduce((s, c) => s + c.cents, 0);
+    const pool = spent.get(item.category);
+    const used = Math.max(0, (pool?.now ?? 0) + (pool?.ahead ?? 0));
+    if (!pool || !used) {
+      own.forEach(({ date: d, cents }, n) => {
+        const key = `c:${item.id}:${n}`;
+        const passed = hasPassed(d);
+        lineIn(item.category, key, () => ({ kind: 'cost', key, name: item.name, paidCents: passed ? cents : 0, toComeCents: passed ? 0 : cents, count: 0, date: d ? dayKey(d) : null, item, source: 'manual' }));
+      });
+      planIn(item.category, plan);
+      continue;
+    }
+    const due = own.reduce((s, c) => s + (hasPassed(c.date) ? c.cents : 0), 0);
+    const rest = Math.max(0, plan - used);
+    const restNow = Math.min(rest, Math.max(0, due - pool.now));
+    const key = `c:${item.id}:0`;
+    lineIn(item.category, key, () => ({ kind: rest ? 'cost' : 'target', key, name: item.name, paidCents: restNow, toComeCents: rest - restNow, count: 0, date: null, item, source: 'manual', planCents: plan }));
+    const c = planIn(item.category, plan);
+    if (rest && pool.now > 0) c.planSpentCents = (c.planSpentCents ?? 0) + Math.min(pool.now, plan);
+    // A second estimate of the category covers only what is left over.
+    const after = Math.max(0, used - plan);
+    const ahead = Math.min(pool.ahead, after);
+    spent.set(item.category, { now: after - ahead, ahead });
+  }
+
+  // Each category's usual shop spend, from finished months the ledger covers. An estimate already says what the category should reach.
   if (when !== 'past' && ledger.length) {
     for (const [category, usual] of Object.entries(usualShopSpend(input, categoryOf, recurringLine, now)) as [CostCategory, number][]) {
-      const left = usual - (when === 'current' ? (shopPaid[category] ?? 0) : 0);
+      // In a bill category an estimate is one bill's, so the usual spend still counts past it.
+      const plan = cats.get(category)?.planCents ?? 0;
+      if (plan && !BILL_CATEGORIES.has(category)) continue;
+      const left = usual - Math.max(plan, when === 'current' ? (shopPaid[category] ?? 0) : 0);
       if (left <= 0) continue;
       const key = `u:${category}`;
       lineIn(category, key, () => ({ kind: 'usual', key, name: 'Usual spend', paidCents: 0, toComeCents: left, count: 0, date: null, source: null }));

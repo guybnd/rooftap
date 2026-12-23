@@ -20,6 +20,7 @@ export const POST = wantRoute({ wantId: async ({ json }) => (await json()).wantI
     price_cents: body.price_cents!,
     url: body.url ?? null,
     in_stock: body.in_stock ?? null,
+    typed_by: req.userId,
   });
   return { ok: true };
 });

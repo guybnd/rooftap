@@ -5,10 +5,9 @@
 // for the bills ahead) and the bills due soon. Platform-agnostic: both apps'
 // Costs screens and the assistant read these.
 
-import { addCalendarDays, cadenceDate, CADENCE_LABEL, CATEGORY_META, costTargets, daysBetweenDates, isOneOff, monthlyProjection, nextOccurrence, parseLocalDateOnly, type BankActuals } from './costs';
-import { costPriceOn } from './cost-month';
+import { addCalendarDays, BILL_CATEGORIES, cadenceDate, CADENCE_LABEL, CATEGORY_META, costTargets, daysBetweenDates, isOneOff, monthlyProjection, nextOccurrence, parseLocalDateOnly, type BankActuals } from './costs';
+import { costPriceOn, type CostMonth } from './cost-month';
 import { formatMoney } from '../../money-format';
-import { BILL_CATEGORIES } from './recent-spend';
 import { mergeJointCopies, type BankAccountSummary, type BankTransaction, type CostActual, type CostBankLink } from './up-bank';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import { compareStrings } from '../../sort';
@@ -348,8 +347,8 @@ export interface WeeklyDigestInput {
   accounts?: readonly BankAccountSummary[];
   /** Payments the household shares from the last seven days. */
   week: readonly BankTransaction[];
-  /** What the household spent this month so far, for the forecast. */
-  monthSpentCents: number;
+  /** This month as Costs works it out, so the note and Costs give the same forecast. */
+  month: Pick<CostMonth, 'paidCents' | 'expectedCents'>;
   now?: Date;
 }
 
@@ -362,7 +361,7 @@ export interface WeeklyDigestInput {
 export function weeklyMoneyDigest(input: WeeklyDigestInput): string | null {
   const now = input.now ?? new Date();
   const targets = costTargets(input.items);
-  const items = input.items.filter((i) => !i.deleted && !targets.has(i.id));
+  const items = input.items.filter((i) => !i.deleted && !i.archived && !targets.has(i.id));
 
   const seen = new Set<string>();
   const byPayee = new Map<string, number>();
@@ -395,10 +394,9 @@ export function weeklyMoneyDigest(input: WeeklyDigestInput): string | null {
   if (bills.length) {
     parts.push(['Bills in the next 7 days:', ...bills.map((b) => `- ${b.item.name}, ${formatMoney(b.amountCents)}, ${relativeDay(b.due, now)}`)].join('\n'));
   }
-  const forecast = monthForecast(items, input.bank, input.monthSpentCents, now);
-  const month = formatDateTime(now, { month: 'long' });
-  if (forecast.forecastCents > 0) {
-    parts.push(`${month} is on track for ${formatMoney(forecast.forecastCents)}, with ${formatMoney(forecast.spentCents)} spent so far. [Open Costs](/costs)`);
+  const { expectedCents, paidCents } = input.month;
+  if (expectedCents > 0) {
+    parts.push(`${formatDateTime(now, { month: 'long' })} is on track for ${formatMoney(expectedCents)}, with ${formatMoney(paidCents)} spent so far. [Open Costs](/costs)`);
   }
   return parts.join('\n\n');
 }

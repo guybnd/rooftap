@@ -26,7 +26,8 @@ import type { CostItem, GroceryItem, HouseholdTask, SetupItem } from './types';
 /** What the sheet opens over the page. An item is edited; without one, `name` starts a new one. */
 export type CaptureEditor =
   | { kind: 'task'; item?: HouseholdTask; name: string }
-  | { kind: 'grocery'; item?: GroceryItem; name: string }
+  /** `need`: adding a grocery we already have, so it opens as needed again. */
+  | { kind: 'grocery'; item?: GroceryItem; name: string; need?: boolean }
   | { kind: 'cost'; item?: CostItem; name: string }
   | { kind: 'setup'; item?: SetupItem; name: string }
   | { kind: 'recipe' | 'doc'; item?: undefined; name: string };
@@ -132,7 +133,7 @@ export function useCaptureSheet({
           : type === 'grocery'
             ? groceryNamed(readableRows<GroceryItem>(groceries$.peek()), name)
             : openCostNamed(readableRows<CostItem>(costs$.peek()), name, todayISO());
-      show({ kind: type, item, name: item ? '' : name } as CaptureEditor);
+      show({ kind: type, item, name: item ? '' : name, ...(type === 'grocery' && item ? { need: true } : {}) } as CaptureEditor);
     },
     /** A found thing with no row of its own: its editor, or its page. */
     openHit: (hit: GlobalHit) => {

@@ -4,41 +4,20 @@
 // reminder consumer reads this column yet (apps/mobile/src/app/setup is still
 // a Phase 2 placeholder), but persisting it here already unblocks that screen
 // once it ships.
-import type { HouseholdDaysColumn } from "@homeup/core";
-import * as React from 'react';
 import { View } from 'react-native';
 import { BellRing } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings, useSettingsApp } from '@/lib/use-save-settings';
-import { DEFAULT_UPCOMING_WINDOW_DAYS, useModules, useUserSetting } from '@homeup/core';
+import { useSettingsApp } from '@/lib/use-save-settings';
+import { DEFAULT_UPCOMING_WINDOW_DAYS, useDaysSetting, useModules, useUserSetting } from '@homeup/core';
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 const DEFAULT_LEAD_DAYS = 14;
 
-/** A whole-days user_settings field edited as text and debounce-saved. */
-function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: number) {
-  const { userSettings } = useDataCache();
-  const { save, saving, failed } = useSaveSettings();
-  const [days, setDays] = React.useState('');
-
-  React.useEffect(() => {
-    const v = userSettings?.[column];
-    setDays(v != null ? v.toString() : fallback.toString());
-  }, [userSettings, column, fallback, failed]);
-
-  const changeDays = (val: string) => {
-    setDays(val);
-    void save({ [column]: val ? Math.max(min, Math.round(Number(val))) : fallback }, 800);
-  };
-
-  return { days, saving, changeDays };
-}
-
 export function HouseholdSettings() {
-  const lead = useDaysSetting('reminder_lead_days', DEFAULT_LEAD_DAYS, 0);
-  const upcoming = useDaysSetting('tasks_upcoming_days', DEFAULT_UPCOMING_WINDOW_DAYS, 1);
   const { userSettings } = useDataCache();
+  const lead = useDaysSetting(userSettings, 'reminder_lead_days', { fallback: DEFAULT_LEAD_DAYS, min: 0 });
+  const upcoming = useDaysSetting(userSettings, 'tasks_upcoming_days', { fallback: DEFAULT_UPCOMING_WINDOW_DAYS, min: 1 });
   const canStartPrivate = useModules().server('tasks.default-private');
   const [startPrivate, setStartPrivate] = useUserSetting('tasks_default_private', userSettings?.tasks_default_private, useSettingsApp());
 

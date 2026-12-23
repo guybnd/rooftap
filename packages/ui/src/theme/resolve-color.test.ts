@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { THEME_TOKENS } from '@homeup/core';
 import { resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
 import { themeMaterial, themeVars } from './theme-vars';
+// @ts-expect-error -- plain CommonJS for NativeWind's build step, no types
+import preset from '../../tailwind-preset';
 
 describe('resolveOklchToRgbTriplet', () => {
   it('resolves every color token of every theme without throwing (no unparsable oklch strings)', () => {
@@ -23,11 +25,20 @@ describe('themeVars', () => {
   it('produces one --color-* var per THEME_COLOR_KEYS entry plus the 4 radius vars, memoized per theme', () => {
     const vars = themeVars('ember-night');
     const colorKeys = Object.keys(vars).filter((k) => k.startsWith('--color-'));
-    expect(colorKeys).toHaveLength(Object.keys(THEME_TOKENS['ember-night'].colors).length);
+    // One more than the tokens: `text-primary` has its own value.
+    expect(colorKeys).toHaveLength(Object.keys(THEME_TOKENS['ember-night'].colors).length + 1);
     expect(vars['--radius-sm']).toBeDefined();
     expect(vars['--radius-lg']).toBeDefined();
     // Same object reference on a second call for the same theme id (cache hit).
     expect(themeVars('ember-night')).toBe(vars);
+  });
+
+  it("letters in the primary colour are the look's darker link by day in Pop, and the primary itself elsewhere", () => {
+    expect(themeVars('pop-day')['--color-primary-text']).toBe('196 48 9');
+    for (const id of ['ember-day', 'ember-night', 'pop-night', 'graphite'] as const) {
+      expect(themeVars(id)['--color-primary-text']).toBe(themeVars(id)['--color-primary']);
+    }
+    expect(preset.theme.extend.textColor.primary).toBe('rgb(var(--color-primary-text) / <alpha-value>)');
   });
 
   it('emits the material vars alpha-preserved', () => {

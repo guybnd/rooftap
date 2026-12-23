@@ -109,9 +109,9 @@ describe('mealEntriesByDate', () => {
     const newer = entry('2026-10-27', { id: 'b', label: 'Out', updated_at: '2026-10-27T11:00:00Z' });
     const gone = entry('2026-10-27', { id: 'c', recipe_id: 'pizza', updated_at: '2026-10-27T12:00:00Z', deleted: true });
     const lunch = entry('2026-10-27', { id: 'd', slot: 'lunch', updated_at: '2026-10-27T13:00:00Z' });
-    const byDate = mealEntriesByDate([old, newer, gone, lunch], 'dinner', false);
+    const byDate = mealEntriesByDate([old, newer, gone, lunch], recipesById, 'dinner', false);
     expect(byDate.get('2026-10-27')?.id).toBe('b');
-    expect(shadowedMealEntries([old, newer, gone, lunch], '2026-10-27', 'dinner', false).map((e) => e.id)).toEqual(['a']);
+    expect(shadowedMealEntries([old, newer, gone, lunch], recipesById, '2026-10-27', 'dinner', false).map((e) => e.id)).toEqual(['a']);
   });
 
   it('shows the main first, recipes over a label, and a recipe added twice once', () => {
@@ -121,21 +121,45 @@ describe('mealEntriesByDate', () => {
     const label = entry('2026-10-27', { id: 'l', label: 'Out', updated_at: '2026-10-27T12:00:00Z' });
     const twice = entry('2026-10-27', { id: 't', recipe_id: 'rice', role: 'side', position: 3 });
     const rows = [dessert, side, label, main, twice];
-    expect(mealDishesByDate(rows).get('2026-10-27')?.map((e) => e.id)).toEqual(['m', 's', 'd']);
-    expect(mealEntriesByDate(rows).get('2026-10-27')?.id).toBe('m');
-    expect(shadowedMealEntries(rows, '2026-10-27').map((e) => e.id).sort()).toEqual(['l', 't']);
+    expect(mealDishesByDate(rows, recipesById).get('2026-10-27')?.map((e) => e.id)).toEqual(['m', 's', 'd']);
+    expect(mealEntriesByDate(rows, recipesById).get('2026-10-27')?.id).toBe('m');
+    expect(shadowedMealEntries(rows, recipesById, '2026-10-27').map((e) => e.id).sort()).toEqual(['l', 't']);
   });
 
   it('keeps the newest label on a night without recipes', () => {
     const a = entry('2026-10-27', { id: 'a', label: 'Out', updated_at: '2026-10-27T09:00:00Z' });
     const b = entry('2026-10-27', { id: 'b', label: 'Leftovers', updated_at: '2026-10-27T11:00:00Z' });
-    expect(mealDishesByDate([a, b]).get('2026-10-27')?.map((e) => e.id)).toEqual(['b']);
+    expect(mealDishesByDate([a, b], recipesById).get('2026-10-27')?.map((e) => e.id)).toEqual(['b']);
   });
 
   it('drops a label when the night has a recipe', () => {
     const e = buildMealPlanEntry({ groupId: 'g', date: '2026-10-27', recipeId: 'curry', label: 'Out', createdBy: 'u' });
     expect(e.label).toBeNull();
     expect(e.slot).toBe('dinner');
+  });
+});
+
+// HOUP-1146: the night kept its cook and said "Pick a dinner", and the next dish on it became a side.
+describe('a night whose recipe was deleted', () => {
+  const night = '2026-10-27';
+  const gone = entry(night, { id: 'x', recipe_id: 'gone', role: 'main', position: 0, cook_user_id: 'noa' });
+  const side = entry(night, { id: 's', recipe_id: 'rice', role: 'side', position: 1 });
+
+  it('is free again, and the next dish is its main', () => {
+    expect(mealDishesByDate([gone], recipesById).has(night)).toBe(false);
+    expect(nextDishRole(mealDishesByDate([gone], recipesById).get(night) ?? [])).toBe('main');
+    expect(mealDishesByDate([gone, side], recipesById).get(night)?.map((e) => e.id)).toEqual(['s']);
+    const plan = planMealNight([gone], recipesById, night, { recipeId: 'pizza', add: true, role: null, removeRecipeId: null, label: null, clear: false });
+    expect('error' in plan ? null : plan.inserts).toEqual([{ recipeId: 'pizza', label: null, role: 'main', position: 0 }]);
+  });
+
+  it('shows a label planned instead', () => {
+    expect(mealDishesByDate([gone, entry(night, { id: 'l', label: 'Out' })], recipesById).get(night)?.map((e) => e.id)).toEqual(['l']);
+  });
+
+  it('keeps its row, so a recipe that comes back has its night again', () => {
+    expect(shadowedMealEntries([gone, side], recipesById, night)).toEqual([]);
+    expect(mealDishesByDate([gone], new Set(['gone'])).get(night)?.map((e) => e.id)).toEqual(['x']);
   });
 });
 
@@ -169,37 +193,37 @@ describe('several dishes', () => {
     const base = { recipeId: null, add: false, role: null, removeRecipeId: null, label: null, clear: false };
     const rows = [main, side];
 
-    const added = planMealNight(rows, '2026-10-27', { ...base, recipeId: 'salad', add: true });
+    const added = planMealNight(rows, recipesById, '2026-10-27', { ...base, recipeId: 'salad', add: true });
     expect('error' in added ? null : added.inserts).toEqual([{ recipeId: 'salad', label: null, role: 'side', position: 2 }]);
 
-    const swapped = planMealNight(rows, '2026-10-27', { ...base, recipeId: 'pizza' });
+    const swapped = planMealNight(rows, recipesById, '2026-10-27', { ...base, recipeId: 'pizza' });
     expect('error' in swapped ? null : [...swapped.updates]).toEqual([['m', { recipe_id: 'pizza', label: null }]]);
 
     // The side becomes the main: its old row goes.
-    const promoted = planMealNight(rows, '2026-10-27', { ...base, recipeId: 'rice' });
+    const promoted = planMealNight(rows, recipesById, '2026-10-27', { ...base, recipeId: 'rice' });
     expect('error' in promoted ? null : promoted.remove).toEqual(['s']);
 
-    const removedMain = planMealNight(rows, '2026-10-27', { ...base, removeRecipeId: 'curry' });
+    const removedMain = planMealNight(rows, recipesById, '2026-10-27', { ...base, removeRecipeId: 'curry' });
     expect('error' in removedMain ? null : { remove: removedMain.remove, updates: [...removedMain.updates] }).toEqual({
       remove: ['m'],
       updates: [['s', { role: 'main' }]],
     });
 
-    const out = planMealNight(rows, '2026-10-27', { ...base, label: 'Out' });
+    const out = planMealNight(rows, recipesById, '2026-10-27', { ...base, label: 'Out' });
     expect('error' in out ? null : { remove: out.remove, updates: [...out.updates], keep: out.keep }).toEqual({
       remove: ['s'],
       updates: [['m', { recipe_id: null, label: 'Out', role: null, position: 0 }]],
       keep: ['m'],
     });
 
-    const cleared = planMealNight(rows, '2026-10-27', { ...base, clear: true });
+    const cleared = planMealNight(rows, recipesById, '2026-10-27', { ...base, clear: true });
     expect('error' in cleared ? null : cleared.remove.sort()).toEqual(['m', 's']);
 
-    const fresh = planMealNight([], '2026-10-27', { ...base, recipeId: 'curry', add: true });
+    const fresh = planMealNight([], recipesById, '2026-10-27', { ...base, recipeId: 'curry', add: true });
     expect('error' in fresh ? null : fresh.inserts).toEqual([{ recipeId: 'curry', label: null, role: 'main', position: 0 }]);
 
-    expect(planMealNight(rows, '2026-10-27', { ...base, removeRecipeId: 'pizza' })).toEqual({ error: 'That recipe is not on this night' });
-    expect(planMealNight([], '2026-10-27', base)).toEqual({ error: 'Pass recipe_id or label' });
+    expect(planMealNight(rows, recipesById, '2026-10-27', { ...base, removeRecipeId: 'pizza' })).toEqual({ error: 'That recipe is not on this night' });
+    expect(planMealNight([], recipesById, '2026-10-27', base)).toEqual({ error: 'Pass recipe_id or label' });
   });
 });
 
@@ -372,7 +396,7 @@ describe('draft my week', () => {
   const week = mealWeekDates('2026-10-26');
 
   it('fills only the empty nights from today on', () => {
-    const byDate = mealEntriesByDate([entry('2026-10-28', { recipe_id: 'curry' }), entry('2026-10-29', { recipe_id: 'gone' })]);
+    const byDate = mealEntriesByDate([entry('2026-10-28', { recipe_id: 'curry' }), entry('2026-10-29', { recipe_id: 'gone' })], recipesById);
     expect(draftableNights(week, byDate, recipesById, '2026-10-27')).toEqual([
       '2026-10-27', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01',
     ]);

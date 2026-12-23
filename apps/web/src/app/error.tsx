@@ -10,20 +10,10 @@
 // button there sends it by hand. The web app is served by the server it
 // reports to, so a report that can't be sent isn't kept for later.
 
-import { reportError } from "@homeup/core";
+import { reportError, useCrashReport, type CrashContext, type CrashReporter, type CrashReceipt, type CrashSender } from "@homeup/core";
 import { api } from "@/lib/api-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, RotateCcw, RotateCw, type IconComponent } from "@/components/ui/icons";
-import {
-  buildCrashReport,
-  crashReceiptNote,
-  crashReportLines,
-  reportCrash,
-  type CrashContext,
-  type CrashOutcome,
-  type CrashReceipt,
-  type CrashSender,
-} from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { RooftapTile } from "@/components/brand/rooftap-mark";
@@ -71,30 +61,15 @@ const sendCrash: CrashSender = async (report) => {
   return (await res.json()) as CrashReceipt;
 };
 
+const REPORTER: CrashReporter = { context: crashContext, send: sendCrash, where: "in this browser" };
+
 export default function ErrorScreen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const [showDetails, setShowDetails] = useState(false);
-  const report = useMemo(() => buildCrashReport(error, crashContext()), [error]);
-  const [outcome, setOutcome] = useState<CrashOutcome | null>(null);
+  const crash = useCrashReport(error, REPORTER);
 
   useEffect(() => {
     reportError("[ErrorBoundary]", error);
-    let live = true;
-    void reportCrash(report, sendCrash)
-      .catch((): CrashOutcome => "skipped")
-      .then((result) => live && setOutcome(result));
-    return () => {
-      live = false;
-    };
-  }, [error, report]);
-
-  const sendByHand = useCallback(() => {
-    setOutcome("skipped");
-    void reportCrash(report, sendCrash, { byHand: true })
-      .catch((): CrashOutcome => "skipped")
-      .then(setOutcome);
-  }, [report]);
-
-  const sentNote = crashReceiptNote(outcome === "known" || (outcome && typeof outcome === "object") ? outcome : null);
+  }, [error]);
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-8 py-12">
@@ -113,7 +88,7 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
                 <ListItemTitle>What we sent</ListItemTitle>
                 <ListItemMeta>
                   <span className="text-xs text-muted-foreground">
-                    {sentNote ?? (outcome === null ? "Sending a report" : outcome === "off" ? "Reports are off in this browser" : "See what the report holds")}
+                    {crash.status}
                   </span>
                 </ListItemMeta>
               </ListItemContent>
@@ -127,22 +102,20 @@ export default function ErrorScreen({ error, reset }: { error: Error & { digest?
       {showDetails && (
         <div className="flex w-full max-w-md flex-col gap-3">
           <div className="space-y-1 rounded-xl bg-muted p-3 font-mono text-xs">
-            {crashReportLines(report).map((line, i) => (
+            {crash.lines.map((line, i) => (
               <p key={i} className="break-words">
                 <span className="inline-block w-14 text-muted-foreground">{line.label}</span>
                 {line.value}
               </p>
             ))}
           </div>
-          {outcome === "off" && (
-            <Button size="lg" variant="outline" className="h-11" onClick={sendByHand}>
+          {crash.sendByHand && (
+            <Button size="lg" variant="outline" className="h-11" onClick={crash.sendByHand}>
               Send this report
             </Button>
           )}
           <p className="text-center text-xs text-muted-foreground">
-            {outcome === "off"
-              ? "Crash reports are off in this browser. Only what you see above is sent."
-              : "This is everything the report holds. Turn reports off in Settings > About & updates."}
+            {crash.detailsNote}
           </p>
         </div>
       )}

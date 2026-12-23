@@ -294,6 +294,14 @@ function ListItemTitle({ className, children, style, justMe = false, ...props }:
   const blockInk = usePopBlockInk(className);
   const titleStyle = blockInk ? [blockInk, style] : style;
   // The children stay inline in each branch: the raw text scan reads a local built from them as a View.
+  // Plain words stand alone: a box around them is one view more on every row of every list (HOUP-1150).
+  if (!pen && !justMe && shouldWrapTitleChildren(children)) {
+    return (
+      <Text numberOfLines={lines} className={cn('min-w-0 shrink font-medium text-foreground', className)} style={titleStyle} {...props}>
+        {children}
+      </Text>
+    );
+  }
   return (
     <View className="min-w-0 flex-row items-center gap-1.5">
       {!shouldWrapTitleChildren(children) ? (
@@ -352,6 +360,15 @@ function ListItemMeta({ className, children, ...props }: ViewProps) {
   // meta into a single column-direction wrapper View (fragments stacked
   // vertically, no dots).
   const items = flattenMetaChildren(children);
+  // One part has nothing to sit beside: no row and no wrapper, one view less on
+  // most rows of every list (HOUP-1150). `items-start` keeps it as wide as its words.
+  if (items.length === 1 && !isChipChild(items[0])) {
+    return (
+      <View className={cn('min-w-0 items-start', className)} {...props}>
+        {isTextChild(items[0]) ? <UiText className="text-caption text-muted-foreground">{items[0]}</UiText> : items[0]}
+      </View>
+    );
+  }
   return (
     // HOUP-253: `min-w-0` here too - without it, this nested flex-wrap row's
     // intrinsic content width can still push `ListItemContent` wider than

@@ -51,6 +51,7 @@ import { CareView } from './care/care-view';
 import { cn } from '@/lib/utils';
 import { CommentLink } from '@/components/comment-link';
 import { FocusFlash } from '@/components/focus-flash';
+import { OpenLink } from '@/components/open-link';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 // The page's items, filters, rooms and changes are core useSetupPage, shared
@@ -120,10 +121,23 @@ export default function SetupPage() {
     />
   ) : null;
 
+  // A search hit opens its item, also from the Home care view.
+  const openLink = (
+    <OpenLink
+      param="open"
+      ready={(id) => allSetupItems.some((i) => i.id === id)}
+      onOpen={(id) => {
+        setView('setup');
+        page.edit(allSetupItems.find((i) => i.id === id)!);
+      }}
+    />
+  );
+
   if (page.careOn && view === 'care') {
     return (
       <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
         <FocusFlash />
+        {openLink}
         <CommentLink kind="setup" items={allSetupItems} />
         <CareView
           above={viewSwitch}
@@ -141,6 +155,7 @@ export default function SetupPage() {
   return (
     <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
       <FocusFlash />
+      {openLink}
       <CommentLink kind="setup" items={allSetupItems} />
       {/* Hearth v2 (Pulse, H1): what's still to get is the page's Hero lede,
           with its own meter once something is done (H3); the actions sit

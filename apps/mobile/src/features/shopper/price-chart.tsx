@@ -10,21 +10,19 @@ import { View } from 'react-native';
 import Svg, { Circle, G, Polyline, Rect } from 'react-native-svg';
 import { cssInterop } from 'nativewind';
 import { Text } from '@homeup/ui';
-import { dealToneClass, formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
+import { dealToneClass, priceChartDrawing, sparklineDrawing, type DailyPrice, type DealRating } from '@homeup/core';
 
 cssInterop(Svg, { className: { target: 'style', nativeStyleToProp: { color: true } } });
 cssInterop(G, { className: { target: false, nativeStyleToProp: { color: true } } });
 
 /** 52 x 18 trend for a row; nothing for fewer than two days. */
 export function Sparkline({ series, rating }: { series: readonly DailyPrice[]; rating: DealRating | null }) {
-  if (series.length < 2) return null;
-  const { x, y } = priceChartScale(series, 52, 18, 2);
-  const points = series.map((p, i) => `${x(i).toFixed(1)},${y(p.cents).toFixed(1)}`).join(' ');
-  const last = series[series.length - 1];
+  const line = sparklineDrawing(series);
+  if (!line) return null;
   return (
     <Svg width={52} height={18} viewBox="0 0 52 18" className={dealToneClass(rating)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
-      <Circle cx={x(series.length - 1)} cy={y(last.cents)} r={2} fill="currentColor" />
+      <Polyline points={line.points} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
+      <Circle {...line.today} r={2} fill="currentColor" />
     </Svg>
   );
 }
@@ -42,54 +40,36 @@ export function PriceChart({
   currency: string;
 }) {
   const [width, setWidth] = React.useState(0);
-  const H = 120;
-  const PAD = 8;
-  if (series.length < 2) {
+  const chart = priceChartDrawing(series, usual, currency, { width: width || 320, height: 120, pad: 8 });
+  if (!chart) {
     return <Text className="py-6 text-center text-sm text-muted-foreground">The chart fills in as prices are checked each day.</Text>;
   }
-  const W = width || 320;
-  // Keep the usual band inside the scale so it is always drawn to the same axis.
-  const withBand = usual ? [...series, { day: '', cents: usual.from }, { day: '', cents: usual.to }] : series;
-  const { y, min, max } = priceChartScale(withBand, W, H, PAD);
-  const x = (i: number) => PAD + (i / (series.length - 1)) * (W - PAD * 2);
-  const points = series.map((p, i) => `${x(i).toFixed(1)},${y(p.cents).toFixed(1)}`).join(' ');
-  const last = series[series.length - 1];
-  const label = `Price over ${series.length} days, from ${formatMoney(min, { currency })} to ${formatMoney(max, { currency })}, now ${formatMoney(last.cents, { currency })}`;
   return (
     <View className="gap-1.5">
       <View
         onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={label}
-        style={{ height: H }}
+        accessibilityLabel={chart.label}
+        style={{ height: 120 }}
       >
         {width > 0 && (
-          <Svg width={W} height={H} className="text-foreground">
-            {usual && (
-              <Rect
-                x={0}
-                y={y(usual.to)}
-                width={W}
-                height={Math.max(2, y(usual.from) - y(usual.to))}
-                fill="currentColor"
-                fillOpacity={0.07}
-              />
-            )}
-            <Polyline points={points} fill="none" stroke="currentColor" strokeOpacity={0.75} strokeWidth={2} strokeLinejoin="round" />
+          <Svg width={width} height={120} className="text-foreground">
+            {chart.band && <Rect {...chart.band} fill="currentColor" fillOpacity={0.07} />}
+            <Polyline points={chart.points} fill="none" stroke="currentColor" strokeOpacity={0.75} strokeWidth={2} strokeLinejoin="round" />
             <G className={dealToneClass(rating)}>
-              <Circle cx={x(series.length - 1)} cy={y(last.cents)} r={4.5} fill="currentColor" />
+              <Circle {...chart.today} r={4.5} fill="currentColor" />
             </G>
           </Svg>
         )}
       </View>
       <View className="flex-row justify-between">
         <Text className="font-mono text-[11.5px] text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-          {priceDayLabel(series[0].day)}
+          {chart.firstDay}
         </Text>
-        {usual && (
+        {chart.usualText && (
           <Text className="font-mono text-[11.5px] text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-            usual {formatMoney(usual.from, { currency })} to {formatMoney(usual.to, { currency })}
+            {chart.usualText}
           </Text>
         )}
         <Text className="font-mono text-[11.5px] text-muted-foreground">today</Text>

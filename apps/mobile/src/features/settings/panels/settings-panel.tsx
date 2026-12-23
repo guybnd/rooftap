@@ -153,6 +153,56 @@ export function SettingsPanel({
   );
 }
 
+/**
+ * A setting with one thing to do ("Name", "Ava", Edit). In a tab that folds its
+ * panels it is a row of its own between them; `title` picks its tile's colour.
+ */
+function SettingsActionRowView({
+  icon: Icon,
+  title,
+  value,
+  action,
+  onPress,
+  disabled,
+}: {
+  icon: IconComponent;
+  title: string;
+  value?: string;
+  action: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const tint = React.useContext(TintContext);
+  return (
+    <Pressable
+      onPress={() => {
+        haptics.select();
+        onPress();
+      }}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${title}, ${value}, ${action}` : `${title}, ${action}`}
+      className="min-h-14 flex-row items-center gap-3 border-t border-border px-4 py-2.5 active:bg-accent/30 disabled:opacity-50"
+    >
+      <PanelTile Icon={Icon} hue={tint ? settingsPanelHue(title) : undefined} />
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={1} className="font-heading text-title font-semibold text-foreground">
+          {title}
+        </Text>
+        {!!value && (
+          <Text numberOfLines={1} className="text-caption text-muted-foreground">
+            {value}
+          </Text>
+        )}
+      </View>
+      <Text className="shrink-0 text-sm font-medium text-primary">{action}</Text>
+    </Pressable>
+  );
+}
+
+/** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
+export const SettingsActionRow = memoRow(SettingsActionRowView);
+
 /** H4 inset group: the panel owns the border, rows sit on a fill with hairlines. */
 export function SettingsInset({ className, style, ...props }: React.ComponentProps<typeof ListGroup>) {
   // Pop (Guy, Dec 5: "Rough"): a grey fill reads muddy on a coloured card,

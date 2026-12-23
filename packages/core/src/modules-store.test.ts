@@ -354,6 +354,7 @@ describe('server schema', () => {
       'filing joint Up payments as costs',
       'the weekly money digest',
       'archiving costs, future prices and an Income category',
+      'keeping an archived cost in the months before it ended',
       'hiding money insights and keeping subscriptions',
       'weekly and monthly money summaries from the assistant',
       'keeping your choice of dashboard panels',
@@ -386,6 +387,8 @@ describe('server schema', () => {
       'new comments marked until you read them',
       'choosing what each connected app may do',
       "choosing a folder's picture and colour",
+      'leaving a home, and making someone else its owner',
+      'a notification when a price you watch drops to your target',
       'keeping the time zone you pick',
     ]);
 
@@ -422,6 +425,7 @@ describe('server schema', () => {
       'filing joint Up payments as costs',
       'the weekly money digest',
         'archiving costs, future prices and an Income category',
+        'keeping an archived cost in the months before it ended',
         'hiding money insights and keeping subscriptions',
         'weekly and monthly money summaries from the assistant',
         'keeping your choice of dashboard panels',
@@ -454,6 +458,8 @@ describe('server schema', () => {
         'new comments marked until you read them',
         'choosing what each connected app may do',
         "choosing a folder's picture and colour",
+        'leaving a home, and making someone else its owner',
+        'a notification when a price you watch drops to your target',
         'keeping the time zone you pick',
       ]);
     } finally {

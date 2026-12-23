@@ -68,6 +68,7 @@ import { DocumentCalendarFlow } from '@/features/calendar/document-calendar-flow
 import { CaptureFlow } from '@/components/documents/capture-flow';
 import { FiledCard } from '@/components/documents/filed-card';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
+import { useOpenLink } from '@/lib/use-open-link';
 import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/components/documents/document-preview';
 import { DocumentsHead, DocumentsListHeader } from '@/components/documents/list-header';
 import { FirstSteps } from '@/components/first-steps';
@@ -217,6 +218,15 @@ export default function DocumentsSectionScreen() {
   const [previewingDoc, setPreviewingDoc] = React.useState<UnifiedDocument | null>(null);
   // The file sheet: a tap on a file shows it there before anything opens.
   const [sheetKey, setSheetKey] = React.useState<string | null>(null);
+  // A search hit opens its file, in the folder it sits in.
+  useOpenLink(
+    'open',
+    (key) => {
+      setFolderId(docs.find((d) => d.key === key)?.folderId ?? null);
+      setSheetKey(key);
+    },
+    { ready: (key) => docs.some((d) => d.key === key) },
+  );
   const sheetDoc = sheetKey ? (docs.find((d) => d.key === sheetKey) ?? null) : null;
   // The row a PDF is opening from: fetching its link takes a moment, so the
   // row shows a spinner until the viewer is up.

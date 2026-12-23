@@ -48,7 +48,7 @@ describe("globals.css under a look", () => {
     const night = names(POP_LOOKS.night);
     const found: string[] = [];
     for (const r of rules) {
-      const has = r.selector.includes('[data-look="dark"]') ? night : new Set([...day].filter((n) => night.has(n)));
+      const has = r.selector.includes('[data-look="dark"]') ? night : r.selector.includes('[data-look="light"]') ? day : new Set([...day].filter((n) => night.has(n)));
       for (const [name] of r.body.matchAll(/--look-[a-z-]+/g)) if (!has.has(name)) found.push(`${r.at} ${name}`);
     }
     expect(found).toEqual([]);

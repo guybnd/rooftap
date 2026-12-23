@@ -37,6 +37,7 @@ export function useGroceryItemForm({
   item,
   groupId,
   currentUserId,
+  need = false,
   name = '',
   aisle = 'other',
   customAisles,
@@ -50,6 +51,8 @@ export function useGroceryItemForm({
   item?: GroceryItem;
   groupId: string;
   currentUserId: string | null;
+  /** Someone adds this one again: it opens as needed, and saving puts it back on the list. */
+  need?: boolean;
   /** What a new item starts with. Ignored when editing. */
   name?: string;
   aisle?: string;
@@ -60,10 +63,10 @@ export function useGroceryItemForm({
   onSave: (item: GroceryItem) => void;
   onClose: () => void;
 }) {
-  const { form: typed, start, set, update } = useItemForm<Typed>(open, () => ({
+  const { form: typed, start: opened, set, update } = useItemForm<Typed>(open, () => ({
     name: item?.name ?? name,
     aisle: item?.aisle ?? aisle,
-    status: item?.status ?? 'needed',
+    status: need ? 'needed' : (item?.status ?? 'needed'),
     quantity: item?.quantity ?? null,
     unit: item ? (item.unit ?? '') : (aisleUnits?.[aisle] ?? ''),
     price: item?.price_cents != null ? item.price_cents / 100 : null,
@@ -75,6 +78,8 @@ export function useGroceryItemForm({
     ownPrice: item?.price_cents != null,
     ownShelfLife: item?.shelf_life_days != null,
   }));
+  // What the item was, not what `need` made of it: that is a change to save, too.
+  const start = need && item ? { ...opened, status: item.status } : opened;
   // A new name fills in the price and shelf life the library knows of it. They
   // follow the name, and a library that lands late, until the person sets them:
   // "Oat" on the way to "Oat milk" must not leave its own price behind.

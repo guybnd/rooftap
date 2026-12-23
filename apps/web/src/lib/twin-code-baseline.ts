@@ -20,7 +20,6 @@ export const TWIN_CODE_BASELINE: string[] = [
   "apps/web/src/app/tasks/task-row.tsx: TILE_FACE_DONE",
   "apps/web/src/components/api-keys-settings.tsx: ResultChip",
   "apps/web/src/components/assistant-settings.tsx: ReplyNotificationRows",
-  "apps/web/src/components/assistant-settings.tsx: useAssistantSettings",
   "apps/web/src/components/assistant-spending.tsx: BudgetMeter",
   "apps/web/src/components/cook/step-timer-chip.tsx: LiveStepTimerChip",
   "apps/web/src/components/mcp-settings.tsx: ALL_TOOL_NAMES",

@@ -6,61 +6,17 @@
 // Renew. Every suggestion carries the advice note: general information,
 // never advice, and no affiliate links.
 // Native twin: apps/mobile/src/features/insurance/renewal-sheet.tsx.
-import { useState } from 'react';
 import { Check, ExternalLink, Info, Phone, X } from "@/components/ui/icons";
-import {
-  compareSites,
-  policyMoney,
-  parseMoneyInput,
-  renewalChangeLine,
-  renewalChecks,
-  renewButtonLabel,
-  todayISO,
-  INSURANCE_ADVICE_NOTE,
-  type InsuranceApi,
-  type InsurancePolicy,
-  quotePricePlaceholder,
-} from '@homeup/core';
+import { policyMoney, renewButtonLabel, INSURANCE_ADVICE_NOTE, type RenewalSheetProps, useRenewalSheet, quotePricePlaceholder } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { cn } from '@/lib/utils';
 
-export function RenewalSheet({
-  open,
-  onOpenChange,
-  policy,
-  api,
-  region,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  policy: InsurancePolicy;
-  api: InsuranceApi;
-  region?: string | null;
-}) {
-  const [price, setPrice] = useState('');
-  const [quoteFrom, setQuoteFrom] = useState('');
-  const [quotePrice, setQuotePrice] = useState('');
-  const changeLine = renewalChangeLine(policy, api.home);
-  const rising = (policy.renewal_premium_cents ?? 0) > (policy.premium_cents ?? Infinity);
-  const checks = renewalChecks(policy, api.home);
-  const sites = compareSites(policy.kind, policy.country ?? region ?? undefined);
-
-  const savePrice = () => {
-    const cents = parseMoneyInput(price);
-    if (cents == null) return;
-    api.patch(policy.id, { renewal_premium_cents: cents });
-    setPrice('');
-  };
-  const addQuote = () => {
-    const cents = parseMoneyInput(quotePrice);
-    if (!quoteFrom.trim() || cents == null) return;
-    api.logQuote(policy, { provider: quoteFrom.trim(), cents, on: todayISO() });
-    setQuoteFrom('');
-    setQuotePrice('');
-  };
+export function RenewalSheet({ open, onOpenChange, policy, api, region }: RenewalSheetProps) {
+  const sheet = useRenewalSheet({ policy, api, region, onOpenChange });
+  const { changeLine, rising, checks, sites, price, setPrice, savePrice, quoteFrom, setQuoteFrom, quotePrice, setQuotePrice, addQuote } = sheet;
 
   return (
     <BottomSheet
@@ -92,7 +48,7 @@ export function RenewalSheet({
                 }}
               >
                 <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Renewal price, from the letter" aria-label="Renewal price" className="tabular-nums" />
-                <Button type="submit" variant="secondary" className="h-9 shrink-0" disabled={parseMoneyInput(price) == null}>
+                <Button type="submit" variant="secondary" className="h-9 shrink-0" disabled={!sheet.canSavePrice}>
                   Save
                 </Button>
               </form>
@@ -117,7 +73,7 @@ export function RenewalSheet({
           </section>
         )}
 
-        {(sites.length > 0 || policy.claims_phone) && (
+        {(sites.length > 0 || sheet.claimsHref) && (
           <section className="space-y-2">
             <h2 className="px-1 text-sm font-medium text-muted-foreground">Places to compare</h2>
             <ListGroup>
@@ -134,9 +90,9 @@ export function RenewalSheet({
                   </a>
                 </ListItem>
               ))}
-              {policy.claims_phone && (
+              {sheet.claimsHref && (
                 <ListItem asChild>
-                  <a href={`tel:${policy.claims_phone.replace(/\s+/g, '')}`}>
+                  <a href={sheet.claimsHref}>
                     <ListItemContent>
                       <ListItemTitle>Call {policy.provider ?? 'your insurer'}</ListItemTitle>
                       <ListItemMeta>Ask them to match your best quote</ListItemMeta>
@@ -180,7 +136,7 @@ export function RenewalSheet({
           >
             <Input value={quoteFrom} onChange={(e) => setQuoteFrom(e.target.value)} placeholder="Insurer" aria-label="Quote from" maxLength={120} />
             <Input inputMode="decimal" value={quotePrice} onChange={(e) => setQuotePrice(e.target.value)} placeholder={quotePricePlaceholder(policy)} aria-label="Quote price" className="w-36 shrink-0 tabular-nums" />
-            <Button type="submit" variant="secondary" className="h-9 shrink-0" disabled={!quoteFrom.trim() || parseMoneyInput(quotePrice) == null}>
+            <Button type="submit" variant="secondary" className="h-9 shrink-0" disabled={!sheet.canAddQuote}>
               Add
             </Button>
           </form>
@@ -194,10 +150,7 @@ export function RenewalSheet({
         {policy.renews_on && (
           <Button
             className="h-11 w-full rounded-full"
-            onClick={() => {
-              api.renew(policy);
-              onOpenChange(false);
-            }}
+            onClick={sheet.renew}
           >
             {renewButtonLabel(policy, api.home)}
           </Button>

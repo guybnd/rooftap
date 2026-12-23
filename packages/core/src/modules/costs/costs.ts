@@ -53,6 +53,9 @@ export function totalForPeriod(items: CostItem[], period: Period): number {
   return items.reduce((sum, i) => sum + amountForPeriod(i, period), 0);
 }
 
+/** Categories whose payments count as bills even off a recurring line. */
+export const BILL_CATEGORIES: ReadonlySet<CostCategory> = new Set<CostCategory>(['rent', 'utilities', 'internet', 'insurance', 'subscription']);
+
 export const CATEGORY_META: Record<CostCategory, { label: string; color: string }> = {
   rent: { label: "Rent", color: "bg-blue-900/40 text-blue-300" },
   utilities: { label: "Utilities", color: "bg-amber-900/40 text-amber-300" },

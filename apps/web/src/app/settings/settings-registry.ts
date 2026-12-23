@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { CONNECTORS, SETTINGS_TABS, moduleSettingsTabs, type ConnectorPanelId, type ModuleId, type SettingsPanelId, type SettingsTabId } from "@homeup/core";
+import { OwnAccountSettings } from "@/components/own-account-settings";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { SectionPreferences } from "@/components/section-preferences";
 import { GroupManager } from "@/components/group-manager";
@@ -36,6 +37,7 @@ import { WhatsNewHistory } from "@/components/whats-new";
 import { VersionSettings } from "@/components/version-settings";
 import { CrashReportsSettings } from "@/components/crash-reports-settings";
 import { DeleteAccountSettings } from "@/components/delete-account-settings";
+import { SignOutSettings } from "@/components/sign-out-settings";
 
 // Every connector's Settings > Connectors panel by its core id (connectors.ts,
 // .docs/connectors.md). The Connectors menu lists them in registry order, and
@@ -61,7 +63,7 @@ export interface SettingsTab {
 const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, "fold" | "panels">> = {
   you: {
     fold: true,
-    panels: [AppearanceSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, NavigationSettings, SectionPreferences],
+    panels: [OwnAccountSettings, AppearanceSettings, NotificationsSettings, MorningSummarySettings, NotificationKinds, NavigationSettings, SectionPreferences],
   },
   house: { fold: false, panels: [GroupManager, UsersManager, HomeProfileSettings] },
   tiles: { fold: false, panels: [ModulesSettings] },
@@ -69,7 +71,7 @@ const TAB_PANELS: Record<SettingsTabId, Pick<SettingsTab, "fold" | "panels">> = 
     fold: true,
     panels: [...CONNECTORS.map((c) => CONNECTOR_PANELS[c.panel]), HouseholdAiKeys, AiProvidersSettings, ApiKeysSettings, PatSettings, McpSettings, FeedbackInbox],
   },
-  about: { fold: false, panels: [VersionSettings, WhatsNewHistory, CrashReportsSettings, DeleteAccountSettings] },
+  about: { fold: false, panels: [VersionSettings, WhatsNewHistory, CrashReportsSettings, SignOutSettings, DeleteAccountSettings] },
 };
 
 export const settingsTabs: SettingsTab[] = SETTINGS_TABS.map((meta) => ({ ...meta, ...TAB_PANELS[meta.id] }));

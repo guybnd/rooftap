@@ -89,6 +89,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261022170000_cost_redesign',
     label: 'archiving costs, future prices and an Income category',
   },
+  'costs.archive-day': {
+    minSchema: '20261223170000_cost_archive_day',
+    label: 'keeping an archived cost in the months before it ended',
+  },
   'costs.insight-marks': {
     minSchema: '20261023030000_money_insight_marks',
     label: 'hiding money insights and keeping subscriptions',
@@ -216,6 +220,14 @@ export const SERVER_FEATURES = {
   'documents.folder-looks': {
     minSchema: '20261223090000_folder_looks_and_pins',
     label: 'choosing a folder\'s picture and colour',
+  },
+  'household.leave': {
+    minSchema: '20261223173000_leave_and_hand_over_household',
+    label: 'leaving a home, and making someone else its owner',
+  },
+  'shopper.price-alerts': {
+    minSchema: '20261223172000_price_alert',
+    label: 'a notification when a price you watch drops to your target',
   },
   'settings.time-zone-choice': {
     minSchema: '20261223150000_days_and_reminders',

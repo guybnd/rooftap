@@ -33,6 +33,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from "@/lib/use-save-settings";
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
+import { OpenLink } from '@/components/open-link';
 import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -107,6 +108,9 @@ export default function RewardsPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
+      {/* A search hit opens its scheme; the Assistant's perk row opens the scheme the perk belongs to. */}
+      <OpenLink param="open" onOpen={setSchemeId} ready={(id) => schemeById.has(id)} />
+      <OpenLink param="focus" onOpen={(id) => setSchemeId(perks.find((k) => k.id === id)?.scheme_id ?? null)} ready={(id) => perks.some((k) => k.id === id)} />
       <PageHead
         layout="inline"
         value={lede.value}

@@ -4,119 +4,30 @@
 // the server, only its last four characters. Disconnecting removes every
 // transaction read from Up. One primary action (PC).
 // Web twin: apps/web/src/components/up-bank-settings.tsx.
-import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Landmark } from '@homeup/ui/src/icons';
-import { Button, Input, Text, toast } from '@homeup/ui';
-import { timeAgo, useModules, type BankShareMode, type UpBankStatus, AUTO_COSTS_HELP, UP_BANK_HELP, UP_BANK_OLD_SERVER, UP_BANK_NOT_ALLOWED, BANK_SHARE_CHOICES } from '@homeup/core';
+import { Button, Input, Text } from '@homeup/ui';
+import {
+  AUTO_COSTS_HELP,
+  UP_BANK_CONNECTED_HELP,
+  UP_BANK_DIGEST_HELP,
+  UP_BANK_NOT_ALLOWED,
+  UP_BANK_OLD_SERVER,
+  UP_BANK_HELP,
+  BANK_SHARE_CHOICES,
+  timeAgo,
+  useUpBankSettings,
+} from '@homeup/core';
 import { upBankApi } from '@/features/costs/up-bank-api';
 import { SettingsChoiceRow, SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 export function UpBankSettings() {
-  const modules = useModules();
-  const supported = modules.server('connectors.up-bank');
-  // Older servers only know on or off.
-  const modes = modules.server('connectors.up-bank-sharing');
-  const autoFiling = modules.server('connectors.up-bank-auto');
-  // The digest is an Assistant message, so it needs the Assistant on.
-  const digest = modules.server('connectors.up-bank-digest') && modules.isEnabled('assistant');
-  const [status, setStatus] = useState<UpBankStatus | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [token, setToken] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    upBankApi.status().then(setStatus).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (supported) load();
-  }, [supported, load]);
-
-  const connection = status?.connection ?? null;
-
-  const connect = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      setStatus(await upBankApi.save({ token }));
-      setEditing(false);
-      setToken('');
-      toast.success(connection ? 'Up token updated' : 'Up connected');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't connect.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const setShared = async (shared: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, shared } });
-    try {
-      setStatus(await upBankApi.save({ shared }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const setShareMode = async (shareMode: BankShareMode) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, shareMode, shared: shareMode !== 'none' } });
-    try {
-      setStatus(await upBankApi.save({ shareMode }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const setAutoCosts = async (autoCosts: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, autoCosts } });
-    try {
-      setStatus(await upBankApi.save({ autoCosts }));
-      if (autoCosts) toast.success('Joint payments are being filed in Costs');
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const setWeeklyDigest = async (weeklyDigest: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, weeklyDigest } });
-    try {
-      setStatus(await upBankApi.save({ weeklyDigest }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const disconnect = async () => {
-    setBusy(true);
-    try {
-      await upBankApi.disconnect();
-      setStatus((s) => (s ? { ...s, connection: null } : s));
-      toast.message('Up disconnected.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not disconnect.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!supported) {
+  const up = useUpBankSettings(upBankApi);
+  const { status, connection, busy, editing } = up;
+  if (!up.supported) {
     return <SettingsPanel icon={Landmark} title="Up Bank" description={UP_BANK_OLD_SERVER} />;
   }
   if (!status) return null;
-  const showForm = status.allowed && status.canStore && (!connection || editing);
   const synced = timeAgo(connection?.lastSyncedAt);
 
   return (
@@ -127,7 +38,7 @@ export function UpBankSettings() {
         !status.allowed
           ? UP_BANK_NOT_ALLOWED
           : connection
-            ? 'Your Up spending shows in Costs, and the assistant can answer questions about it. Disconnecting removes the transactions Rooftap read from Up.'
+            ? UP_BANK_CONNECTED_HELP
             : UP_BANK_HELP
       }
     >
@@ -144,20 +55,20 @@ export function UpBankSettings() {
                 </Text>
               </View>
               {status.allowed && !editing && (
-                <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => setEditing(true)}>
+                <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => up.setEditing(true)}>
                   <Text className="text-sm font-medium text-foreground">Change</Text>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => void disconnect()}>
+              <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => void up.disconnect()}>
                 <Text className="text-sm font-medium text-foreground">Disconnect</Text>
               </Button>
             </View>
-            {modes ? (
+            {up.modes ? (
               BANK_SHARE_CHOICES.map((c) => (
                 <SettingsChoiceRow
                   key={c.mode}
-                  selected={(connection.shareMode ?? (connection.shared ? 'all' : 'none')) === c.mode}
-                  onSelect={() => void setShareMode(c.mode)}
+                  selected={up.shareMode === c.mode}
+                  onSelect={() => up.setShareMode(c.mode)}
                   title={c.title}
                   description={c.description}
                   disabled={!status.allowed}
@@ -169,31 +80,31 @@ export function UpBankSettings() {
                 description="Others in your home see your spending, and the assistant can use it when they ask."
                 checked={connection.shared}
                 disabled={!status.allowed}
-                onChange={(on) => void setShared(on)}
+                onChange={up.setShared}
               />
             )}
-            {autoFiling && modes && connection.autoCosts !== undefined && (
+            {up.autoFiling && up.modes && connection.autoCosts !== undefined && (
               <SettingsSwitchRow
                 title="File joint payments as costs"
                 description={AUTO_COSTS_HELP}
                 checked={connection.autoCosts}
                 disabled={!status.allowed || (connection.shareMode ?? 'none') === 'none'}
-                onChange={(on) => void setAutoCosts(on)}
+                onChange={up.setAutoCosts}
               />
             )}
-            {digest && modes && connection.weeklyDigest !== undefined && (
+            {up.digest && up.modes && connection.weeklyDigest !== undefined && (
               <SettingsSwitchRow
                 title="Weekly money digest"
-                description="On Sundays the assistant posts the week's shared spending, anything worth a look and the bills ahead in the Household chat."
+                description={UP_BANK_DIGEST_HELP}
                 checked={connection.weeklyDigest}
                 disabled={!status.allowed || (connection.shareMode ?? 'none') === 'none'}
-                onChange={(on) => void setWeeklyDigest(on)}
+                onChange={up.setWeeklyDigest}
               />
             )}
           </SettingsInset>
         )}
 
-        {showForm && (
+        {up.showForm && (
           <View className="gap-2">
             <Input
               accessibilityLabel="Up personal access token"
@@ -201,18 +112,18 @@ export function UpBankSettings() {
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
-              value={token}
-              onChangeText={setToken}
+              value={up.token}
+              onChangeText={up.setToken}
               editable={!busy}
               className="h-11"
             />
             {connection && <Text className="px-1 text-xs text-muted-foreground">{UP_BANK_HELP}</Text>}
             <View className="flex-row gap-2">
-              <Button disabled={busy || !token.trim()} onPress={() => void connect()} className="h-11 self-start px-3.5">
+              <Button disabled={busy || !up.token.trim()} onPress={() => void up.connect()} className="h-11 self-start px-3.5">
                 <Text className="text-sm font-medium text-primary-foreground">{busy ? 'Connecting…' : connection ? 'Save' : 'Connect'}</Text>
               </Button>
               {editing && (
-                <Button variant="ghost" disabled={busy} onPress={() => setEditing(false)} className="h-11 px-3.5">
+                <Button variant="ghost" disabled={busy} onPress={() => up.setEditing(false)} className="h-11 px-3.5">
                   <Text className="text-sm font-medium text-foreground">Cancel</Text>
                 </Button>
               )}
@@ -222,7 +133,7 @@ export function UpBankSettings() {
         {status.allowed && !status.canStore && !connection && (
           <Text className="text-xs text-muted-foreground">{"This server isn't set up to store tokens yet (HOUSEHOLD_KEYS_SECRET)."}</Text>
         )}
-        {error && <Text className="text-xs text-destructive">{error}</Text>}
+        {up.error && <Text className="text-xs text-destructive">{up.error}</Text>}
       </View>
     </SettingsPanel>
   );

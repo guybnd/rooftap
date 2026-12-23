@@ -1,6 +1,6 @@
 "use client";
 
-import { reportError } from "@homeup/core";
+import { reportError, siteName } from "@homeup/core";
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
@@ -9,15 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
 import { Store, Plus, ExternalLink } from "@/components/ui/icons";
-
-/** "https://www.bunnings.com.au/x" -> "bunnings.com.au": the row's meta, not the raw URL. */
-function linkLabel(url: string): string {
-  try {
-    return new URL(url.startsWith("http") ? url : `https://${url}`).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 
 /**
  * FLUX-65 (Home Setup): manage the household's stores — name + optional link
@@ -165,7 +156,7 @@ export function SetupStoresSettings() {
                   <span className="block truncate text-sm font-medium text-foreground">{s.name}</span>
                   {(s.url || s.address) && (
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      {[s.url ? linkLabel(s.url) : null, s.address].filter(Boolean).join(" · ")}
+                      {[s.url ? siteName(s.url) : null, s.address].filter(Boolean).join(" · ")}
                     </span>
                   )}
                 </button>

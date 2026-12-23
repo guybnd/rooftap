@@ -2,12 +2,11 @@
 
 import { CalendarDays, Eye, ClipboardCheck, SkipForward, RotateCcw, Bookmark } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import type { ApartmentWithScore, Appointment } from '@homeup/core';
 import type { ApartmentQuickFilter } from '@homeup/core';
 
 interface DashboardStatsProps {
-  apartments: ApartmentWithScore[];
-  appointments: Appointment[];
+  /** What each tile opens (core useQuickFilter). */
+  counts: Record<ApartmentQuickFilter, number>;
   activeFilter: ApartmentQuickFilter;
   onFilterChange: (filter: ApartmentQuickFilter) => void;
 }
@@ -20,21 +19,14 @@ interface DashboardStatsProps {
 //   hue only when it is a state (Rebook).
 // - Empty chrome: a tile with nothing in it hides unless it is the active one.
 // Mirrors apps/mobile/src/features/homesearch/dashboard-stats.tsx.
-export function DashboardStats({ apartments, appointments, activeFilter, onFilterChange }: DashboardStatsProps) {
-  const scheduledCount = appointments.filter((a) => a.status === "scheduled").length;
-  const viewedCount = appointments.filter((a) => a.status === "viewed").length;
-  const toBookCount = apartments.filter((a) => a.disposition === "to_book").length;
-  const skippedCount = apartments.filter((a) => a.disposition === "skipped").length;
-  const rebookCount = apartments.filter((a) => a.disposition === "rebook").length;
-  const unscoredCount = apartments.filter((a) => a.score === null && a.preliminaryAvg == null).length;
-
+export function DashboardStats({ counts, activeFilter, onFilterChange }: DashboardStatsProps) {
   const stats: { key: ApartmentQuickFilter; icon: typeof Bookmark; label: string; value: number; valueClassName?: string }[] = [
-    { key: "to-book", icon: Bookmark, label: "To book", value: toBookCount },
-    { key: "has-appointment", icon: CalendarDays, label: "Booked", value: scheduledCount },
-    { key: "viewed", icon: Eye, label: "Visited", value: viewedCount },
-    { key: "rebook", icon: RotateCcw, label: "Rebook", value: rebookCount, valueClassName: "text-warning" },
-    { key: "needs-score", icon: ClipboardCheck, label: "To score", value: unscoredCount },
-    { key: "skipped", icon: SkipForward, label: "Skipped", value: skippedCount },
+    { key: "to-book", icon: Bookmark, label: "To book", value: counts["to-book"] },
+    { key: "has-appointment", icon: CalendarDays, label: "Booked", value: counts["has-appointment"] },
+    { key: "viewed", icon: Eye, label: "Visited", value: counts.viewed },
+    { key: "rebook", icon: RotateCcw, label: "Rebook", value: counts.rebook, valueClassName: "text-warning" },
+    { key: "needs-score", icon: ClipboardCheck, label: "To score", value: counts["needs-score"] },
+    { key: "skipped", icon: SkipForward, label: "Skipped", value: counts.skipped },
   ];
   const visible = stats.filter((s) => s.value > 0 || s.key === activeFilter);
   if (visible.length === 0) return null;

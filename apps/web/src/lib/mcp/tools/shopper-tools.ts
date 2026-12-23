@@ -60,7 +60,7 @@ export function shopperTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "watch_item",
     {
       description:
-        'Shopper: add something to the watchlist so Rooftap checks its price every day and says when it reaches the target. Use it for "tell me when X drops under $Y". Amounts in cents. status idea keeps it on the list without price checks. keep_from_user_ids keeps it (and its prices) from those members, for a present; not in the household\'s shared chat. Use start_scout instead when they want someone to research what to buy.',
+        'Shopper: add something to the watchlist so Rooftap checks its price and sends them a notification when it drops to the target. Use it for "tell me when X drops under $Y". Amounts in cents. status idea keeps it on the list without price checks. keep_from_user_ids keeps it (and its prices) from those members, for a present; not in the household\'s shared chat. Use start_scout instead when they want someone to research what to buy.',
       inputSchema: {
         title: z.string().min(1).max(200),
         query: z.string().max(200).optional().describe("What to search the stores for, when it differs from the title."),
@@ -104,7 +104,7 @@ export function shopperTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_watch_item",
     {
       description:
-        "Shopper: change a watchlist item (id from get_watchlist): its target or budget (cents, null clears), need-by date, notes, or status (watching, idea, or bought once they have it). remove true takes it off the list.",
+        "Shopper: change a watchlist item (id from get_watchlist): its target or budget (cents, null clears; whoever sets the target gets the notification when the price drops to it), need-by date, notes, or status (watching, idea, or bought once they have it). remove true takes it off the list.",
       inputSchema: {
         want_id: z.string(),
         title: z.string().min(1).max(200).optional(),
@@ -124,6 +124,8 @@ export function shopperTools(ctx: HouseholdToolContext): HouseholdTool[] {
         for (const [k, v] of Object.entries(fields)) if (v !== undefined) patch[k] = typeof v === "string" ? v.trim() || null : v;
         if (fields.status === "bought" && want.status !== "bought") patch.bought_at = new Date().toISOString();
         if (fields.status && fields.status !== "bought") patch.bought_at = null;
+        // Whoever changes the target is the one told when the price gets there.
+        if (fields.target_cents != null && fields.target_cents !== want.target_cents) patch.target_set_by = userId;
       }
       if (Object.keys(patch).length === 0) return fail("Nothing to change.");
       await db.update("shopper_wants", want.id, patch);

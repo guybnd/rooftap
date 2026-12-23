@@ -17,6 +17,8 @@ export const ADMIN_DOOR_BASELINE: Record<string, number> = {
   "apps/web/src/app/api/shopper/refresh/route.ts": 2,
   "apps/web/src/app/api/shopper/scout/[id]/route.ts": 2,
   "apps/web/src/lib/shopper/lookup.ts": 1,
+  // The price alert of that same check: marks the watch as told, once.
+  "apps/web/src/lib/shopper/price-alert.ts": 2,
   // Reads a watch by id for the person asking, then checks membership and isKeptFrom by hand.
   "apps/web/src/lib/shopper/route-helpers.ts": 1,
   "apps/web/src/lib/shopper/scout-thread.ts": 2,

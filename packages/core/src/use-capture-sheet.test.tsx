@@ -40,7 +40,7 @@ describe('useCaptureSheet', () => {
   it('opens the item that already has the typed name, and a new one otherwise', () => {
     const { result, close } = render();
     act(() => result.current.addAs('grocery', ' milk '));
-    expect(result.current.editor).toMatchObject({ kind: 'grocery', item: { id: 'g1' }, name: '' });
+    expect(result.current.editor).toMatchObject({ kind: 'grocery', item: { id: 'g1' }, name: '', need: true });
     expect(close).toHaveBeenCalledOnce();
     act(() => result.current.addAs('grocery', 'Eggs'));
     expect(result.current.editor).toEqual({ kind: 'grocery', item: undefined, name: 'Eggs' });

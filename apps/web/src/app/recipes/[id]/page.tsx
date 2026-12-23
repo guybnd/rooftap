@@ -381,6 +381,7 @@ function IngredientRow({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => onToggle(match)}
           title="Flip between Have and Need"
+          aria-pressed={match.status === 'have'}
           className={cn(
             "relative inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']",
             match.status === 'have'

@@ -7,7 +7,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoreEnvironment } from './data/store-environment';
 import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
-import { todayISO } from './date-utils';
+import { todayISO, toISODate } from './date-utils';
+import { authGateway } from './auth/gateway';
+import { reportError } from './report';
 import { useToday } from './hooks/use-today';
 import { feel } from './feel';
 import { useModulePicker, useModules } from './modules-store';
@@ -42,6 +44,18 @@ function writeSeen(value: string): void {
     getStoreEnvironment().keyValue.setItem(WHATS_NEW_SEEN_KEY, value);
   } catch {
     // Storage unavailable: worst case the sheet shows again next launch.
+  }
+}
+
+/** The local day this person's account was made, or null when it can't tell. */
+async function readAccountDay(): Promise<string | null> {
+  try {
+    const { data } = await authGateway.getSession(getStoreEnvironment().supabase);
+    const made = data.session?.user.created_at;
+    return made ? toISODate(new Date(made)) : null;
+  } catch (err) {
+    reportError("What's new: reading the account failed", err);
+    return null;
   }
 }
 
@@ -85,11 +99,23 @@ export function useWhatsNew(input: {
   // Another launch sheet (the notifications ask) is up: wait for it.
   const otherSheetUp = useLaunchSheetBusy();
 
+  // Read once somebody is signed in and home: a device with no record starts from their account.
   useEffect(() => {
-    const { seen: initial, seeded } = resolveSeen(readSeen(), WHATS_NEW_ENTRIES, todayISO());
-    if (seeded) writeSeen(serializeSeen(initial, [], WHATS_NEW_ENTRIES));
-    setSeen(initial);
-  }, []);
+    if (!input.ready || seen) return;
+    let live = true;
+    const stored = readSeen();
+    const start = (accountDay: string | null) => {
+      if (!live) return;
+      const { seen: initial, seeded } = resolveSeen(stored, WHATS_NEW_ENTRIES, todayISO(), accountDay);
+      if (seeded) writeSeen(serializeSeen(initial, [], WHATS_NEW_ENTRIES));
+      setSeen(initial);
+    };
+    if (stored) start(null);
+    else void readAccountDay().then(start);
+    return () => {
+      live = false;
+    };
+  }, [input.ready, seen]);
 
   useEffect(() => {
     if (done || view || !seen || !known || !input.ready || otherSheetUp) return;

@@ -4,7 +4,7 @@
 // dialog. The app passes this device's push state and a way to turn push on;
 // the hook decides when the ask shows and keeps the answer on this device.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { takePushBack } from './data/device-person';
+import { isDeviceOf, takePushBack } from './data/device-person';
 import { getStoreEnvironment } from './data/store-environment';
 import { todayISO } from './date-utils';
 import { setLaunchSheetOpen, useLaunchSheetBusy } from './launch-sheets';
@@ -84,13 +84,16 @@ export function useNotificationAsk(input: {
     void readPush().then((state) => {
       if (!live) return;
       setPush({ person, state });
+      // The server may have dropped this device since (signed out everywhere from
+      // another one, or a changed address), and nothing here can tell: register again.
+      if (state === 'on' && person && isDeviceOf(person)) void enable();
       setShowing(false);
       setClosed(false);
     });
     return () => {
       live = false;
     };
-  }, [ready, pushKnown, person, readPush]);
+  }, [ready, pushKnown, person, readPush, enable]);
 
   useEffect(() => {
     if (showing || closed || record === undefined || !known || !ready || !push || !pushKnown || otherSheetUp) return;

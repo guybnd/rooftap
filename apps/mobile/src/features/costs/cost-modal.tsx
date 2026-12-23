@@ -22,6 +22,7 @@ import {
   type CostCategory,
   type CostItem,
   currencySymbol,
+  useArchiveHint,
   useCostForm,
   CADENCE_LABEL,
   COST_CADENCE_OPTIONS,
@@ -56,6 +57,7 @@ interface CostModalProps {
 
 
 export function CostModal({ open, item, groupId, currentUserId, defaultName, defaultStartDate, defaultCategory, onArchive, onClose, onSave }: CostModalProps) {
+  const archiveHint = useArchiveHint();
   const { form, set, categoryOptions, recurring, documents, reminderInTasks, detailsCount, canSubmit, submit } = useCostForm({
     open,
     item,
@@ -203,7 +205,7 @@ export function CostModal({ open, item, groupId, currentUserId, defaultName, def
             {item.archived ? 'Bring back' : 'Archive'}
           </Button>
           {!item.archived ? (
-            <Text className="text-caption text-muted-foreground">Archived costs still catch their bank payments, but leave every total.</Text>
+            <Text className="text-caption text-muted-foreground">{archiveHint}</Text>
           ) : null}
         </FormSection>
       ) : null}

@@ -200,16 +200,16 @@ describe('weeklyMoneyDigest', () => {
       pay({ external_id: 'c', amount_cents: -5000, occurred_at: local(2026, 10, 18), description: 'Saver', is_transfer: true }),
       pay({ external_id: 'd', amount_cents: 300000, occurred_at: local(2026, 10, 18), description: 'Pay' }),
     ];
-    const text = weeklyMoneyDigest({ items: [], links: [], week, monthSpentCents: 34000, now: NOW })!;
+    const text = weeklyMoneyDigest({ items: [], links: [], week, month: { paidCents: 34000, expectedCents: 41000 }, now: NOW })!;
     expect(text).toContain('$340 spent from shared accounts. Most went to Woolworths ($184) and Origin Energy ($156).');
-    expect(text).toContain('October is on track for $340');
+    expect(text).toContain('October is on track for $410, with $340 spent so far');
     expect(text).not.toMatch(/—/);
   });
 
   it('lists bills and nudges, and says nothing when there is nothing to say', () => {
     const items = [line({ id: 'rent', name: 'Rent', amount: 240000, start_date: '2026-01-24' })];
-    const text = weeklyMoneyDigest({ items, links: [], week: [], monthSpentCents: 0, now: NOW })!;
+    const text = weeklyMoneyDigest({ items, links: [], week: [], month: { paidCents: 0, expectedCents: 0 }, now: NOW })!;
     expect(text).toContain('Bills in the next 7 days:\n- Rent, $2,400, in 2 days');
-    expect(weeklyMoneyDigest({ items: [], links: [], week: [], monthSpentCents: 0, now: NOW })).toBeNull();
+    expect(weeklyMoneyDigest({ items: [], links: [], week: [], month: { paidCents: 0, expectedCents: 0 }, now: NOW })).toBeNull();
   });
 });

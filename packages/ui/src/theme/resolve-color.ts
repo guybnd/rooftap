@@ -107,3 +107,9 @@ export function resolveBoxShadowOklch(boxShadow: string): string {
   if (boxShadow.trim() === 'none') return 'none';
   return boxShadow.replace(OKLCH_TOKEN_RE, (match) => resolveOklchToRgba(match));
 }
+
+/** `#RRGGBB` as the space separated numbers a `--color-*` variable holds. */
+export function hexTriplet(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}

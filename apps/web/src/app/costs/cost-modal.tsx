@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import type { CostItem, CostCategory } from '@homeup/core';
-import { useCostForm, COST_CADENCE_CHOICES } from '@homeup/core';
+import { useArchiveHint, useCostForm, COST_CADENCE_CHOICES } from '@homeup/core';
 import { currencySymbol, formatMoney } from '@homeup/core';
 import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/components/ui/item-form-sheet';
 import { DragNumberField } from '@/components/ui/drag-number-field';
@@ -35,6 +35,7 @@ interface CostModalProps {
 }
 
 export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName, defaultStartDate, onClose, onSave, onDelete, onArchive }: CostModalProps) {
+  const archiveHint = useArchiveHint();
   const { form, set, categoryOptions, recurring, documents, reminderInTasks, detailsCount, canSubmit, submit } = useCostForm({
     open: isOpen,
     item,
@@ -194,7 +195,7 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
           >
             {item.archived ? 'Bring back' : 'Archive'}
           </button>
-          {!item.archived && <p className="text-xs text-muted-foreground">Archived costs still catch their bank payments, but leave every total.</p>}
+          {!item.archived && <p className="text-xs text-muted-foreground">{archiveHint}</p>}
         </FormSection>
       )}
 

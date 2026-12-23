@@ -544,6 +544,7 @@ export function CaptureSheet() {
           key={grocery?.item?.id ?? `new-grocery-${grocery?.name ?? ""}`}
           isOpen={!!grocery}
           item={grocery?.item}
+          need={grocery?.need}
           groupId={groupId}
           defaultName={grocery?.name || undefined}
           customAisles={capture.customAisles}

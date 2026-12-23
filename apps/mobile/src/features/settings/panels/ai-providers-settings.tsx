@@ -6,26 +6,22 @@
 import * as React from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { Cpu, Plus, Trash2 } from '@homeup/ui/src/icons';
-import { Button, Input, SearchablePicker, Switch, Text, toast } from '@homeup/ui';
+import { Button, Input, SearchablePicker, Switch, Text } from '@homeup/ui';
 import {
   AI_FEATURES,
   aiModelPickerOptions,
   aiModelPriceLine,
   modelsForFeature,
-  splitModelIds,
-  withCustomProvider,
-  withCustomProviderStream,
+  useAiProviders,
   withCustomProviderPhotos,
+  withCustomProviderStream,
   withDefault,
-  withExtraModel,
   withOfferedAll,
   withOfferedToggled,
   withoutCustomProvider,
   withoutExtraModel,
-  type AiProvidersStatus,
-  type AiServerSettings,
 } from '@homeup/core';
-import { aiProviders, saveAiProviders } from '../ai-keys-api';
+import { api } from '@/lib/api-client';
 import { SettingsCheckbox, SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel } from './settings-panel';
 
 function StatusWord({ isSet }: { isSet: boolean }) {
@@ -46,73 +42,10 @@ function RemoveButton({ label, onPress }: { label: string; onPress: () => void }
 }
 
 export function AiProvidersSettings() {
-  const [status, setStatus] = React.useState<AiProvidersStatus | null>(null);
-  const [hidden, setHidden] = React.useState(false);
-  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [adding, setAdding] = React.useState(false);
-  const [custom, setCustom] = React.useState({ label: '', baseURL: '', key: '', models: '' });
-  const [extra, setExtra] = React.useState<{ provider: string; id: string }>({ provider: '', id: '' });
-
-  React.useEffect(() => {
-    aiProviders()
-      .then(setStatus)
-      .catch((err: { status?: number }) => {
-        // 403: not an operator. 404: a server from before this panel.
-        if (err.status === 403 || err.status === 404) setHidden(true);
-      });
-  }, []);
-
-  const saveSettings = React.useCallback(
-    async (next: AiServerSettings, what = 'settings') => {
-      if (!status) return;
-      const before = status;
-      setStatus({ ...status, settings: next });
-      setBusy(what);
-      try {
-        setStatus(await saveAiProviders({ settings: next }));
-      } catch (err) {
-        setStatus(before);
-        toast.error(err instanceof Error ? err.message : 'Could not save that.');
-      } finally {
-        setBusy(null);
-      }
-    },
-    [status]
-  );
-
-  const saveKey = React.useCallback(async (provider: string, value: string) => {
-    setBusy(`key:${provider}`);
-    try {
-      setStatus(await saveAiProviders({ key: { provider, value } }));
-      setDrafts((d) => ({ ...d, [provider]: '' }));
-      toast.success('Key saved');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Key not saved');
-    } finally {
-      setBusy(null);
-    }
-  }, []);
-
-  const keyed = React.useMemo(() => new Set(status?.providers.filter((p) => p.isSet || !p.builtIn).map((p) => p.id) ?? []), [status]);
-  const ready = React.useMemo(() => status?.models.filter((m) => keyed.has(m.provider)) ?? [], [status, keyed]);
-
-  if (hidden || !status) return null;
+  const ai = useAiProviders(api);
+  const { status, ready, save, custom, extra } = ai;
+  if (!status) return null;
   const { settings } = status;
-
-  const addCustom = async () => {
-    const models = splitModelIds(custom.models);
-    if (!custom.label.trim() || !/^https?:\/\//i.test(custom.baseURL.trim()) || models.length === 0) {
-      toast.error('Add a name, an address starting with http, and at least one model.');
-      return;
-    }
-    const next = withCustomProvider(settings, custom.label, custom.baseURL, models);
-    const id = next.custom[next.custom.length - 1].id;
-    await saveSettings(next, 'custom');
-    if (custom.key.trim()) await saveKey(id, custom.key.trim());
-    setCustom({ label: '', baseURL: '', key: '', models: '' });
-    setAdding(false);
-  };
 
   return (
     <SettingsPanel
@@ -123,7 +56,9 @@ export function AiProvidersSettings() {
       <View className="gap-2">
         <SettingsLabel>Providers</SettingsLabel>
         <SettingsInset>
-          {status.providers.map((p) => (
+          {status.providers.map((p) => {
+            const key = ai.key(p.id);
+            return (
             <View key={p.id} className="gap-2 px-3.5 py-3">
               <View className="flex-row items-center justify-between gap-2">
                 <View className="min-w-0 flex-1">
@@ -139,26 +74,26 @@ export function AiProvidersSettings() {
                   )}
                 </View>
                 <StatusWord isSet={p.isSet} />
-                {!p.builtIn && <RemoveButton label={`Remove ${p.label}`} onPress={() => void saveSettings(withoutCustomProvider(settings, p.id))} />}
+                {!p.builtIn && <RemoveButton label={`Remove ${p.label}`} onPress={() => save((s) => withoutCustomProvider(s, p.id))} />}
               </View>
               <View className="flex-row items-center gap-2">
                 <Input
                   className="h-11 flex-1"
-                  value={drafts[p.id] ?? ''}
-                  onChangeText={(v) => setDrafts((d) => ({ ...d, [p.id]: v }))}
+                  value={key.draft}
+                  onChangeText={key.type}
                   placeholder={p.builtIn ? 'Paste a new key' : 'Key, if the server needs one'}
                   autoCapitalize="none"
                   autoCorrect={false}
                   secureTextEntry
-                  editable={busy !== `key:${p.id}`}
+                  editable={!key.busy}
                 />
                 <Button
                   size="sm"
-                  variant={drafts[p.id]?.trim() ? 'default' : 'outline'}
-                  disabled={busy === `key:${p.id}` || !drafts[p.id]?.trim()}
-                  onPress={() => void saveKey(p.id, drafts[p.id].trim())}
+                  variant={key.draft.trim() ? 'default' : 'outline'}
+                  disabled={!key.canSave}
+                  onPress={key.save}
                 >
-                  {busy === `key:${p.id}` ? <ActivityIndicator size="small" /> : 'Save'}
+                  {key.busy ? <ActivityIndicator size="small" /> : 'Save'}
                 </Button>
               </View>
               {!p.builtIn && (
@@ -171,8 +106,8 @@ export function AiProvidersSettings() {
                   <Switch
                     label={`Stream replies from ${p.label}`}
                     checked={settings.custom.find((c) => c.id === p.id)?.stream !== false}
-                    disabled={busy === 'settings'}
-                    onChange={(on) => void saveSettings(withCustomProviderStream(settings, p.id, on))}
+                    disabled={ai.saving}
+                    onChange={(on) => save((s) => withCustomProviderStream(s, p.id, on))}
                   />
                 </View>
                 <View className="min-h-11 flex-row items-center justify-between gap-3">
@@ -183,28 +118,29 @@ export function AiProvidersSettings() {
                   <Switch
                     label={`${p.label} reads photos`}
                     checked={settings.custom.find((c) => c.id === p.id)?.photos === true}
-                    disabled={busy === 'settings'}
-                    onChange={(on) => void saveSettings(withCustomProviderPhotos(settings, p.id, on))}
+                    disabled={ai.saving}
+                    onChange={(on) => save((s) => withCustomProviderPhotos(s, p.id, on))}
                   />
                 </View>
                 </>
               )}
             </View>
-          ))}
+            );
+          })}
         </SettingsInset>
 
-        {adding ? (
+        {ai.adding ? (
           <SettingsInset className="gap-2 p-3.5">
             <Text className="text-sm font-medium text-foreground">Custom provider</Text>
             <Text className="text-xs text-muted-foreground">Any server that speaks OpenAI&apos;s chat API, such as Ollama, LM Studio or a company gateway.</Text>
-            <Input className="h-11" placeholder="Name, e.g. Home Ollama" value={custom.label} onChangeText={(label) => setCustom((c) => ({ ...c, label }))} />
+            <Input className="h-11" placeholder="Name, e.g. Home Ollama" value={custom.label} onChangeText={(label) => ai.setCustom({ label })} />
             <Input
               className="h-11"
               placeholder="Address, e.g. http://ollama:11434/v1"
               autoCapitalize="none"
               autoCorrect={false}
               value={custom.baseURL}
-              onChangeText={(baseURL) => setCustom((c) => ({ ...c, baseURL }))}
+              onChangeText={(baseURL) => ai.setCustom({ baseURL })}
             />
             <Input
               className="h-11"
@@ -213,7 +149,7 @@ export function AiProvidersSettings() {
               autoCorrect={false}
               secureTextEntry
               value={custom.key}
-              onChangeText={(key) => setCustom((c) => ({ ...c, key }))}
+              onChangeText={(key) => ai.setCustom({ key })}
             />
             <Input
               className="h-11"
@@ -221,19 +157,19 @@ export function AiProvidersSettings() {
               autoCapitalize="none"
               autoCorrect={false}
               value={custom.models}
-              onChangeText={(models) => setCustom((c) => ({ ...c, models }))}
+              onChangeText={(models) => ai.setCustom({ models })}
             />
             <View className="flex-row justify-end gap-2 pt-1">
-              <Button variant="ghost" size="sm" onPress={() => setAdding(false)}>
+              <Button variant="ghost" size="sm" onPress={() => ai.setAdding(false)}>
                 Cancel
               </Button>
-              <Button size="sm" disabled={busy === 'custom'} onPress={() => void addCustom()}>
+              <Button size="sm" disabled={ai.addingCustom} onPress={() => void ai.addCustom()}>
                 Add provider
               </Button>
             </View>
           </SettingsInset>
         ) : (
-          <Button variant="ghost" size="sm" className="self-start" onPress={() => setAdding(true)}>
+          <Button variant="ghost" size="sm" className="self-start" onPress={() => ai.setAdding(true)}>
             <View className="flex-row items-center gap-1.5">
               <Plus size={16} className="text-foreground" />
               <Text className="text-sm font-medium text-foreground">Add a custom provider</Text>
@@ -253,7 +189,7 @@ export function AiProvidersSettings() {
                 ariaLabel={f.label}
                 options={aiModelPickerOptions(modelsForFeature(ready, f.id), 'Automatic: the first provider with a key')}
                 value={settings.defaults[f.id] ?? ''}
-                onChange={(ref) => void saveSettings(withDefault(settings, f.id, ref))}
+                onChange={(ref) => save((s) => withDefault(s, f.id, ref))}
                 searchPlaceholder="Search models"
               />
             </View>
@@ -266,13 +202,13 @@ export function AiProvidersSettings() {
         <SettingsInset role="radiogroup">
           <SettingsChoiceRow
             selected={settings.offered === null}
-            onSelect={() => settings.offered !== null && void saveSettings(withOfferedAll(settings, true, ready))}
+            onSelect={() => settings.offered !== null && save((s) => withOfferedAll(s, true, ready))}
             title="Every model this server has a key for"
             description={`${ready.length} ${ready.length === 1 ? 'model' : 'models'} right now, and new ones as you add keys.`}
           />
           <SettingsChoiceRow
             selected={settings.offered !== null}
-            onSelect={() => settings.offered === null && void saveSettings(withOfferedAll(settings, false, ready))}
+            onSelect={() => settings.offered === null && save((s) => withOfferedAll(s, false, ready))}
             title="Only the models I tick"
             description="Pick them from the list below."
           />
@@ -283,14 +219,14 @@ export function AiProvidersSettings() {
             {ready.map((m) => (
               <View key={m.ref} className="flex-row items-center">
                 <View className="flex-1">
-                  <SettingsCheckbox checked={settings.offered!.includes(m.ref)} onChange={() => void saveSettings(withOfferedToggled(settings, m.ref))}>
+                  <SettingsCheckbox checked={settings.offered!.includes(m.ref)} onChange={() => save((s) => withOfferedToggled(s, m.ref))}>
                     <Text className="text-sm font-medium text-foreground">{m.label}</Text>
                     <Text className="text-xs text-muted-foreground">
                       {m.providerLabel} · {aiModelPriceLine(m)}
                     </Text>
                   </SettingsCheckbox>
                 </View>
-                {!m.verified && <RemoveButton label={`Remove ${m.label}`} onPress={() => void saveSettings(withoutExtraModel(settings, m.ref))} />}
+                {!m.verified && <RemoveButton label={`Remove ${m.label}`} onPress={() => save((s) => withoutExtraModel(s, m.ref))} />}
               </View>
             ))}
           </SettingsInset>
@@ -304,7 +240,7 @@ export function AiProvidersSettings() {
           placeholder="Provider for a new model"
           options={status.providers.map((p) => ({ value: p.id, primary: p.label }))}
           value={extra.provider || null}
-          onChange={(provider) => setExtra((x) => ({ ...x, provider }))}
+          onChange={(provider) => ai.setExtra({ provider })}
         />
         <View className="flex-row items-center gap-2">
           <Input
@@ -313,16 +249,13 @@ export function AiProvidersSettings() {
             autoCapitalize="none"
             autoCorrect={false}
             value={extra.id}
-            onChangeText={(id) => setExtra((x) => ({ ...x, id: id.trim() }))}
+            onChangeText={(id) => ai.setExtra({ id: id.trim() })}
           />
           <Button
             size="sm"
             variant="outline"
             disabled={!extra.provider || !extra.id}
-            onPress={() => {
-              void saveSettings(withExtraModel(settings, extra.provider, extra.id));
-              setExtra({ provider: extra.provider, id: '' });
-            }}
+            onPress={ai.addExtra}
           >
             Add model
           </Button>

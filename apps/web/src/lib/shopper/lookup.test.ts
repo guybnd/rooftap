@@ -28,12 +28,14 @@ let admin: Parameters<typeof runLookup>[0];
 const want = () => tables.shopper_wants[0] as unknown as ShopperWant;
 const live = (table: string) => tables[table].filter((r) => !r.deleted).map((r) => `${r.source_id} ${r.store} ${r.price_cents}`);
 /** The shared result of today's search is what a second check would reuse. */
+const push = vi.fn(async () => ({ sent: 1, pruned: 0 }));
 const check = async () => {
   tables.shopper_source_cache = [];
-  return runLookup(admin, want(), GROUP);
+  return runLookup(admin, { ...want() }, GROUP, { push });
 };
 
 beforeEach(() => {
+  push.mockClear();
   for (const id of Object.keys(answers)) delete answers[id];
   tables = {
     shopper_wants: [{ id: "w1", group_id: "g1", title: "Robot vacuum", target_cents: 45000, status: "watching", best_cents: null, best_store: null, last_checked_at: null }],
@@ -97,12 +99,76 @@ describe("removing a typed price", () => {
   it("takes it out of the best price and the price history", async () => {
     answers.hunt = () => [offer("JB Hi-Fi", 44900)];
     await check();
-    await addManualOffer(admin, want(), GROUP, { store: "Bing Lee", price_cents: 8900, url: null, in_stock: null });
+    await addManualOffer(admin, want(), GROUP, { store: "Bing Lee", price_cents: 8900, url: null, in_stock: null, typed_by: "u1" });
     expect(want()).toMatchObject({ best_cents: 8900, best_store: "Bing Lee" });
     const typed = tables.shopper_offers.find((o) => o.source_id === "manual")!;
     await removeManualOffer(admin, want(), typed.id as string);
     expect(live("shopper_offers")).toEqual(["hunt JB Hi-Fi 44900"]);
     expect(live("shopper_price_snapshots")).toEqual(["hunt JB Hi-Fi 44900"]);
     expect(want()).toMatchObject({ best_cents: 44900, best_store: "JB Hi-Fi" });
+  });
+});
+
+describe("a price that drops to the target", () => {
+  const price = (cents: number) => (answers.hunt = () => [offer("JB Hi-Fi", cents)]);
+  const sent = () => push.mock.calls.map((c) => (c as unknown[]).slice(1));
+  beforeEach(() => {
+    Object.assign(tables.shopper_wants[0], { target_set_by: "u2", created_by: "u1", best_cents: 47000 });
+    tables.group_members = [
+      { group_id: "g1", user_id: "u1" },
+      { group_id: "g1", user_id: "u2" },
+    ];
+  });
+
+  it("tells whoever set the target, once per drop", async () => {
+    price(44900);
+    await check();
+    await check();
+    expect(sent()).toEqual([[["u2"], { title: "Robot vacuum is $449", body: "Under your $450 target", url: "/shopper/w1", tag: "price-w1" }]]);
+    price(46000);
+    await check();
+    expect(push).toHaveBeenCalledTimes(1);
+    price(43000);
+    await check();
+    expect(push).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells them about a price someone else typed, not about their own", async () => {
+    const type = (typed_by: string, price_cents: number) => addManualOffer(admin, { ...want() }, GROUP, { store: "Bing Lee", price_cents, url: null, in_stock: null, typed_by }, { push });
+    await type("u2", 44000);
+    expect(push).not.toHaveBeenCalled();
+    tables.shopper_wants[0].best_cents = 47000;
+    await type("u1", 43000);
+    expect(sent()).toMatchObject([[["u2"], { title: "Robot vacuum is $430" }]]);
+  });
+
+  it("does not repeat itself after a day the stores were down", async () => {
+    price(44900);
+    await check();
+    answers.hunt = () => [];
+    await check();
+    price(44900);
+    await check();
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one push when two checks run at the same moment", async () => {
+    price(44900);
+    tables.shopper_source_cache = [];
+    await Promise.all([runLookup(admin, { ...want() }, GROUP, { push }), runLookup(admin, { ...want() }, GROUP, { push })]);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the item is kept from them", () => (tables.shopper_wants[0].hidden_from = ["u2"])],
+    ["they left the household", () => (tables.group_members = [{ group_id: "g1", user_id: "u1" }])],
+    ["they turned it off", () => (tables.user_settings = [{ user_id: "u2", price_alerts: false }])],
+    ["it is only an idea now", () => (tables.shopper_wants[0].status = "idea")],
+  ])("tells nobody when %s", async (_why, change) => {
+    change();
+    price(44900);
+    await check();
+    expect(want().best_cents).toBe(44900);
+    expect(push).not.toHaveBeenCalled();
   });
 });

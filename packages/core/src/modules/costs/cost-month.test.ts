@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { costLineItemIds, costMonth, costPriceOn, paymentOnShopRow, type LedgerRow } from './cost-month';
+import { categoryAmounts, categoryMeta, lineMeta, lineMetaTone } from './cost-month-view';
 import { paymentCategory, shopCategories } from './month-spending';
 import { bankTransactionView, ledgerRows, type BankTransaction } from './up-bank';
 import type { CostItem } from '../../types';
@@ -226,5 +227,137 @@ describe("a shop's row and the payments behind it", () => {
   it('files nothing under a deleted line', () => {
     const gone = new Map([['late', { ...shop, deleted: true }]]);
     expect(paymentCategory({ category: 'groceries', costItemId: 'late' }, gone)).toBe('grocery_estimate');
+  });
+});
+
+describe('an estimate and the spending it was a guess at (HOUP-1147)', () => {
+  const plan = cost({ id: 'plan', name: 'Groceries', category: 'grocery_estimate', amount: 64_000, cadence: 'monthly', is_estimate: true });
+  const trip = (id: string, amount: number, day: string) => cost({ id, name: `Groceries · ${day}`, category: 'grocery_estimate', amount, start_date: day, linked_section: 'groceries' });
+  const groceries = (items: CostItem[], month = '2026-10') => {
+    const m = costMonth({ items, ledger: [], month, now });
+    return { m, c: m.categories.find((x) => x.category === 'grocery_estimate')! };
+  };
+
+  it('counts the plan once while the trips are under it, and names the trips', () => {
+    const { m, c } = groceries([plan, trip('a', 15_500, '2026-10-03'), trip('b', 10_000, '2026-10-17')]);
+    expect(m.expectedCents).toBe(64_000);
+    expect(c.planSpentCents).toBe(25_500);
+    expect(categoryMeta(c, m.when)).toBe('$255 in trips so far');
+    expect(categoryAmounts(c)).toEqual({ cents: 64_000, toComeCents: 0 });
+    expect(c.lines.find((l) => l.item?.id === 'plan')).toMatchObject({ paidCents: 38_500, planCents: 64_000 });
+    expect(c.lines).toHaveLength(3);
+  });
+
+  it('does not move the month when a trip is logged', () => {
+    expect(groceries([plan]).m.expectedCents).toBe(64_000);
+    expect(groceries([plan, trip('a', 15_500, '2026-10-03')]).m.expectedCents).toBe(64_000);
+  });
+
+  it('counts the trips once they pass the plan', () => {
+    const { m, c } = groceries([plan, trip('a', 40_000, '2026-10-03'), trip('b', 30_000, '2026-10-17')]);
+    expect(m.paidCents).toBe(70_000);
+    expect(m.expectedCents).toBe(70_000);
+    expect(c.planSpentCents).toBeUndefined();
+    expect(c.lines.find((l) => l.item?.id === 'plan')).toMatchObject({ kind: 'target', paidCents: 0, toComeCents: 0 });
+    expect(categoryMeta(c, m.when)).toBe('3 costs');
+  });
+
+  it('works the same in a finished month and ahead of a planned trip', () => {
+    const past = groceries([plan, trip('a', 25_500, '2026-09-03')], '2026-09');
+    expect(past.m.paidCents).toBe(64_000);
+    expect(categoryMeta(past.c, 'past')).toBe('$255 in trips');
+    expect(groceries([plan, trip('a', 25_500, '2026-10-30')]).m.expectedCents).toBe(64_000);
+  });
+
+  it('keeps what is still to come of a weekly plan to come', () => {
+    const weekly = cost({ ...plan, amount: 10_000, cadence: 'weekly', start_date: '2026-10-01' });
+    // 1, 8, 15, 22 and 29 Oct: four passed, one ahead.
+    const { m } = groceries([weekly, trip('a', 12_000, '2026-10-05')]);
+    expect(m).toMatchObject({ paidCents: 40_000, toComeCents: 10_000 });
+  });
+
+  it('spreads the spending over two plans of one category, never twice', () => {
+    const second = cost({ ...plan, id: 'plan2', amount: 10_000 });
+    expect(groceries([plan, second, trip('a', 70_000, '2026-10-05')]).m.expectedCents).toBe(74_000);
+  });
+
+  it('counts other money in on top of an income estimate', () => {
+    const pay = cost({ id: 'pay', name: 'Pay', category: 'income', amount: 500_000, cadence: 'monthly', is_estimate: true });
+    const refund = cost({ id: 'tax', name: 'Tax refund', category: 'income', amount: 80_000, start_date: '2026-10-05' });
+    expect(costMonth({ items: [pay, refund], ledger: [], month: '2026-10', now }).incomeCents).toBe(580_000);
+  });
+
+  it("leaves a bill category's usual spend past one bill's estimate", () => {
+    const water = cost({ id: 'water', name: 'Water', category: 'utilities', amount: 5_000, cadence: 'monthly', is_estimate: true });
+    const ledger = ['2026-07', '2026-08', '2026-09'].map((month) => row({ vendor: 'Origin', sourceCategory: 'utilities', month, outCents: 20_000 }));
+    expect(costMonth({ items: [water], ledger, month: '2026-10', now }).expectedCents).toBe(20_000);
+  });
+
+  it('leaves a category with no plan alone', () => {
+    const m = costMonth({ items: [trip('a', 25_500, '2026-10-03')], ledger: [], month: '2026-10', now });
+    expect(m.expectedCents).toBe(25_500);
+  });
+});
+
+describe('an archived cost (HOUP-1148)', () => {
+  const internet = cost({ id: 'net', name: 'Internet', category: 'internet', amount: 7_900, cadence: 'monthly', start_date: '2026-06-10', archived: true, archived_on: '2026-10-22' });
+  const paid = (item: CostItem, month: string) => costMonth({ items: [item], ledger: [], month, now }).expectedCents;
+
+  it('keeps the months up to the day it was archived and leaves the ones after', () => {
+    expect(['2026-08', '2026-09', '2026-10', '2026-11'].map((m) => paid(internet, m))).toEqual([7_900, 7_900, 7_900, 0]);
+  });
+
+  it('leaves out a date later in the same month', () => {
+    expect(paid({ ...internet, start_date: '2026-06-28' }, '2026-10')).toBe(0);
+    expect(paid({ ...internet, start_date: '2026-06-22' }, '2026-10')).toBe(7_900);
+  });
+
+  it('says when it ended', () => {
+    const line = costMonth({ items: [internet], ledger: [], month: '2026-09', now }).categories[0].lines[0];
+    expect(lineMeta(line, 'September', now)).toBe('Ended 22 Oct');
+  });
+
+  it('is due no more once archived, but keeps the payments the bank saw', () => {
+    const ledger = [row({ vendor: 'Aussie Broadband', costItemId: 'net', month: '2026-09', outCents: 7_900 })];
+    expect(costMonth({ items: [internet], ledger, month: '2026-10', now }).toComeCents).toBe(0);
+    expect(costMonth({ items: [internet], ledger, month: '2026-09', now }).paidCents).toBe(7_900);
+  });
+
+  it('counts nowhere on a server that keeps no day', () => {
+    expect(paid({ ...internet, archived_on: undefined }, '2026-09')).toBe(0);
+  });
+});
+
+describe("a bill the bank pays, before the bank's payments begin (HOUP-1149)", () => {
+  const rent = cost({ id: 'rent', name: 'Rent', category: 'rent', amount: 200_000, cadence: 'monthly', start_date: '2026-05-01' });
+  const ledger = [row({ vendor: 'Ray White', costItemId: 'rent', month: '2026-09', outCents: 200_000 })];
+  const month = (key: string, items = [rent], l = ledger) => costMonth({ items, ledger: l, month: key, now, since: '2026-08' });
+
+  it('shows the amount typed, marked as planned', () => {
+    const m = month('2026-07');
+    expect(m.paidCents).toBe(200_000);
+    expect(m.categories[0].lines[0]).toMatchObject({ planned: true, source: 'manual' });
+    expect(lineMeta(m.categories[0].lines[0], 'July', now)).toBe('Planned, before your bank data');
+    expect(lineMetaTone(m.categories[0].lines[0])).toBe('plain');
+    expect(lineMetaTone(month('2026-09').categories[0].lines[0])).toBe('paid');
+  });
+
+  it('shows nothing before the bill itself began, nor in a covered month with no payment', () => {
+    expect(month('2026-04').categories).toEqual([]);
+    expect(month('2026-08').paidCents).toBe(0);
+  });
+
+  it('never adds the plan to a payment that did come through', () => {
+    const early = [...ledger, row({ vendor: 'Ray White', costItemId: 'rent', month: '2026-07', outCents: 190_000 })];
+    expect(month('2026-07', [rent], early).paidCents).toBe(190_000);
+  });
+
+  it("stands in for a weekly bill's payments from before the data began", () => {
+    // 2, 9, 16, 23 and 30 July; the bank holds the last two.
+    const weekly = cost({ ...rent, amount: 50_000, cadence: 'weekly', start_date: '2026-05-07' });
+    const some = [row({ vendor: 'Ray White', costItemId: 'rent', month: '2026-07', outCents: 100_000, count: 2 })];
+    const m = month('2026-07', [weekly], some);
+    expect(m.paidCents).toBe(250_000);
+    expect(m.categories[0].lines[0].planned).toBe(true);
   });
 });

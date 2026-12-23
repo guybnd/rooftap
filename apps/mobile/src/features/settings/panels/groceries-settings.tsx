@@ -14,8 +14,7 @@
 //    for pre-sync paint) is dropped — native has no localStorage and
 //    `userSettings` already round-trips through the DataCacheProvider
 //    snapshot for the equivalent cold-start behavior.
-import { fetchCustomAisles, GROCERY_UNIT_SUGGESTIONS } from "@homeup/core";
-import { useEffect, useRef, useState } from 'react';
+import { GROCERY_DISMISS_SETTING_OPTIONS, GROCERY_UNIT_SUGGESTIONS, getAisleMeta, useGroceriesSettings } from "@homeup/core";
 import { Pressable, View } from 'react-native';
 import { ChevronDown, ChevronUp, GripVertical, RotateCcw, ShoppingCart } from '@homeup/ui/src/icons';
 import {
@@ -32,115 +31,12 @@ import {
   SegmentedControl,
   GroceryGlyph,
 } from '@homeup/ui';
-import {
-  AISLE_ORDER,
-  GROCERY_DISMISS_SETTING_OPTIONS,
-  getAisleMeta,
-  groceryDismissSettingValue,
-  resolveGroceryDismissAction,
-  type GroceryCustomAisle,
-  type GroceryDismissSetting,
-} from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings } from '@/lib/use-save-settings';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsLabel, SettingsPanel } from './settings-panel';
 
 export function GroceriesSettings() {
   const { userSettings, group } = useDataCache();
-  const { save, failed } = useSaveSettings();
-
-  const [customAisles, setCustomAisles] = useState<GroceryCustomAisle[]>([]);
-  const [order, setOrder] = useState<string[]>(AISLE_ORDER as string[]);
-  const [units, setUnits] = useState<Record<string, string>>({});
-  const [resetting, setResetting] = useState(false);
-  const orderHydratedRef = useRef(false);
-  const unitsHydratedRef = useRef(false);
-
-  // Fetch custom aisles so they appear alongside the built-ins.
-  useEffect(() => {
-    if (!group?.id) return;
-    const supabase = getCurrentSupabaseClient();
-    void fetchCustomAisles(supabase, group.id).then(setCustomAisles, () => {
-      // Offline: the built-in aisles still show.
-    });
-  }, [group?.id]);
-
-  // A save that failed: fill both in again from the stored settings.
-  useEffect(() => {
-    if (!failed) return;
-    orderHydratedRef.current = false;
-    unitsHydratedRef.current = false;
-  }, [failed]);
-
-  // Hydrate units once from synced settings (DB wins).
-  useEffect(() => {
-    if (unitsHydratedRef.current || !userSettings) return;
-    unitsHydratedRef.current = true;
-    setUnits(userSettings.grocery_aisle_units ?? {});
-  }, [userSettings, failed]);
-
-  // Build the order: DB order on first hydration, preserved thereafter, always
-  // re-merged with every built-in + custom aisle so late-loading aisles appear.
-  useEffect(() => {
-    const known = [...(AISLE_ORDER as string[]), ...customAisles.map((a) => a.name)];
-    setOrder((prev) => {
-      let base = prev;
-      if (!orderHydratedRef.current) {
-        const stored = userSettings?.grocery_aisle_order;
-        base = Array.isArray(stored) && stored.length ? stored : (AISLE_ORDER as string[]);
-        if (userSettings) orderHydratedRef.current = true;
-      }
-      const merged = [...base.filter((a) => known.includes(a)), ...known.filter((a) => !base.includes(a))];
-      // Avoid churn when nothing actually changed.
-      return merged.length === prev.length && merged.every((a, i) => a === prev[i]) ? prev : merged;
-    });
-  }, [userSettings, customAisles, failed]);
-
-  const isCustomOrder =
-    Array.isArray(userSettings?.grocery_aisle_order) && (userSettings!.grocery_aisle_order!.length > 0);
-
-  const dismissSetting: GroceryDismissSetting =
-    resolveGroceryDismissAction(userSettings?.grocery_suggest_dismiss) ?? 'ask';
-  const changeDismiss = (setting: GroceryDismissSetting) =>
-    void save({ grocery_suggest_dismiss: groceryDismissSettingValue(setting) });
-
-  const move = (aisle: string, dir: -1 | 1) => {
-    const idx = order.indexOf(aisle);
-    const swapIdx = idx + dir;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= order.length) return;
-    const next = [...order];
-    const tmp = next[idx];
-    next[idx] = next[swapIdx];
-    next[swapIdx] = tmp;
-    setOrder(next);
-    void save({ grocery_aisle_order: next });
-  };
-
-  const reorderAisles = (nextOrder: string[]) => {
-    setOrder(nextOrder);
-    void save({ grocery_aisle_order: nextOrder });
-  };
-
-  const setUnit = (aisle: string, value: string) => {
-    const next = { ...units };
-    if (value.trim()) next[aisle] = value.trim();
-    else delete next[aisle];
-    setUnits(next);
-    // Once typing settles, not on every letter.
-    void save({ grocery_aisle_units: next }, 600);
-  };
-
-  const resetOrder = async () => {
-    setResetting(true);
-    try {
-      orderHydratedRef.current = true; // keep DB-null from re-applying a stale order
-      setOrder([...(AISLE_ORDER as string[]), ...customAisles.map((a) => a.name)]);
-      await save({ grocery_aisle_order: null });
-    } finally {
-      setResetting(false);
-    }
-  };
+  const { customAisles, order, reorder, move, isCustomOrder, resetting, resetOrder, units, setUnit, dismiss, changeDismiss } = useGroceriesSettings(userSettings, group?.id);
 
   return (
     <SettingsPanel icon={ShoppingCart} title="Groceries">
@@ -153,7 +49,7 @@ export function GroceriesSettings() {
         <SegmentedControl
           accessibilityLabel="What the X on a running-low suggestion does"
           options={GROCERY_DISMISS_SETTING_OPTIONS}
-          value={dismissSetting}
+          value={dismiss}
           onChange={changeDismiss}
         />
       </View>
@@ -184,7 +80,7 @@ export function GroceriesSettings() {
         <ReorderableList
           data={order}
           keyExtractor={(aisle) => aisle}
-          onReorder={reorderAisles}
+          onReorder={reorder}
           bordered={false}
           className="overflow-hidden rounded-xl bg-muted/30"
           renderItem={(aisle) => {

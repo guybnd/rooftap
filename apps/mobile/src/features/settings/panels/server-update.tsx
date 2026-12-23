@@ -7,23 +7,17 @@
 import * as React from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
 import { Server } from '@homeup/ui/src/icons';
-import { Button, Text, cn, toast } from '@homeup/ui';
+import { Button, Text, cn } from '@homeup/ui';
 import {
   SERVER_UPDATER_INSTALL_COMMAND,
   SERVER_UPGRADE_COMMANDS,
   SERVER_UPGRADE_DOCS_URL,
-  currentUpdaterStatus,
-  refreshServerUpdate,
   serverUpdateNotice,
-  serverUpdatePanelCopy,
-  serverUpdatePanelKind,
-  updaterStepRows,
-  useServerUpdate,
-  useServerUpdater,
+  useServerUpdatePanel,
   type UpdaterStepRow,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { fetchServerUpdate, startServerUpdate } from '../server-update-api';
+import { serverUpdate } from '../server-update-api';
 import { SettingsPanel } from './settings-panel';
 
 function Commands({ lines }: { lines: readonly string[] }) {
@@ -62,30 +56,9 @@ function Steps({ rows }: { rows: UpdaterStepRow[] }) {
 }
 
 export function ServerUpdatePanel() {
-  const userId = useDataCache().currentUserId;
-  const update = useServerUpdate(fetchServerUpdate, userId);
-  const updater = useServerUpdater(fetchServerUpdate, userId);
-  const [confirming, setConfirming] = React.useState(false);
-  const [starting, setStarting] = React.useState(false);
-  const kind = serverUpdatePanelKind(update, updater);
-  if (!kind) return null;
-  const copy = serverUpdatePanelCopy(kind, update, updater);
-  const status = currentUpdaterStatus(updater?.status ?? null);
-  const latest = update?.latest;
-
-  const start = async () => {
-    if (!latest) return;
-    setStarting(true);
-    try {
-      await startServerUpdate(latest);
-      setConfirming(false);
-      await refreshServerUpdate(fetchServerUpdate);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'The server could not start the update.');
-    } finally {
-      setStarting(false);
-    }
-  };
+  const panel = useServerUpdatePanel(serverUpdate, useDataCache().currentUserId);
+  if (!panel) return null;
+  const { kind, update, latest, copy, starting } = panel;
 
   const whatChanged = update ? (
     <Button onPress={() => Linking.openURL(update.url).catch(() => {})} size="sm" variant="outline" className="px-3">
@@ -111,7 +84,6 @@ export function ServerUpdatePanel() {
     );
   }
 
-  const canRetry = (kind === 'failed' || kind === 'rolled-back' || kind === 'stuck') && !!latest && !!updater?.installed;
   return (
     <SettingsPanel icon={Server} title={copy.title} description={copy.subtitle}>
       {kind === 'ready' && update && (
@@ -119,10 +91,10 @@ export function ServerUpdatePanel() {
           {update.current} <Text className="text-body text-muted-foreground">to</Text> {update.latest}
         </Text>
       )}
-      {kind === 'done' && status?.target && <Text className="font-heading text-title tabular-nums text-foreground">{status.target}</Text>}
-      {(kind === 'running' || kind === 'failed' || kind === 'rolled-back') && <Steps rows={updaterStepRows(status, updater?.pending)} />}
-      {copy.body && !confirming && <Text className="text-body text-muted-foreground">{copy.body}</Text>}
-      {confirming && latest ? (
+      {panel.doneVersion && <Text className="font-heading text-title tabular-nums text-foreground">{panel.doneVersion}</Text>}
+      <Steps rows={panel.steps} />
+      {copy.body && !panel.confirming && <Text className="text-body text-muted-foreground">{copy.body}</Text>}
+      {panel.confirming ? (
         <View className="gap-3 rounded-2xl bg-muted/60 p-3">
           <Text className="text-body font-medium text-foreground">Update the server to {latest}?</Text>
           <View className="gap-1">
@@ -131,20 +103,18 @@ export function ServerUpdatePanel() {
             <Text className="text-body text-muted-foreground">Goes back to {update?.current} and your data if anything fails.</Text>
           </View>
           <View className="gap-2">
-            <Button onPress={start} disabled={starting}>
+            <Button onPress={panel.start} disabled={starting}>
               {starting ? 'Starting' : 'Update now'}
             </Button>
-            <Button onPress={() => setConfirming(false)} disabled={starting} variant="outline">
+            <Button onPress={panel.notNow} disabled={starting} variant="outline">
               <Text className="font-medium text-foreground">Not now</Text>
             </Button>
           </View>
         </View>
       ) : (
-        (kind === 'ready' || canRetry) && (
+        panel.startLabel && (
           <View className="gap-2">
-            {latest && (
-              <Button onPress={() => setConfirming(true)}>{kind === 'ready' ? `Update to ${latest}` : 'Try again'}</Button>
-            )}
+            <Button onPress={panel.askToStart}>{panel.startLabel}</Button>
             {whatChanged}
           </View>
         )

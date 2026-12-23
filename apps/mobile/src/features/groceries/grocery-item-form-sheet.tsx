@@ -42,6 +42,8 @@ interface GroceryItemFormSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item?: GroceryItem;
+  /** Adding `item` again: it opens as needed (core useGroceryItemForm). */
+  need?: boolean;
   groupId: string;
   currentUserId: string | null;
   /** HOUP-147: pre-fill a new item's name (global search "Add as…"). Ignored when `item` is set (editing). */
@@ -60,6 +62,7 @@ function GroceryItemFormSheetBody({
   open,
   onOpenChange,
   item,
+  need,
   groupId,
   currentUserId,
   defaultName,
@@ -74,6 +77,7 @@ function GroceryItemFormSheetBody({
   const { form, set, setName, setAisle, aisleOptions, priceCents, canSubmit, submit } = useGroceryItemForm({
     open,
     item,
+    need,
     groupId,
     currentUserId,
     name: defaultName,

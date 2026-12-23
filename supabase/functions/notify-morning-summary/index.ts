@@ -193,7 +193,7 @@ async function dinnerToday(admin: SupabaseClient, groupId: string, today: string
     .order("position");
   if (!entries?.length) return null;
   const ids = entries.map((e) => e.recipe_id).filter(Boolean) as string[];
-  const { data: recipes } = ids.length ? await admin.from("recipes").select("id, title").in("id", ids) : { data: [] };
+  const { data: recipes } = ids.length ? await admin.from("recipes").select("id, title").in("id", ids).eq("deleted", false) : { data: [] };
   const titleOf = new Map((recipes ?? []).map((r) => [r.id as string, r.title as string]));
   const mains = entries.filter((e) => e.recipe_id && titleOf.has(e.recipe_id) && e.role !== "side" && e.role !== "dessert");
   const titled = (mains.length ? mains : entries.filter((e) => e.recipe_id && titleOf.has(e.recipe_id))).map((e) => titleOf.get(e.recipe_id)!);

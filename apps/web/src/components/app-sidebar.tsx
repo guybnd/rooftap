@@ -14,6 +14,7 @@ import { useState, useEffect, useLayoutEffect } from "react";
 import { isPublicPage } from "@/lib/public-pages";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import type { User as AuthUser } from "@supabase/supabase-js";
 import { DataCacheProvider } from "@/lib/data-cache";
 import { CommentsSheetHost } from "@/components/comments-sheet";
 import { SETTINGS_TAB_ICONS } from "@/components/settings-tab-bar";
@@ -206,17 +207,22 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const supabase = createClient();
+    const show = (u: AuthUser) =>
+      setUser({
+        name: u.user_metadata?.full_name || u.email || "User",
+        avatarUrl: u.user_metadata?.avatar_url || null,
+      });
     authGateway.getUser(supabase).then(({ data: { user: u } }) => {
-      if (u) {
-        setUser({
-          name: u.user_metadata?.full_name || u.email || "User",
-          avatarUrl: u.user_metadata?.avatar_url || null,
-        });
-      }
+      if (u) show(u);
     }).catch(() => {
       // Auth unavailable (network/refresh failure) — leave the avatar unset
       // rather than an unhandled rejection; no redirect involved (FLUX-1549).
     });
+    // A name changed in Settings shows here at once.
+    const { data } = authGateway.onAuthStateChange(supabase, (event, session) => {
+      if (event === "USER_UPDATED" && session) show(session.user);
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {

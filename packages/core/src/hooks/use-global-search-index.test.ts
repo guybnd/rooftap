@@ -308,14 +308,16 @@ describe("each module's search builder", () => {
     expect(hit).toMatchObject({ id: 'appt-1', sectionId: 'search', href: '/appointments' });
   });
 
-  it('stamps setup hits with href: "/setup"', () => {
-    expect(setupSearchHits([setupItem()])).toEqual([expect.objectContaining({ section: 'setup', sectionId: 'setup', href: '/setup' })]);
+  it('opens a setup hit at its item', () => {
+    expect(setupSearchHits([setupItem({ id: 's1' })])).toEqual([expect.objectContaining({ section: 'setup', sectionId: 'setup', href: '/setup?open=s1' })]);
   });
 
   it('lists documents it is given', () => {
     expect(documentsSearchHits([DOC])).toEqual([
-      expect.objectContaining({ section: 'documents', id: 'doc-1', title: 'Lease', href: '/documents' }),
+      expect.objectContaining({ section: 'documents', id: 'doc-1', title: 'Lease', href: `/documents?open=${DOC.key}` }),
     ]);
+    // A filed one opens in its folder.
+    expect(documentsSearchHits([{ ...DOC, folderId: 'folder-1' }])[0].href).toBe(`/documents?folder=folder-1&open=${DOC.key}`);
   });
 
   it('builds recipe, checklist and Shopper hits with their own per-item hrefs', () => {
@@ -407,6 +409,16 @@ describe('search slot registry', () => {
 
   it("gives every hit a real section's tile", () => {
     for (const hit of Object.values(HITS_BY_MODULE).flat()) expect(getSection(hit.sectionId), hit.section).toBeDefined();
+  });
+
+  // HOUP-1146: documents, gifts, rewards and setup items opened only their page.
+  it('opens every result at the item itself, not at the top of its page', () => {
+    // Two lists with no screen or sheet per item: the move checklist, and viewings, which open on their day.
+    const pageOnly = new Set(['checklist', 'viewings']);
+    for (const hit of Object.values(HITS_BY_MODULE).flat()) {
+      if (!hit.href || pageOnly.has(hit.section) || hit.sectionId === 'calendar') continue;
+      expect(decodeURIComponent(hit.href), hit.section).toContain(hit.id);
+    }
   });
 
   it('opens every result in the Calendar on its day', () => {

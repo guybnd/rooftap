@@ -20,7 +20,8 @@ export function documentsSearchHits(documents: readonly UnifiedDocument[]): Glob
     title: d.title ?? d.filename,
     subtitle: d.docType,
     keywords: [d.filename, ...(d.tags ?? [])].filter(Boolean).join(' '),
-    href: '/documents',
+    // On its folder, with the file itself open.
+    href: `/documents?${d.folderId ? `folder=${d.folderId}&` : ''}open=${encodeURIComponent(d.key)}`,
   }));
 }
 

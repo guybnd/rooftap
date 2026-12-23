@@ -17,7 +17,7 @@ vi.mock("../../../../../../packages/core/src/currency", async (original) => {
 
 const G = "g1";
 const ME = "u1";
-const enabled = new Set(["insurance"]) as never;
+const enabled = new Set(["insurance", "costs"]) as never;
 
 function policy(over: Partial<InsurancePolicy>): InsurancePolicy {
   return { ...buildPolicy({ id: crypto.randomUUID(), groupId: G, kind: "car", createdBy: ME, inCosts: true, remind: true }), ...over };
@@ -92,6 +92,20 @@ describe("insurance tools", () => {
       { currency: "AUD", cents: 50000 },
       { currency: "ILS", cents: 112000 + 144000 + 300000 },
     ]);
+  });
+
+  it("a renewal in another currency asks for the new amount in Costs", async () => {
+    const life = policy({ title: "Life", country: "IL", currency: "ILS", premium_cents: 100000, renewal_premium_cents: 150000, costs_cents: 42000, renews_on: "2027-03-01" });
+    const { tables, run } = setup([life]);
+    const row = () => tables.insurance_policies.find((p) => p.id === life.id)!;
+    expect(await run("update_insurance_policy", { policy_id: life.id, action: "renew" })).toEqual({ error: expect.stringContaining("pass costs_cents in AUD") });
+    expect(row()).toMatchObject({ renews_on: "2027-03-01", premium_cents: 100000, costs_cents: 42000 });
+    expect((await run("update_insurance_policy", { policy_id: life.id, action: "renew", costs_cents: 63000 })).ok).toBe(true);
+    expect(row()).toMatchObject({ renews_on: "2028-03-01", premium_cents: 150000, costs_cents: 63000 });
+    // The new price in the same call is a new price too.
+    expect(await run("update_insurance_policy", { policy_id: life.id, action: "renew", premium_cents: 170000 })).toEqual({ error: expect.stringContaining("pass costs_cents") });
+    expect((await run("update_insurance_policy", { policy_id: life.id, action: "renew", premium_cents: 150000 })).ok).toBe(true);
+    expect(row()).toMatchObject({ renews_on: "2029-03-01", costs_cents: 63000 });
   });
 
   it("takes covered_user_ids as a list or as text, and only household members", async () => {

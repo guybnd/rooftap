@@ -269,6 +269,7 @@ export function ModulePicker() {
                   accessibilityLabel={WELCOME_COPY.whereField}
                 />
                 {flow.addressNote ? <Text className="text-body text-destructive">{flow.addressNote}</Text> : null}
+                <Text className="text-caption text-muted-foreground">{flow.countryNote}</Text>
               </View>
               <ListGroup>
                 <ListItem onPress={flow.locating ? undefined : () => void flow.useHere()} className="items-center">

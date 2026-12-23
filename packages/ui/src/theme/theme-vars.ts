@@ -3,7 +3,7 @@
 // references resolve against (see ../../tailwind-preset.js). This is the
 // runtime half of the token bridge — the preset only ever declares names.
 import { deriveRadiusScale, isHueSetId, themeKit, type ThemeKit, POP_LOOKS, type PopLook, isPopTheme, isSketchTheme, isStillTheme, themeHasGraffiti, THEME_TOKENS, type BodyTextureKind, type HueScheme, type ThemeId } from '@homeup/core';
-import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet } from './resolve-color';
+import { isLightOklch, resolveBoxShadowOklch, resolveOklchToRgba, resolveOklchToRgbTriplet, hexTriplet } from './resolve-color';
 
 export type ThemeVars = Record<
   | `--color-${string}`
@@ -35,6 +35,9 @@ export function themeVars(themeId: ThemeId): ThemeVars {
   for (const [key, oklch] of Object.entries(tokens.colors)) {
     vars[`--color-${key}`] = resolveOklchToRgbTriplet(oklch);
   }
+  // `text-primary`: the primary itself, or a light look's darker letters.
+  const link = themeKit(themeId).look?.link;
+  vars['--color-primary-text'] = link ? hexTriplet(link) : vars['--color-primary'];
   vars['--radius-sm'] = `${radius.sm}px`;
   vars['--radius-md'] = `${radius.md}px`;
   vars['--radius-lg'] = `${radius.lg}px`;

@@ -5,124 +5,31 @@
 // switch single tools off, and disconnect. The token never comes back from
 // the server, only its last four characters. One primary action (PC).
 // Web twin: apps/web/src/components/assistant-home-assistant.tsx.
-import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { HousePlug } from '@homeup/ui/src/icons';
-import { Button, Input, SegmentedControl, Text, toast } from '@homeup/ui';
+import { Button, Input, SegmentedControl, Text } from '@homeup/ui';
 import {
+  HOME_ASSISTANT_HELP,
   TRUST_OPTIONS,
+  homeAssistantDescription,
   homeAssistantToolAllowed,
   homeAssistantToolLabel,
-  useModules,
-  type HomeAssistantStatus,
-  type HomeAssistantToolInfo,
+  useHomeAssistant,
   type TrustLevel,
-  HOME_ASSISTANT_HELP,
 } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
-function hostOf(url: string): string {
-  const match = /^[a-z]+:\/\/([^/]+)/i.exec(url);
-  return match ? match[1] : url;
-}
-
 export function AssistantHomeAssistant() {
-  const modules = useModules();
-  const supported = modules.server('assistant.home-assistant');
-  const [status, setStatus] = useState<HomeAssistantStatus | null>(null);
-  const [tools, setTools] = useState<HomeAssistantToolInfo[] | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [url, setUrl] = useState('');
-  const [token, setToken] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    assistantApi.homeAssistant().then(setStatus).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (supported) load();
-  }, [supported, load]);
-
-  const connection = status?.connection ?? null;
-  const owner = !!status?.isOwner;
-
-  const loadTools = useCallback(async () => {
-    try {
-      setTools((await assistantApi.homeAssistantTools()).tools);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't reach Home Assistant.");
-    }
-  }, []);
-  useEffect(() => {
-    if (owner && connection && !tools) void loadTools();
-  }, [owner, connection, tools, loadTools]);
-
-  const connect = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await assistantApi.saveHomeAssistant({ url, token: token || undefined });
-      setStatus(res.status);
-      if (res.tools) setTools(res.tools);
-      setEditing(false);
-      setToken('');
-      toast.success(connection ? 'Home Assistant updated' : 'Home Assistant connected');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't connect.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async (patch: { trust?: TrustLevel; allowedTools?: string[] | null }) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, ...patch } });
-    try {
-      setStatus((await assistantApi.saveHomeAssistant(patch)).status);
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    }
-  };
-
-  const toggleTool = (name: string, on: boolean) => {
-    if (!connection || !tools) return;
-    const current = tools.map((t) => t.name).filter((n) => homeAssistantToolAllowed(n, connection.allowedTools));
-    const next = on ? [...new Set([...current, name])] : current.filter((n) => n !== name);
-    void save({ allowedTools: next.length === tools.length ? null : next });
-  };
-
-  const disconnect = async () => {
-    setBusy(true);
-    try {
-      await assistantApi.disconnectHomeAssistant();
-      setStatus((s) => (s ? { ...s, connection: null } : s));
-      setTools(null);
-      toast.message('Home Assistant disconnected.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not disconnect.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!supported || !status) return null;
-  const showForm = owner && status.canStore && (!connection || editing);
+  const ha = useHomeAssistant(assistantApi);
+  const { status, connection, owner, tools, busy, editing } = ha;
+  if (!status) return null;
 
   return (
     <SettingsPanel
       icon={HousePlug}
       title="Home Assistant"
-      description={
-        connection
-          ? "The assistant can check and control the devices you expose to Assist. Home Assistant changes can't be undone from Rooftap."
-          : owner
-            ? HOME_ASSISTANT_HELP
-            : 'An owner can connect Home Assistant so the assistant can check and control your home.'
-      }
+      description={homeAssistantDescription(status)}
     >
       <View className="gap-3">
         {connection && (
@@ -130,7 +37,7 @@ export function AssistantHomeAssistant() {
             <View className="min-h-[52px] flex-row items-center gap-2 px-3.5 py-2.5">
               <View className="min-w-0 flex-1">
                 <Text numberOfLines={1} className="text-sm font-medium text-foreground">
-                  Connected to {hostOf(connection.url)}
+                  Connected to {ha.host}
                 </Text>
                 <Text className="mt-0.5 text-xs text-muted-foreground">Token ending {connection.last4}</Text>
               </View>
@@ -140,16 +47,13 @@ export function AssistantHomeAssistant() {
                   size="sm"
                   disabled={busy}
                   className="h-11"
-                  onPress={() => {
-                    setUrl(connection.url);
-                    setEditing(true);
-                  }}
+                  onPress={ha.edit}
                 >
                   <Text className="text-sm font-medium text-foreground">Change</Text>
                 </Button>
               )}
               {owner && (
-                <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => void disconnect()}>
+                <Button variant="ghost" size="sm" disabled={busy} className="h-11" onPress={() => void ha.disconnect()}>
                   <Text className="text-sm font-medium text-foreground">Disconnect</Text>
                 </Button>
               )}
@@ -161,14 +65,14 @@ export function AssistantHomeAssistant() {
                   accessibilityLabel="Home Assistant access"
                   value={connection.trust}
                   options={TRUST_OPTIONS}
-                  onChange={(trust) => void save({ trust })}
+                  onChange={ha.setTrust}
                 />
               </View>
             )}
           </SettingsInset>
         )}
 
-        {showForm && (
+        {ha.showForm && (
           <View className="gap-2">
             <Input
               accessibilityLabel="Home Assistant address"
@@ -176,8 +80,8 @@ export function AssistantHomeAssistant() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
-              value={url}
-              onChangeText={setUrl}
+              value={ha.url}
+              onChangeText={ha.setUrl}
               editable={!busy}
               className="h-11"
             />
@@ -187,22 +91,22 @@ export function AssistantHomeAssistant() {
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
-              value={token}
-              onChangeText={setToken}
+              value={ha.token}
+              onChangeText={ha.setToken}
               editable={!busy}
               className="h-11"
             />
             {connection && <Text className="px-1 text-xs text-muted-foreground">{HOME_ASSISTANT_HELP}</Text>}
             <View className="flex-row gap-2">
               <Button
-                disabled={busy || !url.trim() || (!connection && !token.trim())}
-                onPress={() => void connect()}
+                disabled={!ha.canConnect}
+                onPress={() => void ha.connect()}
                 className="h-11 self-start px-3.5"
               >
                 <Text className="text-sm font-medium text-primary-foreground">{busy ? 'Connecting…' : connection ? 'Save' : 'Connect'}</Text>
               </Button>
               {editing && (
-                <Button variant="ghost" disabled={busy} onPress={() => setEditing(false)} className="h-11 px-3.5">
+                <Button variant="ghost" disabled={busy} onPress={ha.cancelEdit} className="h-11 px-3.5">
                   <Text className="text-sm font-medium text-foreground">Cancel</Text>
                 </Button>
               )}
@@ -212,7 +116,7 @@ export function AssistantHomeAssistant() {
         {owner && !status.canStore && !connection && (
           <Text className="text-xs text-muted-foreground">{"This server isn't set up to store tokens yet (HOUSEHOLD_KEYS_SECRET)."}</Text>
         )}
-        {error && <Text className="text-xs text-destructive">{error}</Text>}
+        {ha.error && <Text className="text-xs text-destructive">{ha.error}</Text>}
 
         {owner && connection && tools && tools.length > 0 && (
           <View className="gap-1.5">
@@ -224,7 +128,7 @@ export function AssistantHomeAssistant() {
                   title={homeAssistantToolLabel(t.name)}
                   description={t.kind === 'read' ? 'Looks things up' : 'Changes things in your home'}
                   checked={homeAssistantToolAllowed(t.name, connection.allowedTools)}
-                  onChange={(on) => toggleTool(t.name, on)}
+                  onChange={(on) => ha.toggleTool(t.name, on)}
                 />
               ))}
             </SettingsInset>

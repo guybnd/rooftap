@@ -7,17 +7,17 @@
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { MessageSquareText } from '@homeup/ui/src/icons';
-import { Button, Text, toast } from '@homeup/ui';
+import { Button, Text } from '@homeup/ui';
 import {
   CRASH_SHARE_QUESTION,
   crashUpstreamIssueUrl,
   feedbackInboxDescription,
   feedbackItemMeta,
   offersUpstreamReport,
-  type FeedbackInbox as Inbox,
+  useFeedbackInbox,
   type FeedbackItem,
 } from '@homeup/core';
-import { feedbackInbox, setCrashSharing, setFeedbackDone } from '../ai-keys-api';
+import { api } from '@/lib/api-client';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 function Row({
@@ -63,45 +63,8 @@ function Row({
 }
 
 export function FeedbackInbox() {
-  const [inbox, setInbox] = React.useState<Inbox | null>(null);
-  const [hidden, setHidden] = React.useState(false);
-  const [busy, setBusy] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    feedbackInbox()
-      .then(setInbox)
-      .catch((err: { status?: number }) => {
-        // 403: not an operator. 404: a server from before this panel.
-        if (err.status === 403 || err.status === 404) setHidden(true);
-      });
-  }, []);
-
-  const share = async (crashSharing: 'share' | 'off') => {
-    setBusy('sharing');
-    try {
-      setInbox(await setCrashSharing(crashSharing));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggle = async (item: FeedbackItem) => {
-    setBusy(item.id);
-    try {
-      setInbox(await setFeedbackDone(item.id, !item.done));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save that.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  // Operators only: nothing shows until the server says this person is one.
-  if (hidden || !inbox) return null;
-  const open = inbox.items.filter((i) => !i.done);
-  const done = inbox.items.filter((i) => i.done);
+  const { inbox, open, done, busy, share, toggle } = useFeedbackInbox(api);
+  if (!inbox) return null;
 
   return (
     <SettingsPanel
@@ -114,10 +77,10 @@ export function FeedbackInbox() {
           <Text className="text-sm font-medium text-foreground">{CRASH_SHARE_QUESTION.title}</Text>
           <Text className="text-xs text-muted-foreground">{CRASH_SHARE_QUESTION.body}</Text>
           <View className="flex-row gap-2 pt-1">
-            <Button size="sm" disabled={busy === 'sharing'} onPress={() => void share('share')}>
+            <Button size="sm" disabled={busy === 'sharing'} onPress={() => share('share')}>
               {CRASH_SHARE_QUESTION.share}
             </Button>
-            <Button size="sm" variant="outline" disabled={busy === 'sharing'} onPress={() => void share('off')}>
+            <Button size="sm" variant="outline" disabled={busy === 'sharing'} onPress={() => share('off')}>
               {CRASH_SHARE_QUESTION.keep}
             </Button>
           </View>
@@ -130,7 +93,7 @@ export function FeedbackInbox() {
             description="Without names, households or items."
             checked={inbox.crashSharing === 'share'}
             disabled={busy === 'sharing'}
-            onChange={(on) => void share(on ? 'share' : 'off')}
+            onChange={(on) => share(on ? 'share' : 'off')}
           />
         </SettingsInset>
       )}
@@ -148,7 +111,7 @@ export function FeedbackInbox() {
                     item={item}
                     upstream={offersUpstreamReport(inbox, item)}
                     busy={busy === item.id}
-                    onToggle={() => void toggle(item)}
+                    onToggle={() => toggle(item)}
                   />
                 ))}
               </SettingsInset>
@@ -164,7 +127,7 @@ export function FeedbackInbox() {
                     item={item}
                     upstream={offersUpstreamReport(inbox, item)}
                     busy={busy === item.id}
-                    onToggle={() => void toggle(item)}
+                    onToggle={() => toggle(item)}
                   />
                 ))}
               </SettingsInset>

@@ -5,18 +5,16 @@
 // screen's history card. Both draw the daily lows from core dailyLows(), in
 // the foreground ink with today's point in the deal's status hue.
 // Native twin: apps/mobile/src/features/shopper/price-chart.tsx.
-import { dealToneClass, formatMoney, priceChartScale, priceDayLabel, type DailyPrice, type DealRating } from '@homeup/core';
+import { dealToneClass, priceChartDrawing, sparklineDrawing, type DailyPrice, type DealRating } from '@homeup/core';
 
 /** 52 x 18 trend for a row; nothing for fewer than two days. */
 export function Sparkline({ series, rating }: { series: readonly DailyPrice[]; rating: DealRating | null }) {
-  if (series.length < 2) return null;
-  const { x, y } = priceChartScale(series, 52, 18, 2);
-  const points = series.map((p, i) => `${x(i).toFixed(1)},${y(p.cents).toFixed(1)}`).join(' ');
-  const last = series[series.length - 1];
+  const line = sparklineDrawing(series);
+  if (!line) return null;
   return (
     <svg viewBox="0 0 52 18" width={52} height={18} aria-hidden className={dealToneClass(rating)}>
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
-      <circle cx={x(series.length - 1)} cy={y(last.cents)} r={2} fill="currentColor" />
+      <polyline points={line.points} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
+      <circle {...line.today} r={2} fill="currentColor" />
     </svg>
   );
 }
@@ -33,41 +31,26 @@ export function PriceChart({
   rating: DealRating | null;
   currency: string;
 }) {
-  const W = 320;
-  const H = 120;
-  const PAD = 8;
-  if (series.length < 2) {
+  const chart = priceChartDrawing(series, usual, currency, { width: 320, height: 120, pad: 8 });
+  if (!chart) {
     return <p className="py-6 text-center text-sm text-muted-foreground">The chart fills in as prices are checked each day.</p>;
   }
-  // Keep the usual band inside the scale so it is always drawn to the same axis.
-  const withBand = usual ? [...series, { day: '', cents: usual.from }, { day: '', cents: usual.to }] : series;
-  const { y, min, max } = priceChartScale(withBand, W, H, PAD);
-  const x = (i: number) => PAD + (i / (series.length - 1)) * (W - PAD * 2);
-  const points = series.map((p, i) => `${x(i).toFixed(1)},${y(p.cents).toFixed(1)}`).join(' ');
-  const last = series[series.length - 1];
-  const label = `Price over ${series.length} days, from ${formatMoney(min, { currency })} to ${formatMoney(max, { currency })}, now ${formatMoney(last.cents, { currency })}`;
   return (
     <figure className="m-0 space-y-1.5">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
-        {usual && (
-          <rect x={0} y={y(usual.to)} width={W} height={Math.max(2, y(usual.from) - y(usual.to))} className="fill-foreground/[0.07]" />
-        )}
+      <svg viewBox="0 0 320 120" className="block h-auto w-full" role="img" aria-label={chart.label}>
+        {chart.band && <rect {...chart.band} className="fill-foreground/[0.07]" />}
         <polyline
-          points={points}
+          points={chart.points}
           fill="none"
           className="stroke-foreground/75"
           strokeWidth={2}
           strokeLinejoin="round"
         />
-        <circle cx={x(series.length - 1)} cy={y(last.cents)} r={4.5} className={dealToneClass(rating)} fill="currentColor" />
+        <circle {...chart.today} r={4.5} className={dealToneClass(rating)} fill="currentColor" />
       </svg>
       <figcaption className="flex justify-between font-mono text-[11.5px] text-muted-foreground tabular-nums">
-        <span>{priceDayLabel(series[0].day)}</span>
-        {usual && (
-          <span>
-            usual {formatMoney(usual.from, { currency })} to {formatMoney(usual.to, { currency })}
-          </span>
-        )}
+        <span>{chart.firstDay}</span>
+        {chart.usualText && <span>{chart.usualText}</span>}
         <span>today</span>
       </figcaption>
     </figure>

@@ -45,7 +45,7 @@ export const POST = memberRoute({ modules: ["recipes", "meals", "assistant"], no
     reportError("meal-plan draft: reading the week failed", err);
     return refuse(503, "Couldn't read this week. Try again.");
   }
-  const byDate = mealEntriesByDate(week.entries);
+  const byDate = mealEntriesByDate(week.entries, week.recipesById);
   const dates = draftableNights(week.weekDates, byDate, week.recipesById, today);
   if (dates.length === 0) return { nights: [] };
   if (week.recipes.length === 0) {

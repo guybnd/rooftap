@@ -5,34 +5,13 @@
 // asked for prices, stores or deals; prices it already found stay until the
 // next check replaces them. Saves on toggle, no Save (M4).
 // Native twin: apps/mobile/src/features/settings/panels/shopper-settings.tsx.
-import { useEffect, useState } from "react";
 import { ShoppingBag } from "@/components/ui/icons";
-import { toast } from "@/lib/toast";
-import { sourceCapabilityLabel, useModules, type ShopperSourceInfo } from "@homeup/core";
-import { setSourceEnabled, shopperSources } from "@/lib/shopper-api";
+import { sourceCapabilityLabel, useShopperSources } from "@homeup/core";
+import { shopperApi } from "@/lib/shopper-api";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 
 export function ShopperSettings() {
-  const modules = useModules();
-  const canSwitch = modules.server("shopper.source-switches");
-  const [sources, setSources] = useState<ShopperSourceInfo[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    shopperSources()
-      .then(setSources)
-      .catch(() => setFailed(true));
-  }, []);
-
-  const toggle = async (id: string, enabled: boolean) => {
-    setSources((prev) => prev?.map((s) => (s.id === id ? { ...s, enabled } : s)) ?? prev);
-    try {
-      await setSourceEnabled(id, enabled);
-    } catch (err) {
-      setSources((prev) => prev?.map((s) => (s.id === id ? { ...s, enabled: !enabled } : s)) ?? prev);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
+  const { sources, failed, canSwitch, toggle } = useShopperSources(shopperApi);
 
   return (
     <SettingsPanel
@@ -55,7 +34,7 @@ export function ShopperSettings() {
               description={[sourceCapabilityLabel(s.capabilities), s.attribution].filter(Boolean).join(" · ")}
               checked={s.enabled !== false}
               disabled={!canSwitch}
-              onChange={(next) => void toggle(s.id, next)}
+              onChange={(next) => toggle(s.id, next)}
             />
           ))}
         </SettingsInset>

@@ -89,7 +89,12 @@ vi.mock("@/lib/supabase/client", () => {
         const done = Promise.resolve({ data: null, error: null });
         return done.then.bind(done);
       }
-      if (prop === "auth") return { getUser: async () => ({ data: { user: null }, error: null }) };
+      if (prop === "auth") {
+        return {
+          getUser: async () => ({ data: { user: null }, error: null }),
+          onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+        };
+      }
       return chain;
     },
     apply: () => chain,

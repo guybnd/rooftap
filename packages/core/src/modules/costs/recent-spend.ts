@@ -7,7 +7,7 @@
 // week. Usual is the median stretch, not the average, so one big day doesn't
 // make every other week read low (Guy, 2026-10-24). Platform-agnostic.
 
-import { CATEGORY_META } from './costs';
+import { BILL_CATEGORIES, CATEGORY_META } from './costs';
 import { paymentBill, paymentCategory } from './month-spending';
 import { formatMoney } from '../../money-format';
 import type { CostCategory, CostItem } from '../../types';
@@ -25,9 +25,6 @@ export interface DaySpend {
   /** Money out, positive cents. */
   outCents: number;
 }
-
-/** Categories whose payments count as bills even off a recurring line. */
-export const BILL_CATEGORIES: ReadonlySet<CostCategory> = new Set<CostCategory>(['rent', 'utilities', 'internet', 'insurance', 'subscription']);
 
 type BillItem = Pick<CostItem, 'id' | 'cadence' | 'deleted' | 'category'>;
 

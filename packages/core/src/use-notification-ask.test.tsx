@@ -38,7 +38,8 @@ afterEach(cleanup);
 it('turns pushes back on for the person who returns, not for the one in between', async () => {
   await arriveOnDevice('ann');
   const { result, rerender } = renderHook(({ person }: { person: string | null }) => useNotificationAsk({ ready: person !== null, readPush, person, enable }), { initialProps: { person: 'ann' as string | null } });
-  await waitFor(() => expect(readPush).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(enable).toHaveBeenCalledOnce());
+  enable.mockClear();
 
   await act(leaveDevice);
   expect(push).toBe('off');
@@ -63,11 +64,25 @@ it('turns them back on after the same person signs out and in', async () => {
   readPush.mockClear();
   await arriveOnDevice('ann');
   const { rerender } = renderHook(({ person }: { person: string | null }) => useNotificationAsk({ ready: person !== null, readPush, person, enable }), { initialProps: { person: 'ann' as string | null } });
-  await waitFor(() => expect(readPush).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(enable).toHaveBeenCalledOnce());
+  enable.mockClear();
   await act(leaveDevice);
   rerender({ person: null });
   sessionStarted('ann', 'SIGNED_IN');
   await arriveOnDevice('ann');
   rerender({ person: 'ann' });
+  await waitFor(() => expect(enable).toHaveBeenCalledOnce());
+});
+
+it('registers a device that has them on again at each start, but never for the person before', async () => {
+  push = 'on';
+  enable.mockClear();
+  await arriveOnDevice('ann');
+  const start = (person: string) => renderHook(() => useNotificationAsk({ ready: true, readPush, person, enable }));
+  start('ben');
+  await waitFor(() => expect(readPush).toHaveBeenCalled());
+  expect(enable).not.toHaveBeenCalled();
+  // Signed out from another device: the server forgot this one, and it still reads as on.
+  start('ann');
   await waitFor(() => expect(enable).toHaveBeenCalledOnce());
 });

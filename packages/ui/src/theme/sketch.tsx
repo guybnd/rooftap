@@ -10,10 +10,11 @@
 // in its hue (core SKETCH_NIGHT_FILL); lists and mixed boxes stay the
 // theme's plum card. Corners come in four uneven shapes, picked per box.
 import * as React from 'react';
+import { hexTriplet } from './resolve-color';
 import { cacheByLook } from '../lib/key-cache';
 import { View, type ViewStyle } from 'react-native';
 import { vars } from 'nativewind';
-import { POP_CARD_CORNERS, POP_LOOKS, hueSwatch, popCalm, popDeepShade, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopLook, type PopPage, type PopTints, type SectionHue, popDropShadow } from '@homeup/core';
+import { POP_CARD_CORNERS, POP_LOOKS, hueSwatch, popCalm, popDeepShade, popMutedOn, popPage, popTile, popTints, sectionHue, sketchNightFill, type PopLook, type PopPage, type PopTints, type SectionHue, popDropShadow } from '@homeup/core';
 import { useSectionId } from '../components/section-glow';
 import { useThemeMaterial } from './theme-provider';
 import { PopOnBlock, PopOnBlockContext } from './pop-ink';
@@ -237,6 +238,8 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
   const blockFill = inherit ? parentBlock : popNight && nightFill ? nightFill : popNight && rowFill ? rowFill : null;
   React.useEffect(() => group.setBlock(blockFill, look), [group, blockFill, look]);
   const ownFill = material.pop ? (rowSticker && rowFill ? rowFill : singlePop ? (popNight ? nightFill! : singlePop.cardFill) : look.panel) : null;
+  // By day a coloured card or due row takes the darker coral letters.
+  const onTile = !look.dark && !!(rowSticker ? rowFill : singlePop);
   const boxFill = inherit && material.pop ? (parentFill ?? ownFill) : ownFill;
   React.useEffect(() => group.setFill(boxFill), [group, boxFill]);
   // The style is memoised on what it reads, so a re-render hands the same
@@ -268,7 +271,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
               : popDropShadow('m', look.ink),
           overflow: 'hidden',
         };
-        return (blockFill ? [sticker, popBlockText(look)] : sticker) as ViewStyle;
+        return (blockFill ? [sticker, popBlockText(look, blockFill)] : onTile ? [sticker, popTileText(look)] : sticker) as ViewStyle;
       }
       const box: ViewStyle = {
         ...boxLine(SKETCH_LINE, look.ink, POP_CORNERS, linePixels),
@@ -283,7 +286,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
       };
       // vars() returns an opaque object NativeWind looks up by identity: it must
       // ride as its own entry, never spread (a spread silently drops it).
-      return (blockFill ? [box, popBlockText(look)] : box) as ViewStyle;
+      return (blockFill ? [box, popBlockText(look, blockFill)] : onTile ? [box, popTileText(look)] : box) as ViewStyle;
     }
     const distinct = [...new Set(hues.values())];
     // A list of details (plain) never wears its rows' one tile, under any sketch look (HOUP-934).
@@ -297,7 +300,7 @@ export function useSketchBox(opts?: { rowSticker?: boolean; inherit?: boolean; m
     };
     return style;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hues are read through hueKey
-  }, [material, rowSticker, rowFill, blockFill, look, popNight, singlePop?.cardShadow, nightFill, ownFill, pageSection, hueKey, seed, opts?.plain, linePixels]);
+  }, [material, rowSticker, rowFill, blockFill, onTile, look, popNight, singlePop?.cardShadow, nightFill, ownFill, pageSection, hueKey, seed, opts?.plain, linePixels]);
   return { style, Group };
 }
 
@@ -323,28 +326,28 @@ export function usePopPage(): PopPage & { tints: PopTints } {
   }, [section, look]);
 }
 
-/** `#RRGGBB` as the space separated numbers a `--color-*` variable holds. */
-function triplet(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
-}
-
-/** A dark look's text on a bright block: ink, its secondary text the soft ink. */
-export const popBlockText = cacheByLook((look): ViewStyle => {
-  const ink = triplet(look.ink);
+/** What sits on a dark look's bright block (`fill`): ink text, its secondary text the soft ink, and a recess a shade under the fill. */
+const popBlockText = cacheByLook((look, fill): ViewStyle => {
+  const ink = hexTriplet(look.ink);
   return vars({
     '--color-foreground': ink,
     '--color-card-foreground': ink,
-    '--color-muted-foreground': triplet(look.inkSoft),
+    '--color-muted-foreground': hexTriplet(look.inkSoft),
+    // The theme's own recess is near black: ink letters vanished on it.
+    '--color-muted': hexTriplet(popMutedOn(fill, look.ink)),
     '--color-warning': ink,
     // Coloured text (eyebrows such as OVERDUE, links, "can make now") would
     // vanish on a bright block: it goes ink too, the colour stays in the chip.
     '--color-primary': ink,
+    '--color-primary-text': ink,
     '--color-destructive': ink,
     '--color-success': ink,
     '--color-accent-foreground': ink,
   }) as ViewStyle;
 });
+
+/** What sits on a light look's card in its section's own colour: coral letters dark enough to read on it. */
+const popTileText = cacheByLook((look): ViewStyle => vars({ '--color-primary-text': hexTriplet(look.linkOnTile ?? look.ink) }) as ViewStyle);
 
 /** Pop's ink for this scheme: near-black by day, deep violet at night. */
 export function usePopInk(): string {
@@ -483,7 +486,8 @@ export function usePopSmallCard(section: string | undefined, selected = false, p
     boxShadow: pressable ? popDropShadow(selected ? 'xl' : 'l', selected ? page.accent : tile.cardShadow) : 'none',
   };
   // vars() is opaque (looked up by identity): its own entry, never spread.
-  return (page.look.dark ? [card, popBlockText(page.look)] : card) as ViewStyle;
+  const letters = page.look.dark ? popBlockText(page.look, card.backgroundColor as string) : popTileText(page.look);
+  return [card, letters] as unknown as ViewStyle;
 }
 
 /** Pop: a small round icon chip (a tip's glyph): ink ring on the section's tile colour, a small hard drop. Undefined off Pop. */

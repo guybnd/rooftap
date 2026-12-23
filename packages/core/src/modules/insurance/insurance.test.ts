@@ -132,6 +132,9 @@ describe('possible gaps', () => {
 
   it('counts renters contents as home cover', () => {
     expect(coverGaps([policy({ kind: 'renters' })]).map((g) => g.id)).not.toContain('home');
+    // Cancelled, so nothing covers it; skipping it still takes it off the list.
+    expect(coverGaps([policy({ kind: 'car', status: 'cancelled' })]).map((g) => g.id)).toContain('car');
+    expect(coverGaps([policy({ kind: 'car', status: 'cancelled' }), policy({ id: 's', kind: 'car', status: 'skipped' })]).map((g) => g.id)).not.toContain('car');
   });
 });
 

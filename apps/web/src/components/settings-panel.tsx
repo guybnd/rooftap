@@ -193,6 +193,43 @@ export function SettingsSwitchRow({
 }
 
 /**
+ * A setting with one thing to do ("Name", "Ava", Edit). In a tab that folds its
+ * panels it is a row of its own between them; `title` picks its tile's colour.
+ */
+export function SettingsActionRow({
+  icon: Icon,
+  title,
+  value,
+  action,
+  onPress,
+  disabled,
+}: {
+  icon: PanelIcon;
+  title: string;
+  value?: string;
+  action: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const tint = React.useContext(TintContext);
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      disabled={disabled}
+      className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50 sm:px-5"
+    >
+      <PanelTile Icon={Icon} hue={tint ? settingsPanelHue(title) : undefined} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-heading text-base font-semibold text-foreground">{title}</span>
+        {value && <span className="block truncate text-xs text-muted-foreground">{value}</span>}
+      </span>
+      <span className="shrink-0 text-sm font-medium text-primary">{action}</span>
+    </button>
+  );
+}
+
+/**
  * One choice in a pick-one list (E3: selection = accent check). Used where a
  * segmented control would overflow at phone width.
  */

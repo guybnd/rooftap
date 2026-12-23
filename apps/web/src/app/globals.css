@@ -949,7 +949,7 @@
   color: var(--mk-pop-ink);
   --tw-ring-shadow: 0 0 #0000;
 }
-[data-theme^="marker"] :is(input[type="checkbox"], [role="checkbox"]) {
+[data-theme^="marker"] input[type="checkbox"] {
   border: var(--mk-w) solid var(--mk-ink);
   border-radius: 6px 9px 5px 10px;
 }
@@ -1290,7 +1290,9 @@ html:not([data-look]):not([data-theme="graphite"]) [data-slot="sticker-tab"].pop
   font-weight: 700;
   box-shadow: var(--pop-drop-m, 3px 4px) 0 0 color-mix(in srgb, var(--look-black) 85%, transparent);
 }
-[data-look] :is(input[type="checkbox"], [role="checkbox"]) {
+/* Only a real tick box: a button with role="checkbox" (a person, a row, a chip)
+   draws its own mark, and a square around it would be a second one. */
+[data-look] input[type="checkbox"] {
   border: 2px solid var(--pop-ink);
   border-radius: 4px;
 }
@@ -1605,7 +1607,8 @@ html:not([data-look]) .rooftap-drop {
   --pop-link-text: var(--pop-ink);
   --pop-danger-text: var(--pop-ink);
   --pop-warn-text: var(--pop-ink);
-  --pop-muted-in: color-mix(in srgb, var(--pop-ink) 14%, transparent);
+  --pop-ok-text: var(--pop-ink);
+  --pop-muted-in: color-mix(in srgb, var(--pop-ink) 10%, transparent);
   --pop-rule: var(--pop-ink);
   color: var(--pop-ink);
 }
@@ -1906,6 +1909,13 @@ html[data-look="dark"] body {
 [data-look="dark"] [class~="text-primary"] {
   color: var(--pop-link-text, var(--look-button));
 }
+/* By day small coral letters are a step darker than a coral fill, so they read. */
+[data-look="light"] [class~="text-primary"] {
+  color: var(--pop-link-text, var(--look-link));
+}
+[data-look="light"] .pop-row[data-due] [data-slot="list-item"] {
+  --pop-link-text: var(--look-link-on-tile);
+}
 [data-look="dark"] [class~="text-destructive"] {
   color: var(--pop-danger-text, var(--destructive));
 }
@@ -1915,6 +1925,10 @@ html[data-look="dark"] body {
 /* Warning: lemon text on panels, ink on blocks; lemon chips with ink text. */
 [data-look="dark"] :is([class~="text-warning"], [class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
   color: var(--pop-warn-text);
+}
+/* Good news: the theme's green on panels, ink on blocks. */
+[data-look="dark"] [class~="text-success"] {
+  color: var(--pop-ok-text, var(--success));
 }
 /* Bars: ink track, mint fill. */
 [data-look="dark"] [class~="h-[3px]"] > * {
@@ -3029,6 +3043,33 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-look] [data-slot="stat-tile"][data-fill] :is(p, span) { color: var(--look-soft-ink); }
 [data-look] [data-slot="stat-tile"][data-fill] :is(.text-muted-foreground) { color: var(--look-soft-ink-soft); }
 [data-look] [data-person-card] { border: 2px solid var(--pop-ink) !important; box-shadow: var(--pop-drop-l, 4px 5px) 0 0 var(--pop-tone-glow) !important; }
+/* A chosen chip, anywhere: a bordered button that says it is on (aria-checked,
+   aria-pressed, aria-expanded, or data-on for a closed chip that holds a value)
+   and wears one of the pale tints. The sticker rule above fills a chip that is
+   off, so without this the chosen one was the palest in its row. It takes the
+   picked segment's look: the accent, bold, pressed in, and a tick where the
+   chip holds only words. By day the .choice-sticker chips have fills with a
+   meaning of their own (rent in, late, not in), so they stay out. */
+[data-look] button[class~="border"]:is([aria-checked="true"], [aria-pressed="true"], [aria-expanded="true"], [data-on]):is([class~="bg-primary/10"], [class~="bg-primary/15"], [class~="bg-foreground/5"], [class~="bg-destructive/10"]):not([data-look="light"] .choice-sticker > *) {
+  border: var(--pop-w) solid var(--pop-ink);
+  background-color: var(--pop-accent);
+  color: var(--pop-ink);
+  box-shadow: inset 0 3px 0 0 rgb(0 0 0 / 0.28);
+  font-weight: 800;
+  &:not([class~="rounded-xl"]) { border-radius: 9999px; }
+  [data-look="dark"] & { background-color: var(--look-accent); }
+  & :is(span, svg) { color: var(--pop-ink); }
+  /* A full-width row is not a chip: a tick there would push its words along. */
+  &:not(:has(svg)):not([class~="flex-col"]):not([class~="w-full"])::before {
+    content: "\2713";
+    margin-right: 5px;
+    font-weight: 900;
+  }
+}
+/* The pop shadows take the place of the focus ring, so a bordered button shows
+   the keyboard's place with an outline. */
+[data-look] button[class~="border"]:focus-visible { outline: 2.5px solid var(--foreground); outline-offset: 2px; }
+[data-look="dark"] button[class~="border"]:focus-visible { outline-color: var(--look-hero); }
 /* The tick takes the place of a labelled segment's own icon. */
 [data-look] [data-slot="segmented"] button[aria-checked="true"] [data-seg-icon] { display: none; }
 /* press A: a field lies flat; only what you tap casts a shadow. */

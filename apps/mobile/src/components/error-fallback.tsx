@@ -12,24 +12,17 @@
 // lib/crash-reports.ts), unless this phone switched that off in Settings >
 // About & updates. "Show details" shows exactly what was sent; with reports
 // off, a button there sends it by hand.
-import { reportError } from '@homeup/core';
+import { reportError, DEFAULT_THEME_PREFERENCE, resolveThemePreference, useCrashReport, type CrashReporter } from '@homeup/core';
 import * as React from 'react';
 import { ScrollView, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Updates } from '@/lib/platform/updates';
 import { ChevronDown, ChevronUp, Download, RotateCcw } from '@homeup/ui/src/icons';
-import {
-  DEFAULT_THEME_PREFERENCE,
-  buildCrashReport,
-  crashReceiptNote,
-  crashReportLines,
-  reportCrash,
-  resolveThemePreference,
-  type CrashOutcome,
-} from '@homeup/core';
 import { Text, Button, ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTrailing, ThemeProvider } from '@homeup/ui';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
 import { crashContext, sendCrash } from '@/lib/crash-reports';
+
+const REPORTER: CrashReporter = { context: crashContext, send: sendCrash, keepOffline: true, where: 'on this phone' };
 
 type FixState = 'idle' | 'checking' | 'downloading' | 'restarting' | 'latest' | 'offline';
 
@@ -75,24 +68,7 @@ function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void
     reportError('[ErrorBoundary]', error?.message, error?.stack);
   }, [error]);
 
-  const report = React.useMemo(() => buildCrashReport(error, crashContext()), [error]);
-  const [outcome, setOutcome] = React.useState<CrashOutcome | null>(null);
-  React.useEffect(() => {
-    let live = true;
-    void reportCrash(report, sendCrash, { keepOffline: true })
-      .catch((): CrashOutcome => 'skipped')
-      .then((result) => live && setOutcome(result));
-    return () => {
-      live = false;
-    };
-  }, [report]);
-  const sendByHand = React.useCallback(() => {
-    setOutcome('skipped');
-    void reportCrash(report, sendCrash, { byHand: true })
-      .catch((): CrashOutcome => 'skipped')
-      .then(setOutcome);
-  }, [report]);
-  const sentNote = crashReceiptNote(outcome === 'known' || (outcome && typeof outcome === 'object') ? outcome : null);
+  const crash = useCrashReport(error, REPORTER);
 
   const busy = fix === 'checking' || fix === 'downloading' || fix === 'restarting';
 
@@ -153,7 +129,7 @@ function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void
             <ListItemContent>
               <ListItemTitle>What we sent</ListItemTitle>
               <ListItemMeta>
-                <Text className="text-caption text-muted-foreground">{sentNote ?? (outcome === null ? 'Sending a report' : outcome === 'off' ? 'Reports are off on this phone' : 'See what the report holds')}</Text>
+                <Text className="text-caption text-muted-foreground">{crash.status}</Text>
               </ListItemMeta>
             </ListItemContent>
             <ListItemTrailing className="mt-0">
@@ -165,22 +141,20 @@ function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void
       {showDetails && (
         <View className="w-full max-w-sm gap-3">
           <View className="gap-1 rounded-xl bg-muted p-3">
-            {crashReportLines(report).map((line, i) => (
+            {crash.lines.map((line, i) => (
               <Text key={i} selectable className="font-mono text-caption text-foreground">
                 <Text className="font-mono text-caption text-muted-foreground">{line.label.padEnd(7)}</Text>
                 {line.value}
               </Text>
             ))}
           </View>
-          {outcome === 'off' ? (
-            <Button size="lg" variant="outline" className="h-11" onPress={sendByHand}>
+          {crash.sendByHand ? (
+            <Button size="lg" variant="outline" className="h-11" onPress={crash.sendByHand}>
               <Text className="text-body font-medium text-foreground">Send this report</Text>
             </Button>
           ) : null}
           <Text className="text-center text-caption text-muted-foreground">
-            {outcome === 'off'
-              ? 'Crash reports are off on this phone. Only what you see above is sent.'
-              : 'This is everything the report holds. Turn reports off in Settings > About & updates.'}
+            {crash.detailsNote}
           </Text>
         </View>
       )}

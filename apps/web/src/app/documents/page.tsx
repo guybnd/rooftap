@@ -51,6 +51,7 @@ import { Button } from '@/components/ui/button';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { assistantApi } from '@/lib/assistant-client';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useOpenLink } from '@/lib/use-open-link';
 import { toast } from '@/lib/toast';
 import { useFileDropTarget } from '@/components/documents/file-drop-host';
 import { ListGroup } from '@/components/ui/list-item';
@@ -236,6 +237,8 @@ function DocumentsView() {
   const wide = useWideLayout();
   // The wide explorer's preview pane: the file it shows, by list key.
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // A search hit opens its file, in the folder it sits in.
+  useOpenLink('open', setActiveKey, (key) => docs.some((d) => d.key === key));
   // The pane needs the wide layout at Tailwind's xl; narrower, the picked
   // file opens in a sheet instead (the phone's file sheet).
   const paneOpen = useMediaQuery('(min-width: 1280px)') && wide;

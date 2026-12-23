@@ -10,7 +10,6 @@
 // Native twin: apps/mobile/src/features/settings/panels/bank-import-settings.tsx.
 
 import { useRef } from "react";
-import { toast } from "@/lib/toast";
 import { FileText } from "@/components/ui/icons";
 import {
   BANK_IMPORT_HELP,
@@ -31,7 +30,7 @@ import { SettingsChoiceRow, SettingsInset, SettingsLabel, SettingsPanel, Setting
 export function BankImportSettings() {
   const modules = useModules();
   const supported = modules.server("connectors.bank-import");
-  const s = useBankImport(bankImportApi, { enabled: supported, notify: (m) => toast.success(m) });
+  const s = useBankImport(bankImportApi, { enabled: supported });
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={BANK_IMPORT_OLD_SERVER} />;

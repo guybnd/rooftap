@@ -4,68 +4,18 @@
 // is showing, the panel checks every few seconds so it flips to "Linked" by
 // itself. One primary action (PC).
 // Web twin: apps/web/src/components/assistant-telegram.tsx.
-import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { Send } from '@homeup/ui/src/icons';
-import { Button, Text, toast, useAwakeInterval } from '@homeup/ui';
-import type { AssistantTelegramCode, AssistantTelegramStatus } from '@homeup/core';
+import { Button, Text } from '@homeup/ui';
+import { useAssistantTelegram } from '@homeup/core';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { SettingsInset, SettingsPanel } from './settings-panel';
 
 export function AssistantTelegram() {
-  const [status, setStatus] = useState<AssistantTelegramStatus | null>(null);
-  const [code, setCode] = useState<AssistantTelegramCode | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    assistantApi
-      .telegramStatus()
-      .then((s) => {
-        setStatus(s);
-        if (s.linked) setCode(null);
-      })
-      .catch(() => {});
-  }, []);
-  useEffect(load, [load]);
-
-  // Poll for the link while a code is up; holds while the app is in the background.
-  useAwakeInterval(
-    () => {
-      if (!code) return;
-      if (Date.parse(code.expiresAt) < Date.now()) setCode(null);
-      else load();
-    },
-    4000,
-    !!code,
-  );
-
-  const makeCode = async () => {
-    setBusy(true);
-    try {
-      setCode(await assistantApi.telegramLinkCode());
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not make a code.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const unlink = async () => {
-    setBusy(true);
-    try {
-      await assistantApi.telegramUnlink();
-      setStatus((s) => (s ? { ...s, linked: null } : s));
-      toast.message('Telegram disconnected.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not disconnect.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { status, code, bot, busy, makeCode, unlink } = useAssistantTelegram(assistantApi);
 
   // A server with no bot has nothing here anyone can use, so the panel stays out of the way.
   if (!status?.configured) return null;
-  const bot = status.botUsername ? `@${status.botUsername}` : 'the bot';
 
   return (
     <SettingsPanel

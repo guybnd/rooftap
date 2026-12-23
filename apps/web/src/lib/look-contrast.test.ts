@@ -50,7 +50,7 @@ const RULES = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector:
 const rulesFor = (selector: string) => RULES.filter((r) => r.selector === selector);
 
 /** What a child of a bright block may be lettered in. */
-const TEXT_ROLES = ["--foreground", "--card-foreground", "--muted-foreground", "--pop-link-text", "--pop-danger-text", "--pop-warn-text"];
+const TEXT_ROLES = ["--foreground", "--card-foreground", "--muted-foreground", "--pop-link-text", "--pop-danger-text", "--pop-warn-text", "--pop-ok-text"];
 
 const HUES = Object.keys(SECTION_HUES) as SectionHue[];
 const LOOKS = THEME_IDS.flatMap((id) => {
@@ -87,8 +87,9 @@ describe("a bright block at night", () => {
     for (const { selector, vars } of mine) {
       for (const role of TEXT_ROLES) {
         expect(vars, `${selector} sets a fill and not ${role}`).toHaveProperty([role]);
-        // `initial` falls back to the theme's own danger colour.
-        const colour = vars[role] === "initial" ? THEME_TOKENS[id].colors.destructive : vars[role];
+        // `initial` falls back to the theme's own danger or good colour.
+        const { destructive, success } = THEME_TOKENS[id].colors;
+        const colour = vars[role] === "initial" ? (role === "--pop-ok-text" ? success : destructive) : vars[role];
         expect(contrast(colour, vars["--pop-card-fill"]), `${selector}: ${role} ${colour} on ${vars["--pop-card-fill"]}`).toBeGreaterThanOrEqual(TEXT);
       }
       expect(contrast(vars["--pop-btn-text"], vars["--pop-btn"]), `${selector}: button words`).toBeGreaterThanOrEqual(TEXT);
@@ -106,6 +107,21 @@ describe("a bright block at night", () => {
     expect(filled.length).toBeGreaterThan(5);
     const missing = filled.filter((s) => !inked.some((i) => i === s || i.startsWith(`${s} `)));
     expect(missing, "add it to the rule that inks anything filled bright at night").toEqual([]);
+  });
+});
+
+describe("small letters in the interactive colour by day", () => {
+  const LIGHTS = LOOKS.flatMap(({ id, look }) => (look.dark ? [] : [{ id, look }]));
+  it.each(LIGHTS)("$id: every card that sets its fill sets a link colour that reads on it", ({ id, look }) => {
+    expect(rulesFor('[data-look="light"] [class~="text-primary"]').map((r) => r.body).join()).toContain("var(--pop-link-text, var(--look-link))");
+    const cards = [...popCss(HUES).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(`[data-theme="${id}"]`) && m[2].includes("--pop-card-fill:"));
+    expect(cards.length).toBeGreaterThan(HUES.length);
+    for (const [, selector, body] of cards) {
+      const [fill, link] = ["--pop-card-fill", "--pop-link-text"].map((name) => body.match(new RegExp(`${name}:(#[0-9A-Fa-f]{6})`))?.[1]);
+      expect(link, `${selector} sets a fill and no --pop-link-text`).toBeDefined();
+      expect(contrast(link!, fill!), `${selector}: ${link} on ${fill}`).toBeGreaterThanOrEqual(TEXT);
+    }
+    expect(contrast(look.link, look.panel)).toBeGreaterThan(contrast(THEME_TOKENS[id].colors.primary, look.panel));
   });
 });
 

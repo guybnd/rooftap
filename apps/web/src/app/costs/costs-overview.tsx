@@ -57,6 +57,7 @@ import {
   costCategoryKey,
   costDayLabel,
   lineMeta,
+  lineMetaTone, LINE_META_CLASS,
   lineRanks,
   monthBar,
   foldBarCategories,
@@ -98,7 +99,9 @@ import {
   type CostInsightsCardProps,
   usePaymentCategory,
   type CategoryPick,
-  type CostRowSheetState, undoToast
+  type CostRowSheetState, undoToast,
+  categoryAmounts,
+  categoryMeta,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { upBankApi } from '@/lib/up-bank-client';
@@ -112,6 +115,7 @@ import { CostsGlanceCard } from './costs-glance';
 import { GoalStatusLines } from './goal-status';
 import { TransactionSheet } from './money-view';
 import { CategoryPickerSheet } from './category-picker';
+import { ArchivedCosts } from './archived-costs';
 import { CostRowShell, CostRowSheet } from './cost-row-sheet';
 import { commit, success } from '@/lib/haptics';
 import { Cheer, CheerGlow } from '@/components/ui/cheer-burst';
@@ -143,6 +147,8 @@ export interface CostsOverviewProps {
   onOpenPayments: (() => void) | null;
   /** Archive is offered (the server has 'costs.redesign'). */
   canArchive: boolean;
+  /** The archived costs, listed at the end of the page. */
+  archived: CostItem[];
   nameOf: (userId: string) => string;
   onSetAmount: (item: CostItem, cents: number) => void;
   /** Saves a change to a cost line (a move to another category). */
@@ -302,7 +308,7 @@ export function CostsOverview(props: CostsOverviewProps) {
     });
   };
   const categoryMenu = (c: CostMonthCategory) =>
-    setRowSheet({ category: c.category, amount: formatMoney(c.paidCents), meta: name, menu: costCategoryMenu({ category: c.category, monthName: name, onAsk: ask, onAdd }) });
+    setRowSheet({ category: c.category, amount: formatMoney(categoryAmounts(c).cents), meta: name, menu: costCategoryMenu({ category: c.category, monthName: name, onAsk: ask, onAdd }) });
   const rowProps = (c: CostMonthCategory) => ({
     onMenu: () => categoryMenu(c),
     onLine,
@@ -385,6 +391,7 @@ export function CostsOverview(props: CostsOverviewProps) {
                 divided={n > 0}
                 isOpen={!!focus || open.has(c.category ?? 'none')}
                 monthName={name}
+                when={month.when}
                 onToggle={() => toggle(c.category ?? 'none')}
                 {...rowProps(c)}
                 trend={trends.get(costCategoryKey(c.category))}
@@ -405,6 +412,7 @@ export function CostsOverview(props: CostsOverviewProps) {
               divided={false}
               isOpen={open.has('income')}
               monthName={name}
+              when={month.when}
               onToggle={() => toggle('income')}
               {...rowProps(month.income)}
               onAdd={() => onAdd('income')}
@@ -415,6 +423,7 @@ export function CostsOverview(props: CostsOverviewProps) {
       ) : null}
 
       {props.footer}
+      <ArchivedCosts items={props.archived} onOpen={onOpenItem} onBringBack={(item) => onArchive(item, false)} />
     </div>
   );
 
@@ -762,6 +771,7 @@ function CategoryRow({
   divided,
   isOpen,
   monthName: name,
+  when,
   onToggle,
   onMenu,
   onLine,
@@ -778,6 +788,7 @@ function CategoryRow({
   divided: boolean;
   isOpen: boolean;
   monthName: string;
+  when: CostMonth['when'];
   onToggle: () => void;
   onMenu: () => void;
   onLine: (l: CostMonthLine) => void;
@@ -795,17 +806,8 @@ function CategoryRow({
   trend?: CategoryTrend;
   wide?: boolean;
 }) {
-  const payments = c.lines.filter((l) => l.kind === 'shop').reduce((s, l) => s + l.count, 0);
-  const shops = c.lines.filter((l) => l.kind === 'shop').length;
-  const due = c.lines.filter((l) => l.kind === 'recurring' && l.toComeCents > 0 && l.paidCents === 0);
-  const costs = c.lines.filter((l) => l.kind !== 'usual').length;
-  const meta = [
-    payments ? `${payments} payment${payments === 1 ? '' : 's'}${shops > 1 ? ` · ${shops} shops` : ''}` : null,
-    due.length === 1 && due[0].date ? `Due ${costDayLabel(due[0].date)}` : due.length > 1 ? `${due.length} due` : null,
-    !payments && !due.length ? `${costs} cost${costs === 1 ? '' : 's'}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const meta = categoryMeta(c, when);
+  const { cents, toComeCents } = categoryAmounts(c);
   return (
     <div id={`cost-cat-${c.category ?? 'none'}`} className={cn('scroll-mt-4', divided && 'border-t border-border/60')}>
       <button
@@ -831,9 +833,9 @@ function CategoryRow({
         <span className="text-right">
           <span className={cn('block text-sm font-semibold tabular-nums', income ? 'text-success' : 'text-foreground')}>
             {income ? '+' : ''}
-            {formatMoney(c.paidCents)}
+            {formatMoney(cents)}
           </span>
-          {c.toComeCents > 0 ? <span className="block text-xs tabular-nums text-muted-foreground">~{formatMoney(c.toComeCents)} to come</span> : null}
+          {toComeCents > 0 ? <span className="block text-xs tabular-nums text-muted-foreground">~{formatMoney(toComeCents)} to come</span> : null}
         </span>
         {isOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
       </button>
@@ -886,6 +888,7 @@ function LineComment({ l }: { l: CostMonthLine }) {
   ) : null;
 }
 
+
 function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: boolean; monthName: string }) {
   const ghost = costLineIsGhost(l);
   const meta = lineMeta(l, name);
@@ -901,14 +904,7 @@ function LineBody({ l, divided, monthName: name }: { l: CostMonthLine; divided: 
           {SourceIcon ? <SourceIcon aria-label={sourceLabel} className="h-3 w-3 shrink-0 text-muted-foreground" /> : null}
         </span>
         {meta ? (
-          <span
-            className={cn(
-              'block truncate text-xs tabular-nums',
-              l.kind === 'recurring' && l.toComeCents > 0 && !l.paidCents ? 'text-warning' : l.kind === 'recurring' && l.paidCents !== 0 ? 'text-success' : 'text-muted-foreground',
-            )}
-          >
-            {meta}
-          </span>
+          <span className={cn('block truncate text-xs tabular-nums', LINE_META_CLASS[lineMetaTone(l)])}>{meta}</span>
         ) : null}
       </span>
       <span className="text-right">

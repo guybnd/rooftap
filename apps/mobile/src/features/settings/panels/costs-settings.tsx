@@ -4,27 +4,27 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { CalendarClock, MessageSquare, Repeat, Target } from '@homeup/ui/src/icons';
-import { Text, FieldRow, FormSection, Input, cn, haptics } from '@homeup/ui';
+import { Text, FieldRow, FormSection, Input, SegmentedControl, cn, haptics } from '@homeup/ui';
 import {
-  ASK_AGAIN_CHOICES,
+  ASK_AGAIN_OPTIONS,
   DEFAULT_RECENT_SPEND,
-  askAgainLabel,
-  askAgainMonths,
-  withAskAgain,
   RECENT_WINDOW_CHOICES,
+  askAgainMonths,
   householdCurrency,
   parsePriceInput,
   readRecentSpendPrefs,
   recentWindowLabel,
   toggleRecentWindow,
   upWeeklyDigestOn,
+  useCostsGoal,
   useModules,
   useUserSetting,
+  withAskAgain,
   type MoneySummaryPrefs,
   type UpBankStatus,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings, useSettingsApp } from '@/lib/use-save-settings';
+import { useSettingsApp } from '@/lib/use-save-settings';
 import { upBankApi } from '@/features/costs/up-bank-api';
 import { SavingHint, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
@@ -32,18 +32,7 @@ import { SavingHint, SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitch
 export function CostsSettings() {
   const { userSettings, group } = useDataCache();
   const currencyCode = householdCurrency(group);
-  const goal = userSettings?.costs_budget_monthly;
-  const { save, saving, failed } = useSaveSettings();
-  const [draft, setDraft] = React.useState('');
-
-  React.useEffect(() => {
-    setDraft(goal != null ? (goal / 100).toString() : '');
-  }, [goal, failed]);
-
-  const change = (val: string) => {
-    setDraft(val);
-    void save({ costs_budget_monthly: parsePriceInput(val) }, 700);
-  };
+  const { draft, saving, change } = useCostsGoal(userSettings);
 
   return (
     <SettingsPanel icon={Target} title="Monthly goal">
@@ -127,27 +116,16 @@ export function CostsSubscriptionsSettings() {
   const on = modules.isEnabled('money-insights') && modules.server('costs.insight-marks');
   const [marks, setMarks] = useUserSetting('money_insight_marks', userSettings?.money_insight_marks, useSettingsApp());
   if (!on) return null;
-  const current = askAgainMonths(marks);
 
   return (
     <SettingsPanel icon={Repeat} title="Subscriptions" description="A subscription you keep or cancel in Worth a look comes back to decide after this long.">
       <SettingsLabel>Ask again after</SettingsLabel>
-      <View className="flex-row flex-wrap gap-2 px-1" accessibilityRole="radiogroup" accessibilityLabel="Ask about a kept or cancelled subscription again after">
-        {ASK_AGAIN_CHOICES.map((m) => (
-          <Pressable
-            key={m}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: current === m }}
-            onPress={() => {
-              haptics.select();
-              setMarks(withAskAgain(marks, m));
-            }}
-            className={cn('rounded-full border px-3 py-1.5', current === m ? 'border-primary bg-primary/15' : 'border-border')}
-          >
-            <Text className={cn('text-sm', current === m ? 'text-foreground' : 'text-muted-foreground')}>{askAgainLabel(m)}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <SegmentedControl
+        accessibilityLabel="Ask about a kept or cancelled subscription again after"
+        options={ASK_AGAIN_OPTIONS}
+        value={String(askAgainMonths(marks))}
+        onChange={(m) => setMarks(withAskAgain(marks, Number(m)))}
+      />
     </SettingsPanel>
   );
 }

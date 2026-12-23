@@ -13,6 +13,7 @@ import {
   premiumLabel,
   renewalChange,
   renewalChecks,
+  renewalNeedsCostsAmount,
   renewalPatch,
   renewalPhrase,
   sortPolicies,
@@ -260,7 +261,7 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "update_insurance_policy",
     {
       description:
-        "Insurance: change a policy (id from get_insurance_policies), including a cancelled one. action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date); action remove deletes it. To cancel, set status cancelled: it stays as history. Otherwise pass the fields to change; money is in cents of the policy's currency.",
+        "Insurance: change a policy (id from get_insurance_policies), including a cancelled one. action renew moves the renewal date on a year and makes the renewal price the premium (the Costs line takes the new price from the old renewal date; for a policy in another currency also pass costs_cents, the new amount in the household's currency); action remove deletes it. To cancel, set status cancelled: it stays as history. Otherwise pass the fields to change; money is in cents of the policy's currency.",
       inputSchema: { policy_id: z.string(), action: z.enum(["renew", "remove"]).optional(), ...fields, archive_cost_line: ARCHIVE_LINE, waiting_on: WAITING_ON },
     },
     async ({ policy_id, action, archive_cost_line, waiting_on, ...rest }) => {
@@ -280,6 +281,11 @@ export function insuranceTools(ctx: HouseholdToolContext): HouseholdTool[] {
         return ok({ ok: true, id: p.id, removed: true });
       }
       const patch: Record<string, unknown> = { ...(action === "renew" ? renewalPatch(p, today) : {}), ...clean(rest) };
+      // By what the call makes of it: the new price can come with the renewal.
+      const renewed = { ...p, renewal_premium_cents: (patch.premium_cents as number | null | undefined) ?? null };
+      if (action === "renew" && rest.costs_cents === undefined && ctx.enabled.has("costs") && renewalNeedsCostsAmount(renewed, homeCurrency)) {
+        return fail(`This policy is in ${p.currency}, so only the person knows its new amount in Costs. Ask them, then pass costs_cents in ${homeCurrency} (it is ${p.costs_cents} now).`);
+      }
       if (waiting_on !== undefined) {
         const w = await waitingInput(db, { ...p, private: (patch.private as boolean | undefined) ?? p.private }, p.created_by, waiting_on, ctx.enabled.has("contacts"));
         if ("error" in w) return fail(w.error);

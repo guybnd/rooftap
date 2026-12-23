@@ -130,6 +130,22 @@ describe('useGroceryItemForm', () => {
     expect(s.onSave.mock.calls[0][0]).toMatchObject({ id: 'i1', price_cents: null, updated_by: 'me', status_changed_at: 'before' });
   });
 
+  // HOUP-1146: + "Milk", Add as Grocery, opened the Milk at home and saved it as Have it: never on the list.
+  it('an item added again opens as needed, and saving puts it back on the list', () => {
+    const atHome = { ...milk, status: 'have', notes: 'full cream' } as GroceryItem;
+    const s = saves();
+    const { result } = renderHook(() => useGroceryItemForm({ ...base, item: atHome, need: true, ...s }));
+    expect(result.current.form.status).toBe('needed');
+    act(() => result.current.submit());
+    const saved = s.onSave.mock.calls[0][0];
+    expect(saved).toMatchObject({ id: 'i1', status: 'needed', notes: 'full cream', updated_by: 'me' });
+    expect(saved.status_changed_at).not.toBe('before');
+    // And it can still be put back to Have it before saving.
+    act(() => result.current.set({ status: 'have' }));
+    act(() => result.current.submit());
+    expect(s.onSave.mock.calls[1][0]).toMatchObject({ status: 'have', status_changed_at: 'before' });
+  });
+
   it('starts again at each opening', () => {
     const { result, rerender } = renderHook((p: { open: boolean }) => useGroceryItemForm({ ...base, ...p, name: 'Eggs', ...saves() }), { initialProps: { open: true } });
     act(() => result.current.setName('Bread'));

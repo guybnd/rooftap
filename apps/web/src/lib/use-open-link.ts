@@ -4,7 +4,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export function useOpenLink(param: "open" | "policy" | "comment", open: (id: string) => void, ready?: (id: string) => boolean): void {
+export function useOpenLink(param: "open" | "policy" | "focus" | "comment", open: (id: string) => void, ready?: (id: string) => boolean): void {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();

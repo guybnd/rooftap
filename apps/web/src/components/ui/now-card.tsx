@@ -213,6 +213,7 @@ function paintVars({ fill, look }: { fill: string; look: PopLook }): CSSProperti
       "--pop-btn-rim": look.ink,
       "--pop-btn-text": look.onBlock,
       "--pop-warn-text": look.ink,
+      "--pop-ok-text": look.ink,
       "--pop-rule": look.ink,
       color: look.ink,
     });

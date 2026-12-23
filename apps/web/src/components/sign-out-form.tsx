@@ -12,6 +12,11 @@ function postLogout(): void {
   form.submit();
 }
 
+/** The way out for a button that is not in the form: the same steps. */
+export function signOutHere(): void {
+  void leaveDevice().finally(postLogout);
+}
+
 /**
  * The one way out of the web app: clears what this browser keeps of the
  * person, then posts to /logout, which ends the session. Wrap a submit button.
@@ -19,7 +24,7 @@ function postLogout(): void {
 export function SignOutForm({ children }: { children: ReactNode }) {
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void leaveDevice().finally(postLogout);
+    signOutHere();
   };
   return (
     <form action="/logout" method="POST" onSubmit={onSubmit}>

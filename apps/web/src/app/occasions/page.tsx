@@ -6,7 +6,7 @@
 // the wishlists. A gift kept from someone never reaches their device (the
 // database drops it), so on their own day a member sees only their wishlist.
 // Native twin: apps/mobile/src/app/(tabs)/occasions/index.tsx.
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { ChevronDown, Gift, LayoutDashboard, Plus } from "@/components/ui/icons";
 import {
   OCCASIONS_PANELS,
@@ -24,6 +24,7 @@ import {
   occasionFocusView,
   occasionSubtitle,
   occasionTitle,
+  pastGiftsLine,
   occasionWhenLabel,
   setIdeaStatus,
   takenBy,
@@ -186,7 +187,7 @@ export default function OccasionsPage() {
                                       <ListItemTitleText>{occasionTitle(o, currentUserId)}</ListItemTitleText>
                                     </ListItemTitle>
                                     <ListItemMeta>
-                                      <span className="truncate">{occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}</span>
+                                      <span className="truncate">{occasionSubtitle(o, api.ideas, currentUserId, memberProfiles, today)}</span>
                                     </ListItemMeta>
                                   </ListItemContent>
                                   <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</span>
@@ -334,7 +335,7 @@ function FocusBlock({
   onEditIdea: (idea: GiftIdea) => void;
   previews: Previews;
 }) {
-  const { own, ideas, allKept, heading, head } = occasionFocusView(occasion, api.ideas, me, profiles);
+  const { own, ideas, allKept, heading, title, line, budget, past } = occasionFocusView(occasion, api.ideas, me, profiles, api.today);
   const ideaRows = previews.rows(`ideas:${occasion.id}`, ideas, OCCASIONS_PREVIEW.ideas);
 
   return (
@@ -352,9 +353,17 @@ function FocusBlock({
         </div>
       ) : (
         <ListGroup cap={false}>
-          {head && (
-            <div className="px-3.5 py-2 text-xs text-muted-foreground">{head}</div>
-          )}
+          <ListItem>
+            <ListItemContent>
+              <ListItemTitle>
+                <ListItemTitleText>{title}</ListItemTitleText>
+              </ListItemTitle>
+              <ListItemMeta>
+                <span className="truncate">{line}</span>
+              </ListItemMeta>
+            </ListItemContent>
+            {budget && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{budget}</span>}
+          </ListItem>
           {ideaRows.shown.map((idea) => (
             <IdeaRow
               key={idea.id}
@@ -374,6 +383,32 @@ function FocusBlock({
               </ListItemContent>
             </button>
           </ListItem>
+          {past.map((year) => {
+            const key = `past:${occasion.id}:${year.day}`;
+            const open = previews.isOpen(key);
+            return (
+              <Fragment key={key}>
+                <ListItem asChild className="cursor-pointer hover:bg-muted/50">
+                  <button type="button" onClick={() => previews.toggle(key)} aria-expanded={open} className="text-left">
+                    <ListItemContent>
+                      <ListItemTitle>
+                        <ListItemTitleText>{year.label}</ListItemTitleText>
+                      </ListItemTitle>
+                      <ListItemMeta>
+                        <span className="truncate">{pastGiftsLine(year)}</span>
+                      </ListItemMeta>
+                    </ListItemContent>
+                    {year.spentCents > 0 && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(year.spentCents)}</span>}
+                    <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+                  </button>
+                </ListItem>
+                {open &&
+                  year.ideas.map((idea) => (
+                    <IdeaRow key={idea.id} idea={idea} meta={ideaRowMeta(idea, occasion, profiles, allKept)} api={api} onOpen={() => onOpenIdea(idea)} onEdit={() => onEditIdea(idea)} />
+                  ))}
+              </Fragment>
+            );
+          })}
         </ListGroup>
       )}
     </div>

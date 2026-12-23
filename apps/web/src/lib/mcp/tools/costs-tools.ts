@@ -42,7 +42,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_budget_summary",
     {
       description:
-        "Costs for one month, exactly as the Costs page shows it: spent (paid_cents), still to come (to_come_cents: recurring costs not paid yet, planned costs, and what is left of each category's usual shop spend), expected_cents (paid plus to come), the monthly goal, and income. categories lists each category with its lines: kind shop (a shop's bank payments summed), recurring (a recurring cost, paid or due), cost (added by hand), usual (usual spend left) or target (a plan the bank's payments replaced, not counted). needs_date marks a one-off with no date: it counts in no month until update_cost_item gives it a start_date. source is up (a bank connector), csv or manual. cost_lines lists every cost line (recurring ones, ones added by hand, the bank's line for each shop, and archived ones) with its id for update_cost_item and update_bank_payment. To move a payment to another category, use update_bank_payment with category instead of looking for a line. Amounts in cents. Defaults to this month. When you talk about a month's spending, say how it stands against goal_cents (spent so far and expected by month end), when there is a goal.",
+        "Costs for one month, exactly as the Costs page shows it: spent (paid_cents), still to come (to_come_cents: recurring costs not paid yet, planned costs, and what is left of each category's usual shop spend), expected_cents (paid plus to come), the monthly goal, and income. categories lists each category with its lines: kind shop (a shop's bank payments summed), recurring (a recurring cost, paid or due), cost (added by hand), usual (usual spend left) or target (a plan the bank's payments replaced, not counted). planned marks a bill in a month before the bank's payments begin: the typed amount, not a payment. plan_cents on a line is the whole estimate of that category: the line itself holds what is left of it after what was really spent. An archived line has archived_on and counts up to that day. needs_date marks a one-off with no date: it counts in no month until update_cost_item gives it a start_date. source is up (a bank connector), csv or manual. cost_lines lists every cost line (recurring ones, ones added by hand, the bank's line for each shop, and archived ones) with its id for update_cost_item and update_bank_payment. To move a payment to another category, use update_bank_payment with category instead of looking for a line. Amounts in cents. Defaults to this month. When you talk about a month's spending, say how it stands against goal_cents (spent so far and expected by month end), when there is a goal.",
       inputSchema: {
         month: z
           .string()
@@ -63,6 +63,8 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ...(l.count ? { payments: l.count } : {}),
         ...(l.date ? { date: l.date } : {}),
         ...(l.undated ? { needs_date: true } : {}),
+        ...(l.planned ? { planned: true } : {}),
+        ...(l.planCents ? { plan_cents: l.planCents } : {}),
         ...(l.source ? { source: l.source } : {}),
         ...(l.item ? { cost_item_id: l.item.id } : {}),
       });
@@ -82,7 +84,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         cadence: i.cadence,
         ...(i.start_date ? { date: i.start_date } : {}),
         ...(i.is_estimate ? { estimate: true } : {}),
-        ...(i.archived ? { archived: true } : {}),
+        ...(i.archived ? { archived: true, ...(i.archived_on ? { archived_on: i.archived_on } : {}) } : {}),
         ...(i.price_changes?.length ? { price_changes: i.price_changes } : {}),
         ...(i.bank_source ? { bank: i.bank_source } : {}),
       }));
@@ -169,7 +171,7 @@ export function costsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         archived: z
           .boolean()
           .optional()
-          .describe("true archives the line: it stays so bank payments still find it, but it leaves every total. false brings it back."),
+          .describe("true archives the line from today: the months before keep it, and it no longer counts after. false brings it back."),
         price_from: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)

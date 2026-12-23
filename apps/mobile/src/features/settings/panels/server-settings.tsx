@@ -3,8 +3,8 @@
 import * as React from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LogOut, Server, UserX } from '@homeup/ui/src/icons';
-import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemTitle, Text, haptics, toast, memoRow } from '@homeup/ui';
-import { DELETE_ACCOUNT_COPY, deletionPlanLines, dialog, fetchAccountDeletionPlan, useModules } from '@homeup/core';
+import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, Text, haptics, toast, memoRow } from '@homeup/ui';
+import { DELETE_ACCOUNT_COPY, SIGN_OUT_EVERYWHERE_ROW, SIGN_OUT_ROW, deletionPlanLines, dialog, fetchAccountDeletionPlan, signOutOtherDevices, useModules } from '@homeup/core';
 import { OFFICIAL_SERVER_LABEL, getStoredServer, type ServerSelection } from '@/lib/server-config';
 import { getCurrentSupabaseClient, signOut } from '@/lib/supabase-client';
 import { api } from '@/lib/api-client';
@@ -55,6 +55,11 @@ export const SignOutRow = memoRow(SignOutRowView);
 function SignOutRowView() {
   const router = useRouter();
   const server = useStoredServer();
+  const leave = async (from: ServerSelection) => {
+    await signOut(from.config);
+    haptics.warn();
+    router.replace('/login');
+  };
   const handleSignOut = () => {
     if (!server) return;
     dialog.alert('Sign out?', undefined, [
@@ -62,13 +67,12 @@ function SignOutRowView() {
       {
         text: 'Sign out',
         style: 'destructive',
-        onPress: async () => {
-          await signOut(server.config);
-          haptics.warn();
-          router.replace('/login');
-        },
+        onPress: () => void leave(server),
       },
     ]);
+  };
+  const handleSignOutEverywhere = async () => {
+    if (server && (await signOutOtherDevices(getCurrentSupabaseClient()))) await leave(server);
   };
   return (
     <ListGroup>
@@ -78,7 +82,16 @@ function SignOutRowView() {
           <LogOut size={16} className="text-destructive" />
         </ListItemLeading>
         <ListItemContent>
-          <ListItemTitle className="text-destructive">Sign out</ListItemTitle>
+          <ListItemTitle className="text-destructive">{SIGN_OUT_ROW.title}</ListItemTitle>
+        </ListItemContent>
+      </ListItem>
+      <ListItem onPress={handleSignOutEverywhere} disabled={!server}>
+        <ListItemLeading>
+          <LogOut size={16} className="text-destructive" />
+        </ListItemLeading>
+        <ListItemContent>
+          <ListItemTitle className="text-destructive">{SIGN_OUT_EVERYWHERE_ROW.title}</ListItemTitle>
+          <ListItemMeta>{SIGN_OUT_EVERYWHERE_ROW.meta}</ListItemMeta>
         </ListItemContent>
       </ListItem>
     </ListGroup>

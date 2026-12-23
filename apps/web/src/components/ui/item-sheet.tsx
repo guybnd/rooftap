@@ -486,6 +486,7 @@ function Chip({
     <button
       type="button"
       aria-expanded={ghost ? undefined : on}
+      data-on={lit || undefined}
       title={title}
       onClick={onClick}
       className={cn(

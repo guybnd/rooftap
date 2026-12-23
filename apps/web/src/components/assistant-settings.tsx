@@ -9,29 +9,26 @@
 // (HOUP-444).
 // Native twin: apps/mobile/src/features/settings/panels/assistant-settings.tsx.
 
-import { useEffect, useState } from "react";
-import { toast } from "@/lib/toast";
 import { Bell, Brain, Cpu, ShieldCheck, Sparkles, Trash2 } from "@/components/ui/icons";
 import {
+  ASSISTANT_MODEL_FIELDS,
   DEFAULT_TRUST,
   HELPER_INSTRUCTIONS_MAX,
-  MODULE_HELPERS,
+  HELPER_SHARE_OPTIONS,
   TRUST_OPTIONS,
-  helperAvailable,
-  helperCanShare,
-  parseHelperSettings,
   aiModelPickerOptions,
-  shownModelPick,
-  type AiModelChoices,
   assistantModules,
+  helperCanShare,
+  shownModelPick,
+  useAssistantHelpers,
+  useAssistantMemories,
+  useAssistantSettings,
   useModules,
-  type AssistantMemory,
-  type AssistantNotifyPrefs,
-  type AssistantSettings as Settings,
+  useReplyNotifyPrefs,
+  useTypedModels,
+  type HelperShare,
   type ModuleId,
   type TrustLevel,
-  type HelperShare,
-  HELPER_SHARE_OPTIONS,
 } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Input } from "@/components/ui/input";
@@ -39,46 +36,11 @@ import { SearchablePicker } from "@/components/ui/searchable-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 
-/** The household's assistant settings, shared by the General and Helpers tabs. Each tab loads its own copy. */
-function useAssistantSettings() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
-  // The server's model choices; missing on a server from before them, which keeps the free-text fields.
-  const [choices, setChoices] = useState<AiModelChoices | null>(null);
-
-  useEffect(() => {
-    assistantApi
-      .settings()
-      .then((res) => {
-        setSettings(res.settings);
-        setIsOwner(res.isOwner);
-        setChoices(res.models ?? null);
-      })
-      .catch(() => {});
-  }, []);
-
-  const save = async (patch: Partial<Settings>) => {
-    if (!settings) return;
-    const before = settings;
-    setSettings({ ...settings, ...patch, trust: { ...settings.trust, ...patch.trust } });
-    try {
-      setSettings((await assistantApi.saveSettings(patch)).settings);
-    } catch (err) {
-      setSettings(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  return { settings, isOwner, choices, save };
-}
-
 /** General tab: what it may do, which models it uses, and your own reply pushes. */
 export function AssistantSettings() {
   const modules = useModules();
-  const { settings, isOwner, choices, save } = useAssistantSettings();
-  // The free-text model fields while someone types; until then they show the saved models.
-  const [typed, setTyped] = useState<{ chat: string; quick: string } | null>(null);
-  const models = typed ?? { chat: settings?.chatModel ?? "", quick: settings?.quickModel ?? "" };
+  const { settings, isOwner, choices, save } = useAssistantSettings(assistantApi);
+  const model = useTypedModels(settings, save);
 
   const reachable = assistantModules(modules.enabled);
 
@@ -129,17 +91,16 @@ export function AssistantSettings() {
         {settings && (
           <div className="space-y-3">
             {choices ? (
-              (["chat", "quick"] as const).map((job) => {
-                const field = job === "chat" ? "chatModel" : "quickModel";
+              ASSISTANT_MODEL_FIELDS.map(({ field, job, label, pickerLabel }) => {
                 const shown = shownModelPick(settings[field], choices[job]);
                 const fallback = choices.defaults[job];
                 const options = aiModelPickerOptions(choices[job], fallback ? `Server default (${fallback.label})` : "Server default");
                 if (shown.extra) options.push(shown.extra);
                 return (
                   <label key={job} className="block space-y-1">
-                    <span className="px-1 text-xs text-muted-foreground">{job === "chat" ? "Chats and the household thread" : "Quick asks"}</span>
+                    <span className="px-1 text-xs text-muted-foreground">{label}</span>
                     <SearchablePicker
-                      ariaLabel={job === "chat" ? "Model for chats" : "Model for quick asks"}
+                      ariaLabel={pickerLabel}
                       options={options}
                       value={shown.value}
                       disabled={!isOwner}
@@ -150,28 +111,21 @@ export function AssistantSettings() {
                 );
               })
             ) : (
-              <>
-                <label className="block space-y-1">
-                  <span className="px-1 text-xs text-muted-foreground">Chats and the household thread</span>
-                  <Input
-                    value={models.chat}
-                    disabled={!isOwner}
-                    placeholder="Server default"
-                    onChange={(e) => setTyped({ ...models, chat: e.target.value })}
-                    onBlur={() => models.chat.trim() !== (settings.chatModel ?? "") && void save({ chatModel: models.chat.trim() || null })}
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="px-1 text-xs text-muted-foreground">Quick asks</span>
-                  <Input
-                    value={models.quick}
-                    disabled={!isOwner}
-                    placeholder="Server default"
-                    onChange={(e) => setTyped({ ...models, quick: e.target.value })}
-                    onBlur={() => models.quick.trim() !== (settings.quickModel ?? "") && void save({ quickModel: models.quick.trim() || null })}
-                  />
-                </label>
-              </>
+              ASSISTANT_MODEL_FIELDS.map(({ field, label }) => {
+                const typed = model(field);
+                return (
+                  <label key={field} className="block space-y-1">
+                    <span className="px-1 text-xs text-muted-foreground">{label}</span>
+                    <Input
+                      value={typed.text}
+                      disabled={!isOwner}
+                      placeholder="Server default"
+                      onChange={(e) => typed.type(e.target.value)}
+                      onBlur={typed.leave}
+                    />
+                  </label>
+                );
+              })
             )}
             <SettingsInset>
               <SettingsSwitchRow
@@ -192,35 +146,7 @@ export function AssistantSettings() {
 
 /** Memories tab: facts the assistant keeps about the home. Anyone in the home can add or remove them. */
 export function AssistantMemories() {
-  const [memories, setMemories] = useState<AssistantMemory[]>([]);
-  const [draft, setDraft] = useState("");
-
-  useEffect(() => {
-    assistantApi.memories().then(setMemories).catch(() => {});
-  }, []);
-
-  const addMemory = async () => {
-    const text = draft.trim();
-    if (!text) return;
-    try {
-      const { memory } = await assistantApi.addMemory(text);
-      setMemories((m) => [...m, memory]);
-      setDraft("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const removeMemory = async (id: string) => {
-    const before = memories;
-    setMemories((m) => m.filter((x) => x.id !== id));
-    try {
-      await assistantApi.removeMemory(id);
-    } catch {
-      setMemories(before);
-      toast.error("Could not remove that.");
-    }
-  };
+  const { memories, draft, setDraft, add, remove } = useAssistantMemories(assistantApi);
 
   return (
     <SettingsPanel icon={Brain} title="Memories" description="Facts the assistant keeps about your home. It adds its own as it learns; remove any you don't want.">
@@ -236,7 +162,7 @@ export function AssistantMemories() {
                 <button
                   type="button"
                   aria-label="Remove memory"
-                  onClick={() => void removeMemory(m.id)}
+                  onClick={() => void remove(m.id)}
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -250,7 +176,7 @@ export function AssistantMemories() {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          void addMemory();
+          void add();
         }}
       >
         <Input value={draft} maxLength={500} placeholder="e.g. Bins go out on Tuesday night" onChange={(e) => setDraft(e.target.value)} />
@@ -273,14 +199,8 @@ export function AssistantMemories() {
  * always stays just you.
  */
 export function AssistantHelpers() {
-  const modules = useModules();
-  const { settings, isOwner, save } = useAssistantSettings();
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  if (!modules.server("assistant.shared-helpers") || !settings) return null;
-  const helpers = MODULE_HELPERS.filter((h) => helperAvailable(h.id, (id) => modules.isEnabled(id)));
-  const stored = (id: string) => parseHelperSettings(settings.helpers[id]);
-  const saveHelper = (id: string, patch: { shared?: boolean; instructions?: string }) =>
-    save({ helpers: { ...settings.helpers, [id]: { ...stored(id), ...patch } } });
+  const { helpers, isOwner, helper } = useAssistantHelpers(assistantApi);
+  if (!helpers) return null;
   return (
     <SettingsPanel
       icon={Sparkles}
@@ -296,8 +216,7 @@ export function AssistantHelpers() {
       ) : (
         <div className="space-y-3">
           {helpers.map((h) => {
-            const current = stored(h.id);
-            const draft = notes[h.id] ?? current.instructions;
+            const own = helper(h.id);
             const canShare = helperCanShare(h);
             return (
               <SettingsInset key={h.id}>
@@ -311,27 +230,27 @@ export function AssistantHelpers() {
                       <SegmentedControl<HelperShare>
                         ariaLabel={`Who sees the ${h.label} chat`}
                         size="sm"
-                        value={current.shared ? "home" : "me"}
+                        value={own.share}
                         options={HELPER_SHARE_OPTIONS}
-                        onChange={(v) => isOwner && void saveHelper(h.id, { shared: v === "home" })}
+                        onChange={own.setShare}
                         className="w-full sm:w-56"
                       />
                     )}
                   </div>
                   <div className="space-y-1">
                     <textarea
-                      value={draft}
+                      value={own.notes}
                       disabled={!isOwner}
                       maxLength={HELPER_INSTRUCTIONS_MAX}
                       rows={3}
                       aria-label={`Notes for the ${h.label}`}
                       placeholder={isOwner ? "Notes, e.g. We shop at Aldi on Saturdays. No pork." : "No notes"}
-                      onChange={(e) => setNotes((n) => ({ ...n, [h.id]: e.target.value }))}
-                      onBlur={() => draft.trim() !== current.instructions && void saveHelper(h.id, { instructions: draft.trim() })}
+                      onChange={(e) => own.typeNotes(e.target.value)}
+                      onBlur={own.saveNotes}
                       className="w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 dark:bg-input/30"
                     />
-                    {isOwner && draft.length > HELPER_INSTRUCTIONS_MAX - 80 && (
-                      <p className="px-1 text-[11px] tabular-nums text-muted-foreground">{HELPER_INSTRUCTIONS_MAX - draft.length} left</p>
+                    {isOwner && own.notes.length > HELPER_INSTRUCTIONS_MAX - 80 && (
+                      <p className="px-1 text-[11px] tabular-nums text-muted-foreground">{HELPER_INSTRUCTIONS_MAX - own.notes.length} left</p>
                     )}
                   </div>
                 </div>
@@ -358,36 +277,17 @@ function ReplyNotifications() {
  * so every switch for a push lives in one place too.
  */
 export function ReplyNotificationRows({ description }: { description?: string }) {
-  const [prefs, setPrefs] = useState<AssistantNotifyPrefs | null>(null);
-  useEffect(() => {
-    assistantApi
-      .notifyPrefs()
-      .then((res) => setPrefs(res.prefs))
-      .catch(() => {});
-  }, []);
-
-  const save = async (patch: Partial<AssistantNotifyPrefs>) => {
-    if (!prefs) return;
-    const before = prefs;
-    setPrefs({ ...prefs, ...patch });
-    try {
-      setPrefs((await assistantApi.saveNotifyPrefs(patch)).prefs);
-    } catch (err) {
-      setPrefs(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
+  const { prefs, save } = useReplyNotifyPrefs(assistantApi);
   if (!prefs) return null;
   return (
     <SettingsInset>
-      <SettingsSwitchRow title="Send a notification" description={description} checked={prefs.replies} onChange={(replies) => void save({ replies })} />
+      <SettingsSwitchRow title="Send a notification" description={description} checked={prefs.replies} onChange={(replies) => save({ replies })} />
       <SettingsSwitchRow
         title="Include the answer"
         description={'Off shows only "Rooftap answered".'}
         checked={prefs.preview}
         disabled={!prefs.replies}
-        onChange={(preview) => void save({ preview })}
+        onChange={(preview) => save({ preview })}
       />
     </SettingsInset>
   );

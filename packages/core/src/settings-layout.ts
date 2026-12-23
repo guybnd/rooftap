@@ -52,6 +52,8 @@ export function settingsTabHref(id: SettingsTabId): string {
  * letters, so a new panel is never grey.
  */
 const PANEL_HUES: Readonly<Record<string, NamedHue>> = {
+  Name: 'lilac',
+  Password: 'teal',
   Appearance: 'rose',
   'Animation speed': 'sky',
   Haptics: 'mint',

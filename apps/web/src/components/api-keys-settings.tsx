@@ -8,8 +8,7 @@ import { Input } from "@/components/ui/input";
 import { KeyRound, Loader2 } from "@/components/ui/icons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL } from '@homeup/core';
-import { hasAiProvidersPanel } from "@/components/ai-providers-settings";
+import { type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL, serverSettingsApi } from '@homeup/core';
 
 interface KeyStatus {
   key: string;
@@ -128,7 +127,7 @@ export function ApiKeysSettings() {
 
   useEffect(() => {
     if (!isOperator) return;
-    void hasAiProvidersPanel().then((has) => {
+    void serverSettingsApi(api).hasAiProvidersPanel().then((has) => {
       setAiPanel(has);
       if (!has) loadParsingProvider();
     });

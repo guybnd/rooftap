@@ -41,6 +41,7 @@ import {
   occasionFocusView,
   occasionSubtitle,
   occasionTitle,
+  pastGiftsLine,
   occasionWhenLabel,
   setIdeaStatus,
   takenBy,
@@ -218,7 +219,7 @@ export default function OccasionsScreen() {
                               <ListItemTitle>{occasionTitle(o, currentUserId)}</ListItemTitle>
                               <ListItemMeta>
                                 <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                                  {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles)}
+                                  {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles, today)}
                                 </Text>
                               </ListItemMeta>
                             </ListItemContent>
@@ -361,8 +362,20 @@ function FocusBlock({
   onHoldIdea: (idea: GiftIdea) => void;
   previews: Previews;
 }) {
-  const { own, ideas, allKept, heading, head } = occasionFocusView(occasion, api.ideas, me, profiles);
+  const { own, ideas, allKept, heading, title, line, budget, past } = occasionFocusView(occasion, api.ideas, me, profiles, api.today);
   const ideaRows = previews.rows(`ideas:${occasion.id}`, ideas, OCCASIONS_PREVIEW.ideas);
+  const ideaRow = (idea: GiftIdea) => (
+    <ListItem key={idea.id} onPress={() => onOpenIdea(idea)} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">
+      <ListItemContent>
+        <ListItemTitle>{idea.title}</ListItemTitle>
+        <ListItemMeta>
+          <Text numberOfLines={1} className="text-caption text-muted-foreground">
+            {ideaRowMeta(idea, occasion, profiles, allKept)}
+          </Text>
+        </ListItemMeta>
+      </ListItemContent>
+    </ListItem>
+  );
 
   return (
     <View className="gap-1.5">
@@ -379,19 +392,18 @@ function FocusBlock({
         </View>
       ) : (
         <ListGroup cap={false}>
-          {!!head && <Text className="px-3.5 py-2 text-xs text-muted-foreground">{head}</Text>}
-          {ideaRows.shown.map((idea) => (
-            <ListItem key={idea.id} onPress={() => onOpenIdea(idea)} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">
-              <ListItemContent>
-                <ListItemTitle>{idea.title}</ListItemTitle>
-                <ListItemMeta>
-                  <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                    {ideaRowMeta(idea, occasion, profiles, allKept)}
-                  </Text>
-                </ListItemMeta>
-              </ListItemContent>
-            </ListItem>
-          ))}
+          <ListItem>
+            <ListItemContent>
+              <ListItemTitle>{title}</ListItemTitle>
+              <ListItemMeta>
+                <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                  {line}
+                </Text>
+              </ListItemMeta>
+            </ListItemContent>
+            {!!budget && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{budget}</Text>}
+          </ListItem>
+          {ideaRows.shown.map(ideaRow)}
           <ShowAllRow rows={ideaRows} onToggle={() => previews.toggle(`ideas:${occasion.id}`)} />
           <ListItem onPress={onAddIdea} accessibilityRole="button">
             <Plus size={18} className="shrink-0 text-primary" />
@@ -399,6 +411,27 @@ function FocusBlock({
               <ListItemTitle className="text-primary">Add a gift idea</ListItemTitle>
             </ListItemContent>
           </ListItem>
+          {past.map((year) => {
+            const key = `past:${occasion.id}:${year.day}`;
+            const open = previews.isOpen(key);
+            return (
+              <React.Fragment key={key}>
+                <ListItem onPress={() => previews.toggle(key)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+                  <ListItemContent>
+                    <ListItemTitle>{year.label}</ListItemTitle>
+                    <ListItemMeta>
+                      <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                        {pastGiftsLine(year)}
+                      </Text>
+                    </ListItemMeta>
+                  </ListItemContent>
+                  {year.spentCents > 0 && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(year.spentCents)}</Text>}
+                  <ChevronDown size={16} className="shrink-0 text-muted-foreground" style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+                </ListItem>
+                {open && year.ideas.map(ideaRow)}
+              </React.Fragment>
+            );
+          })}
         </ListGroup>
       )}
     </View>

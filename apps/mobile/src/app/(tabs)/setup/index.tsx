@@ -37,6 +37,7 @@ import { CareView } from '@/features/setup/care-view';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SetupItemCard } from '@/features/setup/setup-item-card';
+import { useOpenLink } from '@/lib/use-open-link';
 import { SetupItemSheet } from '@/features/setup/setup-item-sheet';
 import { QuickAddRow } from '@/features/setup/quick-add-row';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
@@ -90,6 +91,15 @@ export default function SetupSectionScreen() {
   React.useEffect(() => {
     if (viewParam === 'care') setView('care');
   }, [viewParam]);
+  // A search hit opens its item, over the list when Home care was up.
+  useOpenLink(
+    'open',
+    (id) => {
+      setView('setup');
+      edit(allSetupItems.find((i) => i.id === id)!);
+    },
+    { ready: (id) => allSetupItems.some((i) => i.id === id) },
+  );
   const [bulkSheetOpen, setBulkSheetOpen] = React.useState(false);
   const bulkSet = (patch: Partial<SetupItem>) => {
     bulk.update(patch);

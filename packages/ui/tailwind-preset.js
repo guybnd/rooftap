@@ -118,6 +118,9 @@ module.exports = {
       colors: Object.fromEntries(
         THEME_COLOR_KEYS.map((key) => [key, `rgb(var(--color-${key}) / <alpha-value>)`])
       ),
+      // Letters in the interactive colour have their own value: a light look
+      // writes them a step darker than its coral fills (theme-vars.ts).
+      textColor: { primary: "rgb(var(--color-primary-text) / <alpha-value>)" },
       borderRadius: {
         sm: "var(--radius-sm)",
         md: "var(--radius-md)",

@@ -154,7 +154,7 @@ export async function agendaExtras(
       Promise.all([db.rows<MealPlanEntry>("meal_plan_entries"), db.rows<Recipe>("recipes")])
         .then(([entries, recipes]) => {
           const byId = new Map(recipes.map((r) => [r.id, r]));
-          const nights = [...mealDishesByDate(entries.filter((e) => e.date >= today && e.date <= last))].sort(([a], [b]) =>
+          const nights = [...mealDishesByDate(entries.filter((e) => e.date >= today && e.date <= last), byId)].sort(([a], [b]) =>
             a.localeCompare(b),
           );
           if (nights.length === 0) return;

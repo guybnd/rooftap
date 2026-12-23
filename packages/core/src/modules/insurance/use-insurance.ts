@@ -13,6 +13,7 @@ import { envRandomUUID } from '../../data/store-environment';
 import { todayISO } from '../../date-utils';
 import { useModules } from '../../modules-store';
 import { useHouseholdCurrency } from '../../currency';
+import { dialog } from '../../dialog-store';
 import {
   activePolicies,
   cancelledPolicies,
@@ -24,6 +25,9 @@ import {
   buildSkippedCover,
   coverGaps,
   gapsRow,
+  parseMoneyInput,
+  renewalCostsQuestion,
+  renewalNeedsCostsAmount,
   insuranceLede,
   insuranceYearTotal,
   renewalCard,
@@ -113,8 +117,23 @@ export function useInsurance(groupId: string | undefined, currentUserId: string 
 
   const patch = useCallback((id: string, fields: Partial<InsurancePolicy>) => helpers.patchRow(id, fields), [helpers]);
 
-  /** Renews it: the date moves on a year, the renewal price becomes the premium. */
-  const renew = useCallback((policy: InsurancePolicy) => helpers.patchRow(policy.id, renewalPatch(policy, todayISO())), [helpers]);
+  /**
+   * Renews it: the date moves on a year, the renewal price becomes the premium.
+   * In another currency it first asks for the new amount in Costs. Cancel
+   * leaves the policy as it was.
+   */
+  const renew = useCallback(
+    async (policy: InsurancePolicy) => {
+      const fields = renewalPatch(policy, todayISO());
+      if (costsOn && renewalNeedsCostsAmount(policy, home)) {
+        const answer = await dialog.prompt(renewalCostsQuestion(policy, home));
+        if (answer === null) return;
+        fields.costs_cents = parseMoneyInput(answer) ?? policy.costs_cents;
+      }
+      helpers.patchRow(policy.id, fields);
+    },
+    [helpers, home, costsOn],
+  );
 
   /** Removes the policy and returns its undo. Its Costs line is archived, its reminder goes. */
   const remove = useCallback(

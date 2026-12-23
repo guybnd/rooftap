@@ -12,7 +12,6 @@
 // They're ported standalone, fully working and independently exported, for
 // future consumers (apartment/appointment forms, a listings filter bar) per
 // the ticket's plan — see each file's own header comment.
-import { useState } from 'react';
 import { View } from 'react-native';
 import { Check, Contact, Pencil, Plus, Trash2, X } from '@homeup/ui/src/icons';
 import {
@@ -26,90 +25,15 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from '@homeup/ui';
-import { agents$, apartmentAgents$, useReconnectSync, useStoreHelpers, dialog } from '@homeup/core';
-import type { Agent, ApartmentAgent } from '@homeup/core';
+import { useAgentsManager, type Agent } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { randomUUID } from '@/lib/uuid';
 import { AgentDetailPopup } from './agent-detail-popup';
 import { SettingsInset, SettingsPanel } from './settings-panel';
-import { pickAgentColor, useRows } from '@homeup/core';
 
 export function AgentsManager() {
   const { group, currentUserId } = useDataCache();
-  const agentsStore$ = agents$(group?.id);
-  const apartmentAgentsStore$ = apartmentAgents$(group?.id);
-  useReconnectSync(agentsStore$);
-  useReconnectSync(apartmentAgentsStore$);
-  const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(agentsStore$, currentUserId);
-
-  const agents = useRows(agentsStore$);
-  const apartmentAgents = useRows(apartmentAgentsStore$);
-
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editPhone, setEditPhone] = useState('');
-  const [editNotes, setEditNotes] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [detailAgent, setDetailAgent] = useState<Agent | null>(null);
-
-  const getListingCount = (agentId: string) => apartmentAgents.filter((aa) => aa.agent_id === agentId).length;
-
-  const handleAdd = () => {
-    if (!newName.trim() || !group) return;
-    setError(null);
-    writeRow({
-      id: randomUUID(),
-      user_id: currentUserId ?? '',
-      group_id: group.id,
-      name: newName.trim(),
-      phone: newPhone.trim() || null,
-      color: pickAgentColor(agents),
-      notes: null,
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    });
-    setNewName('');
-    setNewPhone('');
-    setAdding(false);
-  };
-
-  const handleDelete = (agent: Agent) => {
-    const count = getListingCount(agent.id);
-    if (count > 0) {
-      setError(`${agent.name} is on ${count} listing${count !== 1 ? 's' : ''}. Unassign them first.`);
-      return;
-    }
-    setError(null);
-    dialog.alert(`Delete ${agent.name}?`, undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          softDeleteRow(agent.id);
-        },
-      },
-    ]);
-  };
-
-  const startEdit = (agent: Agent) => {
-    setEditingId(agent.id);
-    setEditName(agent.name);
-    setEditPhone(agent.phone || '');
-    setEditNotes(agent.notes || '');
-    setError(null);
-  };
-
-  const handleSaveEdit = () => {
-    if (!editName.trim() || !editingId) return;
-    setError(null);
-    patchRow(editingId, { name: editName.trim(), phone: editPhone.trim() || null, notes: editNotes.trim() || null });
-    setEditingId(null);
-  };
+  const list = useAgentsManager(group?.id, currentUserId);
+  const { fields, set } = list;
 
   return (
     <>
@@ -117,53 +41,49 @@ export function AgentsManager() {
         icon={Contact}
         title="Agents"
         action={
-          !adding && (
-            <Button size="sm" variant="outline" className="px-3" onPress={() => setAdding(true)}>
+          !list.adding && (
+            <Button size="sm" variant="outline" className="px-3" onPress={list.add}>
               <Plus size={14} className="text-foreground" />
               <Text className="text-[0.8rem] font-medium text-foreground">Add agent</Text>
             </Button>
           )
         }
       >
-        {error && <Text className="px-1 text-sm text-destructive">{error}</Text>}
+        {list.error && <Text className="px-1 text-sm text-destructive">{list.error}</Text>}
 
-        {agents.length === 0 && !adding && (
+        {list.rows.length === 0 && !list.adding && (
           <Text className="px-1 text-body text-muted-foreground">No agents yet. Add one to assign them to listings.</Text>
         )}
 
-        {(adding || agents.length > 0) && (
+        {(list.adding || list.rows.length > 0) && (
           <SettingsInset>
-            {adding && (
+            {list.adding && (
               <View className="flex-row items-center gap-1.5 p-2.5">
                 <Input
-                  value={newName}
-                  onChangeText={setNewName}
+                  value={fields.name}
+                  onChangeText={(name) => set({ name })}
                   placeholder="Name"
                   accessibilityLabel="Agent name"
                   autoFocus
-                  onSubmitEditing={handleAdd}
+                  onSubmitEditing={list.save}
                   className="h-9 min-w-0 flex-1"
                 />
                 <Input
-                  value={newPhone}
-                  onChangeText={setNewPhone}
+                  value={fields.phone}
+                  onChangeText={(phone) => set({ phone })}
                   placeholder="Phone"
                   accessibilityLabel="Agent phone"
                   keyboardType="phone-pad"
-                  onSubmitEditing={handleAdd}
+                  onSubmitEditing={list.save}
                   className="h-9 w-28"
                 />
-                <Button size="icon-sm" variant="ghost" onPress={handleAdd} accessibilityLabel="Save agent">
+                <Button size="icon-sm" variant="ghost" onPress={list.save} accessibilityLabel="Save agent">
                   <Check size={16} className="text-foreground" />
                 </Button>
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  onPress={() => {
-                    setAdding(false);
-                    setNewName('');
-                    setNewPhone('');
-                  }}
+                  onPress={list.cancel}
                   accessibilityLabel="Cancel"
                 >
                   <X size={16} className="text-foreground" />
@@ -171,44 +91,43 @@ export function AgentsManager() {
               </View>
             )}
 
-            {agents.map((agent) => {
-              const count = getListingCount(agent.id);
-              if (editingId === agent.id) {
+            {list.rows.map(({ agent, editing, meta, view, edit, remove }) => {
+              if (editing) {
                 return (
                   <View key={agent.id} className="gap-2 p-2.5">
                     <View className="flex-row items-center gap-1.5">
                       <Input
-                        value={editName}
-                        onChangeText={setEditName}
+                        value={fields.name}
+                        onChangeText={(name) => set({ name })}
                         accessibilityLabel="Agent name"
                         autoFocus
                         className="h-9 min-w-0 flex-1"
-                        onSubmitEditing={handleSaveEdit}
+                        onSubmitEditing={list.save}
                       />
                       <Input
-                        value={editPhone}
-                        onChangeText={setEditPhone}
+                        value={fields.phone}
+                        onChangeText={(phone) => set({ phone })}
                         placeholder="Phone"
                         accessibilityLabel="Agent phone"
                         keyboardType="phone-pad"
                         className="h-9 w-28"
-                        onSubmitEditing={handleSaveEdit}
+                        onSubmitEditing={list.save}
                       />
-                      <Button size="icon-sm" variant="ghost" onPress={handleSaveEdit} accessibilityLabel="Save agent">
+                      <Button size="icon-sm" variant="ghost" onPress={list.save} accessibilityLabel="Save agent">
                         <Check size={16} className="text-foreground" />
                       </Button>
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        onPress={() => setEditingId(null)}
+                        onPress={list.cancel}
                         accessibilityLabel="Cancel edit"
                       >
                         <X size={16} className="text-foreground" />
                       </Button>
                     </View>
                     <Input
-                      value={editNotes}
-                      onChangeText={setEditNotes}
+                      value={fields.notes}
+                      onChangeText={(notes) => set({ notes })}
                       placeholder="Notes (role, context)"
                       accessibilityLabel="Notes"
                       multiline
@@ -219,14 +138,11 @@ export function AgentsManager() {
                   </View>
                 );
               }
-              const meta = [agent.phone, count > 0 ? `${count} listing${count !== 1 ? 's' : ''}` : null]
-                .filter(Boolean)
-                .join(' · ');
               return (
                 // The row opens the agent's detail; edit and remove trail it.
                 <ListItem
                   key={agent.id}
-                  onPress={() => setDetailAgent(agent)}
+                  onPress={view}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${agent.name}`}
                   className="min-h-[52px] items-center py-2 pl-3.5 pr-1"
@@ -248,7 +164,7 @@ export function AgentsManager() {
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      onPress={() => startEdit(agent)}
+                      onPress={edit}
                       accessibilityLabel={`Edit ${agent.name}`}
                     >
                       <Pencil size={15} className="text-muted-foreground" />
@@ -256,7 +172,7 @@ export function AgentsManager() {
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      onPress={() => handleDelete(agent)}
+                      onPress={remove}
                       accessibilityLabel={`Delete ${agent.name}`}
                     >
                       <Trash2 size={15} className="text-muted-foreground" />
@@ -269,7 +185,7 @@ export function AgentsManager() {
         )}
       </SettingsPanel>
 
-      <AgentDetailPopup agent={detailAgent} onClose={() => setDetailAgent(null)} />
+      <AgentDetailPopup agent={list.detail} onClose={list.closeDetail} />
     </>
   );
 }

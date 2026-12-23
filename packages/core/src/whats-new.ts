@@ -7,7 +7,8 @@
 //   updates landed since, grouped by release when it spans more than one.
 // - Modules: an entry for a module that's off, or a section this person hid,
 //   leaves no trace and stays unseen, so turning the module on later shows it.
-// - A first launch shows only the last week, never the whole history.
+// - A first launch shows only the last week, never the whole history, and nothing
+//   from before the account was made: to a new person none of it is news.
 import { daysBetweenISO } from './date-utils';
 import { localPrefKey } from './local-prefs';
 import { getModule, isSectionEnabled } from './modules';
@@ -75,12 +76,13 @@ export function isEntryVisible(entry: WhatsNewEntry, ctx: WhatsNewContext): bool
  * The seen set from storage. Nothing stored yet means this device has never
  * shown the sheet: everything older than the first-run window counts as seen
  * (`seeded` says to write that back), so a new install isn't handed the whole
- * history.
+ * history. So does everything up to `accountDay`, the day the account was made.
  */
 export function resolveSeen(
   raw: string | null,
   entries: readonly WhatsNewEntry[],
-  today: string
+  today: string,
+  accountDay: string | null = null
 ): { seen: Set<string>; seeded: boolean } {
   if (raw) {
     try {
@@ -90,7 +92,7 @@ export function resolveSeen(
       // Unreadable: seed again rather than show everything.
     }
   }
-  const seen = new Set(entries.filter((e) => daysBetweenISO(e.date, today) > WHATS_NEW_FIRST_RUN_DAYS).map((e) => e.id));
+  const seen = new Set(entries.filter((e) => daysBetweenISO(e.date, today) > WHATS_NEW_FIRST_RUN_DAYS || (accountDay !== null && e.date <= accountDay)).map((e) => e.id));
   return { seen, seeded: true };
 }
 

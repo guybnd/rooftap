@@ -444,7 +444,7 @@ export function useMonthTotals(items: readonly CostItem[]): MonthTotals | null {
     }
     if (!data || !bank || bank.linked.size === 0) return null;
     const targets = costTargets(items);
-    return monthTotals(items.filter((i) => !i.deleted && !targets.has(i.id)), bank, data.spentCents, now);
+    return monthTotals(items.filter((i) => !i.deleted && !i.archived && !targets.has(i.id)), bank, data.spentCents, now);
   }, [data, bank, scope, month, items, current, today]);
 }
 

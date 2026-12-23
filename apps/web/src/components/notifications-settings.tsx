@@ -6,7 +6,7 @@ import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "
 import { ReplyNotificationRows } from "@/components/assistant-settings";
 import { Bell, BellRing, Smartphone } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
-import { useSaveSettings } from "@/lib/use-save-settings";
+import { useSettingsApp } from "@/lib/use-save-settings";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { enableWebPush, readWebPush, type WebPushSupport } from "@/lib/web-push";
 import {
@@ -15,6 +15,8 @@ import {
   LEAVE_ALERT_OPTIONS,
   leaveAlertMinutes,
   useModules,
+  usePriceAlertSwitch,
+  useUserSetting,
   type ModuleId,
 } from "@homeup/core";
 
@@ -151,6 +153,8 @@ function KindRow({ title, description }: { title: string; description: string })
 /** Every push the app sends, grouped by module, with the switches each one has. */
 export function NotificationKinds() {
   const modules = useModules();
+  const { userSettings, isOnline } = useDataCache();
+  const priceAlert = usePriceAlertSwitch(userSettings, useSettingsApp());
   const has = (id: ModuleId) => modules.enabled.has(id);
   const assistant = has("assistant") && modules.server("assistant.reply-notifications");
   if (!has("household") && !has("calendar") && !assistant && !has("shopper")) return null;
@@ -191,6 +195,7 @@ export function NotificationKinds() {
           <SettingsLabel>Shopper</SettingsLabel>
           <SettingsInset>
             <KindRow title="Scout results" description="When a search you started has its picks." />
+            {priceAlert && <SettingsSwitchRow {...priceAlert} disabled={!isOnline} />}
           </SettingsInset>
         </div>
       )}
@@ -201,17 +206,9 @@ export function NotificationKinds() {
 /** How long before leaving an event's "time to leave" push comes (user_settings.leave_alert_minutes). */
 function LeaveAlertSetting() {
   const { userSettings } = useDataCache();
-  const { save, failed } = useSaveSettings();
   const modules = useModules();
-  const saved = String(leaveAlertMinutes(userSettings));
-  const [value, setValue] = useState(saved);
-  useEffect(() => setValue(saved), [saved, failed]);
+  const [minutes, setMinutes] = useUserSetting("leave_alert_minutes", leaveAlertMinutes(userSettings), useSettingsApp());
   if (!modules.enabled.has("calendar")) return null;
-
-  const change = (next: string) => {
-    setValue(next);
-    void save({ leave_alert_minutes: Number(next) });
-  };
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-3">
@@ -223,9 +220,10 @@ function LeaveAlertSetting() {
       </div>
       <SegmentedControl
         ariaLabel="Time to leave alert"
+        fitContent
         size="sm"
-        value={value}
-        onChange={change}
+        value={String(minutes)}
+        onChange={(next) => setMinutes(Number(next))}
         options={LEAVE_ALERT_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
       />
     </div>

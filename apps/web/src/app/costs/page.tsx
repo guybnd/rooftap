@@ -21,7 +21,8 @@ import {
   setupCostLine,
   type NewCostLine,
   pageReady,
-  memberLabel, undoToast
+  memberLabel,
+  useCostArchive
 } from '@homeup/core';
 import { COSTS_PANELS, useScreenPanels, type ScreenPanelsPrefs, deleteCostReminders, costItems$, setupItems$, apartments$, readRecentSpendPrefs, useInsightMarks, useReconnectSync, useStoreHelpers, useStoreLoaded } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -54,7 +55,6 @@ export default function CostsPage() {
   const suggestSetup = modules.feature('costs.suggest-setup');
   const upBank = modules.server('connectors.up-bank');
   const upLinks = modules.server('connectors.up-bank-links');
-  const redesign = modules.server('costs.redesign');
 
   const apts$ = apartments$(suggestRent ? group?.id : undefined);
   useReconnectSync(apts$);
@@ -157,11 +157,7 @@ export default function CostsPage() {
     setIsModalOpen(false);
     setEditingItem(undefined);
   };
-  // Archived costs stay so bank payments still find them, but leave every total.
-  const archive = (item: CostItem, archived: boolean) => {
-    patchRow(item.id, { archived });
-    if (archived) undoToast(`Archived "${item.name}"`, () => patchRow(item.id, { archived: false }));
-  };
+  const { canArchive, archive, archived } = useCostArchive(items, patchRow);
 
   // Chosen apartment's weekly rent (cents), if linked
   const chosenApt = apartments.find((a) => a.id === group?.chosen_apartment_id);
@@ -276,7 +272,8 @@ export default function CostsPage() {
           onAdd={openNew}
           onArchive={archive}
           onOpenPayments={upBank ? () => setPayments(true) : null}
-          canArchive={redesign}
+          canArchive={canArchive}
+          archived={archived}
           nameOf={nameOf}
           onSetAmount={setAmount}
           onPatchItem={(item, patch) => patchRow(item.id, patch)}
@@ -308,7 +305,7 @@ export default function CostsPage() {
           if (target) handleRequestDelete(target);
           closeModal();
         }}
-        onArchive={redesign ? (item, archived) => { archive(item, archived); closeModal(); } : undefined}
+        onArchive={canArchive ? (item, archived) => { archive(item, archived); closeModal(); } : undefined}
       />
     </div>
     </CostCategoriesProvider>

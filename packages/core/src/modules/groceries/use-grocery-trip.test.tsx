@@ -50,6 +50,12 @@ vi.mock('./grocery-sessions', async (real) => ({
     h.rows.set(day, { ...row, ...patch });
     return h.rows.get(day);
   }),
+  reopenTrip: vi.fn(async (_c: unknown, s: GrocerySession) => {
+    const stored = h.rows.get(s.session_date)!;
+    if (stored.closed_at !== s.closed_at) return null;
+    h.rows.set(s.session_date, { ...stored, carried_cents: effectiveSessionTotal(s), summed_total_cents: 0, receipt_total_cents: null, override_total_cents: null, closed_at: null });
+    return h.rows.get(s.session_date);
+  }),
   readGotItems: vi.fn(async () => h.items.filter((i) => i.status === 'bought')),
   saveTripTotal: vi.fn(async (_c: unknown, s: GrocerySession, cents: number) => {
     await h.gate;
@@ -66,6 +72,7 @@ vi.mock('./grocery-sessions', async (real) => ({
   }),
 }));
 
+import { effectiveSessionTotal } from './grocery-sessions';
 import { clearGroceryTripsForTests, tripChangedByMe, TRIP_SETTLE_MS, useGroceryTrip } from './use-grocery-trip';
 
 const ME = 'me';
@@ -226,6 +233,82 @@ describe('useGroceryTrip', () => {
     expect(view.result.current.session?.override_total_cents).toBe(900);
   });
 
+  // HOUP-1146: tick, Done, then two more things that day: they never reached Costs.
+  describe('a second shop on the same day', () => {
+    const atHome = got('milk', 1900, { status: 'have', last_purchased_at: null });
+    const done = (over: Partial<GrocerySession> = {}) => h.rows.set(h.day, session(h.day, { closed_at: 'noon', summed_total_cents: 1900, carried_cents: 0, ...over }));
+    const total = () => effectiveSessionTotal(h.rows.get(h.day)!);
+
+    it('opens the trip again and goes on from the total it had', async () => {
+      done();
+      const view = open([atHome]);
+      await settle();
+      view.list([atHome, got('eggs', 400)]);
+      await settle();
+      expect(h.rows.get(h.day)).toMatchObject({ closed_at: null, carried_cents: 1900, summed_total_cents: 400 });
+      expect(total()).toBe(2300);
+      expect(h.synced.at(-1)).toMatchObject({ cents: 400 });
+      expect(view.result.current.session?.closed_at).toBeNull();
+      // And a third: Done freezes the day's total, and the next tick carries all of it.
+      await act(async () => { await view.result.current.saveSession({ closed_at: 'three' }); });
+      const both = [atHome, got('eggs', 400, { status: 'have', last_purchased_at: null })];
+      view.list(both);
+      await settle();
+      expect([total(), h.rows.get(h.day)!.closed_at]).toEqual([2300, 'three']);
+      view.list([...both, got('bread', 500)]);
+      await settle();
+      expect(total()).toBe(2800);
+    });
+
+    it("carries a receipt or a typed total, so the second shop adds to what was paid", async () => {
+      done({ receipt_total_cents: 2150 });
+      const view = open([atHome]);
+      await settle();
+      view.list([atHome, got('eggs', 400)]);
+      await settle();
+      expect(total()).toBe(2550);
+    });
+
+    it('counts a tick made before the finished trip was known here', async () => {
+      done();
+      let release!: () => void;
+      h.readGate = new Promise((r) => { release = r; });
+      const view = open([atHome]);
+      view.list([atHome, got('eggs', 400)]);
+      await act(async () => { release(); await h.readGate; });
+      h.readGate = null;
+      await settle();
+      expect(total()).toBe(2300);
+    });
+
+    it('stays done when Done itself moves the items home, when somebody else ticks, and when Done is undone', async () => {
+      h.rows.set(h.day, session(h.day, { summed_total_cents: 0, carried_cents: 0 }));
+      const view = open([]);
+      await settle();
+      view.list([got('milk', 1900)]);
+      await act(async () => { await view.result.current.saveSession({ closed_at: 'noon' }); });
+      view.list([atHome]);
+      await settle();
+      expect(h.rows.get(h.day)).toMatchObject({ closed_at: 'noon', summed_total_cents: 1900 });
+      view.list([atHome, got('eggs', 400, { updated_at: 't1', updated_by: 'noa' })]);
+      await settle();
+      expect(h.rows.get(h.day)!.closed_at).toBe('noon');
+      act(() => void view.result.current.saveSession({ closed_at: null }));
+      view.list([got('milk', 1900)]);
+      await settle();
+      expect(h.rows.get(h.day)).toMatchObject({ closed_at: null, carried_cents: 0, summed_total_cents: 1900 });
+    });
+
+    it('leaves the trip done on a server that cannot keep the first total', async () => {
+      done({ carried_cents: undefined });
+      const view = open([atHome]);
+      await settle();
+      view.list([atHome, got('eggs', 400)]);
+      await settle();
+      expect(h.rows.get(h.day)).toMatchObject({ closed_at: 'noon', summed_total_cents: 1900 });
+    });
+  });
+
   it('writes nothing for a shop that is done or not tracked', async () => {
     h.rows.set(h.day, session(h.day, { closed_at: 'now', summed_total_cents: 700 }));
     const view = open([got('milk', 700)]);
@@ -281,7 +364,7 @@ describe('useGroceryTrip', () => {
 });
 
 describe('tripChangedByMe', () => {
-  const at = (cents: number, updatedAt: string | null) => new Map([['a', { cents, updatedAt }]]);
+  const at = (cents: number, updatedAt: string | null) => new Map([['a', { got: cents > 0, cents, updatedAt }]]);
   const row = (over: Partial<GroceryItem>) => [{ id: 'a', updated_by: 'noa', created_by: ME, ...over } as GroceryItem];
 
   it.each([

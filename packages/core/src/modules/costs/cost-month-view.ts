@@ -6,7 +6,7 @@
 
 import { CADENCE_LABEL, CATEGORY_META } from './costs';
 import { formatMoney } from '../../money-format';
-import { costCategoryLabel, type CostMonth, type CostMonthLine } from './cost-month';
+import { costCategoryLabel, type CostMonth, type CostMonthCategory, type CostMonthLine } from './cost-month';
 import { bankDayLabel, bankMatchParts, type BankTransactionView } from './up-bank';
 import type { CostCategory, CostItem } from '../../types';
 import { formatDate, formatDateTime } from '../../locale';
@@ -124,21 +124,60 @@ export function costLineIsGhost(l: Pick<CostMonthLine, 'kind' | 'paidCents' | 't
   return l.kind === 'usual' || l.kind === 'target' || !!l.undated || (l.paidCents === 0 && l.toComeCents > 0);
 }
 
+/** The colour of a line's second row: money still due, a payment that came through, or neither. A planned amount is no payment. */
+export function lineMetaTone(l: Pick<CostMonthLine, 'kind' | 'paidCents' | 'toComeCents' | 'planned'>): 'due' | 'paid' | 'plain' {
+  if (l.kind !== 'recurring' || l.planned) return 'plain';
+  if (l.paidCents !== 0) return 'paid';
+  return l.toComeCents > 0 ? 'due' : 'plain';
+}
+/** That colour as a text class, for both apps. */
+export const LINE_META_CLASS = { due: 'text-warning', paid: 'text-success', plain: 'text-muted-foreground' } as const;
+
 /** A line's second row: "5 payments · last Tue", "Paid Oct 1", "Due Oct 28", "Usual for the rest of October", "Not counted yet, add a date". */
 export function lineMeta(l: CostMonthLine, name: string, now: Date = new Date()): string | null {
   if (l.kind === 'usual') return `Usual for the rest of ${name}`;
+  if (l.planCents) return l.kind === 'target' ? `Your ${formatMoney(l.planCents)} plan, used up` : `Rest of your ${formatMoney(l.planCents)} plan`;
+  if (l.planned) return 'Planned, before your bank data';
   if (l.kind === 'target') return 'A plan the payments replaced, not counted';
   if (l.undated) return 'Not counted yet, add a date';
   // Only a refund, or more back than was spent.
   if (l.kind === 'shop' && l.paidCents < 0) return `Refund${l.date ? ` · last ${bankDayLabel(l.date, now)}` : ''}`;
   if (l.kind === 'shop') return `${l.count} payment${l.count === 1 ? '' : 's'}${l.date ? ` · last ${bankDayLabel(l.date, now)}` : ''}`;
+  if (l.item?.archived) return costEndedLabel(l.item);
   if (l.kind === 'recurring') {
     if (l.paidCents < 0) return `Refund ${l.date ? costDayLabel(l.date) : ''}`.trim();
     if (l.paidCents > 0) return `Paid ${l.date ? costDayLabel(l.date) : ''}`.trim();
     return l.date ? `Due ${costDayLabel(l.date)}` : 'Due';
   }
-  if (l.item?.archived) return 'Archived';
   return l.date ? costDayLabel(l.date) : null;
+}
+
+/** "Ended 23 Dec", the day a cost was archived; "Archived" when the server doesn't keep the day. */
+export function costEndedLabel(item: Pick<CostItem, 'archived_on'>): string {
+  return item.archived_on ? `Ended ${costDayLabel(item.archived_on)}` : 'Archived';
+}
+
+/** A category's second row: "$255 in trips so far" while its estimate stands, else "12 payments · 3 shops · Due Oct 28", "2 costs". */
+export function categoryMeta(c: Pick<CostMonthCategory, 'category' | 'lines' | 'planSpentCents'>, when: CostMonth['when']): string {
+  if (c.planSpentCents) return `${formatMoney(c.planSpentCents)} ${c.category === 'grocery_estimate' ? 'in trips' : 'spent'}${when === 'past' ? '' : ' so far'}`;
+  const shops = c.lines.filter((l) => l.kind === 'shop');
+  const payments = shops.reduce((s, l) => s + l.count, 0);
+  const due = c.lines.filter((l) => l.kind === 'recurring' && l.toComeCents > 0 && l.paidCents === 0);
+  if (!payments && !due.length) {
+    const costs = c.lines.filter((l) => l.kind !== 'usual').length;
+    return `${costs} cost${costs === 1 ? '' : 's'}`;
+  }
+  return [
+    payments ? `${payments} payment${payments === 1 ? '' : 's'}${shops.length > 1 ? ` · ${shops.length} shops` : ''}` : null,
+    due.length === 1 && due[0].date ? `Due ${costDayLabel(due[0].date)}` : due.length ? `${due.length} due` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** A category's amount, and what is still to come under it. While an estimate covers the spending, the plan is the one amount. */
+export function categoryAmounts(c: Pick<CostMonthCategory, 'paidCents' | 'toComeCents' | 'planSpentCents'>): { cents: number; toComeCents: number } {
+  return c.planSpentCents ? { cents: c.paidCents + c.toComeCents, toComeCents: 0 } : { cents: c.paidCents, toComeCents: c.toComeCents };
 }
 
 /** A payment's second row in the Money view: "Pending · Groceries · line Coles · note · Guy". */

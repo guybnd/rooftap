@@ -10,7 +10,7 @@
 //   STORY=<number> npx vitest run src/modules/groceries/use-grocery-trip-phones.test.tsx
 // And a longer run, after a change to how the total is written: STORIES=1-400.
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryItem } from '../../types';
 
@@ -181,6 +181,13 @@ async function openPhone(server: Server, who: string) {
     tick: (id: string) => act(() => result.current.patchRow(id, { ...groceryStatusPatch('bought'), ...own() })),
     untick: (id: string) => act(() => result.current.patchRow(id, { ...groceryStatusPatch('needed'), ...own() })),
     track: () => act(() => void ensureSession(supabase, 'g', 'on', result.current.trip.trip.cents).then((s) => result.current.trip.setSession(s))),
+    /** Done, and its Undo once it is through. */
+    done: () => {
+      const run: { undo?: () => void; count?: number } = {};
+      act(() => void result.current.trip.finish().then((f) => Object.assign(run, f ? { count: f.count, undo: () => act(() => f.undo()) } : {})));
+      return run;
+    },
+    typeTotal: (cents: number) => act(() => void result.current.trip.saveSession({ override_total_cents: cents })),
     sleep: () => (server.asleep.add(who), back.forEach((run) => run())),
     wake: () => act(() => {
       server.asleep.delete(who);
@@ -308,4 +315,129 @@ it('random shops on two phones end with the total of what was got', async () => 
     await story(seed);
     cleanup();
   }
+});
+
+describe('Done, and what is got after it', () => {
+  const legs = (ms: number) => () => ms;
+  /** The day's total as Costs shows it, whether the trip is done, and what is still in the cart. */
+  const day = (server: Server) => {
+    const s = [...server.tables.grocery_sessions.values()][0];
+    return { costs: stored(server, DAY).costs, done: !!s.closed_at, cart: gotOn(server, DAY) };
+  };
+  const start = async (took: (who: string, what: string) => number) => {
+    const server = makeServer(took);
+    stock(server);
+    shop(server, DAY, { carried_cents: 0 });
+    const a = await openPhone(server, 'a');
+    return { server, a };
+  };
+
+  it('turns what it counted into Have it, and a second shop adds to it', async () => {
+    const { server, a } = await start(legs(50));
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(1000);
+    const run = a.done();
+    await wait(1000);
+    expect(run.count).toBe(1);
+    expect(day(server)).toEqual({ costs: 500, done: true, cart: 0 });
+    a.tick(idOf(1));
+    await wait(3000);
+    expect(day(server)).toEqual({ costs: 1200, done: false, cart: 700 });
+    a.done();
+    await wait(2000);
+    expect(day(server)).toEqual({ costs: 1200, done: true, cart: 0 });
+  });
+
+  it('Undo after something else was got counts the first shop once', async () => {
+    const { server, a } = await start(legs(50));
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(1000);
+    const run = a.done();
+    await wait(1000);
+    a.tick(idOf(1));
+    await wait(2000);
+    run.undo!();
+    await wait(12_000);
+    expect(day(server)).toEqual({ costs: 1200, done: false, cart: 1200 });
+  });
+
+  it('Undo brings a typed total back', async () => {
+    const { server, a } = await start(legs(50));
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(1000);
+    a.typeTotal(2150);
+    await wait(1000);
+    const run = a.done();
+    await wait(1000);
+    a.tick(idOf(1));
+    await wait(2000);
+    expect(day(server).costs).toBe(2850);
+    run.undo!();
+    await wait(12_000);
+    expect(day(server)).toEqual({ costs: 2150, done: false, cart: 1200 });
+  });
+
+  it('a tick made while Done is saving is counted once', async () => {
+    for (const after of [0, 200, 500, 700, 900, 1300]) {
+      const { server, a } = await start(legs(200));
+      await wait(2000);
+      a.tick(idOf(0));
+      await wait(3000);
+      a.done();
+      await act(async () => { await vi.advanceTimersByTimeAsync(after); });
+      a.tick(idOf(1));
+      await wait(15_000);
+      expect(day(server).costs, `ticked ${after} ms after Done`).toBe(1200);
+      a.tick(idOf(2));
+      await wait(15_000);
+      expect(day(server).costs, `then another, ${after} ms`).toBe(2300);
+      cleanup();
+    }
+  });
+
+  it("someone else's tick that this phone had not seen goes home with the rest", async () => {
+    // What b does reaches the server at once, and a only 6 seconds later.
+    const { server, a } = await start((who, what) => (what === 'realtime' ? (who === 'a' ? 6000 : 50) : 50));
+    const b = await openPhone(server, 'b');
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(8000);
+    b.tick(idOf(1));
+    await wait(500);
+    a.done();
+    await wait(20_000);
+    expect(day(server)).toEqual({ costs: 1200, done: true, cart: 0 });
+    a.tick(idOf(2));
+    await wait(15_000);
+    expect(day(server)).toEqual({ costs: 2300, done: false, cart: 1100 });
+  });
+
+  it('two people who press Done together end the shop once', async () => {
+    const { server, a } = await start(legs(150));
+    const b = await openPhone(server, 'b');
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(4000);
+    a.done();
+    b.done();
+    await wait(20_000);
+    expect(day(server)).toEqual({ costs: 500, done: true, cart: 0 });
+  });
+
+  it('something got with Groceries closed still reaches Costs', async () => {
+    const { server, a } = await start(legs(50));
+    await wait(1000);
+    a.tick(idOf(0));
+    await wait(1000);
+    a.done();
+    await wait(1000);
+    cleanup();
+    server.put('grocery_items', idOf(1), { status: 'bought', last_purchased_at: DAY, updated_by: null });
+    await openPhone(server, 'a');
+    await wait(20_000);
+    expect(day(server)).toEqual({ costs: 1200, done: false, cart: 700 });
+  });
 });

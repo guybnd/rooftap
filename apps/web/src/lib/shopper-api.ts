@@ -14,7 +14,6 @@ export const {
   removeManualPrice,
   wantDeals,
   shopperSources,
-  setSourceEnabled,
   lookupWhenSynced,
   startScout,
   scoutRun,

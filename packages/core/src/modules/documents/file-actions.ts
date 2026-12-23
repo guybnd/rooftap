@@ -307,10 +307,12 @@ async function takeBillOffShop(supabase: SupabaseClient, groupId: string, done: 
   const total = session.receipt_total_cents;
   // A total smaller than the bill was set by someone since: it stays.
   if (done.amount != null && total != null && total >= done.amount) patch.receipt_total_cents = total - done.amount || null;
+  // The shop was done and opened again since: its bill is in what the day carried over.
+  else if (done.amount != null && total == null && (session.carried_cents ?? 0) >= done.amount) patch.carried_cents = session.carried_cents! - done.amount;
   if (done.retailer && session.retailer === done.retailer) patch.retailer = done.before?.retailer ?? null;
   const left = 'receipt_total_cents' in patch ? patch.receipt_total_cents : total;
   // A shop that was not being tracked goes back to that, unless it holds another bill or total now.
-  const untrack = done.before?.shop !== 'on' && left == null && session.override_total_cents == null && !session.receipt_path;
+  const untrack = done.before?.shop !== 'on' && left == null && session.override_total_cents == null && !session.receipt_path && !(patch.carried_cents ?? session.carried_cents);
   if (untrack) patch.tracking = 'skipped';
   const next = Object.keys(patch).length ? await updateSession(supabase, session.id, patch) : session;
   if (!next) throw new Error("Could not change today's shop.");

@@ -19,6 +19,8 @@ import { useDataCache } from '@/lib/data-cache';
 interface GroceryItemModalProps {
   isOpen: boolean;
   item?: GroceryItem;
+  /** Adding `item` again: it opens as needed (core useGroceryItemForm). */
+  need?: boolean;
   groupId: string;
   defaultAisle?: string;
   customAisles?: GroceryCustomAisle[];
@@ -38,6 +40,7 @@ interface GroceryItemModalProps {
 export function GroceryItemModal({
   isOpen,
   item,
+  need,
   groupId,
   defaultAisle,
   customAisles,
@@ -52,6 +55,7 @@ export function GroceryItemModal({
   const { form, set, setName, setAisle, aisleOptions, priceCents, canSubmit, submit } = useGroceryItemForm({
     open: isOpen,
     item,
+    need,
     groupId,
     currentUserId,
     name: defaultName,

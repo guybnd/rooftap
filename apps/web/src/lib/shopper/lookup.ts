@@ -24,14 +24,21 @@ import {
   type SourceDeal,
   type SourceOffer,
   type SourceQueryContext,
+  targetAlertPerson,
 } from "@homeup/core";
 import { resolveServerKey } from "@/lib/admin-config";
+import type { sendPushToUsers } from "@/lib/push";
+import { sendTargetAlert } from "./price-alert";
 import { allSources, type ShopperSource, type SourceCallContext } from "./sources";
 
 // HOUP-434: runs a want through every Shopper source that applies to its
 // household and stores what they find. Offers and snapshots are written with
 // the service role (members can only read them), so callers check the user
 // belongs to the want's household first.
+
+interface LookupDeps {
+  push?: typeof sendPushToUsers;
+}
 
 const FETCH_TIMEOUT_MS = 12_000;
 /**
@@ -127,7 +134,12 @@ export function nothingAnswered(result: LookupResult): boolean {
   return result.sources.length > 0 && result.failed.length === result.sources.length;
 }
 
-export async function runLookup(admin: SupabaseClient, want: ShopperWant, group: Group): Promise<LookupResult> {
+export async function runLookup(
+  admin: SupabaseClient,
+  want: ShopperWant,
+  group: Group,
+  deps: LookupDeps = {},
+): Promise<LookupResult> {
   const ctx = sourceContext(group);
   const off = householdDisabledSources(group);
   const query = wantQuery(want);
@@ -204,7 +216,9 @@ export async function runLookup(admin: SupabaseClient, want: ShopperWant, group:
 
   const result = { offers: merged.length, sources: offerSources.map((s) => s.source.manifest.name), failed };
   // A check nobody answered isn't one: the item stays due, so it is asked again soon.
-  await refreshBest(admin, want, nothingAnswered(result) ? want.last_checked_at : now);
+  const after = await refreshBest(admin, want, nothingAnswered(result) ? want.last_checked_at : now);
+  // The item may have changed while the stores answered, so the alert goes by what is saved now.
+  if (after) await sendTargetAlert(admin, want, after, ctx.currency, deps.push);
   return result;
 }
 
@@ -256,7 +270,8 @@ export async function addManualOffer(
   admin: SupabaseClient,
   want: ShopperWant,
   group: Group,
-  input: { store: string; price_cents: number; url: string | null; in_stock: boolean | null },
+  input: { store: string; price_cents: number; url: string | null; in_stock: boolean | null; typed_by: string },
+  deps: LookupDeps = {},
 ): Promise<void> {
   const ctx = sourceContext(group);
   const offer: FoundOffer = {
@@ -294,7 +309,9 @@ export async function addManualOffer(
   });
   if (error) throw new Error(`Could not save the price: ${error.message}`);
   await saveSnapshots(admin, want, [offer], todayISO());
-  await refreshBest(admin, want, want.last_checked_at ?? now);
+  const after = await refreshBest(admin, want, want.last_checked_at ?? now);
+  // Whoever typed the price has seen it: only somebody else's target is news.
+  if (after && targetAlertPerson(after) !== input.typed_by) await sendTargetAlert(admin, want, after, ctx.currency, deps.push);
 }
 
 /**
@@ -378,8 +395,8 @@ async function saveSnapshots(admin: SupabaseClient, want: ShopperWant, offers: F
   if (error) console.warn("shopper snapshots not saved:", error.message);
 }
 
-/** Recomputes the want's cheapest live offer from the table. */
-async function refreshBest(admin: SupabaseClient, want: ShopperWant, checkedAt: string | null): Promise<void> {
+/** Recomputes the want's cheapest live offer from the table, and gives back the item as it is now. */
+async function refreshBest(admin: SupabaseClient, want: ShopperWant, checkedAt: string | null): Promise<ShopperWant | null> {
   const { data } = await admin
     .from("shopper_offers")
     .select("store, price_cents")
@@ -388,8 +405,11 @@ async function refreshBest(admin: SupabaseClient, want: ShopperWant, checkedAt: 
     .order("price_cents", { ascending: true })
     .limit(1);
   const best = data?.[0];
-  await admin
+  const { data: saved } = await admin
     .from("shopper_wants")
     .update({ best_cents: best?.price_cents ?? null, best_store: best?.store ?? null, last_checked_at: checkedAt })
-    .eq("id", want.id);
+    .eq("id", want.id)
+    .select("*")
+    .maybeSingle();
+  return (saved as ShopperWant | null) ?? null;
 }

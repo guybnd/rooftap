@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MODULES, getModule, resolveEnabledModules, type ModuleId } from './modules';
 import {
   STARTING_SETS,
@@ -82,6 +82,21 @@ describe('welcome flow helpers', () => {
     expect(deviceCountry('en-AU')).toBe('AU');
     expect(deviceCountry('he-IL')).toBe('IL');
     expect(deviceCountry('not a locale!')).toBeNull();
+  });
+
+  it('goes by the clock when the locale names a country in another time zone', () => {
+    expect(deviceCountry('en-US', 'Australia/Melbourne')).toBe('AU');
+    expect(deviceCountry('de-DE', 'Europe/Berlin')).toBe('DE');
+    expect(deviceCountry('en-US', 'America/Denver')).toBe('US');
+    expect(deviceCountry('en-GB', 'UTC')).toBe('GB');
+  });
+
+  it('goes by the locale where the device cannot list time zones', () => {
+    const { Locale } = Intl;
+    vi.stubGlobal('Intl', { ...Intl, DateTimeFormat: Intl.DateTimeFormat, Locale: class { maximize = () => ({ region: this.tag.slice(-2) }); constructor(private tag: string) {} } });
+    expect(deviceCountry('de-DE', 'Australia/Melbourne')).toBe('DE');
+    vi.unstubAllGlobals();
+    expect(Intl.Locale).toBe(Locale);
   });
 
   it('builds the place query and reads only a usable answer', () => {

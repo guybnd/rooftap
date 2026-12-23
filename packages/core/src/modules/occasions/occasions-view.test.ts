@@ -11,6 +11,7 @@ import {
   occasionFocusView,
   occasionsLede,
   othersWishlists,
+  pastGiftsLine,
   wishMeta,
   wishTakenLabel,
 } from './occasions-view';
@@ -65,27 +66,50 @@ describe('occasionFocusView', () => {
     buildGiftIdea({ id, groupId: 'g', title: id, occasionId: 'o1', forUserId: TEGAN, hiddenFrom: [TEGAN], createdBy: ME, ...extra });
 
   it('heads the list with who it is kept from when every idea is', () => {
-    const view = occasionFocusView(birthday, [idea('a'), idea('b'), idea('other', { occasionId: 'o9' })], ME, profiles);
-    expect(view).toMatchObject({ own: false, allKept: true, heading: 'Ideas for Tegan', head: 'Kept from Tegan' });
+    const view = occasionFocusView(birthday, [idea('a'), idea('b'), idea('other', { occasionId: 'o9' })], ME, profiles, TODAY);
+    expect(view).toMatchObject({ own: false, allKept: true, heading: 'Ideas for Tegan', budget: null, past: [] });
+    expect(view.line).toMatch(/^In \d+ days, no gift yet · kept from Tegan$/);
     expect(view.ideas.map((i) => i.id)).toEqual(['a', 'b']);
     expect(ideaRowMeta(view.ideas[0], birthday, profiles, true)).not.toMatch(/Kept from/);
   });
 
   it('adds the budget, and names each idea kept when not all are', () => {
     const withBudget = { ...birthday, budget_cents: 5000 };
-    const view = occasionFocusView(withBudget, [idea('a'), idea('b', { hiddenFrom: [] })], ME, profiles);
+    const view = occasionFocusView(withBudget, [idea('a'), idea('b', { hiddenFrom: [] })], ME, profiles, TODAY);
     expect(view.allKept).toBe(false);
-    expect(view.head).toMatch(/50.* budget$/);
+    expect(view.budget).toBe('$0 of $50');
     expect(ideaRowMeta(view.ideas[0], withBudget, profiles, false)).toMatch(/Kept from Tegan$/);
   });
 
   it('keeps your own day to a title', () => {
-    expect(occasionFocusView(mine, [], ME, profiles)).toMatchObject({ own: true, heading: 'Your birthday' });
+    expect(occasionFocusView(mine, [], ME, profiles, TODAY)).toMatchObject({ own: true, heading: 'Your birthday' });
   });
 
   it('names who an idea is for only when it is someone else', () => {
     expect(ideaForLabel(idea('a'), birthday, profiles)).toBeNull();
     expect(ideaForLabel(idea('b', { forUserId: null, forName: 'Mum' }), birthday, profiles)).toBe('for Mum');
+  });
+});
+
+describe('the occasion after its day (HOUP-1150)', () => {
+  const mum = buildOccasion({ id: 'mum', groupId: 'g', title: "Mum's birthday", kind: 'birthday', date: '1960-10-21', personName: 'Mum', budgetCents: 25000, createdBy: ME });
+  const fig = { ...buildGiftIdea({ id: 'fig', groupId: 'g', title: 'Fiddle leaf fig', occasionId: 'mum', status: 'bought', priceCents: 18000, hiddenFrom: [], createdBy: ME }), settled_on: '2026-10-10' };
+
+  it('starts the next year at nothing, with the gift under Last year', () => {
+    const view = occasionFocusView(mum, [fig], ME, profiles, TODAY);
+    expect(view).toMatchObject({ title: "Mum's birthday", line: 'In 363 days, no gift yet', budget: '$0 of $250', ideas: [] });
+    expect(view.past).toMatchObject([{ label: 'Last year', spentCents: 18000 }]);
+    expect(pastGiftsLine(view.past[0])).toBe('Fiddle leaf fig');
+    expect(giftBudgetMeter(fig, mum, [fig], TODAY)).toBeNull();
+  });
+
+  it('counts it on the day', () => {
+    expect(occasionFocusView(mum, [fig], ME, profiles, '2026-10-21')).toMatchObject({ line: 'Today', budget: '$180 of $250', past: [] });
+  });
+
+  it("never lists last year's gifts on your own day", () => {
+    const own = { ...mum, person_id: ME };
+    expect(occasionFocusView(own, [fig], ME, profiles, TODAY).past).toEqual([]);
   });
 });
 
@@ -95,11 +119,11 @@ describe('gift idea card', () => {
   const tickets = buildGiftIdea({ id: 'i2', groupId: 'g', title: 'Concert tickets', occasionId: 'o3', forUserId: TEGAN, status: 'bought', priceCents: 5000, hiddenFrom: [TEGAN], createdBy: ME });
 
   it('meters the other bought gifts with this idea on top', () => {
-    const meter = giftBudgetMeter(robe, budgeted, [robe, tickets]);
+    const meter = giftBudgetMeter(robe, budgeted, [robe, tickets], TODAY);
     expect(meter).toMatchObject({ bought: 5000, thisIdea: 8900, total: 13900, over: false, boughtShare: 0.25 });
     expect(meter?.legend.map((l) => l.label)).toEqual(['Bought $50', 'This idea $89']);
-    expect(giftBudgetMeter({ ...robe, status: 'bought' }, budgeted, [robe, tickets])).toMatchObject({ bought: 13900, thisIdea: 0 });
-    expect(giftBudgetMeter(robe, birthday, [robe])).toBeNull();
+    expect(giftBudgetMeter({ ...robe, status: 'bought' }, budgeted, [robe, tickets], TODAY)).toMatchObject({ bought: 13900, thisIdea: 0 });
+    expect(giftBudgetMeter(robe, birthday, [robe], TODAY)).toBeNull();
   });
 
   it('says who and when without naming them twice, and what the watch found', () => {

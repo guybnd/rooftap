@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildGiftIdea, buildOccasion, buildWishlistItem, type MemberProfileMap } from './occasions';
-import { inDaysLabel, occasionPeople, occasionsKpis, occasionsRibbon } from './occasions-dashboard';
+import { buildGiftIdea, buildOccasion, buildWishlistItem, inDaysLabel, type MemberProfileMap } from './occasions';
+import { occasionPeople, occasionsKpis, occasionsRibbon } from './occasions-dashboard';
 
 const ME = 'u-me';
 const TEGAN = 'u-tegan';
@@ -36,6 +36,15 @@ describe('occasionsKpis', () => {
     expect(k.budgetCents).toBe(40000);
     expect(k.noGift.map((o) => o.id)).toEqual(['teg', 'xmas']);
     expect(k.openWishes).toBe(1);
+  });
+});
+
+describe("last year's gifts (HOUP-1150)", () => {
+  it('leave the birthday without a gift and its budget unspent', () => {
+    const settled = ideas.map((i) => ({ ...i, settled_on: i.status === 'idea' ? null : '2025-12-01' }));
+    const input = { occasions, ideas: settled, wishlist, me: ME, today: TODAY };
+    expect(occasionsKpis(input)).toMatchObject({ spentCents: 0, noGift: [{ id: 'mum' }, { id: 'teg' }, { id: 'xmas' }] });
+    expect(occasionPeople({ ...input, profiles })[0]).toMatchObject({ spentCents: 0, gifts: [{ title: 'Book' }] });
   });
 });
 

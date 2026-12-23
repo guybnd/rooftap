@@ -5,13 +5,13 @@
 // shared with the household (manifest share: never).
 
 import type { BriefRow, BriefSection, HelperBrief } from '../../module-helpers';
-import { daysToOccasion, occasionTitle, occasionWhenLabel, type GiftIdea, type Occasion } from './occasions';
+import { daysToOccasion, ideasForOccasion, isGiftSettled, occasionTitle, occasionWhenLabel, type GiftIdea, type Occasion } from './occasions';
 
 /** Occasions within this many days are on the brief. */
 export const GIFTS_BRIEF_DAYS = 60;
 
 function ideasLine(ideas: readonly GiftIdea[]): string {
-  const sorted = ideas.filter((i) => i.status === 'bought' || i.status === 'booked').length;
+  const sorted = ideas.filter(isGiftSettled).length;
   if (!ideas.length) return 'No gift ideas yet';
   if (sorted) return sorted === ideas.length ? 'Gift sorted' : `${sorted} of ${ideas.length} ideas bought`;
   return ideas.length === 1 ? '1 idea, nothing bought' : `${ideas.length} ideas, nothing bought`;
@@ -30,10 +30,10 @@ export function giftsBrief(input: {
     .map((o) => ({ o, days: daysToOccasion(o, input.today) }))
     .filter((x): x is { o: Occasion; days: number } => x.days != null && x.days >= 0 && x.days <= GIFTS_BRIEF_DAYS)
     .sort((a, b) => a.days - b.days);
-  const ideasFor = (o: Occasion) => input.ideas.filter((i) => !i.deleted && i.occasion_id === o.id);
+  const ideasFor = (o: Occasion) => ideasForOccasion(input.ideas, o, input.today);
   const rows: BriefRow[] = soon.map(({ o, days }) => {
     const ideas = ideasFor(o);
-    const unsorted = !ideas.some((i) => i.status === 'bought' || i.status === 'booked');
+    const unsorted = !ideas.some(isGiftSettled);
     return {
       kind: 'item',
       id: o.id,
@@ -45,7 +45,7 @@ export function giftsBrief(input: {
     };
   });
   const sections: BriefSection[] = rows.length ? [{ id: 'soon', title: 'Coming up', rows }] : [];
-  const unsorted = soon.filter(({ o }) => !ideasFor(o).some((i) => i.status === 'bought' || i.status === 'booked'));
+  const unsorted = soon.filter(({ o }) => !ideasFor(o).some(isGiftSettled));
   const next = soon[0];
   const lede = !soon.length
     ? `Nothing in the next ${GIFTS_BRIEF_DAYS} days.`

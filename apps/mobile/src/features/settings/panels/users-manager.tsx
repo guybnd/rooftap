@@ -19,52 +19,14 @@ import { View } from 'react-native';
 import { UserPlus } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
+import { useMemberAccount } from '@homeup/core';
 import { api } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
-import type { CreatedAccount } from '@homeup/core';
-
-async function callAdminUsersApi(method: 'POST', body: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const res = await api.fetch('/api/admin/users', { method, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Server responded ${res.status}`);
-  return data as Record<string, unknown>;
-}
 
 export function UsersManager() {
   const { group, isGroupOwner, refresh } = useDataCache();
-  const [identifier, setIdentifier] = React.useState('');
-  const [password, setPassword] = React.useState('');
-  const [displayName, setDisplayName] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [created, setCreated] = React.useState<CreatedAccount | null>(null);
-
-  const handleCreate = React.useCallback(async () => {
-    setError(null);
-    if (!identifier.trim() || password.length < 6) {
-      setError('Enter a username or email, and a password of at least 6 characters.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const data = await callAdminUsersApi('POST', { groupId: group?.id, identifier, password, displayName });
-      setCreated({
-        email: data.email as string,
-        password: data.password as string,
-        displayName: data.displayName as string,
-      });
-      setIdentifier('');
-      setPassword('');
-      setDisplayName('');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create user.');
-    } finally {
-      setBusy(false);
-    }
-  }, [group, identifier, password, displayName, refresh]);
-
-  const closeReveal = React.useCallback(() => setCreated(null), []);
+  const account = useMemberAccount(api, group?.id, refresh);
+  const { identifier, password, displayName, busy, error, created } = account;
 
   if (!isGroupOwner) return null;
 
@@ -81,7 +43,7 @@ export function UsersManager() {
           <Input
             placeholder="Username or email"
             value={identifier}
-            onChangeText={setIdentifier}
+            onChangeText={(identifier) => account.set({ identifier })}
             editable={!busy}
             autoCapitalize="none"
             autoCorrect={false}
@@ -90,23 +52,23 @@ export function UsersManager() {
           <Input
             placeholder="Display name (optional)"
             value={displayName}
-            onChangeText={setDisplayName}
+            onChangeText={(displayName) => account.set({ displayName })}
             editable={!busy}
             accessibilityLabel="Display name"
           />
           <Input
             placeholder="Password, 6 characters or more"
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(password) => account.set({ password })}
             editable={!busy}
             secureTextEntry
-            onSubmitEditing={handleCreate}
+            onSubmitEditing={() => void account.create()}
             returnKeyType="done"
             accessibilityLabel="Password"
           />
         </View>
         <Button
-          onPress={handleCreate}
+          onPress={() => void account.create()}
           disabled={busy || !identifier.trim() || password.length < 6}
           size="sm"
           variant="outline"
@@ -118,13 +80,13 @@ export function UsersManager() {
         {error && <Text className="px-1 text-caption text-destructive">{error}</Text>}
       </SettingsPanel>
 
-      <BottomSheet open={!!created} onOpenChange={(open) => !open && closeReveal()}>
+      <BottomSheet open={!!created} onOpenChange={(open) => !open && account.closeCreated()}>
         <View className="gap-4 px-4 pb-2 pt-1">
           <View className="gap-1">
             <Text className="font-heading text-title font-semibold text-foreground">User created</Text>
             <Text className="text-body text-muted-foreground">
               Share this password with {created?.displayName} now. It won't be shown again, and they should change it
-              after signing in.
+              in Settings, You after signing in.
             </Text>
           </View>
 
@@ -141,7 +103,7 @@ export function UsersManager() {
             </View>
           </View>
 
-          <Button variant="outline" onPress={closeReveal}>
+          <Button variant="outline" onPress={account.closeCreated}>
             Done
           </Button>
         </View>

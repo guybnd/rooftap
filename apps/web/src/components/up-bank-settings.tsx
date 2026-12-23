@@ -7,120 +7,30 @@
 // transaction read from Up. One primary action (PC).
 // Native twin: apps/mobile/src/features/settings/panels/up-bank-settings.tsx.
 
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "@/lib/toast";
 import { Landmark } from "@/components/ui/icons";
-import { timeAgo, useModules, type BankShareMode, type UpBankStatus, AUTO_COSTS_HELP, UP_BANK_HELP, UP_BANK_OLD_SERVER, UP_BANK_NOT_ALLOWED, BANK_SHARE_CHOICES } from "@homeup/core";
+import {
+  AUTO_COSTS_HELP,
+  UP_BANK_CONNECTED_HELP,
+  UP_BANK_DIGEST_HELP,
+  UP_BANK_NOT_ALLOWED,
+  UP_BANK_OLD_SERVER,
+  UP_BANK_HELP,
+  BANK_SHARE_CHOICES,
+  timeAgo,
+  useUpBankSettings,
+} from "@homeup/core";
 import { upBankApi } from "@/lib/up-bank-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsChoiceRow, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 
 export function UpBankSettings() {
-  const modules = useModules();
-  const supported = modules.server("connectors.up-bank");
-  // Older servers only know on or off.
-  const modes = modules.server("connectors.up-bank-sharing");
-  const autoFiling = modules.server("connectors.up-bank-auto");
-  // The digest is an Assistant message, so it needs the Assistant on.
-  const digest = modules.server("connectors.up-bank-digest") && modules.isEnabled("assistant");
-  const [status, setStatus] = useState<UpBankStatus | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    upBankApi.status().then(setStatus).catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (supported) load();
-  }, [supported, load]);
-
-  const connection = status?.connection ?? null;
-
-  const connect = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      setStatus(await upBankApi.save({ token }));
-      setEditing(false);
-      setToken("");
-      toast.success(connection ? "Up token updated" : "Up connected");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't connect.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const setShared = async (shared: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, shared } });
-    try {
-      setStatus(await upBankApi.save({ shared }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const setShareMode = async (shareMode: BankShareMode) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, shareMode, shared: shareMode !== "none" } });
-    try {
-      setStatus(await upBankApi.save({ shareMode }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const setAutoCosts = async (autoCosts: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, autoCosts } });
-    try {
-      setStatus(await upBankApi.save({ autoCosts }));
-      if (autoCosts) toast.success("Joint payments are being filed in Costs");
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const setWeeklyDigest = async (weeklyDigest: boolean) => {
-    if (!status?.connection) return;
-    const before = status;
-    setStatus({ ...status, connection: { ...status.connection, weeklyDigest } });
-    try {
-      setStatus(await upBankApi.save({ weeklyDigest }));
-    } catch (err) {
-      setStatus(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const disconnect = async () => {
-    setBusy(true);
-    try {
-      await upBankApi.disconnect();
-      setStatus((s) => (s ? { ...s, connection: null } : s));
-      toast.message("Up disconnected.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not disconnect.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!supported) {
+  const up = useUpBankSettings(upBankApi);
+  const { status, connection, busy, editing } = up;
+  if (!up.supported) {
     return <SettingsPanel icon={Landmark} title="Up Bank" description={UP_BANK_OLD_SERVER} />;
   }
   if (!status) return null;
-  const showForm = status.allowed && status.canStore && (!connection || editing);
   const synced = timeAgo(connection?.lastSyncedAt);
 
   return (
@@ -131,7 +41,7 @@ export function UpBankSettings() {
         !status.allowed
           ? UP_BANK_NOT_ALLOWED
           : connection
-            ? "Your Up spending shows in Costs, and the assistant can answer questions about it. Disconnecting removes the transactions Rooftap read from Up."
+            ? UP_BANK_CONNECTED_HELP
             : UP_BANK_HELP
       }
     >
@@ -146,20 +56,20 @@ export function UpBankSettings() {
                 </p>
               </div>
               {status.allowed && !editing && (
-                <Button variant="ghost" disabled={busy} onClick={() => setEditing(true)}>
+                <Button variant="ghost" disabled={busy} onClick={() => up.setEditing(true)}>
                   Change
                 </Button>
               )}
-              <Button variant="ghost" disabled={busy} onClick={() => void disconnect()}>
+              <Button variant="ghost" disabled={busy} onClick={() => void up.disconnect()}>
                 Disconnect
               </Button>
             </div>
-            {modes ? (
+            {up.modes ? (
               BANK_SHARE_CHOICES.map((c) => (
                 <SettingsChoiceRow
                   key={c.mode}
-                  selected={(connection.shareMode ?? (connection.shared ? "all" : "none")) === c.mode}
-                  onSelect={() => void setShareMode(c.mode)}
+                  selected={up.shareMode === c.mode}
+                  onSelect={() => up.setShareMode(c.mode)}
                   title={c.title}
                   description={c.description}
                   disabled={!status.allowed}
@@ -171,48 +81,48 @@ export function UpBankSettings() {
                 description="Others in your home see your spending, and the assistant can use it when they ask."
                 checked={connection.shared}
                 disabled={!status.allowed}
-                onChange={(on) => void setShared(on)}
+                onChange={up.setShared}
               />
             )}
-            {autoFiling && modes && connection.autoCosts !== undefined && (
+            {up.autoFiling && up.modes && connection.autoCosts !== undefined && (
               <SettingsSwitchRow
                 title="File joint payments as costs"
                 description={AUTO_COSTS_HELP}
                 checked={connection.autoCosts}
                 disabled={!status.allowed || (connection.shareMode ?? "none") === "none"}
-                onChange={(on) => void setAutoCosts(on)}
+                onChange={up.setAutoCosts}
               />
             )}
-            {digest && modes && connection.weeklyDigest !== undefined && (
+            {up.digest && up.modes && connection.weeklyDigest !== undefined && (
               <SettingsSwitchRow
                 title="Weekly money digest"
-                description="On Sundays the assistant posts the week's shared spending, anything worth a look and the bills ahead in the Household chat."
+                description={UP_BANK_DIGEST_HELP}
                 checked={connection.weeklyDigest}
                 disabled={!status.allowed || (connection.shareMode ?? "none") === "none"}
-                onChange={(on) => void setWeeklyDigest(on)}
+                onChange={up.setWeeklyDigest}
               />
             )}
           </SettingsInset>
         )}
 
-        {showForm && (
+        {up.showForm && (
           <div className="space-y-2">
             <Input
               type="password"
               aria-label="Up personal access token"
               placeholder={connection ? "New token" : "up:yeah:…"}
               autoComplete="off"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
+              value={up.token}
+              onChange={(e) => up.setToken(e.target.value)}
               disabled={busy}
             />
             {connection && <p className="px-1 text-xs text-muted-foreground">{UP_BANK_HELP}</p>}
             <div className="flex gap-2">
-              <Button disabled={busy || !token.trim()} onClick={() => void connect()}>
+              <Button disabled={busy || !up.token.trim()} onClick={() => void up.connect()}>
                 {busy ? "Connecting…" : connection ? "Save" : "Connect"}
               </Button>
               {editing && (
-                <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+                <Button variant="ghost" disabled={busy} onClick={() => up.setEditing(false)}>
                   Cancel
                 </Button>
               )}
@@ -222,7 +132,7 @@ export function UpBankSettings() {
         {status.allowed && !status.canStore && !connection && (
           <p className="text-xs text-muted-foreground">This server isn&apos;t set up to store tokens yet (HOUSEHOLD_KEYS_SECRET).</p>
         )}
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {up.error && <p className="text-xs text-destructive">{up.error}</p>}
       </div>
     </SettingsPanel>
   );

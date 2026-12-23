@@ -395,6 +395,7 @@ export function useListPreviews() {
       /** Long enough to fold: draw the Show all / Show less row. */
       foldable: previewRows(list, limit, false).more > 0,
     }),
+    isOpen: (key: string) => open.has(key),
     toggle: (key: string) =>
       setOpen((prev) => {
         const next = new Set(prev);

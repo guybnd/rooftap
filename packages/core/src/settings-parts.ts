@@ -42,10 +42,6 @@ export const HELPER_SHARE_OPTIONS: { value: HelperShare; label: string }[] = [
 
 export const SPENDING_METER_CLASS = { ok: 'bg-success', warn: 'bg-warning', over: 'bg-destructive' } as const;
 
-export function budgetCentsText(cents: number | null): string {
-  return cents === null ? '' : (cents / 100).toFixed(2);
-}
-
 export const BANK_IMPORT_OLD_SERVER = 'Your Rooftap server needs an update before it can import bank statements.';
 
 export const AUTO_COSTS_HELP =
@@ -80,15 +76,6 @@ export interface PatStatus {
 }
 
 export type PatState = { state: 'checking' } | { state: 'none' } | { state: 'active'; pat: PatStatus };
-
-/** The row's meta: "realestate.com.au", not the whole query URL. */
-export function searchHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 export const UP_BANK_HELP =
   'Make a personal access token at api.up.com.au and paste it here. Rooftap reads your transactions and never moves money.';

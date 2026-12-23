@@ -43,7 +43,7 @@ import {
   useServerRelease,
   useServerUpdate,
 } from '@homeup/core';
-import { fetchServerUpdate } from '@/features/settings/server-update-api';
+import { serverUpdate as serverUpdateApi } from '@/features/settings/server-update-api';
 import { refreshServerReleaseIfStale } from '@/lib/server-release-refresh';
 import { useDataCache } from './data-cache';
 import { nativeStoreEnvironment } from './legend/environment';
@@ -64,7 +64,7 @@ export function useUpdateToasts(): void {
   const release = useServerRelease();
   const announcedRelease = React.useRef(false);
   const router = useRouter();
-  const serverUpdate = useServerUpdate(fetchServerUpdate, useDataCache().currentUserId);
+  const serverUpdate = useServerUpdate(serverUpdateApi.fetchUpdate, useDataCache().currentUserId);
 
   React.useEffect(() => {
     if (!Updates.isEnabled) return;

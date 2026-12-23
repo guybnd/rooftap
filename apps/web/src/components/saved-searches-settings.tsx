@@ -8,8 +8,7 @@ import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
 
 import { useDataCache } from "@/lib/data-cache";
-import { savedSearches$, useReconnectSync, useStoreHelpers, searchHost } from "@homeup/core";
-import type { SavedSearch } from '@homeup/core';
+import { useReconnectSync, useStoreHelpers, siteName, savedSearches$ } from "@homeup/core";
 import { useRows } from '@homeup/core';
 
 export function SavedSearchesSettings() {
@@ -69,7 +68,7 @@ export function SavedSearchesSettings() {
                   <span className="truncate">{s.name}</span>
                   <ExternalLink aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{searchHost(s.url)}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{siteName(s.url)}</span>
               </a>
               <Button
                 size="icon"

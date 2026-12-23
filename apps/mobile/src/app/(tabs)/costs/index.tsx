@@ -45,7 +45,8 @@ import {
   useInsightMarks,
   useCostItems,
   pageReady,
-  memberLabel, undoToast
+  memberLabel,
+  useCostArchive
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
@@ -176,12 +177,11 @@ function CostsScreenBody() {
     setAddNonce((n) => n + 1);
     setModalOpen(true);
   };
-  const archive = (item: CostItem, archived: boolean) => {
-    haptics.remove();
-    patchRow(item.id, { archived });
-    if (archived) {
-      undoToast(`Archived "${item.name}"`, () => patchRow(item.id, { archived: false }), { ms: 5000 });
-    }
+  const { canArchive, archive: archiveCost, archived } = useCostArchive(items, patchRow);
+  const archive = (item: CostItem, away: boolean) => {
+    if (away) haptics.remove();
+    else haptics.success();
+    archiveCost(item, away);
   };
 
   const chosenApt = apartments.find((a) => a.id === group?.chosen_apartment_id);
@@ -289,7 +289,8 @@ function CostsScreenBody() {
             onAdd={openNew}
             onArchive={archive}
             onOpenPayments={upConnected && linking ? () => setPayments(true) : null}
-            canArchive={modules.server('costs.redesign')}
+            canArchive={canArchive}
+            archived={archived}
             nameOf={nameOf}
             onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })}
             onPatchItem={(item, patch) => patchRow(item.id, patch)}
@@ -310,7 +311,7 @@ function CostsScreenBody() {
           groupId={group.id}
           currentUserId={currentUserId}
           defaultCategory={newCategory}
-          onArchive={modules.server('costs.redesign') ? archive : undefined}
+          onArchive={canArchive ? archive : undefined}
           onClose={() => {
             setModalOpen(false);
             setEditingItem(undefined);

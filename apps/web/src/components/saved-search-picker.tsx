@@ -5,8 +5,7 @@ import Link from "next/link";
 import { MenuLabel, PopMenu } from "@/app/setup/pop-menu";
 import { suppressNextSheetTidy } from "@/hooks/use-sheet-gestures";
 import { useDataCache } from "@/lib/data-cache";
-import { savedSearches$, useReconnectSync } from "@homeup/core";
-import type { SavedSearch } from '@homeup/core';
+import { useReconnectSync, siteName, savedSearches$ } from "@homeup/core";
 import { useRows } from '@homeup/core';
 
 export function SavedSearchPicker() {
@@ -60,7 +59,7 @@ export function SavedSearchPicker() {
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{s.name}</p>
-                <p className="truncate text-[11px] text-muted-foreground">{hostOf(s.url)}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{siteName(s.url)}</p>
               </div>
               <ExternalLink className="ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             </a>
@@ -83,12 +82,4 @@ export function SavedSearchPicker() {
       )}
     </PopMenu>
   );
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
 }

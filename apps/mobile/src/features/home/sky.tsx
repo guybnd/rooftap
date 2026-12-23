@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { POP_HEADER_BAND, POP_SKY_BAND, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, displayLocale, type RibbonHour, type WeatherData, POP_RAIN_HOUR, popPick } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, formatDate, type RibbonHour, type WeatherData, POP_RAIN_HOUR, popPick } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
@@ -239,13 +239,13 @@ export function PopSkyBand({
   );
 }
 
-/** The date under "to do today" in the Pop header (round 4 top A, HOUP-883): "Fri, Dec 11". Web twin: app/home/sky.tsx. */
+/** The date under "to do today" in the Pop header (round 4 top A, HOUP-883), in the household's order: "Fri, 11 Dec", "Fri, Dec 11" in the US. Web twin: app/home/sky.tsx. */
 export function PopHeaderDate({ now }: { now: Date }) {
   const page = usePopPage();
   const B = POP_SKY_BAND;
   return (
     <Text className="font-semibold" style={{ fontSize: B.datePx, color: page.look.dark ? page.look.text : B.dateInk, opacity: page.look.dark ? 0.8 : 1 }}>
-      {now.toLocaleDateString(displayLocale('us'), { weekday: 'short', month: 'short', day: 'numeric' })}
+      {formatDate(now, { weekday: 'short', month: 'short', day: 'numeric' })}
     </Text>
   );
 }

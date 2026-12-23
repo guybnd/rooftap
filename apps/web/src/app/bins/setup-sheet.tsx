@@ -35,8 +35,8 @@ import { readCouncilCalendar, readHomeAssistantBins } from '@/lib/bins-api';
 import { cn } from '@/lib/utils';
 
 const BINS_SECTION = { id: 'bins', Icon: Trash2 };
-const CHIP = 'min-h-9 rounded-full bg-muted px-3 text-[12.5px] font-medium text-muted-foreground hover:text-foreground';
-const CHIP_ON = 'bg-primary/15 text-primary hover:text-primary';
+const CHIP = 'min-h-9 rounded-full border border-transparent bg-muted px-3 text-[12.5px] font-medium text-muted-foreground hover:text-foreground';
+const CHIP_ON = 'border-primary/40 bg-primary/15 text-primary hover:text-primary';
 
 export function BinSetupSheet({
   isOpen,
@@ -294,7 +294,7 @@ function AddChange({ streams, today, onAdd }: { streams: BinStreamDraft[]; today
     <div className="mt-2 space-y-2 rounded-2xl bg-muted/50 p-3">
       <div className="flex flex-wrap gap-1.5">
         {[{ key: 'all', name: 'Every bin' }, ...streams].map((s) => (
-          <button key={s.key} type="button" onClick={() => setStreamKey(s.key)} className={cn(CHIP, streamKey === s.key && CHIP_ON)}>
+          <button key={s.key} type="button" aria-pressed={streamKey === s.key} onClick={() => setStreamKey(s.key)} className={cn(CHIP, streamKey === s.key && CHIP_ON)}>
             {s.name || 'Bin'}
           </button>
         ))}

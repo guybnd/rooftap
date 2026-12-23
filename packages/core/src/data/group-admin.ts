@@ -101,6 +101,18 @@ export async function removeGroupMember(
   return mustWrite(supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId), 'user_id');
 }
 
+/** Leaves a home others stay in, for a new one of the person's own. Their "Just me" things come along. */
+export async function leaveHousehold(supabase: SupabaseClient, newHomeName: string): Promise<PostgrestError | null> {
+  const { error } = await supabase.rpc('leave_household', { p_name: newHomeName });
+  return error;
+}
+
+/** Makes another member the owner. The person who asks becomes a member. */
+export async function makeHouseholdOwner(supabase: SupabaseClient, userId: string): Promise<PostgrestError | null> {
+  const { error } = await supabase.rpc('make_household_owner', { p_user: userId });
+  return error;
+}
+
 /**
  * The household's address from the welcome flow's Where step. `region` (the
  * address's country) is written only when given, so a found place can set

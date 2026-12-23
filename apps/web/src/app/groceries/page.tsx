@@ -89,7 +89,7 @@ import { TrackShopPrompt, ShopTrackingPill, FinishShopSheet, TrackShopLink } fro
 import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
 import { RewardsCardsSheet } from './rewards-cards-sheet';
-import { isBoughtToday, useGroceryTrip, groceryStatusPatch, groceryStatusRestore, effectiveSessionTotal, applyReceiptLearning } from '@homeup/core';
+import { isBoughtToday, useGroceryTrip, effectiveSessionTotal, applyReceiptLearning } from '@homeup/core';
 import { ReAddSuggestions } from './re-add-suggestions';
 import { QuickAddMatches } from './quick-add-matches';
 import { tick } from '@/lib/haptics';
@@ -435,7 +435,7 @@ export default function GroceriesPage() {
 
   // Today's shop: its session, total and cost line, and yesterday's Got it
   // items turning into Have it (core useGroceryTrip, shared with the phone).
-  const { session, sessionKnown, trip, setSession, saveSession, syncNow } = useGroceryTrip({
+  const { session, sessionKnown, trip, setSession, saveSession, syncNow, finish: finishTrip } = useGroceryTrip({
     getClient: createClient,
     groupId: group?.id,
     userId: currentUserId,
@@ -661,30 +661,19 @@ export default function GroceriesPage() {
     groceryUndo.resetBought(items.filter((i) => i.status === 'bought'));
   };
 
-  // Finalize today's shop (FLUX-1559): freeze the session first (so its Costs
-  // line survives — useGroceryTrip never writes a closed session), then
-  // flip every item bought today to "Have it". Committed immediately; the 5s
-  // undo toast reverses both halves.
+  // Finalize today's shop (FLUX-1559): the trip freezes its total and turns
+  // what it counted into "Have it" (core useGroceryTrip `finish`). Committed
+  // immediately; the 5s undo toast reverses both halves.
   const doneShopping = async () => {
-    if (!group?.id) return;
-    const todayBought = items.filter((i) => isBoughtToday(i));
-    if (!todayBought.length) return;
+    if (!group?.id || !items.some((i) => isBoughtToday(i))) return;
     void flushPending();
-    const snapshot = todayBought.map((i) => ({ id: i.id, was: groceryStatusRestore(i) }));
-    // Only this call's own close should be reversed on undo — a session closed
-    // by an earlier action must stay closed.
-    const didClose = !!(session && session.tracking === 'on' && !session.closed_at);
-    if (didClose && !(await saveSession({ closed_at: new Date().toISOString() }))) {
+    const finished = await finishTrip();
+    if (!finished) {
       setToast("Couldn't finish shop. Try again");
       return;
     }
-    const got = groceryStatusPatch('have');
-    snapshot.forEach((s) => patchItem(s.id, got));
-    setToast(`${snapshot.length} item${snapshot.length === 1 ? '' : 's'} marked Have it`);
-    const undo = () => {
-      snapshot.forEach((s) => patchItem(s.id, s.was));
-      if (didClose) void saveSession({ closed_at: null });
-    };
+    setToast(`${finished.count} item${finished.count === 1 ? '' : 's'} marked Have it`);
+    const { undo } = finished;
     const commit = async () => { /* already applied above — nothing further to persist on timeout */ };
     const timer = setTimeout(() => {
       pendingRef.current = null;

@@ -394,6 +394,31 @@ export function renewalPatch(p: InsurancePolicy, today: string = todayISO()): Pa
   };
 }
 
+/**
+ * True when a renewal at a new price leaves Costs with the old one: the policy
+ * is in another currency, so its Costs line counts an amount the person gave,
+ * and only the person knows the new one.
+ */
+export function renewalNeedsCostsAmount(p: InsurancePolicy, home: string): boolean {
+  return (
+    p.in_costs &&
+    p.costs_cents != null &&
+    !inHomeCurrency(p, home) &&
+    p.renewal_premium_cents != null &&
+    p.renewal_premium_cents !== p.premium_cents
+  );
+}
+
+/** The question a renewal in another currency asks: the new amount in Costs, in the household's currency. */
+export function renewalCostsQuestion(p: InsurancePolicy, home: string): { title: string; message: string; defaultValue: string; confirmLabel: string } {
+  return {
+    title: `New amount in Costs, in ${home}`,
+    message: `${p.title} goes to ${policyMoney(p, home, p.renewal_premium_cents ?? 0)} ${periodMeta(p.premium_period).phrase}. Costs counts it as ${formatMoneyIn(p.costs_cents ?? 0, home)} now.`,
+    defaultValue: moneyInputValue(p.costs_cents),
+    confirmLabel: 'Renew',
+  };
+}
+
 /** One month in the year ribbon. */
 export interface RibbonMonth {
   /** YYYY-MM. */
@@ -491,9 +516,9 @@ export interface CoverGap extends CoverSuggestion {
   note: string | null;
 }
 
-/** Suggested covers the household has neither got nor skipped. */
+/** Suggested covers the household has neither got nor skipped. A cancelled policy covers nothing any more. */
 export function coverGaps(rows: readonly InsurancePolicy[], region?: string): CoverGap[] {
-  const seen = new Set(rows.filter((p) => !p.deleted).map((p) => p.kind));
+  const seen = new Set(rows.filter((p) => !p.deleted && p.status !== 'cancelled').map((p) => p.kind));
   const notes = getRegionProvider(region).insurance?.coverNotes ?? {};
   return COVER_SUGGESTIONS.filter((c) => !c.kinds.some((k) => seen.has(k))).map((c) => ({ ...c, note: notes[c.id] ?? null }));
 }

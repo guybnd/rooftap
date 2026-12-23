@@ -21,7 +21,7 @@ export function setupSearchHits(setupItems: readonly SetupItem[]): GlobalHit[] {
       title: s.name,
       subtitle: s.room,
       keywords: [s.where_to_buy, s.notes, s.room].filter(Boolean).join(' '),
-      href: '/setup',
+      href: `/setup?open=${s.id}`,
     }));
 }
 

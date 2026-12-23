@@ -6,7 +6,7 @@
 // holds the draft the person checks (account name, joint, flipped signs),
 // sends it, and keeps the list of imported accounts and the sharing choice.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   CSV_READING,
   accountNameFromFile,
@@ -23,6 +23,8 @@ import {
   type CsvTransaction,
 } from './bank-csv';
 import type { BankShareMode } from './up-bank';
+import { appToast } from '../../app-toast';
+import { SAVE_REFUSED, useServerSetting } from '../../data/use-server-setting';
 import { compareStrings } from '../../sort';
 
 /** The sharing choices for imported accounts, in the panel's order. */
@@ -86,24 +88,9 @@ export const CSV_DATE_ORDER_SWITCH = {
   description: 'The dates in this file could be read either way. Change this if the dates above look wrong.',
 } as const;
 
-export function useBankImport(api: BankImportApi, opts: { enabled: boolean; notify?: (message: string) => void }) {
-  const { enabled, notify } = opts;
-  const [status, setStatus] = useState<BankImportStatus | null>(null);
+export function useBankImport(api: BankImportApi, { enabled }: { enabled: boolean }) {
+  const { value: status, busy, error, setError, change: changeStatus, run, replace } = useServerSetting<BankImportStatus>(api.status, { enabled });
   const [draft, setDraft] = useState<BankImportDraft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    api
-      .status()
-      .then((s) => live && setStatus(s))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [api, enabled]);
 
   /** Reads a picked file. False (with an error) when its columns can't be worked out. */
   const open = useCallback((fileName: string, text: string): boolean => {
@@ -118,7 +105,7 @@ export function useBankImport(api: BankImportApi, opts: { enabled: boolean; noti
     }
     setDraft({ fileName, rows, read, accountName: accountNameFromFile(fileName), joint: false, flipped: csvLooksFlipped(read.transactions) });
     return true;
-  }, []);
+  }, [setError]);
 
   const change = useCallback((patch: Partial<Pick<BankImportDraft, 'accountName' | 'joint' | 'flipped'>>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -137,61 +124,40 @@ export function useBankImport(api: BankImportApi, opts: { enabled: boolean; noti
 
   const preview = useMemo(() => (draft ? bankImportPreview(draft) : null), [draft]);
 
-  const send = useCallback(async () => {
+  const send = async () => {
     if (!draft || !preview) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await api.importFile({ accountName: draft.accountName.trim(), joint: draft.joint, transactions: preview.transactions, reading: CSV_READING });
-      setStatus(result.status);
-      setDraft(null);
-      notify?.(
-        result.existing
-          ? `Imported ${result.added} new ${result.added === 1 ? 'payment' : 'payments'}. ${result.existing} ${result.existing === 1 ? 'was' : 'were'} already there.`
-          : `Imported ${result.added} ${result.added === 1 ? 'payment' : 'payments'}.`,
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't import that file.");
-    } finally {
-      setBusy(false);
-    }
-  }, [api, draft, preview, notify]);
+    await run(
+      async () => {
+        const result = await api.importFile({ accountName: draft.accountName.trim(), joint: draft.joint, transactions: preview.transactions, reading: CSV_READING });
+        replace(result.status);
+        setDraft(null);
+        appToast.success(
+          result.existing
+            ? `Imported ${result.added} new ${result.added === 1 ? 'payment' : 'payments'}. ${result.existing} ${result.existing === 1 ? 'was' : 'were'} already there.`
+            : `Imported ${result.added} ${result.added === 1 ? 'payment' : 'payments'}.`,
+        );
+      },
+      { failed: "Couldn't import that file.", show: 'inline' },
+    );
+  };
 
-  const remove = useCallback(
-    async (id: string) => {
-      setBusy(true);
-      try {
-        setStatus(await api.remove(id));
-        notify?.('Account and its payments removed.');
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Couldn't remove that account.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [api, notify],
-  );
+  const remove = (id: string) =>
+    run(
+      async () => {
+        replace(await api.remove(id));
+        appToast.success('Account and its payments removed.');
+      },
+      { failed: "Couldn't remove that account.", show: 'inline' },
+    );
 
-  const save = useCallback(
-    async (patch: { shareMode?: BankShareMode; autoCosts?: boolean }) => {
-      if (!status) return;
-      const before = status;
-      setStatus({ ...status, ...patch });
-      try {
-        setStatus(await api.save(patch));
-      } catch (err) {
-        setStatus(before);
-        setError(err instanceof Error ? err.message : 'Could not save that.');
-      }
-    },
-    [api, status],
-  );
+  const save = (patch: { shareMode?: BankShareMode; autoCosts?: boolean }) =>
+    changeStatus((s) => ({ ...s, ...patch }), () => api.save(patch), { failed: SAVE_REFUSED, show: 'inline' });
 
   return {
     status,
     draft,
     preview,
-    busy,
+    busy: busy !== null,
     error,
     open,
     change,

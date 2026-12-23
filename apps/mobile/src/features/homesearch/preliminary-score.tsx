@@ -11,26 +11,28 @@
 // while the write is in flight. `PreliminaryScoreDetail` reuses
 // `PreliminaryScoreInput` for "your rating" instead of duplicating the star
 // row a second time (the web original duplicates the whole handler).
-import { setPreliminaryScore, type PreliminaryScorePillProps, type ScoreStarsProps, type PreliminaryScoreInputProps, type PreliminaryScoreDetailProps } from '@homeup/core';
+import {
+  averageScoreText,
+  preliminaryScoreSummary,
+  scoreToneClass,
+  useMyPreliminaryScore,
+  type PreliminaryScorePillProps,
+  type ScoreStarsProps,
+  type PreliminaryScoreInputProps,
+  type PreliminaryScoreDetailProps,
+} from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Star } from '@homeup/ui/src/icons';
 import { Card, Text, cn } from '@homeup/ui';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { useDataCache } from '@/lib/data-cache';
-import type { ApartmentPreliminaryScore } from '@homeup/core';
-
-function scoreTextClassName(score: number): string {
-  if (score >= 8) return 'text-success';
-  if (score >= 5) return 'text-warning';
-  return 'text-destructive';
-}
 
 // Hearth v2 pass (H2): the average is a state, so its hue tints the value and
 // star only, never a filled block (was a solid status pill). Mirrors web.
 export function PreliminaryScorePill({ averageScore, count, overlay = false }: PreliminaryScorePillProps) {
-  const display = averageScore % 1 === 0 ? averageScore.toFixed(0) : averageScore.toFixed(1);
-  const tone = scoreTextClassName(averageScore);
+  const display = averageScoreText(averageScore);
+  const tone = scoreToneClass(averageScore);
   return (
     <View
       accessibilityLabel={`Average ${display} of 10 from ${count} rating${count !== 1 ? 's' : ''}`}
@@ -71,7 +73,7 @@ function ScoreStars({ value, onChange, disabled, max = 10 }: ScoreStarsProps) {
       })}
       {value !== null && (
         <Text
-          className={cn('ml-1.5 text-sm font-semibold tabular-nums', scoreTextClassName(value))}
+          className={cn('ml-1.5 text-sm font-semibold tabular-nums', scoreToneClass(value))}
           style={{ fontVariant: ['tabular-nums'] }}
         >
           {value}/10
@@ -81,44 +83,15 @@ function ScoreStars({ value, onChange, disabled, max = 10 }: ScoreStarsProps) {
   );
 }
 
-async function persistScore(
-  apartmentId: string,
-  myScore: ApartmentPreliminaryScore | undefined,
-  score: number | null
-) {
-  await setPreliminaryScore(getCurrentSupabaseClient(), apartmentId, myScore, score);
-}
-
 export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreInputProps) {
   const { refresh, currentUserId } = useDataCache();
-  const [saving, setSaving] = React.useState(false);
-  // Optimistic star highlight shown while the write is in flight; `undefined`
-  // means "defer to the scores prop" (the normal, settled state).
-  const [optimistic, setOptimistic] = React.useState<number | null | undefined>(undefined);
-
-  const myScore = scores.find((s) => s.user_id === currentUserId);
-  const displayValue = optimistic !== undefined ? optimistic : myScore?.score ?? null;
-
-  const handleChange = async (score: number | null) => {
-    setOptimistic(score);
-    setSaving(true);
-    try {
-      await persistScore(apartmentId, myScore, score);
-      await refresh();
-    } finally {
-      setOptimistic(undefined);
-      setSaving(false);
-    }
-  };
-
-  return <ScoreStars value={displayValue} onChange={handleChange} disabled={saving} />;
+  const mine = useMyPreliminaryScore({ apartmentId, scores, currentUserId, getClient: getCurrentSupabaseClient, refresh });
+  return <ScoreStars value={mine.value} onChange={mine.rate} disabled={mine.saving} />;
 }
 
 export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScoreDetailProps) {
   const { currentUserId, memberProfiles } = useDataCache();
-
-  const otherScores = scores.filter((s) => s.user_id !== currentUserId);
-  const avg = scores.length > 0 ? scores.reduce((sum, s) => sum + s.score, 0) / scores.length : null;
+  const { average, others } = preliminaryScoreSummary(scores, currentUserId, memberProfiles);
 
   return (
     <Card className="gap-3 rounded-3xl p-4">
@@ -127,7 +100,7 @@ export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScore
           <Star size={16} className="text-muted-foreground" />
           <Text className="font-heading text-title text-foreground">Preliminary score</Text>
         </View>
-        {avg !== null && <PreliminaryScorePill averageScore={avg} count={scores.length} />}
+        {average !== null && <PreliminaryScorePill averageScore={average} count={scores.length} />}
       </View>
 
       <View className="gap-1.5">
@@ -135,22 +108,20 @@ export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScore
         <PreliminaryScoreInput apartmentId={apartmentId} scores={scores} />
       </View>
 
-      {otherScores.length > 0 && (
+      {others.length > 0 && (
         <View className="gap-2 border-t border-border/60 pt-3">
           <Text className="text-xs text-muted-foreground">Group ratings</Text>
-          {otherScores.map((s) => {
-            const profile = memberProfiles[s.user_id];
-            const name = profile?.name || profile?.email?.split('@')[0] || 'Member';
+          {others.map((s) => {
             return (
               <View key={s.id} className="flex-row items-center gap-2">
                 <View className="h-5 w-5 items-center justify-center rounded-full bg-muted">
-                  <Text className="text-[10px] font-medium uppercase text-muted-foreground">{name.charAt(0)}</Text>
+                  <Text className="text-[10px] font-medium uppercase text-muted-foreground">{s.name.charAt(0)}</Text>
                 </View>
                 <Text numberOfLines={1} className="flex-1 text-sm text-muted-foreground">
-                  {name}
+                  {s.name}
                 </Text>
                 <Text
-                  className={cn('text-sm font-semibold tabular-nums', scoreTextClassName(s.score))}
+                  className={cn('text-sm font-semibold tabular-nums', scoreToneClass(s.score))}
                   style={{ fontVariant: ['tabular-nums'] }}
                 >
                   {s.score}/10

@@ -17,6 +17,8 @@ import {
   occasionsOnDay,
   isOnCalendar,
   occasionSubtitle,
+  pastGiftDay,
+  pastGifts,
   occasionWhenLabel,
   planGiftCost,
   previousOccasionDay,
@@ -147,16 +149,16 @@ describe('keep it from', () => {
 
   it('shows a member only a date on their own occasion', () => {
     const o = occasion();
-    expect(occasionSubtitle(o, [], TEGAN, profiles)).toBe('15 Nov');
-    expect(occasionSubtitle(o, [idea()], GUY, profiles)).toBe('15 Nov · 1 idea, kept from Tegan');
+    expect(occasionSubtitle(o, [], TEGAN, profiles, '2026-10-23')).toBe('15 Nov');
+    expect(occasionSubtitle(o, [idea()], GUY, profiles, '2026-10-23')).toBe('15 Nov · 1 idea, kept from Tegan');
     const shared = occasion({ id: 'o2', title: 'Our anniversary', kind: 'anniversary', person_id: null, date: '2019-02-14' });
-    expect(occasionSubtitle(shared, [], GUY, profiles)).toBe('14 Feb · shared');
+    expect(occasionSubtitle(shared, [], GUY, profiles, '2026-10-23')).toBe('14 Feb · shared');
   });
 
   it('says who a surprise is kept from, with or without ideas', () => {
     const party = occasion({ id: 'o3', title: 'Party', kind: 'other', person_id: null, date: '2026-12-30', hidden_from: [TEGAN] });
-    expect(occasionSubtitle(party, [], GUY, profiles)).toBe('30 Dec · kept from Tegan');
-    expect(occasionSubtitle(party, [idea({ occasion_id: 'o3' })], GUY, profiles)).toBe('30 Dec · 1 idea, kept from Tegan');
+    expect(occasionSubtitle(party, [], GUY, profiles, '2026-10-23')).toBe('30 Dec · kept from Tegan');
+    expect(occasionSubtitle(party, [idea({ occasion_id: 'o3' })], GUY, profiles, '2026-10-23')).toBe('30 Dec · 1 idea, kept from Tegan');
   });
 });
 
@@ -272,14 +274,58 @@ describe('occasions on Home', () => {
       14,
     );
     expect(items.map((i) => [i.title, i.dueDate])).toEqual([["Mum's birthday", '2026-11-02']]);
-    expect(items[0]).toMatchObject({ type: 'module', dueTime: null, module: { id: 'occasions', href: '/occasions', completable: false } });
+    expect(items[0]).toMatchObject({ type: 'module', dueTime: null, module: { id: 'occasions', href: '/occasions?focus=o1', completable: false } });
   });
 });
 
 describe('ideasForOccasion', () => {
   it('does not crash on a just-saved idea the server has not stamped yet, and lists it last', () => {
     const fresh = { ...idea({ id: 'new' }), created_at: null as unknown as string };
-    const list = ideasForOccasion([fresh, idea({ id: 'old' }), idea({ id: 'other', occasion_id: 'x' })], 'o1');
+    const list = ideasForOccasion([fresh, idea({ id: 'old' }), idea({ id: 'other', occasion_id: 'x' })], occasion(), '2026-10-23');
     expect(list.map((i) => i.id)).toEqual(['old', 'new']);
+  });
+});
+
+describe('gifts start fresh each year (HOUP-1150)', () => {
+  const mum = { id: 'o1', date: '1960-12-21', repeats: true };
+  const gift = (settled_on: string | null, over: Partial<GiftIdea> = {}) => idea({ id: 'fig', title: 'Fiddle leaf fig', status: 'bought', price_cents: 18_000, settled_on, ...over });
+  const now = (g: GiftIdea, today: string) => ideasForOccasion([g], mum, today).length;
+
+  it('counts a gift through the day itself and moves it on the day after', () => {
+    const g = gift('2026-12-10');
+    expect(['2026-12-20', '2026-12-21', '2026-12-22'].map((d) => now(g, d))).toEqual([1, 1, 0]);
+    expect(pastGifts([g], mum, '2026-12-23')).toEqual([{ day: '2026-12-21', label: 'Last year', ideas: [g], spentCents: 18_000 }]);
+  });
+
+  it('keeps a gift bought after the day for the next one', () => {
+    expect(now(gift('2026-12-22'), '2026-12-23')).toBe(1);
+    expect(now(gift('2026-12-22'), '2027-12-21')).toBe(1);
+    expect(pastGiftDay(gift('2026-12-22'), mum, '2027-12-22')).toBe('2027-12-21');
+  });
+
+  it('keeps every idea nobody bought', () => {
+    expect(now(gift(null, { status: 'idea' }), '2026-12-23')).toBe(1);
+    expect(now(gift(null, { status: 'watching' }), '2026-12-23')).toBe(1);
+  });
+
+  it('counts a gift with no day yet, as an older server sends it', () => {
+    expect(now(gift(null), '2026-12-23')).toBe(1);
+  });
+
+  it('keeps one list per year, the latest first', () => {
+    const years = pastGifts([gift('2024-12-01', { id: 'a' }), gift('2026-12-01', { id: 'b' }), gift('2024-12-05', { id: 'c' })], mum, '2026-12-23');
+    expect(years.map((y) => [y.label, y.ideas.map((i) => i.id), y.spentCents])).toEqual([['Last year', ['b'], 18_000], ['2024', ['a', 'c'], 36_000]]);
+  });
+
+  it('uses 28 February in a year with no 29th', () => {
+    const leap = { id: 'o1', date: '2000-02-29', repeats: true };
+    expect(pastGiftDay(gift('2027-02-28'), leap, '2027-02-28')).toBeNull();
+    expect(pastGiftDay(gift('2027-02-28'), leap, '2027-03-01')).toBe('2027-02-28');
+  });
+
+  it('leaves a day that comes once as it is', () => {
+    const wedding = { id: 'o1', date: '2026-12-21', repeats: false };
+    expect(ideasForOccasion([gift('2026-12-10')], wedding, '2027-01-10')).toHaveLength(1);
+    expect(pastGifts([gift('2026-12-10')], wedding, '2027-01-10')).toEqual([]);
   });
 });

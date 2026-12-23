@@ -9,9 +9,9 @@
 // inline-form pattern maps onto the shared Sheet primitives instead of a
 // bespoke local form, and one sheet in add vs. edit mode avoids shipping two
 // near-identical forms.
-import { reportError } from "@homeup/core";
+import { reportError, siteName, linkHref } from "@homeup/core";
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable } from 'react-native';
 import { ExternalLink, Plus, Store } from '@homeup/ui/src/icons';
 import {
   Text,
@@ -30,19 +30,6 @@ import { createSetupStore, deleteSetupStore, listSetupStores, updateSetupStore, 
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsInset, SettingsPanel } from './settings-panel';
-
-function linkHref(url: string): string {
-  return url.startsWith('http') ? url : `https://${url}`;
-}
-
-/** A store link reads as its host ("bunnings.com.au"), not the full URL. */
-function linkLabel(url: string): string {
-  try {
-    return new URL(linkHref(url)).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 export function SetupStoresSettings() {
   const { group } = useDataCache();
@@ -125,7 +112,7 @@ export function SetupStoresSettings() {
       {!loading && stores.length > 0 && (
         <SettingsInset>
           {stores.map((s) => {
-            const meta = [s.url ? linkLabel(s.url) : null, s.address].filter(Boolean).join(' · ');
+            const meta = [s.url ? siteName(s.url) : null, s.address].filter(Boolean).join(' · ');
             return (
               <ListItem
                 key={s.id}

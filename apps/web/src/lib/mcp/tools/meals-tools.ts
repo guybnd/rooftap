@@ -45,7 +45,7 @@ export function mealsTools(ctx: HouseholdToolContext): HouseholdTool[] {
       const timeZone = await personTimeZone(admin, userId);
       const today = todayIn(timeZone);
       const week = await loadMealWeek(admin, { userId, groupId, weekStart: mealWeekStart(date ?? today), timeZone, enabled, shared: db.viewer.shared });
-      const dishesByDate = mealDishesByDate(week.entries);
+      const dishesByDate = mealDishesByDate(week.entries, week.recipesById);
       const staples = enabled.has("groceries") ? (await loadRecipeMatch(db)).staples : undefined;
       const shoppingFor = (entries: MealPlanEntry[], fromDate: string) =>
         weekShopping({
@@ -115,7 +115,9 @@ export function mealsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         if (await notAllMembers(db, [cook_user_id])) return fail("That person is not in this household");
       }
       const existing = await db.rows<MealPlanEntry>("meal_plan_entries", (q) => q.eq("date", date).eq("slot", "dinner"));
-      const plan = planMealNight(existing, date, {
+      const planned = existing.flatMap((e) => (e.recipe_id ? [e.recipe_id] : []));
+      const recipes = planned.length ? await db.rows<{ id: string }>("recipes", (q) => q.in("id", planned), "id") : [];
+      const plan = planMealNight(existing, new Set(recipes.map((r) => r.id)), date, {
         recipeId: recipe_id ?? null,
         add: !!add,
         role: role ?? null,

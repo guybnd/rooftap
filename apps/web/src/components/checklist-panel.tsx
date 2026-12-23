@@ -1166,6 +1166,7 @@ function BulkTypeBtn({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         "rounded-md border px-2 py-1.5 text-[11px] font-medium transition-all active:scale-[0.97]",

@@ -30,8 +30,8 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { KeyRound } from '@homeup/ui/src/icons';
 import { Text, Button, FieldRow, FormSection, Input, cn } from '@homeup/ui';
-import { KEY_VALIDATORS, testGoogleOAuthPair, type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL } from '@homeup/core';
-import { hasAiProvidersPanel } from '../ai-keys-api';
+import { KEY_VALIDATORS, testGoogleOAuthPair, type TestResult, AI_KEY_NAMES, KEY_TEST_LABEL, serverSettingsApi } from '@homeup/core';
+import { api } from '@/lib/api-client';
 import { useDataCache } from '@/lib/data-cache';
 import { signedInFetch } from '@/lib/api-client';
 import { SettingsPanel } from './settings-panel';
@@ -133,7 +133,7 @@ export function ApiKeysSettings() {
   const [aiPanel, setAiPanel] = React.useState(false);
 
   React.useEffect(() => {
-    if (isOperator) void hasAiProvidersPanel().then(setAiPanel);
+    if (isOperator) void serverSettingsApi(api).hasAiProvidersPanel().then(setAiPanel);
   }, [isOperator]);
 
   const loadKeys = React.useCallback(async () => {

@@ -3,6 +3,7 @@
 // full list of switches folds under "Choose myself". Everyday is the
 // household defaults (each manifest's `defaultEnabled`); the other sets add
 // the modules whose manifest lists them in `startingSets`.
+import { CURRENCY_BY_COUNTRY } from './region/currency-by-country';
 import { withModuleChoice, type ModuleDef, type ModuleId } from './modules';
 
 export type StartingSetId = 'everyday' | 'moving' | 'everything';
@@ -114,6 +115,8 @@ export const WELCOME_COPY = {
   whereField: 'Address or town',
   whereHere: 'Use where I am now',
   whereHereMeta: 'Asks for your location once',
+  /** What a home starts with when no address says where it is. */
+  whereCountry: (country: string, currency: string) => `Shops, holidays and prices start with ${country}, in ${currency}. An address in another country changes that, and so does Settings.`,
   whereNotFound: "We couldn't find that place. Check it, or skip this for now.",
   inviteTitle: 'Who lives here?',
   inviteLede: (home: string) => `Send this link to the people you live with. They join ${home} in one tap.`,
@@ -135,12 +138,31 @@ export interface HomePlace {
   country: string | null;
 }
 
-/** The device's country from its locale ("en-AU" gives "AU"), or null. */
-export function deviceCountry(locale?: string): string | null {
+/** A country's time zones; null where the device can't list them (a phone's Hermes). */
+function countryZones(country: string): readonly string[] | null {
+  const locale = new Intl.Locale(`und-${country}`) as Intl.Locale & { getTimeZones?: () => string[] | undefined; timeZones?: string[] };
+  // `timeZones` is its older name.
+  return locale.getTimeZones?.() ?? locale.timeZones ?? null;
+}
+
+/**
+ * The country the device is in, or null. Its locale says so ("en-AU" gives
+ * "AU"), unless its clock runs on another country's time: a browser left in US
+ * English in Melbourne is in Australia. A phone's locale follows its region setting.
+ */
+export function deviceCountry(locale?: string, timeZone?: string): string | null {
   try {
-    const tag = locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
-    const region = new Intl.Locale(tag).maximize().region;
-    return region && /^[A-Z]{2}$/.test(region) ? region : null;
+    const device = Intl.DateTimeFormat().resolvedOptions();
+    const region = new Intl.Locale(locale ?? device.locale).maximize().region;
+    const said = region && /^[A-Z]{2}$/.test(region) ? region : null;
+    const zone = timeZone ?? (locale ? undefined : device.timeZone);
+    // UTC and the like name no country.
+    if (!zone?.includes('/') || zone.startsWith('Etc/')) return said;
+    if (said) {
+      const zones = countryZones(said);
+      if (!zones || zones.includes(zone)) return said;
+    }
+    return Object.keys(CURRENCY_BY_COUNTRY).find((id) => countryZones(id)?.includes(zone)) ?? said;
   } catch {
     return null;
   }

@@ -170,15 +170,16 @@ function lightRules(at: Scope, look: PopLightLook, hues: readonly SectionHue[]):
   // A recess in a card is a light wash of the card's own shadow, or of the
   // page on a white card (its shadow is ink there, and Pop has no grey).
   const recess = (colour: string) => `--pop-muted-in:color-mix(in oklab,${colour} 16%,${look.panel})`;
-  const rules = [`${at("&")}{${pageVars(popPage("coral", look))}}`, `${at(`& ${POP_CARD}`)}{${recess("var(--pop-page)")}}`];
+  const link = `--pop-link-text:${look.link}`;
+  const rules = [`${at("&")}{${pageVars(popPage("coral", look))};${link}}`, `${at(`& ${POP_CARD}`)}{${recess("var(--pop-page)")};${link}}`];
   for (const hue of hues) {
     const tile = popTile(hue, look);
     rules.push(...hueRules(at, look, hue));
     // A card whose tiles are all this section's: its fill and shadow.
-    rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow};${recess(tile.cardShadow)}}`);
+    rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"])`)}{--pop-card-fill:${tile.cardFill};--pop-card-shadow:${tile.cardShadow};${recess(tile.cardShadow)};--pop-link-text:${look.linkOnTile}}`);
   }
   // Mixed cards and lists come after, so they win: white, ink shadow.
-  const plain = `{--pop-card-fill:${look.panel};--pop-card-shadow:${look.ink};${recess("var(--pop-page)")};--pop-dots:none}`;
+  const plain = `{--pop-card-fill:${look.panel};--pop-card-shadow:${look.ink};${recess("var(--pop-page)")};${link};--pop-dots:none}`;
   for (const hue of hues) {
     rules.push(`${at(`& ${POP_CARD}:has(.hue-tile[data-hue="${hue}"]):has(.hue-tile:not([data-hue="${hue}"]))`)}${plain}`);
   }
@@ -209,8 +210,9 @@ function darkRules(at: Scope, look: PopDarkLook, hues: readonly SectionHue[]): s
       `--pop-link-text:${look.ink}`,
       `--pop-danger-text:${look.ink}`,
       `--pop-warn-text:${look.ink}`,
+      `--pop-ok-text:${look.ink}`,
       `--pop-rule:${look.ink}`,
-      `--pop-muted-in:color-mix(in srgb,${look.ink} 14%,transparent)`,
+      `--pop-muted-in:color-mix(in srgb,${look.ink} 10%,transparent)`,
       `color:${look.ink}`,
     ].join(";");
   const panel = [
@@ -228,6 +230,7 @@ function darkRules(at: Scope, look: PopDarkLook, hues: readonly SectionHue[]): s
     `--pop-link-text:${button}`,
     `--pop-danger-text:initial`,
     `--pop-warn-text:${look.warnText}`,
+    `--pop-ok-text:initial`,
     `--pop-rule:${look.rule}`,
     `--pop-muted-in:${look.rule}`,
     `--pop-dots:none`,

@@ -1,22 +1,25 @@
 "use client";
 
-import { setPreliminaryScore, type PreliminaryScorePillProps, type ScoreStarsProps, type PreliminaryScoreInputProps, type PreliminaryScoreDetailProps } from '@homeup/core';
+import {
+  averageScoreText,
+  preliminaryScoreSummary,
+  scoreToneClass,
+  useMyPreliminaryScore,
+  type PreliminaryScorePillProps,
+  type ScoreStarsProps,
+  type PreliminaryScoreInputProps,
+  type PreliminaryScoreDetailProps,
+} from '@homeup/core';
 import { useState } from "react";
 import { Star } from "@/components/ui/icons";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { cn } from "@/lib/utils";
 
-function getScoreColor(score: number) {
-  if (score >= 8) return "text-success";
-  if (score >= 5) return "text-warning";
-  return "text-destructive";
-}
-
 // H2: the average is a state, so its hue tints the value and star only, never
 // a filled block. Mirrors apps/mobile/src/features/homesearch/preliminary-score.tsx.
 export function PreliminaryScorePill({ averageScore, count, overlay = false }: PreliminaryScorePillProps) {
-  const display = averageScore % 1 === 0 ? averageScore.toFixed(0) : averageScore.toFixed(1);
+  const display = averageScoreText(averageScore);
   return (
     <span
       className={cn(
@@ -25,8 +28,8 @@ export function PreliminaryScorePill({ averageScore, count, overlay = false }: P
       )}
       title={`Average of ${count} rating${count !== 1 ? "s" : ""}`}
     >
-      <Star className={cn("h-3.5 w-3.5 fill-current", getScoreColor(averageScore))} />
-      <span className={getScoreColor(averageScore)}>{display}</span>
+      <Star className={cn("h-3.5 w-3.5 fill-current", scoreToneClass(averageScore))} />
+      <span className={scoreToneClass(averageScore)}>{display}</span>
       <span className="text-xs font-medium text-muted-foreground">/10</span>
       {count > 1 && (
         <span className="text-xs font-medium text-muted-foreground">({count})</span>
@@ -68,7 +71,7 @@ function ScoreStars({ value, onChange, disabled, max = 10 }: ScoreStarsProps) {
         );
       })}
       {value !== null && (
-        <span className={cn("ml-2 text-sm font-semibold tabular-nums", getScoreColor(value))}>
+        <span className={cn("ml-2 text-sm font-semibold tabular-nums", scoreToneClass(value))}>
           {value}/10
         </span>
       )}
@@ -97,7 +100,7 @@ function UserScoreRow({ name, avatar, score, isCurrentUser }: UserScoreRowProps)
       <span className="text-sm text-muted-foreground flex-1 truncate">
         {name}{isCurrentUser && " (you)"}
       </span>
-      <span className={cn("text-sm font-semibold tabular-nums", getScoreColor(score))}>
+      <span className={cn("text-sm font-semibold tabular-nums", scoreToneClass(score))}>
         {score}/10
       </span>
     </div>
@@ -105,43 +108,18 @@ function UserScoreRow({ name, avatar, score, isCurrentUser }: UserScoreRowProps)
 }
 
 export function PreliminaryScoreInput({ apartmentId, scores }: PreliminaryScoreInputProps) {
-  const { refresh, currentUserId, memberProfiles } = useDataCache();
-  const [saving, setSaving] = useState(false);
-
-  const myScore = scores.find((s) => s.user_id === currentUserId);
-
-  const handleChange = async (score: number | null) => {
-    setSaving(true);
-    await setPreliminaryScore(createClient(), apartmentId, myScore, score);
-
-    await refresh();
-    setSaving(false);
-  };
-
+  const { refresh, currentUserId } = useDataCache();
+  const mine = useMyPreliminaryScore({ apartmentId, scores, currentUserId, getClient: createClient, refresh });
   return (
     <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-      <ScoreStars value={myScore?.score ?? null} onChange={handleChange} disabled={saving} />
+      <ScoreStars value={mine.value} onChange={mine.rate} disabled={mine.saving} />
     </div>
   );
 }
 
 export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScoreDetailProps) {
-  const { currentUserId, memberProfiles, refresh } = useDataCache();
-  const [saving, setSaving] = useState(false);
-
-  const myScore = scores.find((s) => s.user_id === currentUserId);
-  const otherScores = scores.filter((s) => s.user_id !== currentUserId);
-  const avg = scores.length > 0
-    ? scores.reduce((sum, s) => sum + s.score, 0) / scores.length
-    : null;
-
-  const handleChange = async (score: number | null) => {
-    setSaving(true);
-    await setPreliminaryScore(createClient(), apartmentId, myScore, score);
-
-    await refresh();
-    setSaving(false);
-  };
+  const { currentUserId, memberProfiles } = useDataCache();
+  const { average, others } = preliminaryScoreSummary(scores, currentUserId, memberProfiles);
 
   return (
     <div className="rounded-3xl border border-border/60 bg-card p-4 shadow-[var(--card-shadow)] space-y-3">
@@ -150,31 +128,22 @@ export function PreliminaryScoreDetail({ apartmentId, scores }: PreliminaryScore
           <Star className="h-4 w-4 text-muted-foreground" />
           Preliminary score
         </h3>
-        {avg !== null && (
-          <PreliminaryScorePill averageScore={avg} count={scores.length} />
+        {average !== null && (
+          <PreliminaryScorePill averageScore={average} count={scores.length} />
         )}
       </div>
 
       <div>
         <label className="text-xs text-muted-foreground mb-1.5 block">Your rating</label>
-        <ScoreStars value={myScore?.score ?? null} onChange={handleChange} disabled={saving} />
+        <PreliminaryScoreInput apartmentId={apartmentId} scores={scores} />
       </div>
 
-      {otherScores.length > 0 && (
+      {others.length > 0 && (
         <div className="border-t border-border/60 pt-3 space-y-2">
           <span className="text-xs text-muted-foreground">Group ratings</span>
-          {otherScores.map((s) => {
-            const profile = memberProfiles[s.user_id];
-            const name = profile?.name || profile?.email?.split("@")[0] || "Member";
-            return (
-              <UserScoreRow
-                key={s.id}
-                name={name}
-                avatar={profile?.avatar}
-                score={s.score}
-              />
-            );
-          })}
+          {others.map((s) => (
+            <UserScoreRow key={s.id} name={s.name} avatar={s.avatar} score={s.score} />
+          ))}
         </div>
       )}
     </div>

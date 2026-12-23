@@ -9,12 +9,12 @@
 // HOUP-139: rename/remove/cancel-invite now surface via the universal toast
 // host instead of a blocking alert on failure — mirrors web group-manager.tsx's
 // sonner copy ("Group renamed" / "Member removed" / "Invitation cancelled").
-// Destructive confirms use the themed dialog.alert, like web's dialog.confirm. Member rows/pending-invite rows/sent-
+// The people, handing the home over and leaving it: core useHouseholdPeople. Member rows/pending-invite rows/sent-
 // invite rows are rebuilt on @homeup/ui's ListGroup/ListItem three-slot
 // anatomy (Hearth) rather than web's raw `divide-y` rows.
 import * as React from 'react';
 import { View } from 'react-native';
-import { Check, Mail, Pencil, Plus, QrCode, Trash2, Users, X } from '@homeup/ui/src/icons';
+import { Check, ChevronRight, Mail, Pencil, Plus, QrCode, Trash2, Users, X } from '@homeup/ui/src/icons';
 import { useRouter } from 'expo-router';
 import {
   Text,
@@ -28,30 +28,8 @@ import {
   ListItemTrailing,
   SearchablePicker,
   cn,
-  toast,
 } from '@homeup/ui';
-import {
-  timeAgo,
-  regionsToOptions,
-  hasCuratedContent,
-  DEFAULT_REGION,
-  type GroupInvitation,
-  GROUP_INVITE_ERRORS,
-  cancelGroupInvitation,
-  declineGroupInvitation,
-  fetchProfileLabels,
-  inviteToGroup,
-  removeGroupMember,
-  renameGroup,
-  setGroupRegion,
-  setGroupCurrency,
-  householdCurrency,
-  currencyForCountry,
-  currencyPickerOptions,
-  FOLLOW_REGION_CURRENCY,
-  dialog,
-  useModules,
-} from '@homeup/core';
+import { timeAgo, type GroupInvitation, useGroupManager, householdCurrency, useModules } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { AcceptInvitationDialog } from './accept-invitation-dialog';
@@ -60,195 +38,41 @@ import { SettingsInset, SettingsLabel, SettingsPanel } from './settings-panel';
 export function GroupManager() {
   const router = useRouter();
   const modules = useModules();
-  const {
-    group,
-    groupMembers,
-    memberProfiles,
-    isGroupOwner,
-    currentUserId,
-    sentInvitations,
-    pendingInvitations,
-    isOnline,
-    refresh,
-  } = useDataCache();
-
-  const [editingName, setEditingName] = React.useState(false);
-  const [name, setName] = React.useState(group?.name ?? '');
-  const [inviteEmail, setInviteEmail] = React.useState('');
-  const [inviting, setInviting] = React.useState(false);
-  const [inviteError, setInviteError] = React.useState<string | null>(null);
-  const [acceptingInvite, setAcceptingInvite] = React.useState<GroupInvitation | null>(null);
-  const [invitedProfiles, setInvitedProfiles] = React.useState<Record<string, string>>({});
-  const [savingRegion, setSavingRegion] = React.useState(false);
-  const [savingCurrency, setSavingCurrency] = React.useState(false);
-
-  // 250 options, so this is a SearchablePicker rather than an inline list per
-  // Hearth's picker convention. Built once: Intl.DisplayNames is not cheap.
-  const regionOptions = React.useMemo(() => regionsToOptions(), []);
-  const regionCurrency = currencyForCountry(group?.region || DEFAULT_REGION);
-  const currencyOptions = React.useMemo(() => currencyPickerOptions(regionCurrency), [regionCurrency]);
-
-  React.useEffect(() => {
-    if (sentInvitations.length === 0) return;
-    fetchProfileLabels(getCurrentSupabaseClient(), sentInvitations.map((inv) => inv.invited_user_id)).then((labels) => {
-      if (labels) setInvitedProfiles(labels);
-    });
-  }, [sentInvitations]);
-
-  const handleDecline = async (invitationId: string) => {
-    const error = await declineGroupInvitation(getCurrentSupabaseClient(), invitationId);
-    if (error) {
-      toast.error('Failed to decline invitation');
-      return;
-    }
-    await refresh();
-  };
-
+  const { group, groupMembers, memberProfiles, isGroupOwner, currentUserId, sentInvitations, pendingInvitations, isOnline, refresh } = useDataCache();
+  const m = useGroupManager({ group, groupMembers, memberProfiles, isGroupOwner, currentUserId, sentInvitations, isOnline, getClient: getCurrentSupabaseClient, refresh });
+  const pending = pendingInvitations.length > 0 && <PendingInvitationsCard invitations={pendingInvitations} onAccept={m.accept} onDecline={m.decline} />;
+  const accepting = m.accepting && <AcceptInvitationDialog invitation={m.accepting} onAccept={m.closeAccept} onDecline={m.closeAccept} />;
   if (!group) {
-    if (pendingInvitations.length === 0) return null;
     return (
       <>
-        <PendingInvitationsCard
-          invitations={pendingInvitations}
-          onAccept={setAcceptingInvite}
-          onDecline={handleDecline}
-        />
-        {acceptingInvite && (
-          <AcceptInvitationDialog
-            invitation={acceptingInvite}
-            onAccept={() => setAcceptingInvite(null)}
-            onDecline={() => setAcceptingInvite(null)}
-          />
-        )}
+        {pending}
+        {accepting}
       </>
     );
   }
 
-  const handleRegionChange = async (nextRegion: string) => {
-    if (nextRegion === (group.region || DEFAULT_REGION)) return;
-    setSavingRegion(true);
-    const error = await setGroupRegion(getCurrentSupabaseClient(), group.id, nextRegion);
-    if (error) {
-      // Surface the real error: the region column is check-constrained, so a
-      // generic message hides the one thing worth knowing when it fails.
-      toast.error(`Failed to update region: ${error.message}`);
-    } else {
-      await refresh();
-      toast.success('Region updated');
-    }
-    setSavingRegion(false);
-  };
-
-  const handleCurrencyChange = async (next: string) => {
-    const nextCurrency = next === FOLLOW_REGION_CURRENCY ? null : next;
-    if (nextCurrency === (group.currency ?? null)) return;
-    setSavingCurrency(true);
-    const error = await setGroupCurrency(getCurrentSupabaseClient(), group.id, nextCurrency);
-    if (error) {
-      toast.error(`Failed to update currency: ${error.message}`);
-    } else {
-      await refresh();
-      toast.success('Currency updated');
-    }
-    setSavingCurrency(false);
-  };
-
-  const handleRename = async () => {
-    if (!name.trim() || name.trim() === group.name) {
-      setEditingName(false);
-      return;
-    }
-    const error = await renameGroup(getCurrentSupabaseClient(), group.id, name.trim());
-    if (error) {
-      toast.error('Failed to rename group');
-    } else {
-      await refresh();
-      toast.success('Group renamed');
-    }
-    setEditingName(false);
-  };
-
-  const handleInvite = async () => {
-    if (!isOnline) return;
-    const email = inviteEmail.trim().toLowerCase();
-    if (!email) return;
-    setInviting(true);
-    setInviteError(null);
-
-    const result = await inviteToGroup(getCurrentSupabaseClient(), {
-      groupId: group.id,
-      invitedBy: currentUserId,
-      email,
-      memberIds: groupMembers.map((m) => m.user_id),
-      invitedIds: sentInvitations.map((inv) => inv.invited_user_id),
-    });
-
-    if (result !== 'sent') {
-      setInviteError(GROUP_INVITE_ERRORS[result]);
-    } else {
-      setInviteEmail('');
-      await refresh();
-    }
-    setInviting(false);
-  };
-
-  const handleCancelInvite = async (invitationId: string) => {
-    const error = await cancelGroupInvitation(getCurrentSupabaseClient(), invitationId);
-    if (error) {
-      toast.error('Failed to cancel invitation');
-    } else {
-      await refresh();
-      toast.success('Invitation cancelled');
-    }
-  };
-
-  const handleRemove = (userId: string) => {
-    dialog.alert('Remove this member from the group?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          const error = await removeGroupMember(getCurrentSupabaseClient(), group.id, userId);
-          if (error) {
-            toast.error('Failed to remove member');
-          } else {
-            await refresh();
-            toast.success('Member removed');
-          }
-        },
-      },
-    ]);
-  };
-
   return (
     <>
-      {pendingInvitations.length > 0 && (
-        <PendingInvitationsCard
-          invitations={pendingInvitations}
-          onAccept={setAcceptingInvite}
-          onDecline={handleDecline}
-        />
-      )}
+      {pending}
 
       <SettingsPanel
         icon={Users}
         title={
-          editingName ? (
+          m.editingName ? (
             <View className="min-w-0 flex-1 flex-row items-center gap-1">
               <Input
-                value={name}
-                onChangeText={setName}
+                value={m.name}
+                onChangeText={m.setName}
                 className="h-9 min-w-0 flex-1"
                 accessibilityLabel="Household name"
                 autoFocus
-                onSubmitEditing={handleRename}
+                onSubmitEditing={m.rename}
                 returnKeyType="done"
               />
-              <Button size="icon-sm" variant="ghost" onPress={handleRename} accessibilityLabel="Save name">
+              <Button size="icon-sm" variant="ghost" onPress={m.rename} accessibilityLabel="Save name">
                 <Check size={16} className="text-foreground" />
               </Button>
-              <Button size="icon-sm" variant="ghost" onPress={() => setEditingName(false)} accessibilityLabel="Cancel rename">
+              <Button size="icon-sm" variant="ghost" onPress={m.cancelName} accessibilityLabel="Cancel rename">
                 <X size={16} className="text-foreground" />
               </Button>
             </View>
@@ -261,10 +85,7 @@ export function GroupManager() {
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  onPress={() => {
-                    setName(group.name);
-                    setEditingName(true);
-                  }}
+                  onPress={m.editName}
                   accessibilityLabel="Rename household"
                 >
                   <Pencil size={14} className="text-muted-foreground" />
@@ -274,61 +95,70 @@ export function GroupManager() {
           )
         }
         action={
-          editingName ? undefined : (
+          m.editingName ? undefined : (
             <Text className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {groupMembers.length} member{groupMembers.length !== 1 ? 's' : ''}
+              {m.memberCount}
             </Text>
           )
         }
       >
         <SettingsInset>
-          {groupMembers.map((member) => {
-            const profile = memberProfiles[member.user_id];
-            const displayName = profile?.name ?? profile?.email ?? member.user_id;
-            const initial = (profile?.name ?? profile?.email ?? '?')[0]!.toUpperCase();
-            const isYou = member.user_id === currentUserId;
-            return (
-              <ListItem key={member.user_id} className="min-h-[56px] items-center px-3.5">
-                {/* People's identity is the avatar; an accent ring marks you
-                    (Hearth §3), never a tinted fill. */}
-                <ListItemLeading className="mt-0">
-                  <View className={cn('rounded-full p-0.5', isYou ? 'border-2 border-primary' : 'border-2 border-transparent')}>
-                    <View className="size-8 items-center justify-center rounded-full bg-muted">
-                      <Text className="text-xs font-semibold text-muted-foreground">{initial}</Text>
-                    </View>
+          {m.people.map((person) => (
+            <ListItem key={person.id} className="min-h-[56px] items-center px-3.5">
+              {/* People's identity is the avatar; an accent ring marks you
+                  (Hearth §3), never a tinted fill. */}
+              <ListItemLeading className="mt-0">
+                <View className={cn('rounded-full p-0.5', person.isYou ? 'border-2 border-primary' : 'border-2 border-transparent')}>
+                  <View className="size-8 items-center justify-center rounded-full bg-muted">
+                    <Text className="text-xs font-semibold text-muted-foreground">{person.initial}</Text>
                   </View>
-                </ListItemLeading>
-                <ListItemContent>
-                  <ListItemTitle>
-                    <Text numberOfLines={1} className="text-sm font-medium text-foreground">
-                      {displayName}
-                    </Text>
-                  </ListItemTitle>
-                  {profile?.name && profile?.email && (
-                    <ListItemMeta>
-                      <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                        {profile.email}
-                      </Text>
-                    </ListItemMeta>
-                  )}
-                </ListItemContent>
+                </View>
+              </ListItemLeading>
+              <ListItemContent>
+                <ListItemTitle>
+                  <Text numberOfLines={1} className="text-sm font-medium text-foreground">
+                    {person.name}
+                  </Text>
+                </ListItemTitle>
+                <ListItemMeta>
+                  <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                    {person.meta}
+                  </Text>
+                </ListItemMeta>
+              </ListItemContent>
+              {(person.makeOwner || person.remove) && (
                 <ListItemTrailing className="mt-0">
-                  <Text className="text-xs capitalize text-muted-foreground">{member.role}</Text>
-                  {isGroupOwner && member.role !== 'owner' && (
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      className="-mr-2"
-                      onPress={() => handleRemove(member.user_id)}
-                      accessibilityLabel={`Remove ${displayName}`}
-                    >
+                  {person.makeOwner && (
+                    <Button size="sm" variant="ghost" onPress={person.makeOwner} accessibilityLabel={`Make ${person.name} the owner`}>
+                      <Text className="text-sm font-medium text-primary">Make owner</Text>
+                    </Button>
+                  )}
+                  {person.remove && (
+                    <Button size="icon-sm" variant="ghost" className="-mr-2" onPress={person.remove} accessibilityLabel={`Remove ${person.name}`}>
                       <Trash2 size={15} className="text-muted-foreground" />
                     </Button>
                   )}
                 </ListItemTrailing>
-              </ListItem>
-            );
-          })}
+              )}
+            </ListItem>
+          ))}
+          {m.leaveRow && (
+            <ListItem className="min-h-[56px] items-center px-3.5" onPress={m.leaveRow.leave ?? undefined} disabled={!m.leaveRow.leave}>
+              <ListItemContent>
+                <ListItemTitle>
+                  <Text className="text-sm font-medium text-foreground">{m.leaveRow.label}</Text>
+                </ListItemTitle>
+                <ListItemMeta>
+                  <Text className="text-caption text-muted-foreground">{m.leaveRow.meta}</Text>
+                </ListItemMeta>
+              </ListItemContent>
+              {m.leaveRow.leave && (
+                <ListItemTrailing className="mt-0">
+                  <ChevronRight size={16} className="text-muted-foreground" />
+                </ListItemTrailing>
+              )}
+            </ListItem>
+          )}
         </SettingsInset>
 
         {/* Region: drives currency formatting everywhere, plus curated local
@@ -339,17 +169,17 @@ export function GroupManager() {
           {isGroupOwner ? (
             <>
               <SearchablePicker
-                options={regionOptions}
-                value={group.region || DEFAULT_REGION}
-                onChange={handleRegionChange}
-                disabled={savingRegion || !isOnline}
+                options={m.region.options}
+                value={m.region.value}
+                onChange={m.region.change}
+                disabled={m.region.disabled}
                 placeholder="Select a region"
                 searchPlaceholder="Search countries"
                 emptyText="No matching country"
                 ariaLabel="Household region"
               />
               <Text className="px-1 text-caption text-muted-foreground">
-                {hasCuratedContent(group.region || DEFAULT_REGION)
+                {m.region.curated
                   ? 'Local shopping and moving suggestions included'
                   : 'No local shopping or moving suggestions here yet'}
               </Text>
@@ -357,7 +187,7 @@ export function GroupManager() {
           ) : (
             <View className="flex-row items-center gap-2 self-start rounded-lg bg-muted/40 px-3 py-1.5">
               <Text className="text-sm font-medium text-foreground">
-                {regionOptions.find((o) => o.value === (group.region || DEFAULT_REGION))?.primary ?? group.region}
+                {m.region.label}
               </Text>
             </View>
           )}
@@ -370,10 +200,10 @@ export function GroupManager() {
           {isGroupOwner ? (
             <>
               <SearchablePicker
-                options={currencyOptions}
-                value={group.currency ?? FOLLOW_REGION_CURRENCY}
-                onChange={handleCurrencyChange}
-                disabled={savingCurrency || !isOnline}
+                options={m.currency.options}
+                value={m.currency.value}
+                onChange={m.currency.change}
+                disabled={m.currency.disabled}
                 placeholder="Select a currency"
                 searchPlaceholder="Search currencies"
                 emptyText="No matching currency"
@@ -394,11 +224,11 @@ export function GroupManager() {
           <View className="gap-1.5">
             <SettingsLabel>Invited</SettingsLabel>
             <SettingsInset>
-              {sentInvitations.map((inv) => (
+              {m.invited.map((inv) => (
                 <ListItem key={inv.id} className="min-h-12 items-center px-3.5 py-1.5">
                   <ListItemContent>
                     <Text numberOfLines={1} className="text-sm text-muted-foreground">
-                      {invitedProfiles[inv.invited_user_id] ?? `${inv.invited_user_id.slice(0, 8)}…`}
+                      {inv.name}
                     </Text>
                   </ListItemContent>
                   <ListItemTrailing className="mt-0">
@@ -406,7 +236,7 @@ export function GroupManager() {
                       size="icon-sm"
                       variant="ghost"
                       className="-mr-2"
-                      onPress={() => handleCancelInvite(inv.id)}
+                      onPress={() => m.cancelInvite(inv.id)}
                       accessibilityLabel="Cancel invitation"
                     >
                       <X size={15} className="text-muted-foreground" />
@@ -430,10 +260,10 @@ export function GroupManager() {
             <View className="flex-row items-center gap-2">
               <Input
                 placeholder="Or invite by email"
-                value={inviteEmail}
-                onChangeText={setInviteEmail}
+                value={m.invite.email}
+                onChangeText={m.invite.setEmail}
                 className="h-9 min-w-0 flex-1"
-                onSubmitEditing={handleInvite}
+                onSubmitEditing={m.invite.send}
                 returnKeyType="done"
                 editable={isOnline}
                 autoCapitalize="none"
@@ -441,23 +271,17 @@ export function GroupManager() {
                 keyboardType="email-address"
                 accessibilityLabel="Invite by email"
               />
-              <Button size="sm" className="px-3" onPress={handleInvite} disabled={inviting || !inviteEmail.trim() || !isOnline}>
+              <Button size="sm" className="px-3" onPress={m.invite.send} disabled={m.invite.disabled}>
                 <Plus size={14} className="text-primary-foreground" />
                 <Text className="text-sm font-medium text-primary-foreground">Invite</Text>
               </Button>
             </View>
-            {inviteError && <Text className="px-1 text-caption text-destructive">{inviteError}</Text>}
+            {m.invite.error && <Text className="px-1 text-caption text-destructive">{m.invite.error}</Text>}
           </View>
         )}
       </SettingsPanel>
 
-      {acceptingInvite && (
-        <AcceptInvitationDialog
-          invitation={acceptingInvite}
-          onAccept={() => setAcceptingInvite(null)}
-          onDecline={() => setAcceptingInvite(null)}
-        />
-      )}
+      {accepting}
     </>
   );
 }

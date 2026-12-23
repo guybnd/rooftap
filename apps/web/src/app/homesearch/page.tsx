@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Archive, MapPin, Plus } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
-import { scoreApartments, useViewings, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady, type ApartmentSort, type ApartmentQuickFilter } from '@homeup/core';
+import { scoreApartments, useViewings, useQuickFilter, apartments$, agents$, apartmentAgents$, apartmentChecklistItems$, apartmentChecklistResponses$, appointments$, apartmentComments$, useReconnectSync, useStoreLoaded, pageReady, type ApartmentSort, type ApartmentQuickFilter } from '@homeup/core';
 import type { Agent, Apartment, ApartmentAgent, ApartmentComment, Appointment, ApartmentWithScore, ChecklistItem, ChecklistResponse } from '@homeup/core';
 import { ApartmentGrid, SortDropdown } from "@/components/apartment-grid";
 import { DashboardStats } from "@/components/dashboard-stats";
@@ -122,16 +122,6 @@ export default function HomeSearchPage() {
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
-  const appointmentsByApartment = useMemo(() => {
-    const map = new Map<string, typeof appointments>();
-    for (const a of appointments) {
-      const list = map.get(a.apartment_id) ?? [];
-      list.push(a);
-      map.set(a.apartment_id, list);
-    }
-    return map;
-  }, [appointments]);
-
   // Hide archived only when not searching and the archived toggle is off — a
   // search is a superset and should reach archived apartments too (FLUX-110).
   const baseApartments = useMemo(
@@ -150,34 +140,13 @@ export default function HomeSearchPage() {
     "main_location",
   ]);
 
-  const filteredApartments = useMemo(() => {
-    let list = searchedApartments;
-
-    if (quickFilter === "has-appointment") {
-      list = list.filter((a) => {
-        const appts = appointmentsByApartment.get(a.id);
-        return appts?.some((ap) => ap.status === "scheduled");
-      });
-    } else if (quickFilter === "to-book") {
-      list = list.filter((a) => a.disposition === "to_book");
-    } else if (quickFilter === "viewed") {
-      list = list.filter((a) => {
-        const appts = appointmentsByApartment.get(a.id);
-        return appts?.some((ap) => ap.status === "viewed");
-      });
-    } else if (quickFilter === "skipped") {
-      list = list.filter((a) => a.disposition === "skipped");
-    } else if (quickFilter === "rebook") {
-      list = list.filter((a) => a.disposition === "rebook");
-    } else if (quickFilter === "needs-score") {
-      list = list.filter((a) => {
-        const myScore = preliminaryScores.find((s) => s.apartment_id === a.id && s.user_id === currentUserId);
-        return !myScore;
-      });
-    }
-
-    return list;
-  }, [searchedApartments, quickFilter, appointmentsByApartment, preliminaryScores, currentUserId]);
+  const { listings: filteredApartments, counts: quickFilterCounts } = useQuickFilter({
+    listings: searchedApartments,
+    filter: quickFilter,
+    appointments,
+    scores: preliminaryScores,
+    me: currentUserId,
+  });
 
   const archivedCount = useMemo(
     () => apartments.filter((a) => a.archived).length,
@@ -236,8 +205,7 @@ export default function HomeSearchPage() {
       {/* Quick filters (no Total tile: the Hero above already counts) */}
       {apartments.length > 0 && (
         <DashboardStats
-          apartments={apartments.filter((a) => !a.archived)}
-          appointments={appointments}
+          counts={quickFilterCounts}
           activeFilter={quickFilter}
           onFilterChange={setQuickFilter}
         />

@@ -8,32 +8,29 @@
 // local to the budget it measures (H3). Owners change things; everyone sees.
 // Native twin: apps/mobile/src/features/settings/panels/assistant-spending.tsx.
 
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "@/lib/toast";
 import { ChevronLeft, ChevronRight, PiggyBank, ReceiptText } from "@/components/ui/icons";
 import {
-  budgetPercent,
-  checkBudget,
+  ASSISTANT_NUMBER_SETTINGS,
+  AT_LIMIT_HELP,
+  budgetMeter,
   formatCents,
   formatMicros,
   formatTokens,
-  microsToCents,
-  parsePriceInput,
-  shiftUsageMonth,
-  usageMonth,
-  usageMonthLabel,
-  type AssistantSettings,
+  useAssistantSpending,
+  useMoneyField,
+  useNumberField,
   type AssistantUsage,
   type AtLimit,
+  type MemberLimitPatch,
   type UsageSlice,
   SPENDING_METER_CLASS,
-  budgetCentsText,
 } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Input } from "@/components/ui/input";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { SettingsInset, SettingsLabel, SettingsPanel } from "@/components/settings-panel";
 
 const AT_LIMIT: { value: AtLimit; label: string }[] = [
@@ -44,9 +41,9 @@ const AT_LIMIT: { value: AtLimit; label: string }[] = [
 
 /** A meter for spend against one budget, or nothing when there is no budget. */
 function BudgetMeter({ spentMicros, budgetCents, warnAtPercent }: { spentMicros: number; budgetCents: number | null; warnAtPercent: number }) {
-  if (budgetCents === null) return null;
-  const tone = checkBudget(microsToCents(spentMicros), budgetCents, "warn", warnAtPercent).status;
-  return <ProgressBar value={budgetPercent(spentMicros, budgetCents) ?? 0} total={100} fillClassName={SPENDING_METER_CLASS[tone]} status={tone === 'ok' ? 'fine' : undefined} />;
+  const meter = budgetMeter(spentMicros, budgetCents, warnAtPercent);
+  if (!meter) return null;
+  return <ProgressBar value={meter.percent} total={100} fillClassName={SPENDING_METER_CLASS[meter.tone]} status={meter.tone === "ok" ? "fine" : undefined} />;
 }
 
 function NumberRow({
@@ -66,8 +63,7 @@ function NumberRow({
   disabled: boolean;
   onSave: (n: number) => void;
 }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const field = useNumberField(value, { min, max, onSave });
   return (
     <div className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5">
       <div className="min-w-0 flex-1">
@@ -77,15 +73,46 @@ function NumberRow({
       <Input
         inputMode="numeric"
         aria-label={title}
-        value={text}
+        value={field.text}
         disabled={disabled}
-        onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ""))}
-        onBlur={() => {
-          const n = Math.min(max, Math.max(min, Number(text) || min));
-          setText(String(n));
-          if (n !== value) onSave(n);
-        }}
+        onChange={(e) => field.type(e.target.value)}
+        onBlur={field.leave}
         className="w-20 text-right tabular-nums"
+      />
+    </div>
+  );
+}
+
+function MoneyInput({
+  value,
+  placeholder,
+  label,
+  disabled,
+  onSave,
+  className,
+  inputClassName,
+}: {
+  value: number | null;
+  placeholder: string;
+  label: string;
+  disabled: boolean;
+  onSave: (cents: number | null) => void;
+  className: string;
+  inputClassName?: string;
+}) {
+  const field = useMoneyField(value, onSave);
+  return (
+    <div className={cn("relative", className)}>
+      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+      <Input
+        inputMode="decimal"
+        aria-label={label}
+        placeholder={placeholder}
+        value={field.text}
+        disabled={disabled}
+        onChange={(e) => field.type(e.target.value)}
+        onBlur={field.leave}
+        className={cn("pl-6 text-right tabular-nums", inputClassName)}
       />
     </div>
   );
@@ -112,64 +139,8 @@ function Slices({ label, slices }: { label: string; slices: UsageSlice[] }) {
 }
 
 export function AssistantSpending() {
-  const [settings, setSettings] = useState<AssistantSettings | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
-  const [budgetText, setBudgetText] = useState("");
-  const [month, setMonth] = useState(usageMonth());
-  const [usage, setUsage] = useState<AssistantUsage | null>(null);
-
-  useEffect(() => {
-    assistantApi
-      .settings()
-      .then((res) => {
-        setSettings(res.settings);
-        setIsOwner(res.isOwner);
-        setBudgetText(budgetCentsText(res.settings.monthlyBudgetCents));
-      })
-      .catch(() => {});
-  }, []);
-
-  const loadUsage = useCallback(() => {
-    assistantApi.usage(month).then(setUsage).catch(() => setUsage(null));
-  }, [month]);
-  useEffect(loadUsage, [loadUsage]);
-
-  const save = async (patch: Partial<AssistantSettings>) => {
-    if (!settings) return;
-    const before = settings;
-    setSettings({ ...settings, ...patch });
-    try {
-      const next = (await assistantApi.saveSettings(patch)).settings;
-      setSettings(next);
-      setBudgetText(budgetCentsText(next.monthlyBudgetCents));
-      if ("monthlyBudgetCents" in patch || "warnAtPercent" in patch) loadUsage();
-    } catch (err) {
-      setSettings(before);
-      setBudgetText(budgetCentsText(before.monthlyBudgetCents));
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const saveLimit = async (userId: string, patch: { monthlyBudgetCents?: number | null; readOnly?: boolean }) => {
-    if (!usage) return;
-    const before = usage;
-    setUsage({
-      ...usage,
-      members: usage.members.map((m) =>
-        m.userId === userId
-          ? { ...m, ...(patch.monthlyBudgetCents !== undefined ? { budgetCents: patch.monthlyBudgetCents } : {}), ...(patch.readOnly !== undefined ? { readOnly: patch.readOnly } : {}) }
-          : m
-      ),
-    });
-    try {
-      await assistantApi.saveMemberLimit(userId, patch);
-    } catch (err) {
-      setUsage(before);
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    }
-  };
-
-  const current = month === usageMonth();
+  const spending = useAssistantSpending(assistantApi);
+  const { settings, isOwner, usage, save } = spending;
   const total = usage?.summary.costMicros ?? 0;
 
   return (
@@ -187,23 +158,14 @@ export function AssistantSpending() {
                   <p className="text-sm font-medium text-foreground">Monthly budget</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">In US dollars, the currency model providers bill in.</p>
                 </div>
-                <div className="relative w-28">
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-                  <Input
-                    inputMode="decimal"
-                    aria-label="Monthly budget"
-                    placeholder="No budget"
-                    value={budgetText}
-                    disabled={!isOwner}
-                    onChange={(e) => setBudgetText(e.target.value)}
-                    onBlur={() => {
-                      const cents = budgetText.trim() ? parsePriceInput(budgetText) : null;
-                      if (cents !== settings.monthlyBudgetCents) void save({ monthlyBudgetCents: cents });
-                      else setBudgetText(budgetCentsText(cents));
-                    }}
-                    className="pl-6 text-right tabular-nums"
-                  />
-                </div>
+                <MoneyInput
+                  value={settings.monthlyBudgetCents}
+                  placeholder="No budget"
+                  label="Monthly budget"
+                  disabled={!isOwner}
+                  onSave={(monthlyBudgetCents) => save({ monthlyBudgetCents })}
+                  className="w-28"
+                />
               </div>
               <div className="space-y-2 px-3.5 py-3">
                 <p className="text-sm font-medium text-foreground">At the limit</p>
@@ -212,43 +174,15 @@ export function AssistantSpending() {
                   size="sm"
                   value={settings.atLimit}
                   options={AT_LIMIT}
-                  onChange={(atLimit) => isOwner && void save({ atLimit })}
+                  onChange={(atLimit) => isOwner && save({ atLimit })}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {settings.atLimit === "warn"
-                    ? "Keeps going and tells you it's over."
-                    : settings.atLimit === "cheap"
-                      ? "Switches to the quick-ask model for the rest of the month."
-                      : "Stops until next month or until an owner raises the budget."}
+                  {AT_LIMIT_HELP[settings.atLimit]}
                 </p>
               </div>
-              <NumberRow
-                title="Warn at"
-                caption="Percent of a budget or allowance."
-                value={settings.warnAtPercent}
-                min={1}
-                max={100}
-                disabled={!isOwner}
-                onSave={(warnAtPercent) => void save({ warnAtPercent })}
-              />
-              <NumberRow
-                title="Messages remembered"
-                caption="Recent messages sent with each reply. Fewer costs less."
-                value={settings.contextMessages}
-                min={2}
-                max={100}
-                disabled={!isOwner}
-                onSave={(contextMessages) => void save({ contextMessages })}
-              />
-              <NumberRow
-                title="Quick asks stay open"
-                caption="Minutes a quick ask takes follow-ups after the last message."
-                value={settings.quickAskIdleMinutes}
-                min={1}
-                max={1440}
-                disabled={!isOwner}
-                onSave={(quickAskIdleMinutes) => void save({ quickAskIdleMinutes })}
-              />
+              {ASSISTANT_NUMBER_SETTINGS.map(({ field, ...row }) => (
+                <NumberRow key={field} {...row} value={settings[field]} disabled={!isOwner} onSave={(n) => save({ [field]: n })} />
+              ))}
             </SettingsInset>
           </div>
         )}
@@ -262,17 +196,17 @@ export function AssistantSpending() {
             <button
               type="button"
               aria-label="Previous month"
-              onClick={() => setMonth((m) => shiftUsageMonth(m, -1))}
+              onClick={spending.earlier}
               className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-28 text-center text-xs text-muted-foreground">{usageMonthLabel(month)}</span>
+            <span className="min-w-28 text-center text-xs text-muted-foreground">{spending.monthLabel}</span>
             <button
               type="button"
               aria-label="Next month"
-              disabled={current}
-              onClick={() => setMonth((m) => shiftUsageMonth(m, 1))}
+              disabled={spending.isThisMonth}
+              onClick={spending.later}
               className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
             >
               <ChevronRight className="h-4 w-4" />
@@ -302,7 +236,7 @@ export function AssistantSpending() {
               <SettingsLabel>People</SettingsLabel>
               <SettingsInset>
                 {usage.members.map((m) => (
-                  <MemberRow key={m.userId} member={m} isOwner={isOwner} warnAtPercent={usage.warnAtPercent} onSave={(patch) => void saveLimit(m.userId, patch)} />
+                  <MemberRow key={m.userId} member={m} isOwner={isOwner} warnAtPercent={usage.warnAtPercent} onSave={(patch) => spending.saveLimit(m.userId, patch)} />
                 ))}
               </SettingsInset>
               <p className="px-1 text-xs text-muted-foreground">An allowance caps one person each month. Lookups only lets them ask but not change anything.</p>
@@ -326,10 +260,8 @@ function MemberRow({
   member: AssistantUsage["members"][number];
   isOwner: boolean;
   warnAtPercent: number;
-  onSave: (patch: { monthlyBudgetCents?: number | null; readOnly?: boolean }) => void;
+  onSave: (patch: MemberLimitPatch) => void;
 }) {
-  const [text, setText] = useState(budgetCentsText(member.budgetCents));
-  useEffect(() => setText(budgetCentsText(member.budgetCents)), [member.budgetCents]);
   return (
     <div className="space-y-2 px-3.5 py-3">
       <div className="flex items-center gap-3">
@@ -338,23 +270,15 @@ function MemberRow({
       </div>
       <BudgetMeter spentMicros={member.spentMicros} budgetCents={member.budgetCents} warnAtPercent={warnAtPercent} />
       <div className="flex items-center gap-3">
-        <div className="relative w-32">
-          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-          <Input
-            inputMode="decimal"
-            aria-label={`${member.name}'s monthly allowance`}
-            placeholder="No limit"
-            value={text}
-            disabled={!isOwner}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => {
-              const cents = text.trim() ? parsePriceInput(text) : null;
-              if (cents !== member.budgetCents) onSave({ monthlyBudgetCents: cents });
-              else setText(budgetCentsText(cents));
-            }}
-            className="h-9 pl-6 text-right tabular-nums"
-          />
-        </div>
+        <MoneyInput
+          value={member.budgetCents}
+          placeholder="No limit"
+          label={`${member.name}'s monthly allowance`}
+          disabled={!isOwner}
+          onSave={(monthlyBudgetCents) => onSave({ monthlyBudgetCents })}
+          className="w-32"
+          inputClassName="h-9"
+        />
         <span className="min-w-0 flex-1 text-right text-xs text-muted-foreground">Lookups only</span>
         <Switch checked={member.readOnly} disabled={!isOwner} label={`${member.name}: lookups only`} onChange={(readOnly) => onSave({ readOnly })} />
       </div>

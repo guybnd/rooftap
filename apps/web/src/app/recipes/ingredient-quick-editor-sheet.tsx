@@ -133,6 +133,7 @@ export function IngredientQuickEditorSheet({
             {match ? (
               <button
                 type="button"
+                aria-pressed={match.status === 'have'}
                 onClick={() => onToggleGroceryStatus?.(match)}
                 className={cn(
                   'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
@@ -161,6 +162,7 @@ export function IngredientQuickEditorSheet({
               <button
                 key={name}
                 type="button"
+                aria-pressed={linked}
                 onClick={() => pickMatch(name)}
                 className={cn(
                   'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors',

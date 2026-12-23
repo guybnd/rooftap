@@ -80,6 +80,8 @@ export interface GiftIdea {
   cost_item_id: string | null;
   /** Members it is kept from. The database hides the row from them. */
   hidden_from: string[];
+  /** The day it was bought or booked (YYYY-MM-DD), kept by the server. Missing before 20261223171000_gift_settled_day. */
+  settled_on?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -201,6 +203,11 @@ export function occasionWhenLabel(occasion: Pick<Occasion, 'date' | 'repeats'>, 
   return MONTHS[parts(next)[1] - 1];
 }
 
+/** "in 9 days", "tomorrow", "today". */
+export function inDaysLabel(days: number): string {
+  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
 // ── People ──────────────────────────────────────────────────────────────────
 
 /** A member's first name, or "Someone" for a former member. */
@@ -287,11 +294,50 @@ export function hidesFromSomeoneNew(prev: readonly string[] | null | undefined, 
 
 // ── Ideas and budget ────────────────────────────────────────────────────────
 
-/** Ideas for one occasion, newest last; bought and booked after the open ones. */
-export function ideasForOccasion(ideas: GiftIdea[], occasionId: string): GiftIdea[] {
+/**
+ * The day a gift was for, when that day has passed: a yearly occasion starts
+ * fresh the day after, so what was bought up to then belongs to that year
+ * (HOUP-1150). Null for this year's gifts, for ideas nobody bought and for a
+ * day that comes only once.
+ */
+export function pastGiftDay(idea: Pick<GiftIdea, 'status' | 'settled_on'>, occasion: Pick<Occasion, 'date' | 'repeats'>, today: string): string | null {
+  if (!occasion.repeats || !isGiftSettled(idea) || !idea.settled_on) return null;
+  const last = previousOccasionDay(occasion, today);
+  if (!last || idea.settled_on > last) return null;
+  const [year] = parts(idea.settled_on);
+  const day = occasionDayIn(occasion.date, year);
+  const given = day >= idea.settled_on ? day : occasionDayIn(occasion.date, year + 1);
+  return given >= occasion.date ? given : occasion.date;
+}
+
+/** One past year's gifts for an occasion. */
+export interface PastGifts {
+  /** The day they were for (YYYY-MM-DD). */
+  day: string;
+  /** "Last year" for the last time the day fell, else its year. */
+  label: string;
+  ideas: GiftIdea[];
+  spentCents: number;
+}
+
+/** The gifts of the years that have passed, the latest year first. */
+export function pastGifts(ideas: readonly GiftIdea[], occasion: Pick<Occasion, 'id' | 'date' | 'repeats'>, today: string): PastGifts[] {
+  const last = previousOccasionDay(occasion, today);
+  const years = new Map<string, GiftIdea[]>();
+  for (const i of ideas) {
+    const day = !i.deleted && i.occasion_id === occasion.id ? pastGiftDay(i, occasion, today) : null;
+    if (day) years.set(day, [...(years.get(day) ?? []), i]);
+  }
+  return [...years.entries()]
+    .sort((a, b) => compareIso(b[0], a[0]))
+    .map(([day, list]) => ({ day, label: day === last ? 'Last year' : day.slice(0, 4), ideas: list, spentCents: occasionSpend(list).spent }));
+}
+
+/** The ideas that count for an occasion's next time, newest last; bought and booked after the open ones. Past years are in pastGifts. */
+export function ideasForOccasion(ideas: readonly GiftIdea[], occasion: Pick<Occasion, 'id' | 'date' | 'repeats'>, today: string): GiftIdea[] {
   const rank: Record<GiftIdeaStatus, number> = { booked: 2, bought: 2, watching: 1, idea: 0 };
   return ideas
-    .filter((i) => i.occasion_id === occasionId)
+    .filter((i) => !i.deleted && i.occasion_id === occasion.id && !pastGiftDay(i, occasion, today))
     .sort((a, b) => rank[b.status] - rank[a.status] || compareCreatedAt(a.created_at, b.created_at));
 }
 
@@ -321,13 +367,14 @@ export function ideaStatusLine(idea: Pick<GiftIdea, 'status' | 'price_cents'>, f
 /** "8 Dec · 2 ideas", "14 Feb · shared", "3 Mar · 1 idea, kept from Guy". */
 export function occasionSubtitle(
   occasion: Occasion,
-  ideas: GiftIdea[],
+  ideas: readonly GiftIdea[],
   me: string | null,
   profiles: MemberProfileMap,
+  today: string,
 ): string {
   const day = dayMonthLabel(occasion.date);
   if (isOwnOccasion(occasion, me)) return day;
-  const mine = ideas.filter((i) => i.occasion_id === occasion.id);
+  const mine = ideasForOccasion(ideas, occasion, today);
   const hidden = occasion.hidden_from.length ? occasion.hidden_from : occasion.person_id ? mine.find((i) => i.hidden_from.length)?.hidden_from : null;
   const kept = keptFromLabel(hidden, profiles)?.replace(/^Kept/, 'kept');
   if (mine.length === 0) {

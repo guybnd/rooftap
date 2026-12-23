@@ -18,7 +18,7 @@ const TABULAR = { fontVariant: ['tabular-nums' as const] };
 export function BankImportSettings() {
   const modules = useModules();
   const supported = modules.server('connectors.bank-import');
-  const s = useBankImport(bankImportApi, { enabled: supported, notify: (m) => toast.success(m) });
+  const s = useBankImport(bankImportApi, { enabled: supported });
 
   if (!supported) return <SettingsPanel icon={FileText} title="Bank statement" description={BANK_IMPORT_OLD_SERVER} />;
   if (!s.status) return null;

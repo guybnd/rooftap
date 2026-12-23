@@ -151,6 +151,18 @@ describe('costInsights', () => {
     expect(under.figure?.tone).toBe('success');
   });
 
+  it('warns about groceries only once the spending passes the plan', () => {
+    const plan = cost({ id: 'plan', name: 'Groceries', category: 'grocery_estimate', amount: 64_000, cadence: 'monthly', is_estimate: true });
+    const trips = (now: number) => [7, 8, 9, 10].map((m) => cost({ id: `t${m}`, name: 'Groceries', category: 'grocery_estimate', amount: m === 10 ? now : 60_000, start_date: `2026-${String(m).padStart(2, '0')}-03`, linked_section: 'groceries' }));
+    const pace = (now: number) => run([plan, ...trips(now)]).insights.filter((i) => i.kind === 'ahead' || i.kind === 'under').map((i) => i.kind);
+    expect(pace(25_500)).toEqual([]);
+    expect(pace(90_000)).toEqual(['ahead']);
+  });
+
+  it('asks nothing about an archived subscription', () => {
+    expect(run([{ ...stan, archived: true, archived_on: '2026-10-20' }]).subscriptions).toEqual([]);
+  });
+
   it('says how much a chosen category costs over a year', () => {
     const out = [7, 8, 9].map((m) => cost({ id: `o${m}`, name: 'Dinner', category: 'outing', amount: 26_000, start_date: `2026-0${m}-10` }));
     expect(run(out).insights.find((i) => i.kind === 'yearly')?.title).toBe('Going out costs about $3,120 a year');

@@ -7,10 +7,20 @@
 // and shared by every surface that shows it. While an update runs, an open
 // panel asks again every few seconds. undefined = not known yet.
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAwakeInterval } from './hooks/use-awake-interval';
 import { cleanServerUpdate, type ServerUpdate } from './app-release';
-import { cleanServerUpdater, currentUpdaterStatus, updaterRequestStuck, UPDATER_POLL_MS, type ServerUpdater } from './server-updater';
+import { appToast } from './app-toast';
+import {
+  cleanServerUpdater,
+  currentUpdaterStatus,
+  serverUpdatePanelCopy,
+  serverUpdatePanelKind,
+  updaterRequestStuck,
+  updaterStepRows,
+  UPDATER_POLL_MS,
+  type ServerUpdater,
+} from './server-updater';
 
 interface Answer {
   update: ServerUpdate | null;
@@ -105,4 +115,75 @@ export function useServerUpdater(fetchUpdate: () => Promise<unknown>, userId: st
     !!updater && ((updater.pending && !updaterRequestStuck(updater)) || currentUpdaterStatus(updater.status)?.state === 'running');
   useAwakeInterval(() => void refreshServerUpdate(fetchUpdate), UPDATER_POLL_MS, busy);
   return value === undefined ? undefined : (updater ?? null);
+}
+
+/** The two calls behind the panel and the toast, over the app's own way to reach its server. */
+export interface ServerUpdateApi {
+  fetchUpdate(): Promise<unknown>;
+  startUpdate(version: string): Promise<void>;
+}
+
+const START_FAILED = 'The server could not start the update.';
+
+/** Make one per app, outside any component: the hooks ask again when `fetchUpdate` changes. */
+export function createServerUpdateApi(request: (path: string, init?: RequestInit) => Promise<Response>): ServerUpdateApi {
+  return {
+    async fetchUpdate() {
+      const res = await request('/api/server-update', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Server responded ${res.status}`);
+      return res.json();
+    },
+    async startUpdate(version) {
+      const res = await request('/api/server-update/install', { method: 'POST', body: JSON.stringify({ version }) });
+      if (res.ok) return;
+      // An answer that is not JSON has no reason to show; the plain message below stands in.
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error ?? START_FAILED);
+    },
+  };
+}
+
+/** Settings > About's server update panel: what it shows, its confirm step and the start of a one-click update. Null when there is nothing to show. */
+export function useServerUpdatePanel({ fetchUpdate, startUpdate }: ServerUpdateApi, userId: string | null | undefined) {
+  const update = useServerUpdate(fetchUpdate, userId);
+  const updater = useServerUpdater(fetchUpdate, userId);
+  const [confirming, setConfirming] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const kind = serverUpdatePanelKind(update, updater);
+  if (!kind) return null;
+
+  const status = currentUpdaterStatus(updater?.status ?? null);
+  const latest = update?.latest;
+  const wentWrong = kind === 'failed' || kind === 'rolled-back';
+
+  const start = async () => {
+    if (!latest) return;
+    setStarting(true);
+    try {
+      await startUpdate(latest);
+      setConfirming(false);
+      await refreshServerUpdate(fetchUpdate);
+    } catch (err) {
+      appToast.error(err instanceof Error ? err.message : START_FAILED);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  return {
+    kind,
+    update,
+    latest,
+    copy: serverUpdatePanelCopy(kind, update, updater),
+    /** The version a finished update put on, for its big number. */
+    doneVersion: kind === 'done' ? (status?.target ?? null) : null,
+    steps: kind === 'running' || wentWrong ? updaterStepRows(status, updater?.pending) : [],
+    confirming: confirming && !!latest,
+    starting,
+    /** The button that opens the confirm step, or null when there is no update to start. */
+    startLabel: !latest ? null : kind === 'ready' ? `Update to ${latest}` : (wentWrong || kind === 'stuck') && updater?.installed ? 'Try again' : null,
+    askToStart: () => setConfirming(true),
+    notNow: () => setConfirming(false),
+    start,
+  };
 }

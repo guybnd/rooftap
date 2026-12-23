@@ -22,7 +22,7 @@ import {
   ListItemTitle,
   ListItemTrailing,
 } from '@homeup/ui';
-import { savedSearches$, useReconnectSync, useStoreHelpers, type SavedSearch, searchHost } from '@homeup/core';
+import { useReconnectSync, useStoreHelpers, siteName, savedSearches$ } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { randomUUID } from '@/lib/uuid';
 import { SettingsInset, SettingsPanel } from './settings-panel';
@@ -88,7 +88,7 @@ export function SavedSearchesSettings() {
                 </ListItemTitle>
                 <ListItemMeta>
                   <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                    {searchHost(s.url)}
+                    {siteName(s.url)}
                   </Text>
                 </ListItemMeta>
               </ListItemContent>

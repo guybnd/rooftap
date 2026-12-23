@@ -4,7 +4,7 @@
 // fragment. Trailing: the cheapest price over a 52px trend (H3).
 // Web twin: apps/web/src/app/shopper/want-row.tsx.
 import { Text, ListItem, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing, LeadingTile, memoRow } from '@homeup/ui';
-import { formatMoney, hitTarget, wantStatusWord, type ShopperRowSummary } from '@homeup/core';
+import { formatMoney, wantFragment, wantStatusWord, type ShopperRowSummary } from '@homeup/core';
 import { ShoppingBag } from '@homeup/ui/src/icons';
 import { Sparkline } from './price-chart';
 
@@ -14,16 +14,7 @@ export const WantRow = memoRow(WantRowView);
 function WantRowView({ row, currency, onPress }: { row: ShopperRowSummary; currency: string; onPress: () => void }) {
   const { want, verdict, trend } = row;
   const status = wantStatusWord(row);
-  const fragment =
-    want.status === 'bought'
-      ? want.bought_at
-        ? `bought ${new Date(want.bought_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
-        : 'bought'
-      : want.target_cents != null && !hitTarget(want)
-        ? `target ${formatMoney(want.target_cents, { currency })}`
-        : verdict.stats && verdict.rating
-          ? `usual ${formatMoney(verdict.stats.median, { currency })}`
-          : want.best_store ?? null;
+  const fragment = wantFragment(row, currency);
 
   return (
     <ListItem onPress={onPress}>

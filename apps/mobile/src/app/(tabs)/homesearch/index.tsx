@@ -66,6 +66,7 @@ import {
   apartments$,
   appointments$,
   scoreApartments,
+  useQuickFilter,
   useViewings,
   createdAtSortValue,
   useReconnectSync,
@@ -220,50 +221,27 @@ export default function HomeSearchScreen() {
 
   const searchedApartments = useFuzzySearch(baseApartments, search, ['address', 'suburb', 'notes', 'main_location']);
 
-  const filteredApartments = React.useMemo(() => {
-    let list = searchedApartments;
-    if (quickFilter === 'has-appointment') {
-      list = list.filter((a) => appointmentsByApartment.get(a.id)?.some((ap) => ap.status === 'scheduled'));
-    } else if (quickFilter === 'to-book') {
-      list = list.filter((a) => a.disposition === 'to_book');
-    } else if (quickFilter === 'viewed') {
-      list = list.filter((a) => appointmentsByApartment.get(a.id)?.some((ap) => ap.status === 'viewed'));
-    } else if (quickFilter === 'skipped') {
-      list = list.filter((a) => a.disposition === 'skipped');
-    } else if (quickFilter === 'rebook') {
-      list = list.filter((a) => a.disposition === 'rebook');
-    } else if (quickFilter === 'needs-score') {
-      list = list.filter((a) => !preliminaryScores.some((s) => s.apartment_id === a.id && s.user_id === currentUserId));
-    }
-    return list;
-  }, [searchedApartments, quickFilter, appointmentsByApartment, preliminaryScores, currentUserId]);
+  const { listings: filteredApartments, counts: quickFilterCounts } = useQuickFilter({
+    listings: searchedApartments,
+    filter: quickFilter,
+    appointments,
+    scores: preliminaryScores,
+    me: currentUserId,
+  });
 
   const archivedCount = React.useMemo(() => apartments.filter((a) => a.archived).length, [apartments]);
-
-  // Quick-filter chip counts, computed off non-archived apartments — mirrors
-  // the web original's DashboardStats (fed `apartments.filter(a => !a.archived)`).
-  const statsBase = React.useMemo(() => apartments.filter((a) => !a.archived), [apartments]);
-  const quickFilterCounts = React.useMemo<Record<ApartmentQuickFilter, number>>(
-    () => ({
-      all: statsBase.length,
-      'to-book': statsBase.filter((a) => a.disposition === 'to_book').length,
-      'has-appointment': appointments.filter((a) => a.status === 'scheduled').length,
-      viewed: appointments.filter((a) => a.status === 'viewed').length,
-      skipped: statsBase.filter((a) => a.disposition === 'skipped').length,
-      rebook: statsBase.filter((a) => a.disposition === 'rebook').length,
-      'needs-score': statsBase.filter((a) => a.score === null && a.preliminaryAvg == null).length,
-    }),
-    [statsBase, appointments]
-  );
 
   // Hearth v2 (Pulse, H1): the Hero counts the listings still in play, i.e.
   // not archived and not skipped. The quick-filter tiles carry no All tile
   // (it restated this number whenever nothing was skipped), and the grid's
   // count line only shows while a filter narrows the list. Mirrors
   // apps/web/src/app/homesearch/page.tsx.
-  const inPlayCount = quickFilterCounts.all - quickFilterCounts.skipped;
-  const toBookCount = quickFilterCounts['to-book'];
-  const rebookCount = quickFilterCounts.rebook;
+  const lede = React.useMemo(() => {
+    const active = apartments.filter((a) => !a.archived);
+    const count = (d: string) => active.filter((a) => a.disposition === d).length;
+    return { inPlay: active.length - count('skipped'), toBook: count('to_book'), rebook: count('rebook') };
+  }, [apartments]);
+  const { inPlay: inPlayCount, toBook: toBookCount, rebook: rebookCount } = lede;
 
   const dashboardStats = React.useMemo(
     () =>

@@ -7,68 +7,16 @@
 // itself. One primary action (PC).
 // Native twin: apps/mobile/src/features/settings/panels/assistant-telegram.tsx.
 
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "@/lib/toast";
 import { Send } from "@/components/ui/icons";
-import type { AssistantTelegramCode, AssistantTelegramStatus } from "@homeup/core";
+import { useAssistantTelegram } from "@homeup/core";
 import { assistantApi } from "@/lib/assistant-client";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
-import { useAwakeInterval } from "@homeup/core";
-
 export function AssistantTelegram() {
-  const [status, setStatus] = useState<AssistantTelegramStatus | null>(null);
-  const [code, setCode] = useState<AssistantTelegramCode | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    assistantApi
-      .telegramStatus()
-      .then((s) => {
-        setStatus(s);
-        if (s.linked) setCode(null);
-      })
-      .catch(() => {});
-  }, []);
-  useEffect(load, [load]);
-
-  useAwakeInterval(
-    () => {
-      if (!code) return;
-      if (Date.parse(code.expiresAt) < Date.now()) setCode(null);
-      else load();
-    },
-    4000,
-    !!code,
-  );
-
-  const makeCode = async () => {
-    setBusy(true);
-    try {
-      setCode(await assistantApi.telegramLinkCode());
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not make a code.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const unlink = async () => {
-    setBusy(true);
-    try {
-      await assistantApi.telegramUnlink();
-      setStatus((s) => (s ? { ...s, linked: null } : s));
-      toast.message("Telegram disconnected.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not disconnect.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { status, code, bot, busy, makeCode, unlink } = useAssistantTelegram(assistantApi);
 
   // A server with no bot has nothing here anyone can use, so the panel stays out of the way.
   if (!status?.configured) return null;
-  const bot = status.botUsername ? `@${status.botUsername}` : "the bot";
 
   return (
     <SettingsPanel

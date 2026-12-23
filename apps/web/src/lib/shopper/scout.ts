@@ -21,7 +21,7 @@ import {
   type ShopperSearch,
   type ShopperWant,
   type SourceOffer,
-  moneyFormatter,
+  formatExactIn,
 } from "@homeup/core";
 import { billingMode, householdTier } from "@/lib/limits";
 import { householdKeys } from "@/lib/ai/household-keys";
@@ -121,10 +121,7 @@ export async function hasOfferSources(group: Group): Promise<boolean> {
   return (await applicableSources(sourceContext(group), "offers", householdDisabledSources(group))).length > 0;
 }
 
-export function money(cents: number, currency: string): string {
-  const formatter = moneyFormatter(currency, cents % 100 ? 2 : 0);
-  return formatter ? formatter.format(cents / 100) : `${(cents / 100).toFixed(cents % 100 ? 2 : 0)} ${currency}`;
-}
+export const money = formatExactIn;
 
 export function scoutSystemPrompt(brief: ScoutBrief, group: Pick<Group, "region" | "currency">, currency: string, today = todayISO()): string {
   const budget =

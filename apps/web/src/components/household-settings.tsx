@@ -1,35 +1,14 @@
 "use client";
 
-import type { HouseholdDaysColumn } from "@homeup/core";
-import { useState, useEffect } from "react";
 import { useDataCache } from "@/lib/data-cache";
-import { useSaveSettings, useSettingsApp } from "@/lib/use-save-settings";
+import { useSettingsApp } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { BellRing } from "@/components/ui/icons";
-import { DEFAULT_UPCOMING_WINDOW_DAYS, useModules, useUserSetting } from "@homeup/core";
+import { DEFAULT_UPCOMING_WINDOW_DAYS, useDaysSetting, useModules, useUserSetting } from "@homeup/core";
 
 const DEFAULT_LEAD_DAYS = 14;
-
-/** A whole-days user_settings field edited as text and debounce-saved. */
-function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: number) {
-  const { userSettings } = useDataCache();
-  const { save, saving, failed } = useSaveSettings();
-  const [days, setDays] = useState("");
-
-  useEffect(() => {
-    const v = userSettings?.[column];
-    setDays(v != null ? v.toString() : fallback.toString());
-  }, [userSettings, column, fallback, failed]);
-
-  const changeDays = (val: string) => {
-    setDays(val);
-    void save({ [column]: val ? Math.max(min, Math.round(Number(val))) : fallback }, 800);
-  };
-
-  return { days, saving, changeDays };
-}
 
 /**
  * FLUX-65: Household default reminder lead time — how many days before a
@@ -38,9 +17,9 @@ function useDaysSetting(column: HouseholdDaysColumn, fallback: number, min: numb
  * (user_settings.tasks_upcoming_days).
  */
 export function HouseholdSettings() {
-  const lead = useDaysSetting("reminder_lead_days", DEFAULT_LEAD_DAYS, 0);
-  const upcoming = useDaysSetting("tasks_upcoming_days", DEFAULT_UPCOMING_WINDOW_DAYS, 1);
   const { userSettings } = useDataCache();
+  const lead = useDaysSetting(userSettings, "reminder_lead_days", { fallback: DEFAULT_LEAD_DAYS, min: 0 });
+  const upcoming = useDaysSetting(userSettings, "tasks_upcoming_days", { fallback: DEFAULT_UPCOMING_WINDOW_DAYS, min: 1 });
   const canStartPrivate = useModules().server("tasks.default-private");
   const [startPrivate, setStartPrivate] = useUserSetting(
     "tasks_default_private",

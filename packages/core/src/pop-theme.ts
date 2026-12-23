@@ -86,6 +86,12 @@ export function popDeepShade(fill: string, ink: string = POP_INK): string {
   return hex(Math.min(0.5, Math.max(0.3, l - 0.34)), Math.min(c * 0.9, 0.18), h);
 }
 
+/** A quiet recess (a meter's chip, a small pill) on a bright block at night: 10% ink over the fill, as the web's `--pop-muted-in`. */
+export function popMutedOn(fill: string, ink: string): string {
+  const at = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(at(fill, i) * 0.9 + at(ink, i) * 0.1).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /**
  * Vapor: the calmer version of a bright block (Guy's audit pick "night
  * blocks" D): every block but the screen's main card keeps its colour at

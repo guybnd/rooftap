@@ -268,6 +268,7 @@ export function ModulePicker() {
                     }}
                   />
                   {flow.addressNote && <span className="text-sm text-destructive">{flow.addressNote}</span>}
+                  <span className="text-xs text-muted-foreground">{flow.countryNote}</span>
                 </label>
                 <ListGroup>
                   <ListItem asChild className="gap-3 p-3">

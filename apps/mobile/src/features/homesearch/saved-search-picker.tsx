@@ -15,16 +15,9 @@ import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronDown, Search, Settings2 } from '@homeup/ui/src/icons';
 import { Text, Button, BottomSheet, ListItem, ListItemContent, ListItemTitle, ListItemMeta } from '@homeup/ui';
-import { savedSearches$, useReconnectSync, type SavedSearch } from '@homeup/core';
+import { useReconnectSync, siteName, savedSearches$ } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useRows } from '@homeup/core';
-
-/** Strips the scheme and everything past the first `/` — avoids depending on the `URL` global. */
-function hostnameOf(url: string): string {
-  const withoutScheme = url.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '');
-  const end = withoutScheme.search(/[/?#]/);
-  return end === -1 ? withoutScheme : withoutScheme.slice(0, end);
-}
 
 export function SavedSearchPicker() {
   const router = useRouter();
@@ -74,7 +67,7 @@ export function SavedSearchPicker() {
               <ListItemContent>
                 <ListItemTitle>{s.name}</ListItemTitle>
                 <ListItemMeta>
-                  <Text numberOfLines={1} className="text-xs text-muted-foreground">{hostnameOf(s.url)}</Text>
+                  <Text numberOfLines={1} className="text-xs text-muted-foreground">{siteName(s.url)}</Text>
                 </ListItemMeta>
               </ListItemContent>
             </ListItem>

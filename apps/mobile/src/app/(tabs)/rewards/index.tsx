@@ -46,6 +46,7 @@ import {
   type StoreMatch,
   pageReady,
 } from '@homeup/core';
+import { useOpenLink } from '@/lib/use-open-link';
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from '@/lib/use-save-settings';
@@ -77,6 +78,9 @@ export default function RewardsScreen() {
   });
   const { today, tab, setTab, query, setQuery, matches, livePerks, ending, quickStores, schemeById, partnerName, searching, topWithCard, lede, kpis, best } = page;
   const { cards, schemes, partners, perks } = rewards;
+  // A search hit opens its scheme; the Assistant's perk row opens the scheme the perk belongs to.
+  useOpenLink('open', schemeSheet.show, { ready: (id) => schemeById.has(id) });
+  useOpenLink('focus', (id) => schemeSheet.show(perks.find((k) => k.id === id)!.scheme_id), { ready: (id) => perks.some((k) => k.id === id) });
 
   if (cacheLoading || !pageReady(rewards.loaded, cards)) {
     return (

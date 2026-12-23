@@ -1,36 +1,19 @@
 "use client";
 
+import { MORNING_SUMMARY_TIMES, useModules, useMorningSummary } from "@homeup/core";
 // The morning summary push: on by default, at the person's own time
 // (supabase/functions/notify-morning-summary). Saved to user_settings; the
 // rules and defaults are core's morning-summary.ts.
-import { useEffect, useState } from "react";
 import { Sun } from "@/components/ui/icons";
-import { MORNING_SUMMARY_TIMES, morningSummaryColumns, morningSummaryPrefs, useModules, type MorningSummaryPrefs } from "@homeup/core";
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
 import { TimePicker } from "@/components/time-picker";
 import { useDataCache } from "@/lib/data-cache";
-import { useSaveSettings } from "@/lib/use-save-settings";
 
 export function MorningSummarySettings() {
   const { userSettings } = useDataCache();
-  const { save, failed } = useSaveSettings();
   const modules = useModules();
-  const saved = morningSummaryPrefs(userSettings);
-  const [prefs, setPrefs] = useState<MorningSummaryPrefs>(saved);
-  const savedKey = `${saved.on}|${saved.at}|${saved.quiet}|${saved.ai}`;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- savedKey stands for `saved`
-  useEffect(() => setPrefs(saved), [savedKey, failed]);
-  if (!modules.server("notify.morning-summary")) return null;
-
-  const change = (patch: Partial<MorningSummaryPrefs>) => {
-    setPrefs((p) => ({ ...p, ...patch }));
-    void save(morningSummaryColumns(patch));
-  };
-  // The time wheel fires on every step: save once it settles.
-  const changeTime = (at: string) => {
-    setPrefs((p) => ({ ...p, at: at.slice(0, 5) }));
-    void save(morningSummaryColumns({ at }), 700);
-  };
+  const { supported, prefs, change, changeTime } = useMorningSummary(userSettings);
+  if (!supported) return null;
 
   return (
     <SettingsPanel icon={Sun} title="Morning summary" description="What is on today: to-dos, events, bins, dinner and the weather.">

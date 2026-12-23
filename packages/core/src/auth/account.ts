@@ -4,7 +4,7 @@
 // household on before the auth admin API removes the person
 // (supabase/migrations/20261110050000_invite_links_and_account_deletion.sql).
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 
 export interface AuthSettings {
   /** Anyone can make an account on the sign-in screen. */
@@ -41,6 +41,41 @@ export function authSettingsFrom(body: unknown): AuthSettings | null {
     signupOpen: emailOn && b.disable_signup === false,
     sendsEmail: emailOn && b.mailer_autoconfirm === false,
   };
+}
+
+/** The auth server and the public key the apps reach it with. */
+export interface AuthServer {
+  url: string;
+  anonKey: string;
+}
+
+/**
+ * Whether `password` opens the account, asked on its own: signing in through
+ * the app's client would replace this device's session. 'wait' after too many
+ * tries, 'failed' when the server can't say.
+ */
+export async function checkPassword(server: AuthServer, email: string, password: string, timeoutMs = 10_000): Promise<'right' | 'wrong' | 'wait' | 'failed'> {
+  try {
+    const res = await fetch(`${server.url.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: server.anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.ok) return 'right';
+    if (res.status === 429) return 'wait';
+    if (res.status !== 400) return 'failed';
+    // It refuses for other reasons too, such as an email it wants confirmed first. An older server names none.
+    const { error_code = 'invalid_credentials' } = (await res.json()) as { error_code?: string };
+    return error_code === 'invalid_credentials' ? 'wrong' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+/** A visitor of the shared demo account, which nobody may rename, lock or sign the others out of. */
+export function isDemoAccount(user: Pick<User, 'app_metadata'>): boolean {
+  return 'demo_password' in (user.app_metadata ?? {});
 }
 
 /** The shortest password the apps accept; GoTrue's own default minimum. */

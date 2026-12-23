@@ -8,8 +8,6 @@
 // apps/mobile/src/features/settings/panels/feedback-inbox.tsx.
 
 import { api } from "@/lib/api-client";
-import { useEffect, useState } from "react";
-import { toast } from "@/lib/toast";
 import { MessageSquareText } from "@/components/ui/icons";
 import {
   CRASH_SHARE_QUESTION,
@@ -17,22 +15,11 @@ import {
   feedbackInboxDescription,
   feedbackItemMeta,
   offersUpstreamReport,
-  type FeedbackInbox as Inbox,
+  useFeedbackInbox,
   type FeedbackItem,
 } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
-
-async function request(body?: { id: string; done: boolean } | { crashSharing: "share" | "off" }): Promise<Inbox> {
-  const res = await api.fetch("/api/admin/feedback", {
-    method: body ? "PATCH" : "GET",
-    headers: { "Content-Type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error((data as { error?: string }).error ?? `Server responded ${res.status}`), { status: res.status });
-  return data as Inbox;
-}
 
 function Row({ item, upstream, busy, onToggle }: { item: FeedbackItem; upstream: boolean; busy: boolean; onToggle: () => void }) {
   return (
@@ -67,45 +54,8 @@ function Row({ item, upstream, busy, onToggle }: { item: FeedbackItem; upstream:
 }
 
 export function FeedbackInbox() {
-  const [inbox, setInbox] = useState<Inbox | null>(null);
-  const [hidden, setHidden] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  useEffect(() => {
-    request()
-      .then(setInbox)
-      .catch((err: { status?: number }) => {
-        // 403: not an operator. 404: a server from before this panel.
-        if (err.status === 403 || err.status === 404) setHidden(true);
-      });
-  }, []);
-
-  const share = async (crashSharing: "share" | "off") => {
-    setBusy("sharing");
-    try {
-      setInbox(await request({ crashSharing }));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const toggle = async (item: FeedbackItem) => {
-    setBusy(item.id);
-    try {
-      setInbox(await request({ id: item.id, done: !item.done }));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save that.");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  // Operators only: nothing shows until the server says this person is one.
-  if (hidden || !inbox) return null;
-  const open = inbox.items.filter((i) => !i.done);
-  const done = inbox.items.filter((i) => i.done);
+  const { inbox, open, done, busy, share, toggle } = useFeedbackInbox(api);
+  if (!inbox) return null;
 
   return (
     <SettingsPanel
@@ -118,10 +68,10 @@ export function FeedbackInbox() {
           <p className="text-sm font-medium">{CRASH_SHARE_QUESTION.title}</p>
           <p className="text-xs text-muted-foreground">{CRASH_SHARE_QUESTION.body}</p>
           <div className="flex gap-2 pt-1">
-            <Button size="sm" disabled={busy === "sharing"} onClick={() => void share("share")}>
+            <Button size="sm" disabled={busy === "sharing"} onClick={() => share("share")}>
               {CRASH_SHARE_QUESTION.share}
             </Button>
-            <Button size="sm" variant="outline" disabled={busy === "sharing"} onClick={() => void share("off")}>
+            <Button size="sm" variant="outline" disabled={busy === "sharing"} onClick={() => share("off")}>
               {CRASH_SHARE_QUESTION.keep}
             </Button>
           </div>
@@ -134,7 +84,7 @@ export function FeedbackInbox() {
             description="Without names, households or items."
             checked={inbox.crashSharing === "share"}
             disabled={busy === "sharing"}
-            onChange={(on) => void share(on ? "share" : "off")}
+            onChange={(on) => share(on ? "share" : "off")}
           />
         </SettingsInset>
       )}
@@ -152,7 +102,7 @@ export function FeedbackInbox() {
                     item={item}
                     upstream={offersUpstreamReport(inbox, item)}
                     busy={busy === item.id}
-                    onToggle={() => void toggle(item)}
+                    onToggle={() => toggle(item)}
                   />
                 ))}
               </SettingsInset>
@@ -168,7 +118,7 @@ export function FeedbackInbox() {
                     item={item}
                     upstream={offersUpstreamReport(inbox, item)}
                     busy={busy === item.id}
-                    onToggle={() => void toggle(item)}
+                    onToggle={() => toggle(item)}
                   />
                 ))}
               </SettingsInset>

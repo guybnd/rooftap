@@ -9,6 +9,7 @@ import {
   ideaKeptFrom,
   ideasForOccasion,
   nextOccasionDay,
+  pastGifts,
   sortOccasions,
   suggestedOccasionTitle,
   takenBy,
@@ -54,7 +55,7 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     {
       description: occasionDatesOnly
         ? "Occasions: the household's birthdays, anniversaries, holidays and other days, soonest first, with next_date, days_to and who it is for. Dates only: gift plans are not available here."
-        : "Occasions: the household's birthdays, anniversaries and other days, soonest first, with next_date, days_to, who it is for (person_user_id for a member, person for a name), the gift budget and the gift ideas so far (status idea, watching, bought or booked; prices in cents; kept_from names the members an idea is kept from). wishlists lists each member's own wishlist; taken says someone already plans to give that thing. Never tell a member about ideas kept from them.",
+        : "Occasions: the household's birthdays, anniversaries and other days, soonest first, with next_date, days_to, who it is for (person_user_id for a member, person for a name), the gift budget and the gift ideas so far (status idea, watching, bought or booked; prices in cents; kept_from names the members an idea is kept from). ideas and the budget are for the next time the day falls; past_gifts holds what was given in earlier years. wishlists lists each member's own wishlist; taken says someone already plans to give that thing. Never tell a member about ideas kept from them.",
     },
     async () => {
       const { today, occasions } = await occasionsContext(admin, db);
@@ -83,6 +84,11 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         ...(i.for_user_id ? { for: nameOf(i.for_user_id) } : i.for_name ? { for: i.for_name } : {}),
         ...(i.hidden_from.length ? { kept_from: i.hidden_from.map(nameOf) } : {}),
       });
+      /** Gifts of the years before: done, and no part of the next one's budget. */
+      const past = (o: Occasion) => {
+        const years = pastGifts(ideas, o, today).map((y) => ({ given_on: y.day, spent_cents: y.spentCents, gifts: y.ideas.map(ideaOut) }));
+        return years.length ? { past_gifts: years } : {};
+      };
       const loose = ideas.filter((i) => !i.occasion_id || !occasions.some((o) => o.id === i.occasion_id));
       const owners = [...new Set(wishes.map((w) => w.user_id))];
       return ok({
@@ -99,7 +105,8 @@ export function occasionsTools(ctx: HouseholdToolContext): HouseholdTool[] {
           ...(o.budget_cents != null ? { budget_cents: o.budget_cents } : {}),
           ...(o.notes ? { notes: o.notes } : {}),
           ...(o.hidden_from.length ? { kept_from: o.hidden_from.map(nameOf) } : {}),
-          ideas: ideasForOccasion(ideas, o.id).map(ideaOut),
+          ideas: ideasForOccasion(ideas, o, today).map(ideaOut),
+          ...past(o),
         })),
         ...(loose.length ? { other_ideas: loose.map(ideaOut) } : {}),
         wishlists: owners.map((owner) => ({

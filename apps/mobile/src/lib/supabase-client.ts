@@ -82,7 +82,7 @@ export function getCurrentSupabaseClient(): SupabaseClient {
   return client;
 }
 
-// The one way a session ends here: first this phone's pushes and saved answers
+// The one way a session ends here, and only here (other devices stay signed in): first this phone's pushes and saved answers
 // (core leaveDevice, which needs the session to still work), then the session.
 async function endSession(config: PublicConfig): Promise<void> {
   const supabase = getSupabaseClient(config);

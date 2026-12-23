@@ -114,8 +114,20 @@ function byDishOrder(a: MealPlanEntry, b: MealPlanEntry): number {
   );
 }
 
+/** Whether a row stands on the plan: not taken off, and its recipe not deleted. */
+const isOnPlan = (e: MealPlanEntry | null | undefined, recipes: KnownRecipes): e is MealPlanEntry =>
+  !!e && !e.deleted && (!e.recipe_id || recipes.has(e.recipe_id));
+
+/** The recipes a household has, by id: all that a plan needs to know which dishes still stand. */
+export type KnownRecipes = Pick<ReadonlyMap<string, unknown>, 'has'>;
+
 /**
  * Each night's dishes for `slot`, in order: mains, then sides, then dessert.
+ * A dish whose recipe was deleted is not on its night: the night is free, and
+ * nothing here shows or counts it. Its row stays, so a recipe that comes back
+ * brings its night along.
+
+ *
  * A night is either recipes or one label. Two people can plan the same night
  * offline, so the table has no unique key: recipe rows beat label rows, the
  * newest label wins among labels, and a recipe added twice shows once.
@@ -125,12 +137,13 @@ function byDishOrder(a: MealPlanEntry, b: MealPlanEntry): number {
  */
 export function mealDishesByDate(
   entries: readonly MealPlanEntry[],
+  recipes: KnownRecipes,
   slot: MealSlot = 'dinner',
   multiDish = true,
 ): Map<string, MealPlanEntry[]> {
   const rows = new Map<string, MealPlanEntry[]>();
   for (const e of entries) {
-    if (!e || e.deleted || (e.slot ?? 'dinner') !== slot) continue;
+    if (!isOnPlan(e, recipes) || (e.slot ?? 'dinner') !== slot) continue;
     const list = rows.get(e.date);
     if (list) list.push(e);
     else rows.set(e.date, [e]);
@@ -163,23 +176,25 @@ export function mealDishesByDate(
 /** The night's first dish (its main) per date: what a one-line summary shows. */
 export function mealEntriesByDate(
   entries: readonly MealPlanEntry[],
+  recipes: KnownRecipes,
   slot: MealSlot = 'dinner',
   multiDish = true,
 ): Map<string, MealPlanEntry> {
   const out = new Map<string, MealPlanEntry>();
-  for (const [date, dishes] of mealDishesByDate(entries, slot, multiDish)) out.set(date, dishes[0]);
+  for (const [date, dishes] of mealDishesByDate(entries, recipes, slot, multiDish)) out.set(date, dishes[0]);
   return out;
 }
 
 /** Live rows for a night that it doesn't show (offline duplicates), which a write should tidy away. */
 export function shadowedMealEntries(
   entries: readonly MealPlanEntry[],
+  recipes: KnownRecipes,
   date: string,
   slot: MealSlot = 'dinner',
   multiDish = true,
 ): MealPlanEntry[] {
-  const shown = new Set((mealDishesByDate(entries, slot, multiDish).get(date) ?? []).map((e) => e.id));
-  return entries.filter((e) => e && !e.deleted && e.date === date && (e.slot ?? 'dinner') === slot && !shown.has(e.id));
+  const shown = new Set((mealDishesByDate(entries, recipes, slot, multiDish).get(date) ?? []).map((e) => e.id));
+  return entries.filter((e) => isOnPlan(e, recipes) && e.date === date && (e.slot ?? 'dinner') === slot && !shown.has(e.id));
 }
 
 /** The role a new dish takes: a main when the night has none, else a side. */
@@ -246,9 +261,9 @@ export interface MealNightPlan {
  * live rows (one date and slot) in, updates, inserts and soft deletes out.
  * Rows the night doesn't show (offline duplicates) are always tidied away.
  */
-export function planMealNight(rows: readonly MealPlanEntry[], date: string, change: MealNightChange): MealNightPlan | { error: string } {
-  const dishes = mealDishesByDate(rows).get(date) ?? [];
-  const remove = new Set(shadowedMealEntries(rows, date));
+export function planMealNight(rows: readonly MealPlanEntry[], known: KnownRecipes, date: string, change: MealNightChange): MealNightPlan | { error: string } {
+  const dishes = mealDishesByDate(rows, known).get(date) ?? [];
+  const remove = new Set(shadowedMealEntries(rows, known, date));
   const removeIds = new Set([...remove].map((e) => e.id));
   const updates = new Map<string, Partial<MealPlanEntry>>();
   const inserts: MealNightPlan['inserts'] = [];
@@ -563,7 +578,7 @@ export function tonightLine(
   todayISO: string,
   multiDish = true,
 ): { title: string; time: string | null; entry: MealPlanEntry } | null {
-  const dishes = mealDishesByDate(entries, 'dinner', multiDish).get(todayISO) ?? [];
+  const dishes = mealDishesByDate(entries, recipesById, 'dinner', multiDish).get(todayISO) ?? [];
   const entry = dishes[0];
   const title = dishesTitle(dishes, recipesById) ?? mealTitle(entry, recipesById);
   if (!entry || !title) return null;

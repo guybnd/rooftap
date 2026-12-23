@@ -42,6 +42,13 @@ export function formatMoneyIn(minorUnits: number, currency: string): string {
   return formatter ? formatter.format(units) : `${currency} ${Math.round(units)}`;
 }
 
+/** Minor units to the cent, and without cents when there are none: "$186.40", "$40". */
+export function formatExactIn(minorUnits: number, currency: string): string {
+  const digits = minorUnits % 100 === 0 ? 0 : 2;
+  const formatter = moneyFormatter(currency, digits);
+  return formatter ? formatter.format(minorUnits / 100) : `${(minorUnits / 100).toFixed(digits)} ${currency}`;
+}
+
 // Digits grouped by spaces or apostrophes ("1 799,00", "1'799.00"), else digits with any dots and commas between them.
 const AMOUNT_TEXT = /\d{1,3}(?:[\s'\u2019]\d{3})+(?!\d)(?:[.,]\d+)?|[.,]?\d+(?:[.,]\d+)*/;
 

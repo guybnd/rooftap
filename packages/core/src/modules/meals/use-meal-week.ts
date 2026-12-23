@@ -150,7 +150,7 @@ export function useMealWeek(input: {
   }, [allIngredients]);
 
   const weekDates = useMemo(() => mealWeekDates(weekStart), [weekStart]);
-  const dishesByDate = useMemo(() => mealDishesByDate(allEntries, 'dinner', multiDish), [allEntries, multiDish]);
+  const dishesByDate = useMemo(() => mealDishesByDate(allEntries, recipesById, 'dinner', multiDish), [allEntries, recipesById, multiDish]);
   const byDate = useMemo(() => new Map([...dishesByDate].map(([date, rows]) => [date, rows[0]])), [dishesByDate]);
   /** Every recipe row in the week, for the shopping counts. */
   const weekDishes = useMemo(
@@ -228,9 +228,9 @@ export function useMealWeek(input: {
   // Rows a night doesn't show (two people planned it offline) go once it's edited.
   const tidy = useCallback(
     (date: string, keepIds: readonly string[]) => {
-      for (const e of shadowedMealEntries(allEntries, date, 'dinner', multiDish)) if (!keepIds.includes(e.id)) softDeleteRow(e.id);
+      for (const e of shadowedMealEntries(allEntries, recipesById, date, 'dinner', multiDish)) if (!keepIds.includes(e.id)) softDeleteRow(e.id);
     },
-    [allEntries, multiDish, softDeleteRow],
+    [allEntries, recipesById, multiDish, softDeleteRow],
   );
 
   /** The dish columns, only for a server that has them. */
@@ -419,12 +419,8 @@ export function useTonightMeal(groupId: string | null | undefined, on: boolean, 
   const entries$ = mealPlanEntries$(on ? groupId : undefined);
   const recs$ = recipes$(on ? groupId : undefined);
   const entries = useRows(entries$, (e) => e.date === today);
-  const recipeIds = useMemo(
-    () => (mealDishesByDate(entries, 'dinner', multiDish).get(today) ?? []).flatMap((e) => (e.recipe_id ? [e.recipe_id] : [])),
-    [entries, today, multiDish],
-  );
   // useRows keeps the array until one of tonight's recipes changes, so the line below builds once per change.
-  const recipeIdSet = useMemo(() => new Set(recipeIds), [recipeIds]);
+  const recipeIdSet = useMemo(() => new Set(entries.map((e) => e.recipe_id)), [entries]);
   const recipes = useRows(recs$, (r) => recipeIdSet.has(r.id));
   return useMemo(() => {
     if (!on) return null;
