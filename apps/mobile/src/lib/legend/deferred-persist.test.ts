@@ -143,4 +143,30 @@ describe('DeferredPersistSqlite', () => {
     await plugin.flush();
     expect(storage.log).toEqual(['remove tasks__m']);
   });
+
+  it('writes a table no store holds straight to disk, rows first, and keeps it out of memory', async () => {
+    const storage = fakeStorage();
+    const plugin = new DeferredPersistSqlite(storage);
+    // A look for unsent changes came first: the old metadata must not stay.
+    expect(plugin.getMetadata('cars')).toEqual({});
+    expect(await plugin.writeTable('cars', { a: { id: 'a' } }, { lastSync: 5 }, () => true)).toBe(true);
+    expect(storage.log).toEqual(['set cars', 'set cars__m']);
+    expect((plugin as unknown as { data: object }).data).toEqual({});
+    expect(plugin.getMetadata('cars')).toEqual({ lastSync: 5 });
+    expect(plugin.getTable('cars', {})).toEqual({ a: { id: 'a' } });
+    // Read by a store now: that copy counts.
+    expect(await plugin.writeTable('cars', {}, {}, () => true)).toBe(false);
+  });
+
+  it('stops between rows and metadata when a store opens, and says so when the disk fails', async () => {
+    const storage = fakeStorage();
+    const plugin = new DeferredPersistSqlite(storage);
+    let asked = 0;
+    expect(await plugin.writeTable('cars', { a: 1 }, { lastSync: 5 }, () => ++asked < 2)).toBe(false);
+    expect(storage.disk.has('cars__m')).toBe(false);
+    storage.failNext('bins');
+    await expect(plugin.writeTable('bins', { a: 1 }, { lastSync: 5 }, () => true)).rejects.toThrow('disk full');
+    expect(storage.disk.has('bins__m')).toBe(false);
+    expect(await plugin.writeTable('bins', { a: 1 }, { lastSync: 5 }, () => true)).toBe(true);
+  });
 });

@@ -1,4 +1,4 @@
-# Supabase Edge Functions — Task Push Notifications (FLUX-128, HOUP-154)
+# Supabase Edge Functions: Task Push Notifications (FLUX-128, HOUP-154)
 
 Task push notifications, web (VAPID Web Push) and native (Expo Push). Sends
 originate here (Deno). Web's subscribe/unsubscribe flow lives in the Next app
@@ -18,12 +18,13 @@ from the same three notify-* functions below via `sendToUsers()`.
 | `notify-event-reminders` | `pg_cron` every 15 minutes | Pushes calendar event reminders, a week and a day before by default (`events.reminder_days`), to the household (or the creator, for a private event), in each reader's own morning like `notify-due-reminders`, with the forecast at the household's home (Open-Meteo). |
 | `notify-leave-time` | `pg_cron` every 5 minutes | Pushes "Leave by 6:40pm" for events with a travel mode, using the travel time from home saved on the event (`events.travel_minutes`), each reader's own lead time before leaving (`user_settings.leave_alert_minutes`, 30 or 60, default 60), once per person per start time (`event_leave_notices`). |
 | `notify-bin-night` | `pg_cron` every 15 minutes | Pushes "Bins out tonight" on the night before a collection, once the household's push time (`bin_plans.push_at`, 9 pm by default) has passed in its time zone and the bins aren't marked out. It goes to whoever's turn it is, or to everyone with no rotation, once per collection (`bin_night_pushes`). The schedule rules are `_shared/bin-schedule.ts`, the twin of core's `modules/bins/bins.ts`. |
-| `notify-morning-summary` | `pg_cron` every 15 minutes | Pushes each person what is on today at their own time (`user_settings.morning_summary_at`, 7:30 by default, in `user_settings.timezone`): weather, occasions, events, to-dos due and overdue, bins tonight, dinner and the first to-do tomorrow, under the same privacy rules as the apps. On by default; once per person per day (`morning_summary_pushes`). With `SITE_URL` set, Plus and self-hosted households get it written by the Assistant through the web app's `/api/notify/morning-summary`; otherwise, or on any failure, the plain list goes out. The rules are `_shared/morning-summary.ts`. |
+| `notify-morning-summary` | `pg_cron` every 15 minutes | Pushes each person what is on today at their own time (`user_settings.morning_summary_at`, 7:30 by default, in `user_settings.timezone`): weather, occasions, events, to-dos due and overdue, bins tonight, dinner and the first to-do tomorrow, under the same privacy rules as the apps. On by default, once per person per day (`morning_summary_pushes`). With `SITE_URL` set, Plus and self-hosted households get it written by the Assistant through the web app's `/api/notify/morning-summary`; otherwise, or on any failure, the plain list goes out. The rules are `_shared/morning-summary.ts`. |
 | `notify-task-assigned` | DB trigger on `household_tasks` (assigned_to change) | Pushes "assigned to you" to the new assignee, unless they gave themselves the to-do. |
 | `notify-task-comment` | DB trigger on `household_task_comments` (insert) | Pushes "Ava tagged you" to the people the comment tags (`mentions`) who can see the to-do, and "new comment" to the task assignees and prior commenters, minus the author and the tagged people. |
 | `notify-comment` | DB trigger on `cost_item_comments` and `setup_item_comments` (insert, only when the comment tags someone) | Pushes "Ava tagged you" to the tagged people who can see the item. The rules for both are `_shared/comment-push.ts` and `notify-plans.ts` (`mentionPush`). |
-| `_shared/send-push.ts` | — | Shared VAPID setup + web-push subscription lookup/send/pruning, and Expo push token lookup/send/pruning (`sendExpoPush`); `sendToUsers()` fans out to both. |
-| `_shared/modules.ts`, `_shared/module-rules.ts` | — | The household's enabled modules (`group_modules` plus the server's `HOMEUP_MODULES`) and which module owns a task. `module-rules.ts` is the Deno twin of core's rules; `packages/core/src/task-modules.test.ts` checks the two agree. `calendar-push` and `calendar-sync` use them too, so Google Calendar sync follows modules. |
+| `_shared/send-push.ts` | none | Shared VAPID setup + web-push subscription lookup/send/pruning, and Expo push token lookup/send/pruning (`sendExpoPush`). `sendToUsers()` fans out to both. |
+| `_shared/send-once.ts` | none | Sends each timed push to a person once (`sendOnce`). It writes down whom the push is for before it sends. When a send fails for one person, it takes that note back, and the next run tries only them. Used by bin night (`bin_night_pushes.missed`), time to leave and the morning summary. To-do and event reminders do the same for a whole morning (`sendMorning`). |
+| `_shared/modules.ts`, `_shared/module-rules.ts` | none | The household's enabled modules (`group_modules` plus the server's `HOMEUP_MODULES`) and which module owns a task. `module-rules.ts` is the Deno twin of core's rules, and `packages/core/src/task-modules.test.ts` checks the two agree. `calendar-push` and `calendar-sync` use them too, so Google Calendar sync follows modules. |
 
 All payloads carry a stable `tag` (`due-`/`assigned-`/`comment-` + task id) so
 one logical notification dedupes across a user's devices, and deep-link to
@@ -42,7 +43,7 @@ and open `/costs` or `/documents` instead of the task.
 npx web-push generate-vapid-keys
 ```
 
-Put the **public** key in the Next app env and ship it to the client; keep the
+Put the **public** key in the Next app env and ship it to the client. Keep the
 **private** key server-side only.
 
 `.env.local` (Next):
@@ -51,7 +52,7 @@ Put the **public** key in the Next app env and ship it to the client; keep the
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<public>
 ```
 
-> The Next app only needs the public key — it never sends pushes, only stores
+> The Next app only needs the public key. It never sends pushes, only stores
 > subscriptions. `SUPABASE_SERVICE_ROLE_KEY` must also be set for the subscribe route.
 
 ### 2. Set Edge Function secrets
@@ -68,7 +69,7 @@ supabase secrets set \
 ### 3. Configure Vault secrets for the DB → function calls (Phase 2 + cron)
 
 **Hosted Supabase only.** On the self-hosted compose stack (`.docs/self-hosting.md`)
-this step runs automatically — `scripts/apply-migrations.sh` seeds both secrets
+this step runs automatically: `scripts/apply-migrations.sh` seeds both secrets
 on first boot. Only follow this step against a hosted Supabase project.
 
 The triggers and the cron job call the functions through `pg_net`, reading the
@@ -82,10 +83,10 @@ select vault.create_secret('<service-role-key>',               'service_role_key
 Until both exist, `public.notify_edge_function` is a safe no-op (it logs a notice
 and never blocks the task write).
 
-**Rotation caveat (self-host):** the auto-seed only creates, never updates —
+**Rotation caveat (self-host):** the auto-seed only creates, never updates:
 if you regenerate `SERVICE_ROLE_KEY` against an existing `db-data` volume, the
 seeded `service_role_key` row goes stale and push notifications 401 with no
-new warning. `.env.example` already says never to regenerate that key; if you
+new warning. `.env.example` already says never to regenerate that key. If you
 must, update the Vault row by hand with `select vault.update_secret(...)` (or
 delete and re-run the seed).
 
@@ -103,11 +104,11 @@ supabase db push   # applies migrations: push_subscriptions + triggers/cron
 ```
 
 **Caller authorization.** `verify_jwt` stays enabled (the default), but it is *not*
-sufficient on its own — it accepts any project-signed JWT, including the public anon
+sufficient on its own. It accepts any project-signed JWT, including the public anon
 key shipped to every browser. So each function additionally calls `requireServiceRole`
 (`_shared/send-push.ts`) and rejects (401) any request whose bearer is not the
 service-role key. The triggers and cron send the service-role key via `pg_net`, so
-they pass; arbitrary callers with only the anon key cannot push to users.
+they pass. Arbitrary callers with only the anon key cannot push to users.
 
 ## Deploy-time validation checklist
 
@@ -116,7 +117,7 @@ dev) or without a deployed Supabase project, so validate them after deploy:
 
 1. **⚠️ Deno web-push (main flagged risk).** `_shared/send-push.ts` imports
    `npm:web-push`. If the deployed Edge runtime rejects it (Node-crypto/https
-   incompat), swap to the pure-Deno fallback **`jsr:@negrel/webpush`** — note that
+   incompat), swap to the pure-Deno fallback **`jsr:@negrel/webpush`**. Note that
    it needs VAPID keys in **JWK** form (generate with its
    `cmd/generate-vapid-keys.ts`) rather than the base64url form used here.
    Quick check: invoke `notify-due-reminders` and confirm a 200 + a delivered push.

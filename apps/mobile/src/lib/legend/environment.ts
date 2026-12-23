@@ -102,6 +102,8 @@ const appStateFanOut = createFanOut<AppStateStatus>((emit) => {
   return () => sub.remove();
 });
 
+const tableName = (storageName: string, scope: string) => `${storageName}__${scope}`;
+
 const nativeStoreEnvironment: StoreEnvironment = {
   get supabase() {
     return getCurrentSupabaseClient();
@@ -111,7 +113,10 @@ const nativeStoreEnvironment: StoreEnvironment = {
     // no IndexedDB-style `prefixID` option, so groupId is folded straight
     // into the persist `name` — two groups' stores never share one local
     // table.
-    return { name: `${storageName}__${groupId}`, plugin: getSqlitePersist(), retrySync: true };
+    return { name: tableName(storageName, groupId), plugin: getSqlitePersist(), retrySync: true };
+  },
+  saveCopy(storageName, scope, rows, lastSync, free) {
+    return getSqlitePersist().writeTable(tableName(storageName, scope), rows, lastSync ? { lastSync } : {}, free);
   },
   isOnline() {
     return cachedIsConnected;

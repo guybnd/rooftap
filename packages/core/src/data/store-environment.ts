@@ -22,6 +22,13 @@ export interface StoreEnvironment {
    * local caches ever share one table.
    */
   getPersistConfig(storageName: string, scope: string): Record<string, unknown>;
+  /**
+   * Writes one list's whole copy straight to the device, rows first and then
+   * `lastSync`, for a list whose store is not running (GroupStore.saveCopy).
+   * `free` is asked before each write; false stops it. Resolves true once all
+   * of it is on the device. Without it (web) lists are saved by opening them.
+   */
+  saveCopy?(storageName: string, scope: string, rows: object, lastSync: number, free: () => boolean): Promise<boolean>;
   /** Replaces `navigator.onLine` in the write-path `onError` guard. */
   isOnline(): boolean;
   /** Replaces `document.visibilityState === 'visible'`. */

@@ -159,7 +159,9 @@ function withOwnPrivateRows(tables: Record<string, Row[]>): Record<string, Row[]
   const add = (table: string, row: Row) => (tables[table] = [...(tables[table] ?? []), { ...base, ...row }]);
   add("household_tasks", { id: "m1", title: "MINEONLY task", private: true, assigned_to: ME, created_by: ME, due_date: today, completed: false, priority: "medium" });
   // At dinner time, so the meal plan would hint at it.
+  // Tonight's for the meal plan, and one that is still to come at any hour of the day.
   add("events", { id: "m2", title: "MINEONLY event", private: true, created_by: ME, starts_at: `${today}T19:00:00Z`, ends_at: `${today}T20:00:00Z`, all_day: false, category: "other" });
+  add("events", { id: "m2b", title: "MINEONLY event", private: true, created_by: ME, starts_at: soon, ends_at: soon, all_day: false, category: "other" });
   add("grocery_items", { id: "m3", name: "MINEONLY grocery", private: true, assigned_to: ME, status: "needed", aisle: "Dairy" });
   add("setup_items", { id: "m4", name: "MINEONLY setup", private: true, created_by: ME, assigned_to: ME, status: "needed", room: "Kitchen" });
   add("loyalty_cards", { id: "m5", name: "MINEONLY card", number: "6014355511112222", format: "code128", private: true, created_by: ME, user_id: ME });

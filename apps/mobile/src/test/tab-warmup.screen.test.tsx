@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { Text } from 'react-native';
+import { Keyboard, Text } from 'react-native';
 import { WARM_TABS, type Section } from '@homeup/core';
 
 const prefetch = vi.fn();
@@ -14,7 +14,7 @@ vi.mock('expo-router', () => ({ router: { prefetch: (href: string) => prefetch(h
 // Motion on, so a tapped first visit waits for its slide.
 vi.mock('@homeup/ui', async (actual) => ({ ...(await actual<typeof import('@homeup/ui')>()), useStillMotion: () => false }));
 
-const { useTabWarmup, resetTabWarmup, noteTouch } = await import('../components/nav/tab-warmup');
+const { appIdle, useTabWarmup, resetTabWarmup, noteTouch } = await import('../components/nav/tab-warmup');
 const { DeferredScene } = await import('../components/nav/deferred-scene');
 
 const section = (id: string) => ({ id, basePath: `/${id}` }) as Section;
@@ -143,5 +143,20 @@ describe('DeferredScene', () => {
     render(<DeferredScene navigation={nav(true)}><Text>home</Text></DeferredScene>);
     const view = render(<DeferredScene navigation={nav(true)}><Text>tapped</Text></DeferredScene>);
     expect(view.queryByText('tapped')).toBeNull();
+  });
+});
+
+describe('background work', () => {
+  it('waits for touches and for the keyboard (HOUP-1118)', () => {
+    vi.useFakeTimers();
+    expect(appIdle()).toBe(true);
+    noteTouch(true);
+    noteTouch(false);
+    expect(appIdle()).toBe(false);
+    vi.advanceTimersByTime(WARM_TABS.idleMs);
+    expect(appIdle()).toBe(true);
+    const typing = vi.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    expect(appIdle()).toBe(false);
+    typing.mockRestore();
   });
 });

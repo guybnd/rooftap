@@ -3,7 +3,8 @@
 // device, once their own time (user_settings.morning_summary_at, 7:30 am by
 // default) has passed in their time zone, it sends what is on today: weather,
 // occasions, events, to-dos due and overdue, bins tonight, dinner and the
-// first to-do tomorrow. Once a day per person (morning_summary_pushes).
+// first to-do tomorrow. Once a day per person (morning_summary_pushes), and
+// again when a failed send kept it from them (_shared/send-once.ts).
 //
 // What a person sees follows the apps' privacy rules: "Just me" to-dos and
 // private events only reach their owner, kept occasions never reach the
@@ -19,6 +20,7 @@ import { createModuleLookup, taskOwnerModule } from "../_shared/modules.ts";
 import { addDaysISO, binDueDate, binNamesPhrase, binTurn, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
 import { eventForecastTextFrom, openMeteoEventForecastUrl } from "../_shared/event-forecast.ts";
 import { zoneOrFallback } from "../_shared/notify-plans.ts";
+import { sendOnce, summaryNote } from "../_shared/send-once.ts";
 import {
   buildMorningSummary,
   morningSummaryDue,
@@ -80,32 +82,28 @@ Deno.serve(async (req) => {
       const groupId = groupOf.get(userId);
       if (!date || !groupId) continue;
 
-      // Claim the day first: a failed send shouldn't make the next run push twice.
-      const { error: claimError } = await admin
-        .from("morning_summary_pushes")
-        .insert({ user_id: userId, local_date: date, sent_at: now.toISOString() });
-      if (claimError) {
-        if (claimError.code !== "23505") console.error("morning summary claim failed", claimError.message);
-        continue;
-      }
-      due += 1;
-
+      const note = summaryNote(userId, date, now);
       try {
-        const summary = await summaryFor(admin, { userId, groupId, today: date, timeZone, enabled: await modulesFor(groupId) });
-        if (summary.quiet && s?.morning_summary_quiet === false) continue;
-        let text: { title: string; lines: string[] } = summary;
-        if (!summary.quiet && s?.morning_summary_ai !== false) {
-          const ai = await assistantWritten(userId, groupId, date, summary);
-          if (ai) {
-            text = ai;
-            written += 1;
+        // Building the summary is part of the send: when it fails, the next run tries again.
+        const result = await sendOnce(admin, note, [userId], async () => {
+          const summary = await summaryFor(admin, { userId, groupId, today: date, timeZone, enabled: await modulesFor(groupId) });
+          if (summary.quiet && s?.morning_summary_quiet === false) return { sent: 0, pruned: 0, reached: [], missed: [] };
+          let text: { title: string; lines: string[] } = summary;
+          // A second try sends the plain list: the Assistant writes, and costs, once a day.
+          if (!summary.quiet && s?.morning_summary_ai !== false && !note.retry) {
+            const ai = await assistantWritten(userId, groupId, date, summary);
+            if (ai) {
+              text = ai;
+              written += 1;
+            }
           }
-        }
-        const result = await sendToUsers(admin, groupId, [userId], morningSummaryPush(userId, date, text));
+          return sendToUsers(admin, groupId, [userId], morningSummaryPush(userId, date, text));
+        });
+        if (result.claimed) due += 1;
         sent += result.sent;
         pruned += result.pruned;
       } catch (err) {
-        console.error("morning summary failed for one person", err);
+        console.error("morning summary claim failed", err);
       }
     }
 

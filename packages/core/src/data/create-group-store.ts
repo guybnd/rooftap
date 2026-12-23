@@ -61,6 +61,15 @@ export type GroupStore<T> = ((groupId: string | undefined | null) => Observable<
   readonly collection: string;
   /** The name of the store's local copy, for StoreEnvironment.getPersistConfig. */
   readonly storageName: string;
+  /**
+   * Reads the whole list and saves it on this device without starting the
+   * store: no live connection, and no rows held in memory. The store, when a
+   * page opens it, starts from that copy. `wanted` is asked again before each
+   * write. False when nothing was saved: the store runs already (it saves its
+   * own copy), it has unsent changes, or the platform can't. Throws when the
+   * read fails.
+   */
+  saveCopy(groupId: string, wanted: () => boolean): Promise<boolean>;
 };
 
 let configured = false;
@@ -115,6 +124,15 @@ export function storeRequiredFields(store$: Observable<GroupRecord<SyncedRow>>):
 // is written after its rows: this mark is on the device before they are, so
 // an app closed in between would claim an empty list.
 const SAVED_COPY_PREFIX = 'legend:saved:';
+
+/** When the server last answered for this list on this device (epoch ms), 0 for never. */
+export function savedCopyAt(collection: string, groupId: string): number {
+  try {
+    return Number.parseInt(getStoreEnvironment().keyValue.getItem(`${SAVED_COPY_PREFIX}${collection}:${cacheScope(groupId)}`) ?? '', 10) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** False for the empty stand-in a page gets before its household is known: it has no saved copy to open. */
 export function isHouseholdStore(store: Observable): boolean {
@@ -409,6 +427,17 @@ export async function reconcileHiddenRows<T extends SyncedRow>(
   }
 }
 
+/** Whether a list's copy on this device holds changes the server never got. Reads the saved copy, without starting the store. */
+export function pendingOnDevice(storageName: string, scope: string): boolean {
+  const config = getStoreEnvironment().getPersistConfig(storageName, scope) as {
+    name?: string;
+    plugin?: { getMetadata?: (table: string, config: unknown) => { pending?: Record<string, unknown> } | null | undefined };
+  };
+  if (!config.name) return false;
+  const pending = config.plugin?.getMetadata?.(config.name, config)?.pending;
+  return !!pending && Object.keys(pending).length > 0;
+}
+
 /** Writes a store's waiting changes to its local copy, as Legend does after each write. */
 function savePending(config: unknown, pending: Record<string, unknown>): void {
   const { name, plugin } = config as {
@@ -473,6 +502,40 @@ export function createGroupStore<T extends SyncedRow>(config: {
   });
   const empty$ = observable<GroupRecord<T>>({});
 
+  /** Every row of the household's list, or only what changed after `since`. `asking` runs right before the question goes out. */
+  async function readRows(env: StoreEnvironment, groupId: string, mine: () => Promise<boolean>, since?: number, asking?: () => void) {
+    if (!(await mine())) throw new Error(WRONG_PERSON);
+    asking?.();
+    const read = await readAllRows<T>(
+      () => {
+        const rows = env.supabase.from(collection).select().eq('group_id', groupId);
+        return since ? rows.gt('updated_at', new Date(since).toISOString()) : rows.eq('deleted', false);
+      },
+      { by: 'updated_at' },
+    );
+    if (!(await mine())) throw new Error(WRONG_PERSON);
+    return read;
+  }
+
+  async function saveCopy(groupId: string, wanted: () => boolean): Promise<boolean> {
+    const env = getStoreEnvironment();
+    const scope = cacheScope(groupId);
+    const who = cachePerson();
+    const madeIn = turn;
+    const free = () => madeIn === turn && !stores.has(scope) && wanted();
+    if (!env.saveCopy || !free() || pendingOnDevice(storageName, scope)) return false;
+    const { data, error } = await readRows(env, groupId, async () => madeIn === turn && (await sessionIsFor(env.supabase, who)));
+    if (error) throw Object.assign(new Error(error.message), error);
+    // As the store would have saved them: by id, and marked with the newest change it holds.
+    const rows: GroupRecord<T> = Object.fromEntries((data ?? []).map((row) => [row.id, normalizeRow ? normalizeRow(row) : row]));
+    const lastSync = (data ?? []).reduce((newest, row) => Math.max(newest, Date.parse((row as { updated_at?: string }).updated_at ?? '') || 0), 0);
+    if (!(await env.saveCopy(storageName, scope, rows, lastSync, free))) return false;
+    // Only now that the rows are on the device.
+    markSavedCopy(collection, scope, rows as unknown as GroupRecord<SyncedRow>);
+    markResetSyncDone(collection, groupId);
+    return true;
+  }
+
   function store$(groupId: string | undefined | null): Observable<GroupRecord<T>> {
     if (!groupId) return empty$;
     ensureLegendConfigured();
@@ -528,19 +591,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
           filter: (async (_select: any, params?: { lastSync?: number }) => {
             let then = rowVersions(undefined);
             const answer = await untilReached(
-              async () => {
-                if (!(await mine())) throw new Error(WRONG_PERSON);
-                then = rowVersions(store!.peek());
-                const rows = await readAllRows<T>(
-                  () => {
-                    const inGroup = env.supabase.from(collection).select().eq('group_id', groupId);
-                    return params?.lastSync ? inGroup.gt('updated_at', new Date(params.lastSync).toISOString()) : inGroup.eq('deleted', false);
-                  },
-                  { by: 'updated_at' },
-                );
-                if (!(await mine())) throw new Error(WRONG_PERSON);
-                return rows;
-              },
+              () => readRows(env, groupId, mine, params?.lastSync, () => (then = rowVersions(store!.peek()))),
               () => madeIn === turn,
               collection,
             );
@@ -590,7 +641,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
     }
     return store;
   }
-  return Object.assign(store$, { collection, storageName });
+  return Object.assign(store$, { collection, storageName, saveCopy });
 }
 
 /**

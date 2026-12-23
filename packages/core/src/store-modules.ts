@@ -11,6 +11,7 @@
 
 import type { ModuleId } from './modules';
 import { ALL_MANIFESTS } from './module-manifests';
+import { schemaAtLeast, type ServerSchema } from './server-features';
 
 /** Synced table -> the modules whose being on syncs it, from each manifest's `sync` tables. */
 export const STORE_MODULES: Readonly<Record<string, readonly ModuleId[]>> = Object.fromEntries(
@@ -20,6 +21,17 @@ export const STORE_MODULES: Readonly<Record<string, readonly ModuleId[]>> = Obje
 );
 
 export type StoreCollection = string;
+
+/** Synced table -> the migration that created it, for the tables newer than their modules. */
+export const STORE_MIN_SCHEMA: Readonly<Record<string, string>> = Object.fromEntries(
+  ALL_MANIFESTS.flatMap((m) => Object.entries(m.tables ?? {}).flatMap(([table, t]) => (t.sync && t.minSchema ? [[table, t.minSchema]] : []))),
+);
+
+/** Whether this server has the table. While its version is not known, a newer table counts as missing. */
+export function isStoreOnServer(collection: string, schema: ServerSchema): boolean {
+  const min = STORE_MIN_SCHEMA[collection];
+  return !min || (schema !== undefined && schemaAtLeast(schema, min));
+}
 
 /** Whether a household with these modules on syncs this table. A table no module claims always syncs. */
 export function isStoreSynced(collection: string, enabled: ReadonlySet<string>): boolean {

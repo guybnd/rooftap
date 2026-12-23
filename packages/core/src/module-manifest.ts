@@ -82,6 +82,12 @@ export interface ManifestTable {
    * IndexedDB.
    */
   sync?: readonly string[];
+  /**
+   * For a synced table newer than its modules: the migration that created it
+   * (file name without .sql). An older self-hosted server has no such table,
+   * so the app does not open the list in the background there.
+   */
+  minSchema?: string;
 }
 
 /** A household tool the Assistant and MCP clients can call (mcp-tools.ts); its handler lives in apps/web/src/lib/mcp/. */

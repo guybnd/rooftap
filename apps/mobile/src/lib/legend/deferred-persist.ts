@@ -99,6 +99,33 @@ export class DeferredPersistSqlite implements ObservablePersistPlugin {
     this.deleteTable(table + METADATA);
   }
 
+  /**
+   * Puts a whole table on disk that no store holds, without keeping it in
+   * memory. It waits its turn among the other writes. `free` is asked before
+   * each write: once a store has read the table, its own copy counts.
+   * Resolves true when rows and metadata are both on disk.
+   */
+  writeTable(table: string, rows: object, metadata: PersistMetadata, free: () => boolean): Promise<boolean> {
+    const mine = () => free() && this.data[table] === undefined && !this.dirty.has(table) && !this.dirty.has(table + METADATA);
+    const run = this.chain.then(async () => {
+      if (!mine()) return false;
+      await this.storage.setItemAsync(table, safeStringify(rows) as string);
+      if (!mine()) return false;
+      await this.storage.setItemAsync(table + METADATA, safeStringify(metadata) as string);
+      if (!mine()) return false;
+      // Read earlier to look for unsent changes: the next look reads the new one.
+      delete this.data[table + METADATA];
+      return true;
+    });
+    this.chain = run.then(
+      () => {},
+      () => {
+        // The caller hears of it; the next write goes on.
+      }
+    );
+    return run;
+  }
+
   /** Writes every dirty table now. Resolves when they are on disk. */
   flush(): Promise<void> {
     if (this.timer) {

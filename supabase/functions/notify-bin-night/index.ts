@@ -3,12 +3,14 @@
 // wall clock in the plan's time zone; once it is past the push time (9 pm by
 // default) on the night before a collection, and the bins aren't marked out,
 // it pushes whoever's turn it is (or everyone, with no rotation), once per
-// collection: bin_night_pushes records it.
+// collection: bin_night_pushes records it, and who a failed send kept it from
+// (_shared/send-once.ts), so a later run tries only them.
 //
 // Modules: nothing is sent with Bin night off.
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
 import { createModuleLookup } from "../_shared/modules.ts";
 import { addDaysISO, binDueDate, binsCollectedOn, type TwinChange, type TwinStream } from "../_shared/bin-schedule.ts";
+import { binNightNote, sendOnce } from "../_shared/send-once.ts";
 import { binNightCollection, binNightPush, binNightReaders, type BinPlanRow } from "../_shared/notify-plans.ts";
 
 Deno.serve(async (req) => {
@@ -52,14 +54,6 @@ Deno.serve(async (req) => {
       if (bins.length === 0) continue;
       const dueDate = binDueDate((streams ?? []) as TwinStream[], (changes ?? []) as TwinChange[], collection);
 
-      const { data: already } = await admin
-        .from("bin_night_pushes")
-        .select("collection_date")
-        .eq("group_id", plan.group_id)
-        .eq("collection_date", collection)
-        .maybeSingle();
-      if (already) continue;
-
       let members: string[] = [];
       if (!(plan.rotation ?? []).length) {
         const { data: rows, error: membersError } = await admin.from("group_members").select("user_id").eq("group_id", plan.group_id);
@@ -67,16 +61,9 @@ Deno.serve(async (req) => {
         members = (rows ?? []).map((m) => m.user_id as string);
       }
       const readers = binNightReaders(plan, dueDate, members);
-      if (readers.length === 0) continue;
-
-      // Record first: a failed send shouldn't make the next run push twice.
-      const { error: markError } = await admin
-        .from("bin_night_pushes")
-        .upsert({ group_id: plan.group_id, collection_date: collection, sent_at: now.toISOString() }, { onConflict: "group_id,collection_date" });
-      if (markError) throw markError;
-      nights += 1;
-
-      const result = await sendToUsers(admin, plan.group_id, readers, binNightPush(plan.group_id, collection, bins));
+      const result = await sendOnce(admin, binNightNote(plan.group_id, collection, now), readers, (to) =>
+        sendToUsers(admin, plan.group_id, to, binNightPush(plan.group_id, collection, bins)));
+      if (result.claimed) nights += 1;
       sent += result.sent;
       pruned += result.pruned;
     }

@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { useModules } from '../modules-store';
 import { isStoreSynced } from '../store-modules';
 import { cacheScope } from './cache-person';
-import type { GroupStore, SyncedRow } from './create-group-store';
+import { pendingOnDevice, type GroupStore, type SyncedRow } from './create-group-store';
 import { getStoreEnvironment } from './store-environment';
 import * as stores from './stores';
 
@@ -25,13 +25,7 @@ export const GROUP_STORES: ReadonlyMap<string, GroupStore<SyncedRow>> = new Map(
 
 /** Whether the store's copy on this device holds changes the server never got. Reads the saved copy, without starting the store. */
 export function hasUnsentWrites(store$: GroupStore<SyncedRow>, groupId: string): boolean {
-  const config = getStoreEnvironment().getPersistConfig(store$.storageName, cacheScope(groupId)) as {
-    name?: string;
-    plugin?: { getMetadata?: (table: string, config: unknown) => { pending?: Record<string, unknown> } | null | undefined };
-  };
-  if (!config.name) return false;
-  const pending = config.plugin?.getMetadata?.(config.name, config)?.pending;
-  return !!pending && Object.keys(pending).length > 0;
+  return pendingOnDevice(store$.storageName, cacheScope(groupId));
 }
 
 /**

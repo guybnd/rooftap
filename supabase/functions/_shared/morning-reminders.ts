@@ -10,6 +10,7 @@ import { localDateTime } from "./bin-schedule.ts";
 import { MORNING_SUMMARY_DEFAULT_AT, morningSummaryAt, type MorningSummarySettings } from "./morning-summary.ts";
 import { zoneOrFallback, type PushPlan } from "./notify-plans.ts";
 import { readAllRows } from "./read-all-rows.ts";
+import { deliverTo, type Delivery } from "./send-once.ts";
 
 /** The service client, as far as this file needs it. */
 interface Admin {
@@ -125,14 +126,6 @@ export interface MorningPush {
   plans(claimed: ReadonlyMap<string, MorningReader>): PushPlan[] | Promise<PushPlan[]>;
 }
 
-/** What sendToUsers answers. */
-interface Delivery {
-  sent: number;
-  pruned: number;
-  reached: string[];
-  missed: string[];
-}
-
 /**
  * Claims the day for `waiting`, sends them their reminders, and gives the day
  * back to anyone a failure kept every reminder from. Someone who got one keeps
@@ -163,16 +156,11 @@ export async function sendMorning(
       for (const id of to) missed.add(id);
     }
     for (const plan of plans) {
-      try {
-        const result = await deliver(push.groupId, plan);
-        sent += result.sent;
-        pruned += result.pruned;
-        for (const id of result.reached) reached.add(id);
-        for (const id of result.missed) missed.add(id);
-      } catch (err) {
-        console.error(`a morning reminder (${kind}) failed`, err);
-        for (const id of plan.to) missed.add(id);
-      }
+      const result = await deliverTo(`a morning reminder (${kind})`, plan.to, () => deliver(push.groupId, plan));
+      sent += result.sent;
+      pruned += result.pruned;
+      for (const id of result.reached) reached.add(id);
+      for (const id of result.missed) missed.add(id);
     }
   }
   const release = [...missed].filter((id) => !reached.has(id));

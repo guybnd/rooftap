@@ -24,9 +24,9 @@ export const recipesModule = defineModule({
   tables: {
     recipes: { reach: { tools: ['get_recipes', 'save_recipe', 'set_recipe_steps', 'set_recipe_photo', 'add_recipe_to_groceries', 'get_meal_plan'] }, sync: ['recipes'] },
     recipe_ingredients: { reach: { tools: ['get_recipes', 'save_recipe', 'add_recipe_to_groceries'] }, sync: ['recipes'] },
-    recipe_staples: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'] },
-    ingredient_aliases: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'] },
-    cook_sessions: { reach: { tools: ['get_running_cooks', 'start_timer'] }, sync: ['recipes'] },
+    recipe_staples: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'], minSchema: '20261023180000_recipe_scan_match' },
+    ingredient_aliases: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'], minSchema: '20261023180000_recipe_scan_match' },
+    cook_sessions: { reach: { tools: ['get_running_cooks', 'start_timer'] }, sync: ['recipes'], minSchema: '20261023170000_cook_sessions' },
   },
   tools: [
     { name: 'get_recipes', kind: 'read', outside: 'names' },

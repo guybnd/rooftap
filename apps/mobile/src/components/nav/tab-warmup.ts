@@ -17,7 +17,7 @@
 // screen (noteTouch, from the root view) and only once the last step's work
 // is over: a timer that comes back late means the JS thread is still busy.
 import * as React from 'react';
-import { AppState } from 'react-native';
+import { AppState, Keyboard } from 'react-native';
 import { router, useNavigationContainerRef, type Href } from 'expo-router';
 import { WARM_TABS, useNavShiftMs, warmTabOrder, type Section } from '@homeup/core';
 import { perfMark } from '@/lib/perf-log';
@@ -36,6 +36,15 @@ let touching = false;
 export function noteTouch(down: boolean): void {
   touchedAt = Date.now();
   touching = down;
+}
+
+/** No finger on the screen for a while, no keyboard open and no tab switch moving: the app can do background work. */
+export function appIdle(): boolean {
+  const now = Date.now();
+  // Typing: the keys are the keyboard's own touches, not the app's.
+  if (Keyboard.isVisible()) return false;
+  if (touching && now - touchedAt < WARM_TABS.touchHoldMaxMs) return false;
+  return now - touchedAt >= WARM_TABS.idleMs && now - switchedAt >= WARM_TABS.idleMs;
 }
 
 /** Settings > About > Memory: the tab pages opened in this run (warmed or visited); each one stays mounted with its data. */

@@ -4,14 +4,16 @@
 // gets "Leave by 6:40pm" their own lead time before leaving (user_settings.
 // leave_alert_minutes: 30 or 60, an hour by default), once per start time:
 // event_leave_notices records whom it pushed for which start, so a moved event
-// is pushed again.
+// is pushed again, and so is someone a failed send kept it from
+// (_shared/send-once.ts).
 //
 // Readers are the same as reminders: a shared event's household, or only the
 // creator of a private one. Modules: nothing is sent with Calendar off.
 import { createAdmin, requireServiceRole, sendToUsers } from "../_shared/send-push.ts";
 import { createModuleLookup } from "../_shared/modules.ts";
 import { readAllRows } from "../_shared/read-all-rows.ts";
-import { MAX_LEAVE_ALERT_MINUTES, leavePushDue } from "../_shared/event-travel.ts";
+import { MAX_LEAVE_ALERT_MINUTES, leaveAt, leavePushDue } from "../_shared/event-travel.ts";
+import { leaveNote, sendOnce } from "../_shared/send-once.ts";
 import { eventReaders, leaveDueReaders, leavePush, type LeaveEvent, type LeaveSettings } from "../_shared/notify-plans.ts";
 /** The longest trip worth looking ahead for, plus the longest alert lead time. */
 const MAX_LOOKAHEAD_HOURS = 7;
@@ -71,16 +73,9 @@ Deno.serve(async (req) => {
       if (due.length === 0) continue;
       events += 1;
 
-      // Record first: a failed send shouldn't make the next run push twice.
-      const { error: markError } = await admin
-        .from("event_leave_notices")
-        .upsert(due.map((userId) => ({ event_id: event.id, user_id: userId, starts_at: event.starts_at, sent_at: now.toISOString() })), {
-          onConflict: "event_id,user_id",
-        });
-      if (markError) throw markError;
-
+      const note = leaveNote(event.id, event.starts_at, leaveAt(event.starts_at, event.travel_minutes!), now);
       for (const userId of due) {
-        const result = await sendToUsers(admin, event.group_id, [userId], leavePush(event, settingsOf.get(userId)));
+        const result = await sendOnce(admin, note, [userId], (to) => sendToUsers(admin, event.group_id, to, leavePush(event, settingsOf.get(userId))));
         sent += result.sent;
         pruned += result.pruned;
       }

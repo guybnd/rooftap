@@ -55,6 +55,8 @@ import {
   sectionHueSwatch,
   sectionHue,
   popPage,
+  SAVE_LISTS_PHONE,
+  useSaveEveryList,
   popTints as corePopTints,
   splitTabBar,
   useAssistantUnread,
@@ -77,7 +79,7 @@ import { CaptureFab } from './capture-fab';
 import { SectionSwitcherSheet } from './section-switcher-sheet';
 import { TabSlotPickerSheet } from './tab-slot-picker-sheet';
 import { useTabBarSections } from './use-tab-bar-sections';
-import { useTabWarmup } from './tab-warmup';
+import { appIdle, useTabWarmup } from './tab-warmup';
 
 const HOP_AT = [...POP_HOP.at];
 const HOP_Y = [...POP_HOP.y];
@@ -219,9 +221,11 @@ const TabFace = React.memo(function TabFace({
  * page pushed inside a section too), and the bar itself renders again only
  * when the section changes.
  */
-function TabWarmup(props: { bar: readonly Section[]; recent: readonly Section[]; current: Section; ready: boolean }) {
+function TabWarmup({ groupId, ...props }: { bar: readonly Section[]; recent: readonly Section[]; current: Section; groupId: string | undefined }) {
   const pathname = useRouteSelect((p) => p ?? '');
-  useTabWarmup({ ...props, pathname });
+  useTabWarmup({ ...props, ready: !!groupId, pathname });
+  // After the warmed tabs: the lists of the pages nobody opened, so they are there with no connection (HOUP-1118).
+  useSaveEveryList(groupId, { ...SAVE_LISTS_PHONE, idle: appIdle });
   return null;
 }
 
@@ -469,7 +473,7 @@ export function PrimaryTabBar() {
     : null;
   return (
     <>
-      <TabWarmup bar={primary} recent={recentSections} current={currentSection} ready={!!group?.id} />
+      <TabWarmup bar={primary} recent={recentSections} current={currentSection} groupId={group?.id} />
       <View
         className="relative z-30 shrink-0 flex-row items-stretch border-t border-border/60 bg-background/95"
         style={
