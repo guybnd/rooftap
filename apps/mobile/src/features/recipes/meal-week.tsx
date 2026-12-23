@@ -7,12 +7,12 @@
 // core's useMealWeek and meal-plan.ts.
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight, Sparkles } from '@homeup/ui/src/icons';
 import {
   Avatar,
   Button,
   Card,
-  HeroLede,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -21,6 +21,7 @@ import {
   ListItemTrailing,
   Text,
   cn,
+  PageHead,
 } from '@homeup/ui';
 import {
   cookName,
@@ -33,6 +34,7 @@ import {
   missingPreview,
   useMealWeekPage,
 } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { api } from '@/lib/api-client';
 import { MealNightSheet } from './meal-night-sheet';
 
@@ -42,40 +44,49 @@ export function MealWeek({
   isOnline,
   memberProfiles,
   memberIds,
+  tabs,
 }: {
   groupId: string;
   currentUserId: string | null;
   isOnline: boolean;
   memberProfiles: MemberProfiles;
   memberIds: string[];
+  /** The All recipes / This week switch, in the page's head. */
+  tabs: React.ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   const page = useMealWeekPage({ groupId, currentUserId, memberProfiles, memberIds, api });
   const { week, today, weekStart, changeWeek, draft, draftCount, drafting, runDraft, groceriesLinked } = page;
 
   return (
-    <View className="gap-4">
-      <View className="flex-row items-end justify-between gap-3">
-        <View className="shrink">
-          {draft ? (
-            <HeroLede value={draftCount} label={draftCount === 1 ? 'dinner drafted' : 'dinners drafted'} caption="Keep it, or swap any night" />
-          ) : (
-            <HeroLede
-              value={`${week.plannedCount} of 7`}
-              label="dinners planned"
-              caption={mealWeekRangeLabel(weekStart)}
-              meter={{ done: week.plannedCount, total: 7 }}
-            />
-          )}
-        </View>
-        <View className="flex-row items-center">
-          <Pressable onPress={() => changeWeek(-7)} accessibilityRole="button" accessibilityLabel="Previous week" className="h-11 w-11 items-center justify-center">
-            <ChevronLeft size={18} className="text-muted-foreground" />
-          </Pressable>
-          <Pressable onPress={() => changeWeek(7)} accessibilityRole="button" accessibilityLabel="Next week" className="h-11 w-11 items-center justify-center">
-            <ChevronRight size={18} className="text-muted-foreground" />
-          </Pressable>
-        </View>
-      </View>
+    <PageScroll
+      head={
+        <PageHead
+          title="Recipes"
+          tabs={tabs}
+          actionsBeside="lede"
+          actions={
+            <View className="flex-row items-center">
+              <Pressable onPress={() => changeWeek(-7)} accessibilityRole="button" accessibilityLabel="Previous week" className="h-11 w-11 items-center justify-center">
+                <ChevronLeft size={18} className="text-muted-foreground" />
+              </Pressable>
+              <Pressable onPress={() => changeWeek(7)} accessibilityRole="button" accessibilityLabel="Next week" className="h-11 w-11 items-center justify-center">
+                <ChevronRight size={18} className="text-muted-foreground" />
+              </Pressable>
+            </View>
+          }
+          {...(draft
+            ? { value: draftCount, label: draftCount === 1 ? 'dinner drafted' : 'dinners drafted', caption: 'Keep it, or swap any night' }
+            : {
+                value: `${week.plannedCount} of 7`,
+                label: 'dinners planned',
+                caption: mealWeekRangeLabel(weekStart),
+                meter: { done: week.plannedCount, total: 7 },
+              })}
+        />
+      }
+      contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}
+    >
       <Text className="-mt-2 text-caption text-muted-foreground">{mealWeekName(weekStart, today)}</Text>
 
       {page.canDraft && (
@@ -151,7 +162,7 @@ export function MealWeek({
       )}
 
       <MealNightSheet {...page.nightSheet} />
-    </View>
+    </PageScroll>
   );
 }
 

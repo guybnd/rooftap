@@ -40,14 +40,13 @@ export function PopMarker({ color, seed, lines = 2, tight = true, inset = { top:
   const still = useStillMotion();
   const box: ViewStyle = { position: 'absolute', ...inset, transform: [{ rotate: `${tilt}deg` }] };
   if (!penIn || still) {
+    // The drawing is the box itself: one native view per mark, not a view around it (react-native-svg fills an absolute box by its insets).
     return (
-      <View pointerEvents="none" style={box}>
-        <Svg width="100%" height="100%" viewBox={mark.viewBox} preserveAspectRatio="none">
-          {mark.paths.map((d, i) => (
-            <Path key={i} d={d} fill={lineColor(color, i)} fillOpacity={typeof color === 'string' ? 0.86 : 1} />
-          ))}
-        </Svg>
-      </View>
+      <Svg pointerEvents="none" style={box} viewBox={mark.viewBox} preserveAspectRatio="none">
+        {mark.paths.map((d, i) => (
+          <Path key={i} d={d} fill={lineColor(color, i)} fillOpacity={typeof color === 'string' ? 0.86 : 1} />
+        ))}
+      </Svg>
     );
   }
   return (

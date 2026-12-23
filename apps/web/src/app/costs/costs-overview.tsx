@@ -114,6 +114,7 @@ import { CategoryPickerSheet } from './category-picker';
 import { CostRowShell, CostRowSheet } from './cost-row-sheet';
 import { commit, success } from '@/lib/haptics';
 import { Cheer, CheerGlow } from '@/components/ui/cheer-burst';
+import { PageHead } from '@/components/ui/page-head';
 import { AddButton } from '@/components/ui/add-button';
 
 const LABEL = 'text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground';
@@ -213,6 +214,9 @@ export function CostsOverview(props: CostsOverviewProps) {
   // Pop (audit pick charts B): the two categories the chart names; the budget bar uses the same three colours.
   const keptCats = useMemo(() => foldBarCategories(months.map((m) => monthBar(m, null, new Map()))).kept, [months]);
   const panels = props.panels;
+  // Hearth §8 "Cheer burst": a finished month under its goal cheers once per device, on its number and its bar.
+  // Only once the bank's payments are in: the lines alone can look under the goal and use the cheer up.
+  const cheer = useUnderGoalCheer(month, ready ? goalCents : null);
 
 
   const ask = (question: string) => {
@@ -317,8 +321,12 @@ export function CostsOverview(props: CostsOverviewProps) {
   };
 
   const summary = (
-    <div className="space-y-5">
-      <Hero month={month} kept={keptCats} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={toggleFocus} />
+    // On a phone the month's total is the page's head, and its bar sits close under it.
+    <div className={cn('space-y-5', !wide && '!mt-2')}>
+      <div className="space-y-2">
+        {wide && <HeroTop month={month} goalCents={goalCents} cheer={cheer} onEditGoal={onOpenSettings?.open ?? null} />}
+        <HeroMeter month={month} kept={keptCats} goalCents={goalCents} cheer={cheer} focus={focus} onFocus={toggleFocus} />
+      </div>
       {panels.arranged.filter((p) => p.shown).map((p) => (
         <Fragment key={p.id}>
           {p.id === 'kpis' ? (
@@ -411,38 +419,43 @@ export function CostsOverview(props: CostsOverviewProps) {
   return (
     <RowCommentsProvider supabase={createClient()} table="cost_item_comments" fkColumn="cost_item_id" entityIds={lineItemIds} handle={lineComments}>
     <div className="space-y-5">
-      <div className="flex items-center gap-1">
-        {scope ? (
-          <div role="radiogroup" aria-label="Whose costs" className="flex flex-1 items-center gap-4">
-            {COST_SCOPE_OPTIONS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={scope === o.value}
-                onClick={() => setScope(o.value)}
-                className={cn(
-                  'h-9 border-b-2 text-[15px] transition-colors',
-                  scope === o.value ? 'border-foreground font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {o.label}
-              </button>
-            ))}
+      <PageHead>
+        <div className="flex items-center gap-1">
+          {scope ? (
+            <div data-head-part="fade" role="radiogroup" aria-label="Whose costs" className="flex flex-1 items-center gap-4">
+              {COST_SCOPE_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === o.value}
+                  onClick={() => setScope(o.value)}
+                  className={cn(
+                    'h-9 border-b-2 text-[15px] transition-colors',
+                    scope === o.value ? 'border-foreground font-semibold text-foreground' : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span data-head-part="fade" className={cn(LABEL, 'flex-1')}>Costs</span>
+          )}
+          <div data-head-part="actions" className="flex items-center gap-1">
+            <AddButton onClick={() => onAdd()} ariaLabel="Add a cost" className="h-9" />
+            <button
+              type="button"
+              aria-label="More"
+              onClick={() => setMoreOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
           </div>
-        ) : (
-          <span className={cn(LABEL, 'flex-1')}>Costs</span>
-        )}
-        <AddButton onClick={() => onAdd()} ariaLabel="Add a cost" className="h-9" />
-        <button
-          type="button"
-          aria-label="More"
-          onClick={() => setMoreOpen(true)}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
-        >
-          <MoreHorizontal className="h-5 w-5" />
-        </button>
-      </div>
+        </div>
+        {ready && !wide && <HeroTop month={month} goalCents={goalCents} cheer={cheer} onEditGoal={onOpenSettings?.open ?? null} className="mt-5" />}
+      </PageHead>
 
       {!ready ? (
         <Waiting wide={wide} />
@@ -533,11 +546,32 @@ export function CostsOverview(props: CostsOverviewProps) {
   );
 }
 
-function Hero({
+/** The page's lede: what the month cost, out of its goal. A press opens the goal. */
+function HeroTop({ month, goalCents, cheer, onEditGoal, className }: { month: CostMonth; goalCents: number | null; cheer: number; onEditGoal: (() => void) | null; className?: string }) {
+  const name = monthLongName(month.month);
+  return (
+    <div className={cn('space-y-2', className)}>
+      <p data-head-part="fade" className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</p>
+      <button type="button" aria-label="Change the monthly goal" disabled={!onEditGoal} onClick={onEditGoal ?? undefined} className="flex items-baseline gap-2 text-left">
+        <span data-head-part="num" className="inline-block">
+          <Cheer play={cheer}>
+            <span data-hero="" className="text-5xl font-extrabold tabular-nums tracking-tight text-foreground">
+              {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
+            </span>
+          </Cheer>
+        </span>
+        <span data-head-part="label" className="text-lg tabular-nums text-muted-foreground">{goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}</span>
+      </button>
+    </div>
+  );
+}
+
+/** Under the total: the month's bar against the goal, what that means, and money in and left. */
+function HeroMeter({
   month,
   kept,
   goalCents,
-  onEditGoal,
+  cheer,
   focus,
   onFocus,
 }: {
@@ -545,7 +579,7 @@ function Hero({
   /** Pop (audit pick charts B): the chart's two named categories; the rest share one white fill. */
   kept: (CostCategory | null)[];
   goalCents: number | null;
-  onEditGoal: (() => void) | null;
+  cheer: number;
   focus: string | null;
   onFocus: (key: string) => void;
 }) {
@@ -553,24 +587,12 @@ function Hero({
   const { theme } = useTheme();
   const foldBar = isPopTheme(theme);
   const segments = month.categories.filter((c) => c.paidCents > 0);
-  const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
   const status = goalStatus(month, goalCents);
   const flow = moneyFlow(month);
-  // Hearth §8 "Cheer burst": a finished month under its goal cheers once per device.
-  const cheer = useUnderGoalCheer(month, goalCents);
   return (
-    <div className="space-y-2">
-      <p className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</p>
-      <button type="button" aria-label="Change the monthly goal" disabled={!onEditGoal} onClick={onEditGoal ?? undefined} className="flex items-baseline gap-2 text-left">
-        <Cheer play={cheer}>
-          <span data-hero="" className="text-5xl font-extrabold tabular-nums tracking-tight text-foreground">
-            {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
-          </span>
-        </Cheer>
-        <span className="text-lg tabular-nums text-muted-foreground">{goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}</span>
-      </button>
+    <>
       <div className="relative h-3 rounded-full bg-muted" onMouseLeave={() => setHover(null)}>
         {month.toComeCents > 0 ? (
           <div className="absolute inset-y-0 left-0 rounded-full border border-dashed border-foreground/50 bg-foreground/10" style={{ width: pct(month.expectedCents) }} />
@@ -604,7 +626,7 @@ function Hero({
           <Stat label={flow.leftLabel} value={signedMoney(flow.left)} hint={flow.leftHint} tone={flow.left < 0 ? 'danger' : 'success'} />
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 

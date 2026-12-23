@@ -11,7 +11,8 @@
 // first. Swipe left hides a shop's payments for the month, or archives a cost.
 // Web twin: apps/web/src/app/costs/costs-overview.tsx.
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Archive,
   ArrowRight,
@@ -31,7 +32,7 @@ import {
   Wallet,
   List,
 } from '@homeup/ui/src/icons';
-import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule } from '@homeup/ui';
+import { AddButton, ArriveView, BottomSheet, CardBox, CommentLine, ListGroup, SheetLinkRow, Cheer, CheerGlow, MeterTrack, SwipeActions, Text, cn, haptics, PopHeroMark, toast, usePopInk, usePopMeter, useThemeMaterial, usePopRowRule, PageHead, HeadText, HeadView, usePageHeadFolded } from '@homeup/ui';
 
 // Pop: the month bar is the thick one (the mock's Costs bar).
 const POP_COST_BAR = { height: 20 } as const;
@@ -105,6 +106,7 @@ import { upBankApi } from './up-bank-api';
 import { CostsGlanceCard } from './costs-glance';
 import { GoalStatusLines } from './goal-status';
 import { ChangeChip, CostKpiGrid } from './cost-desk';
+import { PageScroll } from '@/components/page-scroll';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { ToSortCard } from './to-sort-card';
 import { useOpenRoute } from '@/lib/tab-routes';
@@ -143,6 +145,8 @@ export interface CostsOverviewProps {
   onSetAmount: (item: CostItem, cents: number) => void;
   /** Saves a change to a cost line (a move to another category). */
   onPatchItem: (item: CostItem, patch: Partial<CostItem>) => void;
+  /** The page's scroller, for a link that opens Costs at one line. */
+  scrollRef: React.RefObject<ScrollView | null>;
   /** Rendered between the categories and the end of the page (suggestions). */
   footer?: React.ReactNode;
   /** The money-insights module's "Worth a look" card, shown on this month; null when it's off. */
@@ -171,6 +175,7 @@ function Waiting() {
 }
 
 export function CostsOverview(props: CostsOverviewProps) {
+  const insets = useSafeAreaInsets();
   const { items, goalCents, onOpenSettings, onOpenItem, onAdd, onArchive, onOpenPayments, canArchive } = props;
   const { scope, setScope, data, ready } = useUpOverview();
   const { months, month, name, setPicked, open, toggle, focus, setFocus, toggleFocus, openCategory: showCategory } = useCostsOverview(items, props.focusId ?? null);
@@ -181,6 +186,9 @@ export function CostsOverview(props: CostsOverviewProps) {
   // The Money helper's row in More (its brief loads only while More is open).
   const helperOn = useHelperOn('costs');
   const [panelsOpen, setPanelsOpen] = React.useState(false);
+  // Hearth §8 "Cheer burst": a finished month under its goal cheers once per device, on its number and its bar.
+  // Only once the bank's payments are in: the lines alone can look under the goal and use the cheer up.
+  const cheer = useUnderGoalCheer(month, ready ? goalCents : null);
   const { reload } = useUpOverview();
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
@@ -291,47 +299,59 @@ export function CostsOverview(props: CostsOverviewProps) {
   return (
     <RowCommentsProvider supabase={getCurrentSupabaseClient()} table="cost_item_comments" fkColumn="cost_item_id" entityIds={lineItemIds} handle={lineComments}>
     <FocusLineContext.Provider value={props.focusId ?? null}>
-    <View className="gap-4">
-      <ArriveView className="flex-row items-center gap-1">
-        {scope ? (
-          <View accessibilityRole="radiogroup" accessibilityLabel="Whose costs" className="flex-1 flex-row items-center gap-4">
-            {COST_SCOPE_OPTIONS.map((o) => {
-              const on = scope === o.value;
-              return (
-                <Pressable
-                  key={o.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    if (!on) haptics.select();
-                    setScope(o.value);
-                  }}
-                  className={cn('h-9 justify-center border-b-2', on ? 'border-foreground' : 'border-transparent')}
-                >
-                  <Text className={cn('text-[15px]', on ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground')}>{o.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : (
-          <Text className={cn(LABEL, 'flex-1')}>Costs</Text>
-        )}
-        <AddButton onPress={() => onAdd()} accessibilityLabel="Add a cost" />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="More"
-          onPress={() => setMoreOpen(true)}
-          className="h-10 w-10 items-center justify-center rounded-full"
-        >
-          <MoreHorizontal size={20} className="text-foreground" />
-        </Pressable>
-      </ArriveView>
-
+    <PageScroll
+      ref={props.scrollRef}
+      keyboard
+      head={
+        <PageHead
+          title={
+            scope ? (
+              <HeadView part="fade" accessibilityRole="radiogroup" accessibilityLabel="Whose costs" className="flex-row items-center gap-4">
+                {COST_SCOPE_OPTIONS.map((o) => {
+                  const on = scope === o.value;
+                  return (
+                    <Pressable
+                      key={o.value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: on }}
+                      onPress={() => {
+                        if (!on) haptics.select();
+                        setScope(o.value);
+                      }}
+                      className={cn('h-9 justify-center border-b-2', on ? 'border-foreground' : 'border-transparent')}
+                    >
+                      <Text className={cn('text-[15px]', on ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground')}>{o.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </HeadView>
+            ) : 'Costs'
+          }
+          actions={
+            <>
+              <AddButton onPress={() => onAdd()} accessibilityLabel="Add a cost" />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="More"
+                onPress={() => setMoreOpen(true)}
+                className="h-10 w-10 items-center justify-center rounded-full"
+              >
+                <MoreHorizontal size={20} className="text-foreground" />
+              </Pressable>
+            </>
+          }
+          lede={ready ? <HeroTop month={month} goalCents={goalCents} cheer={cheer} onEditGoal={onOpenSettings?.open ?? null} /> : undefined}
+        />
+      }
+      // The month's bar sits close under its number, as one block.
+      headGap={ready ? 8 : 16}
+      contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}
+    >
       {!ready ? (
         <Waiting />
       ) : (
         <>
-        <Hero month={month} kept={keptCats} goalCents={goalCents} onEditGoal={onOpenSettings?.open ?? null} focus={focus} onFocus={(k) => { haptics.select(); toggleFocus(k); }} />
+        <HeroMeter month={month} kept={keptCats} goalCents={goalCents} cheer={cheer} focus={focus} onFocus={(k) => { haptics.select(); toggleFocus(k); }} />
         {props.panels.arranged.filter((p) => p.shown).map((p) => (
           <React.Fragment key={p.id}>
             {p.id === 'kpis' ? (
@@ -482,17 +502,44 @@ export function CostsOverview(props: CostsOverviewProps) {
           ) : null}
         </View>
       </BottomSheet>
-    </View>
+    </PageScroll>
     </FocusLineContext.Provider>
     </RowCommentsProvider>
   );
 }
 
-function Hero({
+/** The page's lede: what the month cost, out of its goal. A press opens the goal. */
+function HeroTop({ month, goalCents, cheer, onEditGoal }: { month: CostMonth; goalCents: number | null; cheer: number; onEditGoal: (() => void) | null }) {
+  const name = monthLongName(month.month);
+  const folded = usePageHeadFolded();
+  return (
+    // A block of the page, so the hero moves with the page's arrive (HOUP-783).
+    <ArriveView className="gap-2" pointerEvents={folded ? 'none' : 'box-none'}>
+      <HeadText part="fade" className={cn(LABEL, 'self-start')}>
+        {month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}
+      </HeadText>
+      <View className="flex-row items-baseline gap-2" pointerEvents="box-none">
+        <Cheer play={cheer} part="num" onPress={onEditGoal ?? undefined}>
+          <PopHeroMark>
+            <Text className="text-hero-section text-foreground" style={TABULAR}>
+              {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
+            </Text>
+          </PopHeroMark>
+        </Cheer>
+        <HeadText part="label" accessibilityRole={onEditGoal ? 'button' : undefined} accessibilityLabel="Change the monthly goal" onPress={onEditGoal ?? undefined} className="text-title text-muted-foreground" style={TABULAR}>
+          {goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}
+        </HeadText>
+      </View>
+    </ArriveView>
+  );
+}
+
+/** Under the lede: the month's bar against the goal, what that means, and money in and left. */
+function HeroMeter({
   month,
   kept,
   goalCents,
-  onEditGoal,
+  cheer,
   focus,
   onFocus,
 }: {
@@ -500,7 +547,7 @@ function Hero({
   /** Pop (audit pick charts B): the chart's two named categories; the rest share one white fill. */
   kept: (CostCategory | null)[];
   goalCents: number | null;
-  onEditGoal: (() => void) | null;
+  cheer: number;
   focus: string | null;
   onFocus: (key: string) => void;
 }) {
@@ -508,29 +555,12 @@ function Hero({
   const popMeter = usePopMeter();
   const { look } = useThemeMaterial();
   const popFill = (c: CostCategory | null) => (kept.includes(c) ? POP_COST_FILL[c ?? 'rest'] : look.onBlock);
-  const name = monthLongName(month.month);
   const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%` as const;
   const status = goalStatus(month, goalCents);
   const flow = moneyFlow(month);
-  // Hearth §8 "Cheer burst": a finished month under its goal cheers once per device.
-  const cheer = useUnderGoalCheer(month, goalCents);
   return (
-    // A block of the page, so the hero moves with the page's arrive (HOUP-783).
     <ArriveView className="gap-2">
-      <Text className={LABEL}>{month.when === 'future' ? `Expected in ${name}` : `Spent in ${name}`}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Change the monthly goal" disabled={!onEditGoal} onPress={onEditGoal ?? undefined} className="flex-row items-baseline gap-2">
-        <Cheer play={cheer}>
-          <PopHeroMark>
-            <Text className="text-hero-section text-foreground" style={TABULAR}>
-              {formatMoney(month.when === 'future' ? month.expectedCents : month.paidCents)}
-            </Text>
-          </PopHeroMark>
-        </Cheer>
-        <Text className="text-title text-muted-foreground" style={TABULAR}>
-          {goalCents ? `of ${formatMoney(goalCents)}` : 'Set a goal'}
-        </Text>
-      </Pressable>
       <MeterTrack className="h-3 rounded-full bg-muted" style={popMeter ? POP_COST_BAR : undefined}>
         {month.toComeCents > 0 ? (
           <View className="absolute bottom-0 left-0 top-0 rounded-full border border-dashed border-foreground/50 bg-foreground/10" style={{ width: pct(month.expectedCents) }} />

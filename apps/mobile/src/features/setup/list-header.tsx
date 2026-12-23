@@ -1,7 +1,8 @@
 import { Pressable, View } from 'react-native';
 import { ChevronDown, Plus, RotateCw, Sparkles, Store as StoreIcon } from '@homeup/ui/src/icons';
-import { Text, Button, Card, HeroLede, LeadingTile, PulseTile, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
+import { Text, Button, Card, LeadingTile, PulseTile, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
 import { SETUP_STATUS_SEGMENTS, setupHeroCaption, type SetupItem, type SetupStore, type SetupSummary, type SetupStatusSegment, setupMoney } from '@homeup/core';
+import { PageListTop } from '@/components/page-scroll';
 import { BudgetSummary } from '@/features/setup/budget-summary';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
@@ -12,7 +13,9 @@ export const chipClass = (active: boolean) =>
 
 export const chipTextClass = (active: boolean) => cn('text-xs font-medium', active ? 'text-primary' : 'text-muted-foreground');
 
-export interface SetupListHeaderProps {
+export interface SetupHeadProps {
+  /** The Home Setup / Care switch, above the page's name. */
+  above?: React.ReactNode;
   allItemsCount: number;
   reorderMode: boolean;
   onExitReorderMode: () => void;
@@ -22,65 +25,16 @@ export interface SetupListHeaderProps {
   onAddItem: () => void;
   overall: SetupSummary;
   doneCount: number;
-  topRoomSummaries: ({ room: string } & SetupSummary)[];
-  notice: string | null;
-  search: string;
-  onSearchChange: (value: string) => void;
-  statusSegment: SetupStatusSegment;
-  onStatusSegmentChange: (segment: SetupStatusSegment) => void;
-  mineOnly: boolean;
-  onToggleMineOnly: () => void;
-  existingRooms: string[];
-  roomFilter: string | null;
-  onOpenRoomPicker: () => void;
-  stores: SetupStore[];
-  storeFilter: string | null;
-  onOpenStorePicker: () => void;
-  storeTrip: (SetupSummary & { storeName: string }) | null;
-  isSeeding: boolean;
-  onSeedTemplates: () => void;
 }
 
-/** HOUP-207: the setup lede, top controls, notices, and filters — hoisted into
- * `FlashList`'s `ListHeaderComponent` (and reused verbatim atop the reorder-mode
- * `ScrollView`) so it scrolls with content in both modes. Passed as a memoized
- * element (never an inline closure) so the search bar never remounts mid-type. */
-export function SetupListHeader({
-  allItemsCount,
-  reorderMode,
-  onExitReorderMode,
-  selectMode,
-  onToggleSelectMode,
-  onRefresh,
-  onAddItem,
-  overall,
-  doneCount,
-  topRoomSummaries,
-  notice,
-  search,
-  onSearchChange,
-  statusSegment,
-  onStatusSegmentChange,
-  mineOnly,
-  onToggleMineOnly,
-  existingRooms,
-  roomFilter,
-  onOpenRoomPicker,
-  stores,
-  storeFilter,
-  onOpenStorePicker,
-  storeTrip,
-  isSeeding,
-  onSeedTemplates,
-}: SetupListHeaderProps) {
+/** The page's head: what is still to get (Hearth H1), with its own meter once something is done (H3), and the page's actions. */
+export function SetupHead({ above, allItemsCount, reorderMode, onExitReorderMode, selectMode, onToggleSelectMode, onRefresh, onAddItem, overall, doneCount }: SetupHeadProps) {
   return (
-    <View className="gap-4 pb-4">
-      {/* H1: one lede. Hearth v2 (Pulse): what's still to get is a Hero
-          number, with its own meter once something is done (H3); the
-          actions sit on the label row above it. Mirrors web page.tsx. */}
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-micro-label uppercase text-muted-foreground">Setup</Text>
-        <View className="flex-row items-center gap-2">
+    <PageHead
+      title="Setup"
+      above={above}
+      actions={
+        <>
           {/* H5: "Add" is the screen's one filled action; an active toggle
               takes the accent tint, not a second fill (mirrors web). The count
               lives in the select bar below. */}
@@ -112,14 +66,67 @@ export function SetupListHeader({
             <Plus size={14} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">Add</Text>
           </Button>
-        </View>
-      </View>
-      <HeroLede
-        value={overall.outstanding}
-        label="to get"
-        meter={doneCount > 0 ? { done: doneCount, total: overall.total } : undefined}
-        caption={setupHeroCaption(overall, setupMoney)}
-      />
+        </>
+      }
+      value={overall.outstanding}
+      label="to get"
+      meter={doneCount > 0 ? { done: doneCount, total: overall.total } : undefined}
+      caption={setupHeroCaption(overall, setupMoney)}
+    />
+  );
+}
+
+export interface SetupListHeaderProps {
+  allItemsCount: number;
+  reorderMode: boolean;
+  overall: SetupSummary;
+  topRoomSummaries: ({ room: string } & SetupSummary)[];
+  notice: string | null;
+  search: string;
+  onSearchChange: (value: string) => void;
+  statusSegment: SetupStatusSegment;
+  onStatusSegmentChange: (segment: SetupStatusSegment) => void;
+  mineOnly: boolean;
+  onToggleMineOnly: () => void;
+  existingRooms: string[];
+  roomFilter: string | null;
+  onOpenRoomPicker: () => void;
+  stores: SetupStore[];
+  storeFilter: string | null;
+  onOpenStorePicker: () => void;
+  storeTrip: (SetupSummary & { storeName: string }) | null;
+  isSeeding: boolean;
+  onSeedTemplates: () => void;
+}
+
+/** HOUP-207: the setup lede, top controls, notices, and filters — hoisted into
+ * `FlashList`'s `ListHeaderComponent` (and reused verbatim atop the reorder-mode
+ * `ScrollView`) so it scrolls with content in both modes. Passed as a memoized
+ * element (never an inline closure) so the search bar never remounts mid-type. */
+export function SetupListHeader({
+  allItemsCount,
+  reorderMode,
+  overall,
+  topRoomSummaries,
+  notice,
+  search,
+  onSearchChange,
+  statusSegment,
+  onStatusSegmentChange,
+  mineOnly,
+  onToggleMineOnly,
+  existingRooms,
+  roomFilter,
+  onOpenRoomPicker,
+  stores,
+  storeFilter,
+  onOpenStorePicker,
+  storeTrip,
+  isSeeding,
+  onSeedTemplates,
+}: SetupListHeaderProps) {
+  return (
+    <PageListTop>
 
       {/* Pulse strip: with a single room its tile would restate the Hero
           number (H1), so room tiles show only once there are two or more. */}
@@ -241,7 +248,7 @@ export function SetupListHeader({
           </Button>
         </Card>
       )}
-    </View>
+    </PageListTop>
   );
 }
 

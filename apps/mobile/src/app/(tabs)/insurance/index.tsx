@@ -6,14 +6,12 @@
 // from core (packages/core/src/modules/insurance/), so this file only binds it.
 // Web twin: apps/web/src/app/insurance/page.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield, WifiOff } from '@homeup/ui/src/icons';
+import { ChevronRight, CircleAlert, LayoutDashboard, Plus, Shield } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
-  HeroLede,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -28,6 +26,8 @@ import {
   Text,
   useRowMenuSheet,
   SkeletonPage,
+  PageHead,
+  OfflineHint,
 } from '@homeup/ui';
 import {
   INSURANCE_PANELS,
@@ -48,6 +48,7 @@ import {
   pageReady,
   undoToast,
 } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from '@/lib/use-save-settings';
 import { PanelsSheet } from '@/components/panels-sheet';
@@ -63,7 +64,6 @@ type Editing = { policy: InsurancePolicy | null; kind?: InsuranceKind };
 
 
 export default function InsuranceScreen() {
-  const insets = useSafeAreaInsets();
   const { group, currentUserId, isOnline, loading, groupMembers, memberProfiles, userSettings } = useDataCache();
   const api = useInsurance(group?.id, currentUserId, group?.region);
   const modules = useModules();
@@ -212,34 +212,31 @@ export default function InsuranceScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
+      <PageScroll
+        head={
+          <PageHead
+            title="Insurance"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                {api.policies.length > 0 && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
+                    <LayoutDashboard size={18} className="text-muted-foreground" />
+                  </Pressable>
+                )}
+                <Button size="sm" onPress={() => addNew()}>
+                  <Plus size={14} className="text-primary-foreground" />
+                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+                </Button>
+              </>
+            }
+            value={lede.value}
+            label={lede.label}
+            caption={lede.caption}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Insurance
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            {api.policies.length > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
-                <LayoutDashboard size={18} className="text-muted-foreground" />
-              </Pressable>
-            )}
-            <Button size="sm" onPress={() => addNew()}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
-          </View>
-        </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
-
         {api.policies.length === 0 ? (
           <>
             <EmptyState
@@ -283,7 +280,7 @@ export default function InsuranceScreen() {
             {history}
           </>
         )}
-      </ScrollView>
+      </PageScroll>
       {editing.value && (
         <PolicyFormSheet
           key={editing.value.policy?.id ?? `new-${editing.value.kind ?? ''}`}

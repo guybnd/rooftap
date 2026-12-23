@@ -34,7 +34,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from "@/lib/use-save-settings";
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { NowCard } from '@/components/ui/now-card';
@@ -154,12 +154,13 @@ function InsuranceScreen() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      <HeroLede
+      <PageHead
         layout={wide ? 'inline' : 'stacked'}
         value={lede.value}
         label={lede.label}
         caption={lede.caption}
-        trailing={
+        actionsAt="start"
+        actions={
           <>
             {!isOnline && <OfflineHint />}
             {api.policies.length > 0 && (

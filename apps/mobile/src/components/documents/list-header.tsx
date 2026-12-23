@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowUpDown, ChevronDown, Plus, X } from '@homeup/ui/src/icons';
-import { Text, Button, HeroLede, SectionSearchBar, SegmentedControl, cn } from '@homeup/ui';
+import { Text, Button, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
 
@@ -45,12 +45,55 @@ export function FilterChip({
 export const chipText = (active: boolean) =>
   cn('text-xs font-medium', active ? 'text-primary-foreground' : 'text-muted-foreground');
 
-export interface DocumentsListHeaderProps {
-  /** The Hero lede: what the screen (or the open folder) holds; null until the first load lands. */
+export interface DocumentsHeadProps {
+  /** The Hero lede: what the screen (or the open folder) holds; null until the first load lands, so it never flashes "0". */
   lede: { value: number; label: string; soon: number; expired: number } | null;
+  onAddDocument: () => void;
+  folders: DocumentFolder[];
+  folderId: string | null;
+  onNavigateFolder: (id: string | null) => void;
+  onNewFolder: () => void;
+  browsing: boolean;
+}
+
+/**
+ * The page's head (Hearth §11): the screen's name, or the path to the open folder, then what it holds (H1: every
+ * document at the top level, "3 in Home" inside a folder). M1: "Add" lives here, not a floating button stacked over
+ * the tab bar's capture FAB. While a search or filter spans the whole tree the path would lie, so it reads plain
+ * "Documents" then.
+ */
+export function DocumentsHead({ lede, onAddDocument, folders, folderId, onNavigateFolder, onNewFolder, browsing }: DocumentsHeadProps) {
+  return (
+    <PageHead
+      className="gap-3"
+      title={<FolderPath folders={folders} folderId={browsing ? folderId : null} onNavigate={onNavigateFolder} />}
+      actions={
+        <>
+          {browsing && folderId !== MY_FILES_VIEW && <NewFolderButton onPress={onNewFolder} />}
+          <Button size="sm" hitSlop={4} onPress={onAddDocument} accessibilityLabel="Add document">
+            <Plus size={14} className="text-primary-foreground" />
+            <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+          </Button>
+        </>
+      }
+      value={lede?.value}
+      label={lede?.label}
+      caption={
+        lede && (lede.soon > 0 || lede.expired > 0) ? (
+          <>
+            {lede.soon > 0 && <Text className="text-caption text-warning">{lede.soon} expiring soon</Text>}
+            {lede.soon > 0 && lede.expired > 0 && ' · '}
+            {lede.expired > 0 && <Text className="text-caption text-destructive">{lede.expired} expired</Text>}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+export interface DocumentsListHeaderProps {
   /** Search and filters; hidden while there is nothing to filter. */
   showFilters: boolean;
-  onAddDocument: () => void;
   search: string;
   onSearchChange: (value: string) => void;
   expiryFilter: ExpiryFilter;
@@ -65,20 +108,13 @@ export interface DocumentsListHeaderProps {
   onClearFilters: () => void;
   tagFilters: string[];
   onToggleTagFilter: (t: string) => void;
-  folders: DocumentFolder[];
-  folderId: string | null;
-  onNavigateFolder: (id: string | null) => void;
-  onNewFolder: () => void;
-  browsing: boolean;
 }
 
 /** HOUP-205: the documents filter/search cluster, hoisted into `FlashList`'s `ListHeaderComponent`
  * so it scrolls with content. Passed as a memoized element (never an inline closure) — see the
  * `listHeader` memo below — so its `SectionSearchBar` TextInput never remounts mid-type. */
 export function DocumentsListHeader({
-  lede,
   showFilters,
-  onAddDocument,
   search,
   onSearchChange,
   expiryFilter,
@@ -93,49 +129,9 @@ export function DocumentsListHeader({
   onClearFilters,
   tagFilters,
   onToggleTagFilter,
-  folders,
-  folderId,
-  onNavigateFolder,
-  onNewFolder,
-  browsing,
 }: DocumentsListHeaderProps) {
   return (
     <View className="gap-3 pb-1">
-      {/* Section screen head (Hearth §11): the screen's name, or the path to
-          the open folder, on the left; its actions on the right. M1: "Add"
-          lives here, not a floating button stacked over the tab bar's
-          capture FAB. While a search or filter spans the whole tree the path
-          would lie, so it reads plain "Documents" then. */}
-      <View className="min-h-9 flex-row items-center justify-between gap-3">
-        <FolderPath folders={folders} folderId={browsing ? folderId : null} onNavigate={onNavigateFolder} />
-        <View className="flex-row items-center gap-2">
-          {browsing && folderId !== MY_FILES_VIEW && <NewFolderButton onPress={onNewFolder} />}
-          <Button size="sm" hitSlop={4} onPress={onAddDocument} accessibilityLabel="Add document">
-            <Plus size={14} className="text-primary-foreground" />
-            <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-          </Button>
-        </View>
-      </View>
-
-      {/* H1: one lede, on the ground. At the top level it counts every
-          document; inside a folder, what the folder holds ("3 in Home").
-          Held back until the first load lands, so it never flashes "0". */}
-      {lede && (
-        <HeroLede
-          className="mb-2"
-          value={lede.value}
-          label={lede.label}
-          caption={
-            lede.soon > 0 || lede.expired > 0 ? (
-              <>
-                {lede.soon > 0 && <Text className="text-caption text-warning">{lede.soon} expiring soon</Text>}
-                {lede.soon > 0 && lede.expired > 0 && ' · '}
-                {lede.expired > 0 && <Text className="text-caption text-destructive">{lede.expired} expired</Text>}
-              </>
-            ) : undefined
-          }
-        />
-      )}
 
       {/* Filters (H5), inset controls directly above the list they scope.
           With nothing filed yet there is nothing to filter, so they hide (H)

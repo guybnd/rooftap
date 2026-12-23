@@ -36,9 +36,9 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ListRenderItem } from '@shopify/flash-list';
 import { CalendarDays, ChevronDown, Plus } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, HeroLede, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage, PageHead } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -58,6 +58,7 @@ import {
   type Appointment,
   pageReady,
 } from '@homeup/core';
+import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { AppointmentRow } from '@/features/appointments/appointment-row';
@@ -256,33 +257,33 @@ export default function AppointmentsSectionScreen() {
   // TextInput — the picker's search field lives inside the BottomSheet below,
   // not this header — so there's no focus-loss risk from a fresh element each
   // render; skipping the useMemo wrapper those screens need for their inputs.
-  const listHeader = (
-    <View className="gap-4 pb-5">
-      {/* H1: one lede. Hearth v2 (Pulse): the upcoming count is a Hero
-          number, the next viewing its caption; the screen's name and its
-          action sit on the label row above it. */}
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-micro-label uppercase text-muted-foreground">Appointments</Text>
+  const head = (
+    <PageHead
+      title="Appointments"
+      actions={
         <Button size="sm" onPress={() => { setPickerSearch(''); setPickerOpen(true); }}>
           <Plus size={14} className="text-primary-foreground" />
           <Text className="text-sm font-medium text-primary-foreground">Book</Text>
         </Button>
-      </View>
-      <HeroLede
-        value={upcomingCount}
-        label="upcoming"
-        caption={
-          nextDate ? (
-            <>
-              Next: {relativeDayFragment(nextDate)}{' '}
-              <Text className="text-data-fragment text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                {appointmentClockTime(nextDate)}
-              </Text>
-              {nextApartment?.address ? ` · ${nextApartment.address}` : null}
-            </>
-          ) : undefined
-        }
-      />
+      }
+      value={upcomingCount}
+      label="upcoming"
+      caption={
+        nextDate ? (
+          <>
+            Next: {relativeDayFragment(nextDate)}{' '}
+            <Text className="text-data-fragment text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+              {appointmentClockTime(nextDate)}
+            </Text>
+            {nextApartment?.address ? ` · ${nextApartment.address}` : null}
+          </>
+        ) : undefined
+      }
+    />
+  );
+
+  const listHeader = (
+    <PageListTop className="pb-5">
 
       {/* H1: no Upcoming tile, the Hero already counts it; "This week" only
           when fewer than all upcoming, "Optional" only when any. */}
@@ -308,20 +309,19 @@ export default function AppointmentsSectionScreen() {
           description="Book one for any listing you're tracking"
         />
       )}
-    </View>
+    </PageListTop>
   );
 
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={head}
         data={flatData}
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
           paddingBottom: insets.bottom + 96,
         }}
       />

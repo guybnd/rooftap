@@ -358,7 +358,7 @@ Every colour of a Pop look is one role in core `pop-look.ts`, and phone and web 
 - **Pulse tile:** `src/components/ui/pulse-tile.tsx` is the canonical inset "stat" tile for a lede's pulse strip (`label` micro-caption + `value` tabular figure + optional `meter` + `tone`). Omit `meter` for a delta/bare-count tile (H3).
 - **Section screen shell:** `packages/ui/src/components/section-screen.tsx` (`SectionScreen`) owns the native section screen scaffold: `ScreenBackground` (texture + glow) + `ScrollView` + safe-area math + padding/gap + the H1 lede slot (HOUP-169).
 - **Section screen head (v2):** a micro label naming the screen on the left with the screen's actions on the right, then the Hero lede on the ground, then the screen's cards. The screen's name is never also a Display title.
-- **Compact section head (Groceries, Guy's sign-off 2026-10-20):** a screen whose list is the work can drop the micro label and use the inline Hero lede (`layout="inline"`): the number, its label and caption stacked beside it, and the screen's actions at the row's end (one or two direct shortcuts, More, then Add). Secondary controls go in an `ActionMenu` (More; a list-view menu beside search, with a coral dot while a filter hides rows). Once the lede scrolls away a slim collapsed bar takes over: the count in the Display step with its label and caption, then the screen's top shortcuts and a round Add. Totals that aren't the lede move to a summary card at the end of the list ("This trip"), not a pulse strip.
+- **Compact section head (Groceries, Guy's sign-off 2026-10-20):** a screen whose list is the work can drop the micro label and use the inline Hero lede (`layout="inline"`): the number, its label and caption stacked beside it, and the screen's actions at the row's end (one or two direct shortcuts, More, then Add). Secondary controls go in an `ActionMenu` (More; a list-view menu beside search, with a coral dot while a filter hides rows). The lede shrinks into the slim bar of the page head (§13.2) with the screen's shortcuts and Add. A wide web page keeps its collapsed bar: the count in the Display step with its label and caption, then the shortcuts and a round Add. Totals that aren't the lede move to a summary card at the end of the list ("This trip"), not a pulse strip.
 - **Folders and files:** folders lead as a grid of neutral tiles (2 columns on phone, 3 on wide screens) under a "Folders n" micro label; documents follow as line items in one card per section ("Expiring soon n", then "Files n"). A folder never shares a card with documents. Inside a folder the path heads the screen as micro labels and the Hero lede counts that folder's subtree ("3 in Home").
 - **Bottom clearance:** a list above the in-flow tab bar clears only the capture button's raised lip (about 32px). The tab bar pads the safe area itself, so adding `insets.bottom` or a floating-bar allowance again leaves an empty band under the last card.
 
@@ -405,6 +405,13 @@ The screen's H1. One number in a Hero step, its label in words beside it (Title 
 - Count what the person can act on now ("left today", "open", "to buy", "on today"), not totals of history.
 - A non-numeric or wide value ("All clear", a money amount) uses the Hero section step, also on Home.
 - Status in the caption is a tinted fragment ("2 overdue" in danger text), never a tinted Hero number, except a lede that *is* a status (over budget) may take `tone`.
+
+**The page head (Guy's pick A, 2026-12-23).** A section screen's lede and its buttons are one part, `PageHead` (`@homeup/ui` and its web twin; numbers and paths in core `page-head.ts`). As the page scrolls it shrinks into a slim bar the way Home's header does, and it follows the scroll with no timing of its own:
+- The bar is 56 px. The number shrinks to 0.44 of its size, and its label sits beside it at the label's own size.
+- The buttons keep their size and move up into the bar. The caption, the meter and anything else fade out over the first 30%.
+- A line under the bar fades in from 0.75 to 1. A press on the bar goes back to the top.
+- On the phone a page scrolls in `PageList` or `PageScroll`, which own the head. On web the head is a direct child of the page's column, and it folds at phone width only.
+- A page never draws a `HeroLede` of its own for its head (`page-head-pages.test.ts`).
 
 ### 13.3 Now card
 

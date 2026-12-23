@@ -61,7 +61,7 @@ import {
   Switch,
   cn,
   haptics,
-  useHoldFill, GroupLabel, memoRow, withSheetPresence } from '@homeup/ui';
+  useHoldFill, GroupLabel, memoRow, withSheetPresence, HeadText, HeadView } from '@homeup/ui';
 
 /**
  * The screen's head label (Hearth §11 section screen head): "Documents" at
@@ -85,14 +85,14 @@ export function FolderPath({
 
   if (path.length === 0) {
     return (
-      <Text accessibilityRole="header" className={cn(label, 'text-muted-foreground')}>
+      <HeadText part="fade" accessibilityRole="header" className={cn(label, 'text-muted-foreground')}>
         Documents
-      </Text>
+      </HeadText>
     );
   }
 
   return (
-    <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-1 gap-y-1" accessibilityLabel="Folder path">
+    <HeadView part="fade" className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-1 gap-y-1" accessibilityLabel="Folder path">
       <Pressable
         onPress={() => onNavigate(null)}
         // The crumbs are small labels to the eye; the slop takes each to 44px (M2).
@@ -123,7 +123,7 @@ export function FolderPath({
           </View>
         );
       })}
-    </View>
+    </HeadView>
   );
 }
 

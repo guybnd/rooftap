@@ -55,6 +55,7 @@ import { toast } from '@/lib/toast';
 import { useFileDropTarget } from '@/components/documents/file-drop-host';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
@@ -666,38 +667,27 @@ function DocumentsView() {
           held back until the first load lands so it never flashes "0"; New
           folder sits beside it, with the folders it makes (H5). Mirrors
           mobile's grammar. */}
-      {browsing && folderId !== null && (
-        <div className="mb-1">
-          <FolderPath folders={folders} folderId={folderId} onNavigate={(id) => setFolderId(id)} />
-        </div>
-      )}
-      <div className="mb-5 flex items-start justify-between gap-3">
-        {!listLoading && (
-          <HeroLede
-            className="min-w-0"
-            value={ledeDocs.length}
-            label={openFolder ? `in ${openFolder.name}` : ledeDocs.length === 1 ? 'document' : 'documents'}
-            caption={
-              expiryCounts.soon > 0 || expiryCounts.expired > 0 ? (
-                <>
-                  {expiryCounts.soon > 0 && (
-                    <span className="font-medium text-warning">{expiryCounts.soon} expiring soon</span>
-                  )}
-                  {expiryCounts.soon > 0 && expiryCounts.expired > 0 && ' · '}
-                  {expiryCounts.expired > 0 && (
-                    <span className="font-medium text-destructive">{expiryCounts.expired} expired</span>
-                  )}
-                </>
-              ) : undefined
-            }
-          />
-        )}
-        {browsing && !inMyFiles && (
-          <div className="ml-auto flex shrink-0 items-center gap-2 pt-1">
-            <NewFolderButton onCreate={handleCreateFolder} />
-          </div>
-        )}
-      </div>
+      <PageHead
+        className="mb-5"
+        title={browsing && folderId !== null ? <FolderPath folders={folders} folderId={folderId} onNavigate={(id) => setFolderId(id)} /> : undefined}
+        value={listLoading ? undefined : ledeDocs.length}
+        label={openFolder ? `in ${openFolder.name}` : ledeDocs.length === 1 ? 'document' : 'documents'}
+        caption={
+          expiryCounts.soon > 0 || expiryCounts.expired > 0 ? (
+            <>
+              {expiryCounts.soon > 0 && (
+                <span className="font-medium text-warning">{expiryCounts.soon} expiring soon</span>
+              )}
+              {expiryCounts.soon > 0 && expiryCounts.expired > 0 && ' · '}
+              {expiryCounts.expired > 0 && (
+                <span className="font-medium text-destructive">{expiryCounts.expired} expired</span>
+              )}
+            </>
+          ) : undefined
+        }
+        actionsAt="start"
+        actions={browsing && !inMyFiles ? <NewFolderButton onCreate={handleCreateFolder} /> : undefined}
+      />
 
       {filed}
       {/* Filters (H5), inset controls directly above the list they scope.

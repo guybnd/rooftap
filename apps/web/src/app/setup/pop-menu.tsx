@@ -145,8 +145,10 @@ export function PopMenu({
       const style: CSSProperties = { position: 'fixed' };
       if (openUp) style.bottom = Math.max(8, window.innerHeight - r.top + 6);
       else style.top = r.bottom + 6;
-      if (align === 'right') style.right = Math.max(8, window.innerWidth - r.right);
-      else style.left = Math.max(8, r.left);
+      // Neither edge leaves the window: a trigger near the left with its panel on the right, or the other way round.
+      const furthest = Math.max(8, window.innerWidth - (menuRef.current?.offsetWidth ?? 0) - 8);
+      if (align === 'right') style.right = Math.min(furthest, Math.max(8, window.innerWidth - r.right));
+      else style.left = Math.min(furthest, Math.max(8, r.left));
       setCoords(style);
     };
     reposition();

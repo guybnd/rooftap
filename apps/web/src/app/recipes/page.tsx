@@ -12,7 +12,7 @@ import { useDataCache } from '@/lib/data-cache';
 import { useModules, pageReady, useRecipesPage } from '@homeup/core';
 import { api } from '@/lib/api-client';
 import { readRecipePhoto } from '@/lib/recipe-photo';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { SectionSearchBar } from '@/components/section-search-bar';
 import { RecipeFormSheet } from './recipe-form-sheet';
 import { ScanMatchSheet } from './scan-match-sheet';
@@ -91,8 +91,8 @@ export default function RecipesPage() {
   if (tab === 'week') {
     return (
       <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6 pb-24">
-        {tabs}
         <MealWeek
+          above={tabs}
           groupId={group.id}
           currentUserId={currentUserId ?? null}
           isOnline={isOnline}
@@ -105,48 +105,52 @@ export default function RecipesPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      {tabs}
       {/* Hearth v2 (Pulse, H1): the recipe count is the page's Hero lede;
           Scan + New recipe sit beside it. Mirrors mobile's grammar. */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <HeroLede
-          value={recipes.length}
-          label={recipes.length === 1 ? 'recipe' : 'recipes'}
-          caption={canMakeCount > 0 ? `${canMakeCount} can make now` : undefined}
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
-          {!isOnline && <OfflineHint />}
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            disabled={scanning || !isOnline}
-            aria-label="Scan a recipe with the camera"
-            title={isOnline ? 'Scan a recipe with the camera' : 'Scan a recipe with the camera (requires connection)'}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted px-3 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
-          >
-            {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-            Scan a recipe
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={scanning || !isOnline}
-            aria-label="Scan a recipe from a photo in your gallery"
-            title={isOnline ? 'Scan a recipe from your gallery' : 'Scan a recipe from your gallery (requires connection)'}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
-          >
-            <ImagePlus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground hover:bg-primary/80"
-          >
-            <Plus className="h-4 w-4" />
-            New recipe
-          </button>
-        </div>
-      </div>
+      <PageHead
+        above={tabs}
+        value={recipes.length}
+        label={recipes.length === 1 ? 'recipe' : 'recipes'}
+        caption={canMakeCount > 0 ? `${canMakeCount} can make now` : undefined}
+        actions={
+          <>
+            {!isOnline && <OfflineHint />}
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={scanning || !isOnline}
+              aria-label="Scan a recipe with the camera"
+              title={isOnline ? 'Scan a recipe with the camera' : 'Scan a recipe with the camera (requires connection)'}
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted px-3 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
+            >
+              {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+              Scan a recipe
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={scanning || !isOnline}
+              aria-label="Scan a recipe from a photo in your gallery"
+              title={isOnline ? 'Scan a recipe from your gallery' : 'Scan a recipe from your gallery (requires connection)'}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
+            >
+              <ImagePlus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={openNew}
+              aria-label="New recipe"
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground hover:bg-primary/80"
+            >
+              <Plus className="h-4 w-4" />
+              {/* The short name leaves the number its room on the folded bar, as on the phone. */}
+              <span>
+                New<span className="hidden md:inline"> recipe</span>
+              </span>
+            </button>
+          </>
+        }
+      />
 
       {/* Drafts resume strip. H2: a neutral v2 card, not a status-tinted
           callout; the chips open in place, so they stay neutral (PC5). */}

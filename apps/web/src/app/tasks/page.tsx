@@ -1,7 +1,7 @@
 'use client';
 
 import { reportError, pageReady, type TaskGroupBy, memberLabel } from '@homeup/core';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { HelperMenuItem } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -401,80 +401,80 @@ export default function TasksPage() {
           add via the quick-add bar below or the "+" nav; refresh + generate live in
           the ⋯ overflow, search collapses to the icon. */}
       {/* Hearth v2 (Pulse, H1): the open count is the page's Hero lede. */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <HeroLede
-          value={openTaskCount}
-          label="open"
-          caption={
-            overdue.length > 0 || doneCount > 0 ? (
-              <>
-                {overdue.length > 0 && <span className="font-medium text-destructive">{overdue.length} overdue</span>}
-                {overdue.length > 0 && doneCount > 0 && ' · '}
-                {doneCount > 0 && `${doneCount} done`}
-              </>
-            ) : undefined
-          }
-        />
-        <div className="flex items-center gap-2">
-          {tasks.length > 0 && (
-            <button
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search tasks"
-              aria-pressed={searchOpen || !!search}
-              className={`flex items-center justify-center rounded-lg border p-2 transition-colors active:scale-95 ${
-                searchOpen || search
-                  ? 'border-primary/40 bg-primary/15 text-primary'
-                  : 'border-border bg-muted text-muted-foreground hover:bg-accent'
-              }`}
-            >
-              <Search className="h-4 w-4" />
-            </button>
-          )}
-          {/* Overflow — occasional actions (refresh, generate) live here, not the primary row */}
-          <PopMenu
-            triggerClassName="flex items-center justify-center rounded-lg bg-muted border border-border p-2 text-muted-foreground hover:bg-accent transition-colors"
-            triggerLabel="More actions"
-            trigger={<MoreHorizontal className="h-4 w-4" />}
-          >
-            {(close) => (
-              <>
-                <HelperMenuItem module="household" close={close} />
-                <MenuItem
-                  icon={<RotateCw className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    close();
-                    void syncState(tasks$).sync();
-                  }}
-                >
-                  Refresh
-                </MenuItem>
-                {movingActive && (
-                  <MenuItem
-                    icon={<Sparkles className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      close();
-                      handleGenerate();
-                    }}
-                  >
-                    {isGenerating ? 'Generating…' : 'Generate moving tasks'}
-                  </MenuItem>
-                )}
-                {settings.available && (
-                  <MenuItem
-                    icon={<SettingsIcon className="h-3.5 w-3.5" />}
-                    onClick={() => {
-                      close();
-                      settings.open();
-                    }}
-                  >
-                    {settings.label}
-                  </MenuItem>
-                )}
-              </>
+      <PageHead
+        value={openTaskCount}
+        label="open"
+        caption={
+          overdue.length > 0 || doneCount > 0 ? (
+            <>
+              {overdue.length > 0 && <span className="font-medium text-destructive">{overdue.length} overdue</span>}
+              {overdue.length > 0 && doneCount > 0 && ' · '}
+              {doneCount > 0 && `${doneCount} done`}
+            </>
+          ) : undefined
+        }
+        actions={
+          <>
+            {tasks.length > 0 && (
+              <button
+                onClick={() => setSearchOpen((v) => !v)}
+                aria-label="Search tasks"
+                aria-pressed={searchOpen || !!search}
+                className={`flex items-center justify-center rounded-lg border p-2 transition-colors active:scale-95 ${
+                  searchOpen || search
+                    ? 'border-primary/40 bg-primary/15 text-primary'
+                    : 'border-border bg-muted text-muted-foreground hover:bg-accent'
+                }`}
+              >
+                <Search className="h-4 w-4" />
+              </button>
             )}
-          </PopMenu>
-        </div>
-      </div>
+            {/* Overflow — occasional actions (refresh, generate) live here, not the primary row */}
+            <PopMenu
+              triggerClassName="flex items-center justify-center rounded-lg bg-muted border border-border p-2 text-muted-foreground hover:bg-accent transition-colors"
+              triggerLabel="More actions"
+              trigger={<MoreHorizontal className="h-4 w-4" />}
+            >
+              {(close) => (
+                <>
+                  <HelperMenuItem module="household" close={close} />
+                  <MenuItem
+                    icon={<RotateCw className="h-3.5 w-3.5" />}
+                    onClick={() => {
+                      close();
+                      void syncState(tasks$).sync();
+                    }}
+                  >
+                    Refresh
+                  </MenuItem>
+                  {movingActive && (
+                    <MenuItem
+                      icon={<Sparkles className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        close();
+                        handleGenerate();
+                      }}
+                    >
+                      {isGenerating ? 'Generating…' : 'Generate moving tasks'}
+                    </MenuItem>
+                  )}
+                  {settings.available && (
+                    <MenuItem
+                      icon={<SettingsIcon className="h-3.5 w-3.5" />}
+                      onClick={() => {
+                        close();
+                        settings.open();
+                      }}
+                    >
+                      {settings.label}
+                    </MenuItem>
+                  )}
+                </>
+              )}
+            </PopMenu>
+          </>
+        }
+      />
 
       {/* Countdown header (only when a move-in date is set + not dismissed) */}
       {countdown && !countdownDismissed && (

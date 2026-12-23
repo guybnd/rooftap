@@ -6,12 +6,10 @@
 // Web twin: apps/web/src/app/occasions/page.tsx.
 import * as React from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronDown, Gift, LayoutDashboard, Plus, WifiOff } from '@homeup/ui/src/icons';
+import { ChevronDown, Gift, LayoutDashboard, Plus } from '@homeup/ui/src/icons';
 import {
   AddButton,
   EmptyState,
-  HeroLede,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -20,7 +18,12 @@ import {
   ListItemTitle,
   ScreenBackground,
   Text,
-  useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
+  useRowMenuSheet,
+  GroupLabel,
+  SkeletonPage,
+  PageHead,
+  OfflineHint,
+} from '@homeup/ui';
 import {
   OCCASIONS_PANELS,
   OCCASIONS_PREVIEW,
@@ -54,6 +57,8 @@ import {
   pageReady,
   type MemberProfiles,
 } from '@homeup/core';
+import { useFoldedBarClearance } from '@/components/folded-bar';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -70,7 +75,6 @@ type Previews = ReturnType<typeof useListPreviews>;
 
 
 export default function OccasionsScreen() {
-  const insets = useSafeAreaInsets();
   const { group, groupMembers, memberProfiles, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
   const modules = useModules();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
@@ -98,9 +102,10 @@ export default function OccasionsScreen() {
     () => occasionPeople({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, profiles: memberProfiles, today }),
     [api.occasions, api.ideas, api.wishlist, currentUserId, memberProfiles, today],
   );
+  const barClearance = useFoldedBarClearance();
   const openOccasion = (id: string) => {
     setFocusId(id);
-    scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - 8), animated: true });
+    scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - barClearance), animated: true });
   };
   // A link to one occasion (?focus=<id>, the Assistant's rows) opens it, once it has loaded.
   const linked = useFocusId();
@@ -130,32 +135,29 @@ export default function OccasionsScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
+      <PageScroll
+        head={
+          <PageHead
+            title="Occasions"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                {!empty && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
+                    <LayoutDashboard size={18} className="text-muted-foreground" />
+                  </Pressable>
+                )}
+                <AddButton onPress={() => occasionSheet.show({ id: null })} accessibilityLabel="Add an occasion" />
+              </>
+            }
+            value={lede.value}
+            label={lede.label}
+            caption={lede.caption}
+          />
+        }
         ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Occasions
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            {!empty && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
-                <LayoutDashboard size={18} className="text-muted-foreground" />
-              </Pressable>
-            )}
-            <AddButton onPress={() => occasionSheet.show({ id: null })} accessibilityLabel="Add an occasion" />
-          </View>
-        </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
-
         {empty ? (
           <EmptyState
             icon={Gift}
@@ -273,7 +275,7 @@ export default function OccasionsScreen() {
               ),
             )
         )}
-      </ScrollView>
+      </PageScroll>
       <PanelsSheet {...panelsSheet} />
 
       {occasionSheet.value && (

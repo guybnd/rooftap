@@ -44,12 +44,11 @@ import {
 } from '@homeup/core';
 import * as React from 'react';
 import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { PageList } from '@/components/page-scroll';
 import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
-import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage } from '@homeup/ui';
 import { DocumentsSectionLabel, FolderDeleteSheet, FolderNameSheet, FolderMoveSheet, FolderRow, MoveMotion, MyFilesRow } from '@/components/documents/folder-ui';
@@ -66,7 +65,7 @@ import { CaptureFlow } from '@/components/documents/capture-flow';
 import { FiledCard } from '@/components/documents/filed-card';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
 import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/components/documents/document-preview';
-import { DocumentsListHeader } from '@/components/documents/list-header';
+import { DocumentsHead, DocumentsListHeader } from '@/components/documents/list-header';
 import { FirstSteps } from '@/components/first-steps';
 
 const SORT_OPTIONS: { value: DocumentSort; label: string }[] = [
@@ -108,7 +107,6 @@ function docFrameClass(pos: RowPos): string {
 }
 
 export default function DocumentsSectionScreen() {
-  const insets = useSafeAreaInsets();
   // Pop: each card slice casts its share of the card's hard ink drop.
   const popFrame = usePopGroupFrame();
   const router = useRouter();
@@ -462,23 +460,8 @@ export default function DocumentsSectionScreen() {
   const listHeader = React.useMemo(
     () => (
       <DocumentsListHeader
-        lede={
-          !storeLoaded && !readFailed
-            ? null
-            : {
-                value: ledeDocs.length,
-                label: openFolder
-                  ? `in ${openFolder.name}`
-                  : ledeDocs.length === 1
-                    ? 'document'
-                    : 'documents',
-                soon: expiryCounts.soon,
-                expired: expiryCounts.expired,
-              }
-        }
         // With nothing filed yet there is nothing to filter.
         showFilters={loading || docs.length > 0}
-        onAddDocument={() => setCaptureOpen(true)}
         search={search}
         onSearchChange={setSearch}
         expiryFilter={expiryFilter}
@@ -493,14 +476,9 @@ export default function DocumentsSectionScreen() {
         onClearFilters={() => { setCategoryFilters(new Set()); setTagFilters([]); }}
         tagFilters={tagFilters}
         onToggleTagFilter={toggleTagFilter}
-        folders={folders}
-        folderId={folderId}
-        onNavigateFolder={setFolderId}
-        onNewFolder={() => setNaming({ id: null, current: '' })}
-        browsing={browsing}
       />
     ),
-    [loading, storeLoaded, readFailed, ledeDocs.length, openFolder, docs.length, expiryCounts, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter, folders, folderId, browsing]
+    [loading, docs.length, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter]
   );
 
   // Hearth §11 empty states: centered on the ground, one headline, one line.
@@ -540,7 +518,32 @@ export default function DocumentsSectionScreen() {
 
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={
+          <DocumentsHead
+            lede={
+              !storeLoaded && !readFailed
+                ? null
+                : {
+                    value: ledeDocs.length,
+                    label: openFolder
+                      ? `in ${openFolder.name}`
+                      : ledeDocs.length === 1
+                        ? 'document'
+                        : 'documents',
+                    soon: expiryCounts.soon,
+                    expired: expiryCounts.expired,
+                  }
+            }
+            onAddDocument={() => setCaptureOpen(true)}
+            folders={folders}
+            folderId={folderId}
+            onNavigateFolder={setFolderId}
+            onNewFolder={() => setNaming({ id: null, current: '' })}
+            browsing={browsing}
+          />
+        }
+        headGap={20}
         ref={listRef}
         data={flatData}
         keyExtractor={(row) => row.id}
@@ -558,11 +561,8 @@ export default function DocumentsSectionScreen() {
         }
         ListEmptyComponent={emptyComponent}
         // The Filed card's Tell line sits low on the page: the list scrolls it clear of the keyboard.
-        renderScrollComponent={KeyboardAwareScrollView}
-        keyboardShouldPersistTaps="handled"
+        keyboard
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
           // PrimaryTabBar sits in flow under this screen and pads the safe
           // area itself, so the list only clears the capture button's raised
           // lip (~20px). `insets.bottom + 96` (sized for a floating bar)

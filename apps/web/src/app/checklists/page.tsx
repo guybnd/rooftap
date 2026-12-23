@@ -18,7 +18,7 @@ import {
   cloneRun,
   buildLinkedTask,
 } from '@homeup/core';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ChecklistRow } from './checklist-row';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { WideList } from '@/components/wide-list';
@@ -109,14 +109,14 @@ export default function ChecklistsPage() {
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       {/* Hearth v2 (Pulse, H1): the active count is the page's Hero lede;
           New checklist sits beside it. Mirrors mobile's grammar. */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <HeroLede
-          value={active.length}
-          label="active"
-          caption={completed.length > 0 ? `${completed.length} done` : undefined}
-        />
-        <AddButton href="/checklists/new" ariaLabel="New checklist" />
-      </div>
+      <PageHead
+        value={active.length}
+        label="active"
+        caption={completed.length > 0 ? `${completed.length} done` : undefined}
+        actions={
+          <AddButton href="/checklists/new" ariaLabel="New checklist" />
+        }
+      />
 
       {lists.length === 0 ? (
         <EmptyState icon={ListChecks} title="No checklists yet" description="Lists you work through together: packing, hosting, moving in.">

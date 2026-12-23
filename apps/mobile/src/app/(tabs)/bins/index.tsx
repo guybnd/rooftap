@@ -6,13 +6,11 @@
 // the council calendar, or from Home Assistant.
 // Web twin: apps/web/src/app/bins/page.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Pencil, Trash2, Undo2, WifiOff, X } from '@homeup/ui/src/icons';
+import { Pressable, View } from 'react-native';
+import { Check, Pencil, Trash2, Undo2, X } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
-  HeroLede,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -25,7 +23,13 @@ import {
   Text,
   cn,
   toast,
-  Hop, CardBox, GroupLabel, SkeletonPage } from '@homeup/ui';
+  Hop,
+  CardBox,
+  GroupLabel,
+  SkeletonPage,
+  PageHead,
+  OfflineHint,
+} from '@homeup/ui';
 import {
   BIN_DAY_LETTERS,
   binCadenceLabel,
@@ -45,6 +49,7 @@ import {
   pageReady,
   type MemberProfiles, undoToast
 } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { BinLidMark, BinLids } from '@/features/bins/bin-lids';
@@ -62,7 +67,6 @@ function MicroLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function BinsScreen() {
-  const insets = useSafeAreaInsets();
   const { group, currentUserId, groupMembers, memberProfiles, isOnline, loading: cacheLoading } = useDataCache();
   const bins = useBins(group?.id, currentUserId);
   const [setupOpen, setSetupOpen] = React.useState(false);
@@ -95,29 +99,28 @@ export default function BinsScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}>
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Bin night
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            {streams.length > 0 && (
-              <Button size="sm" variant="secondary" onPress={openSetup}>
-                <Pencil size={14} className="text-foreground" />
-                <Text className="text-sm font-medium text-foreground">Edit days</Text>
-              </Button>
-            )}
-          </View>
-        </View>
-        {/* Empty: one heading, one line, one button, no Hero saying it first. */}
-        {streams.length > 0 && <HeroLede value={lede.value} label={collection ? 'next collection' : undefined} caption={lede.caption} />}
-
+      <PageScroll
+        head={
+          <PageHead
+            title="Bin night"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                {streams.length > 0 && (
+                  <Button size="sm" variant="secondary" onPress={openSetup}>
+                    <Pencil size={14} className="text-foreground" />
+                    <Text className="text-sm font-medium text-foreground">Edit days</Text>
+                  </Button>
+                )}
+              </>
+            }
+            value={streams.length > 0 ? lede.value : undefined}
+            label={collection ? 'next collection' : undefined}
+            caption={lede.caption}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
+      >
         {streams.length === 0 ? (
           <EmptyState
             icon={Trash2}
@@ -276,7 +279,7 @@ export default function BinsScreen() {
             </View>
           </>
         )}
-      </ScrollView>
+      </PageScroll>
 
       {setupMounted && (
         <BinSetupSheet

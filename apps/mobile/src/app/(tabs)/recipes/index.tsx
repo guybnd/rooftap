@@ -11,16 +11,15 @@
 // into ListHeaderComponent, with ScreenBackground + safe-area padding applied
 // directly (matching tasks/groceries/costs/appointments/checklists).
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ListRenderItem } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Plus, ChefHat, Camera, ImagePlus, WifiOff } from '@homeup/ui/src/icons';
+import { Plus, ChefHat, Camera, ImagePlus } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,
   EmptyState,
-  HeroLede,
   Card,
   ScreenBackground,
   SectionSearchBar,
@@ -33,8 +32,11 @@ import {
   type SectionRow,
   useRowMenuSheet,
   SkeletonPage,
+  PageHead,
+  OfflineHint,
 } from '@homeup/ui';
 import { useModules, MOTION_DURATIONS_MS, type Recipe, pageReady, useRecipesPage } from '@homeup/core';
+import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { api } from '@/lib/api-client';
@@ -132,43 +134,25 @@ export default function RecipesSectionScreen() {
   if (tab === 'week') {
     return (
       <ScreenBackground>
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96, gap: 16 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text numberOfLines={1} className="text-micro-label uppercase text-muted-foreground">
-            Recipes
-          </Text>
-          {tabs}
-          <MealWeek
-            groupId={group.id}
-            currentUserId={currentUserId ?? null}
-            isOnline={isOnline}
-            memberProfiles={memberProfiles}
-            memberIds={groupMembers.map((m) => m.user_id)}
-          />
-        </ScrollView>
+        <MealWeek
+          tabs={tabs}
+          groupId={group.id}
+          currentUserId={currentUserId ?? null}
+          isOnline={isOnline}
+          memberProfiles={memberProfiles}
+          memberIds={groupMembers.map((m) => m.user_id)}
+        />
       </ScreenBackground>
     );
   }
 
-  const listHeader = (
-    <View className="gap-4 pb-4">
-      {/* H1: one lede. Hearth v2 (Pulse): the recipe count is a Hero number
-          under the section's glow; scan/gallery/new sit on the label row
-          above it (§11 section screen head). Rows never restate it. */}
-      {/* The page's chrome rows are blocks too, so they move with the page's arrive (HOUP-783). */}
-      <ArriveView className="flex-row items-center justify-between gap-3">
-        <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-          Recipes
-        </Text>
-        <View className="shrink-0 flex-row items-center gap-1.5">
-          {!isOnline && (
-            <View className="flex-row items-center gap-1 pr-0.5">
-              <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-              <Text className="text-xs text-muted-foreground">Requires connection</Text>
-            </View>
-          )}
+  const head = (
+    <PageHead
+      title="Recipes"
+      tabs={tabs}
+      actions={
+        <>
+          {!isOnline && <OfflineHint label="Requires connection" />}
           {/* HOUP-231: scan/gallery stay visible while the list is empty (web
               parity). They no longer compete with the empty state's CTA because
               that one's `secondaryAction` renders as a text link, not a button —
@@ -196,14 +180,16 @@ export default function RecipesSectionScreen() {
             <Plus size={14} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">New</Text>
           </Button>
-        </View>
-      </ArriveView>
-      {tabs && <ArriveView>{tabs}</ArriveView>}
-      <HeroLede
-        value={recipes.length}
-        label={recipes.length === 1 ? 'recipe' : 'recipes'}
-        caption={canMakeCount > 0 ? `${canMakeCount} can make now` : undefined}
-      />
+        </>
+      }
+      value={recipes.length}
+      label={recipes.length === 1 ? 'recipe' : 'recipes'}
+      caption={canMakeCount > 0 ? `${canMakeCount} can make now` : undefined}
+    />
+  );
+
+  const listHeader = (
+    <PageListTop>
 
       {/* Drafts resume strip. H2: a neutral v2 card, not a status-tinted
           callout; the chips open in place, so they stay neutral (PC5). */}
@@ -286,7 +272,7 @@ export default function RecipesSectionScreen() {
           {page.narrowed ? 'No recipes match your filters.' : 'No recipes yet.'}
         </Text>
       )}
-    </View>
+    </PageListTop>
   );
 
   // This screen's single flattened group never produces a 'group-header' row
@@ -312,15 +298,14 @@ export default function RecipesSectionScreen() {
 
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={head}
         data={flatData}
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
           paddingBottom: insets.bottom + 96,
         }}
       />

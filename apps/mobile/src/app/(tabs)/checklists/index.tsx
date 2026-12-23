@@ -14,22 +14,22 @@
 // with ScreenBackground + safe-area padding applied directly, matching
 // tasks/groceries/costs/appointments.
 import * as React from 'react';
-import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ListRenderItem } from '@shopify/flash-list';
 import { useRouter, type Href } from 'expo-router';
 import { ListChecks } from '@homeup/ui/src/icons';
 import {
   AddButton,
   Text,
   EmptyState,
-  HeroLede,
   ScreenBackground,
   ListSlice,
   flattenGroups,
   rowSpacingClassName,
   useListCards,
-  type SectionRow, SkeletonPage
+  type SectionRow,
+  SkeletonPage,
+  PageHead,
 } from '@homeup/ui';
 import {
   checklists$,
@@ -45,6 +45,7 @@ import {
   type ChecklistTaskItem,
   pageReady,
 } from '@homeup/core';
+import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ChecklistRow } from '@/features/checklists/checklist-row';
@@ -163,20 +164,18 @@ export default function ChecklistsSectionScreen() {
     return <NoGroupScreen />;
   }
 
+  const head = (
+    <PageHead
+      title="Checklists"
+      actions={<AddButton onPress={() => router.push('/checklists/new' as Href)} accessibilityLabel="New checklist" />}
+      value={active.length}
+      label="active"
+      caption={completed.length > 0 ? `${completed.length} done` : undefined}
+    />
+  );
+
   const listHeader = (
-    <View className="gap-4 pb-4">
-      {/* H1: one lede. Hearth v2 (Pulse): the active count is a Hero number
-          under the section's glow; New sits on the label row above it (§11
-          section screen head). Rows never restate it. */}
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="text-micro-label uppercase text-muted-foreground">Checklists</Text>
-        <AddButton onPress={() => router.push('/checklists/new' as Href)} accessibilityLabel="New checklist" />
-      </View>
-      <HeroLede
-        value={active.length}
-        label="active"
-        caption={completed.length > 0 ? `${completed.length} done` : undefined}
-      />
+    <PageListTop>
       {lists.length === 0 && (
         <EmptyState
           icon={ListChecks}
@@ -186,20 +185,19 @@ export default function ChecklistsSectionScreen() {
           <FirstSteps moduleId="checklists" add={{ label: 'New checklist', onPress: () => router.push('/checklists/new' as Href) }} />
         </EmptyState>
       )}
-    </View>
+    </PageListTop>
   );
 
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={head}
         data={flatData}
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
           paddingBottom: insets.bottom + 96,
         }}
       />

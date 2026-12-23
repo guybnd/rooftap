@@ -32,7 +32,7 @@
 import { reportError, pageReady, memberLabel, type TaskGroupBy, useHelperOn } from '@homeup/core';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
+import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { syncState } from '@legendapp/state';
@@ -56,7 +56,6 @@ import {
   Card,
   EmptyState,
   LeadingTile,
-  HeroLede,
   Input,
   ScreenBackground,
   SectionSearchBar,
@@ -64,7 +63,16 @@ import {
   cn,
   closeOpenPeelLine,
   toast,
-  type SegmentOption, haptics, GroupLabel, PopOnBlock, PopRowFrameContext, useThemeMaterial as useTaskMaterial, type PopRowFrame, SkeletonPage } from '@homeup/ui';
+  type SegmentOption,
+  haptics,
+  GroupLabel,
+  PopOnBlock,
+  PopRowFrameContext,
+  useThemeMaterial as useTaskMaterial,
+  type PopRowFrame,
+  SkeletonPage,
+  PageHead,
+} from '@homeup/ui';
 import {
   type TaskSnooze,
   applyTaskCompletion,
@@ -110,6 +118,8 @@ import {
 // Direct path: the barrel deliberately doesn't export client hooks (they break
 // apps/web's server-route builds — see core/src/index.ts).
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
+import { useFoldedBarClearance } from '@/components/folded-bar';
+import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { TaskRow } from '@/features/tasks/task-row';
@@ -163,73 +173,23 @@ const TONE_CLASS: Record<SectionTone, string> = {
 // pass explicit overrides to `rowSpacingClassName` rather than its defaults.
 const ROW_SPACING = { groupGap: 'mt-5', headerGap: 'mt-2' };
 
-interface TasksListHeaderProps {
+/** The page's head: how many are open (Hearth H1), with search, the occasional actions and Add beside its name. */
+function TasksHead({ openCount, overdueCount, doneCount, hasTasks, searchOpen, search, onToggleSearch, onOpenActionSheet, onAddTask }: {
   openCount: number;
   overdueCount: number;
   doneCount: number;
   hasTasks: boolean;
   searchOpen: boolean;
+  search: string;
   onToggleSearch: () => void;
   onOpenActionSheet: () => void;
   onAddTask: () => void;
-  countdown: { label: string; sub: string } | null;
-  countdownDismissed: boolean;
-  onDismissCountdown: () => void;
-  outOfSyncCount: number;
-  isSyncingDates: boolean;
-  onSyncDates: () => void;
-  search: string;
-  onSearchChange: (value: string) => void;
-  whoFilter: TaskWhoFilter;
-  onWhoFilterChange: (filter: TaskWhoFilter) => void;
-  groupBy: TaskGroupBy;
-  onGroupByChange: (groupBy: TaskGroupBy) => void;
-  effectiveShowDone: boolean;
-  onToggleShowDone: () => void;
-  groupId: string | undefined;
-  onQuickAdd: (task: HouseholdTask) => void;
-}
-
-/** HOUP-206: the tasks open-count lede, countdown/out-of-sync banners, search, filters
- * and quick-add, hoisted into `FlashList`'s `ListHeaderComponent` so they scroll with
- * content. Passed as a memoized element (never an inline closure) — see the `listHeader`
- * memo below — so the search bar and quick-add `Input`s never remount mid-type. */
-function TasksListHeader({
-  openCount,
-  overdueCount,
-  doneCount,
-  hasTasks,
-  searchOpen,
-  onToggleSearch,
-  onOpenActionSheet,
-  onAddTask,
-  countdown,
-  countdownDismissed,
-  onDismissCountdown,
-  outOfSyncCount,
-  isSyncingDates,
-  onSyncDates,
-  search,
-  onSearchChange,
-  whoFilter,
-  onWhoFilterChange,
-  groupBy,
-  onGroupByChange,
-  effectiveShowDone,
-  onToggleShowDone,
-  groupId,
-  onQuickAdd,
-}: TasksListHeaderProps) {
+}) {
   return (
-    <View className="gap-4 pb-4">
-      {/* H1: one lede. Hearth v2 (Pulse): the open count as a Hero number
-          under the section's glow; the actions sit on the label row above
-          it. HOUP-173: no extra px-1 inset — aligns to the same edge as the
-          section headers and card below. */}
-      {/* The page's chrome rows are blocks too, so they move with the page's arrive (HOUP-783). */}
-      <ArriveView className="flex-row items-center justify-between">
-        <Text className="text-micro-label uppercase text-muted-foreground">Tasks</Text>
-        <View className="flex-row items-center gap-2">
+    <PageHead
+      title="Tasks"
+      actions={
+        <>
           {hasTasks && (
             <Pressable
               onPress={onToggleSearch}
@@ -256,21 +216,70 @@ function TasksListHeader({
             <Plus size={14} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">Add</Text>
           </Button>
-        </View>
-      </ArriveView>
-      <HeroLede
-        value={openCount}
-        label="open"
-        caption={
-          overdueCount > 0 || doneCount > 0 ? (
-            <>
-              {overdueCount > 0 && <Text className="text-caption text-destructive">{overdueCount} overdue</Text>}
-              {overdueCount > 0 && doneCount > 0 && ' · '}
-              {doneCount > 0 && `${doneCount} done`}
-            </>
-          ) : undefined
-        }
-      />
+        </>
+      }
+      value={openCount}
+      label="open"
+      caption={
+        overdueCount > 0 || doneCount > 0 ? (
+          <>
+            {overdueCount > 0 && <Text className="text-caption text-destructive">{overdueCount} overdue</Text>}
+            {overdueCount > 0 && doneCount > 0 && ' · '}
+            {doneCount > 0 && `${doneCount} done`}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+interface TasksListHeaderProps {
+  hasTasks: boolean;
+  searchOpen: boolean;
+  countdown: { label: string; sub: string } | null;
+  countdownDismissed: boolean;
+  onDismissCountdown: () => void;
+  outOfSyncCount: number;
+  isSyncingDates: boolean;
+  onSyncDates: () => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  whoFilter: TaskWhoFilter;
+  onWhoFilterChange: (filter: TaskWhoFilter) => void;
+  groupBy: TaskGroupBy;
+  onGroupByChange: (groupBy: TaskGroupBy) => void;
+  effectiveShowDone: boolean;
+  onToggleShowDone: () => void;
+  groupId: string | undefined;
+  onQuickAdd: (task: HouseholdTask) => void;
+}
+
+/** HOUP-206: the countdown and out-of-sync banners, search, filters
+ * and quick-add, hoisted into `FlashList`'s `ListHeaderComponent` so they scroll with
+ * content. Passed as a memoized element (never an inline closure) — see the `listHeader`
+ * memo below — so the search bar and quick-add `Input`s never remount mid-type. */
+function TasksListHeader({
+  hasTasks,
+  searchOpen,
+  countdown,
+  countdownDismissed,
+  onDismissCountdown,
+  outOfSyncCount,
+  isSyncingDates,
+  onSyncDates,
+  search,
+  onSearchChange,
+  whoFilter,
+  onWhoFilterChange,
+  groupBy,
+  onGroupByChange,
+  effectiveShowDone,
+  onToggleShowDone,
+  groupId,
+  onQuickAdd,
+}: TasksListHeaderProps) {
+  return (
+    <PageListTop>
 
       {/* Countdown header (only when a move-in date is set + not dismissed) */}
       {countdown && !countdownDismissed && (
@@ -361,7 +370,7 @@ function TasksListHeader({
           <TaskQuickAdd groupId={groupId} onAdd={onQuickAdd} />
         </ArriveView>
       )}
-    </View>
+    </PageListTop>
   );
 }
 
@@ -770,14 +779,14 @@ export default function TasksSectionScreen() {
 
   // Deep-link focus (/tasks?focus=<id>): scroll the focused row into view once
   // it's mounted. Index-based (FlashListRef.scrollToIndex) replaces the old
-  // measure()+scrollTo() worklet — `viewPosition: 0, viewOffset: -24` reproduces
-  // the same "24px below the top edge" landing spot the old math computed.
+  // measure()+scrollTo() worklet, and lands the row just under the folded header.
+  const barClearance = useFoldedBarClearance();
   React.useEffect(() => {
     if (!focusId) return;
     const timer = setTimeout(() => {
       const index = flatData.findIndex((row) => row.kind === 'row' && row.item.id === focusId);
       if (index >= 0) {
-        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0, viewOffset: -24 });
+        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0, viewOffset: -barClearance });
       }
     }, 400);
     return () => clearTimeout(timer);
@@ -879,14 +888,8 @@ export default function TasksSectionScreen() {
   const listHeader = React.useMemo(
     () => (
       <TasksListHeader
-        openCount={openCount}
-        overdueCount={overdueCount}
-        doneCount={doneCount}
         hasTasks={tasks.length > 0}
         searchOpen={searchOpen}
-        onToggleSearch={() => setSearchOpen((v) => !v)}
-        onOpenActionSheet={() => setActionSheetOpen(true)}
-        onAddTask={() => { setEditingTask(undefined); setModalOpen(true); }}
         countdown={countdown}
         countdownDismissed={countdownDismissed}
         onDismissCountdown={dismissCountdown}
@@ -907,7 +910,7 @@ export default function TasksSectionScreen() {
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      openCount, overdueCount, doneCount, tasks.length, searchOpen, countdown, countdownDismissed,
+      tasks.length, searchOpen, countdown, countdownDismissed,
       outOfSyncCount, isSyncingDates, search, whoFilter, groupBy, effectiveShowDone, group?.id,
     ]
   );
@@ -952,9 +955,29 @@ export default function TasksSectionScreen() {
     return <NoGroupScreen />;
   }
 
+  // The search field sits under the head, at the page's top: from the folded bar the page goes back up to it, open.
+  const toggleSearch = () => {
+    const away = (listRef.current?.getAbsoluteLastScrollOffset() ?? 0) > barClearance;
+    setSearchOpen((v) => !v || away);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
+
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={
+          <TasksHead
+            openCount={openCount}
+            overdueCount={overdueCount}
+            doneCount={doneCount}
+            hasTasks={tasks.length > 0}
+            searchOpen={searchOpen}
+            search={search}
+            onToggleSearch={toggleSearch}
+            onOpenActionSheet={() => setActionSheetOpen(true)}
+            onAddTask={() => { setEditingTask(undefined); setModalOpen(true); }}
+          />
+        }
         ref={listRef}
         data={flatData}
         keyExtractor={(row) => row.id}
@@ -962,12 +985,9 @@ export default function TasksSectionScreen() {
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={emptyComponent}
-        keyboardShouldPersistTaps="handled"
         // An open peel line is put away as soon as the list moves.
         onScrollBeginDrag={closeOpenPeelLine}
         contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: insets.top + 16,
           paddingBottom: insets.bottom + 96,
         }}
       />

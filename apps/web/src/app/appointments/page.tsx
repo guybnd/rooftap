@@ -42,7 +42,7 @@ import {
 import { downloadIcs } from "@/lib/ics";
 import type { Agent, Apartment, ApartmentComment, Appointment, ApartmentWithScore } from '@homeup/core';
 import { PulseTile } from "@/components/ui/pulse-tile";
-import { HeroLede } from "@/components/ui/hero-lede";
+import { PageHead } from "@/components/ui/page-head";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRows, pageReady } from '@homeup/core';
@@ -103,7 +103,7 @@ function DayGroup({
     <div>
       {/* Sticky, but no opaque fill: a solid band read as a stray box over the
           section glow; the blur alone keeps the label legible once stuck. */}
-      <div className="sticky top-0 z-10 backdrop-blur-md py-1 mb-1 flex items-center">
+      <div className="sticky top-14 z-10 md:top-0 backdrop-blur-md py-1 mb-1 flex items-center">
         {/* Hearth v2 (H2): a day header is a muted micro label like the Home
             feed's, not coral (coral means interactive). */}
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{dateLabel}</span>
@@ -376,29 +376,29 @@ export default function AppointmentsPage() {
     <div className="p-4 md:p-6 lg:p-8 max-w-3xl mx-auto space-y-5">
       {/* Hearth v2 (Pulse, H1): the upcoming count is the page's Hero lede,
           the next viewing its caption; mirrors mobile's grammar. */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <HeroLede
-          value={upcomingCount}
-          label="upcoming"
-          caption={
-            nextDate ? (
-              <>
-                Next: {relativeDayFragment(nextDate)}{" "}
-                <span className="font-mono tabular-nums">{appointmentClockTime(nextDate)}</span>
-                {nextApt?.address ? ` · ${nextApt.address}` : null}
-              </>
-            ) : undefined
-          }
-        />
-        <button
-          type="button"
-          onClick={() => setShowApartmentPicker(true)}
-          className={cn(buttonVariants(), "h-10 gap-1.5 rounded-xl px-3.5")}
-        >
-          <Plus className="h-4 w-4" />
-          Book
-        </button>
-      </div>
+      <PageHead
+        value={upcomingCount}
+        label="upcoming"
+        caption={
+          nextDate ? (
+            <>
+              Next: {relativeDayFragment(nextDate)}{" "}
+              <span className="font-mono tabular-nums">{appointmentClockTime(nextDate)}</span>
+              {nextApt?.address ? ` · ${nextApt.address}` : null}
+            </>
+          ) : undefined
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowApartmentPicker(true)}
+            className={cn(buttonVariants(), "h-10 gap-1.5 rounded-xl px-3.5")}
+          >
+            <Plus className="h-4 w-4" />
+            Book
+          </button>
+        }
+      />
 
       {/* H1: no Upcoming tile, the Hero already counts it; "This week" shows
           only when it says something the Hero doesn't (fewer than all), and

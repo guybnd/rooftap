@@ -5,14 +5,11 @@
 // (packages/core/src/modules/contacts/), so this file only binds it.
 // Web twin: apps/web/src/app/contacts/page.tsx.
 import * as React from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Contact as ContactIcon, Lock, Plus, WifiOff } from '@homeup/ui/src/icons';
+import { Contact as ContactIcon, Lock, Plus } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
-  HeroLede,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -23,17 +20,18 @@ import {
   ListItemTrailing,
   LoadingPage, ScreenBackground,
   Text,
-  toast,
   useRowMenuSheet,
+  PageHead,
+  OfflineHint,
 } from '@homeup/ui';
 import { contactMeta, contactRowMenu, contactsLede, useContacts, type Contact, pageReady, undoToast } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ContactSheet } from '@/components/contacts/contact-sheet';
 import { ContactFormSheet } from '@/components/contacts/contact-form-sheet';
 
 export default function ContactsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading } = useDataCache();
   const api = useContacts(group?.id, currentUserId);
@@ -70,29 +68,26 @@ export default function ContactsScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
+      <PageScroll
+        head={
+          <PageHead
+            title="Contacts"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                <Button size="sm" onPress={() => setForm({ contact: null })}>
+                  <Plus size={14} className="text-primary-foreground" />
+                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+                </Button>
+              </>
+            }
+            value={lede.value}
+            label={lede.label}
+            caption={lede.caption}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Contacts
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            <Button size="sm" onPress={() => setForm({ contact: null })}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
-          </View>
-        </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
-
         {api.items.length === 0 ? (
           <EmptyState
             icon={ContactIcon}
@@ -129,7 +124,7 @@ export default function ContactsScreen() {
             })}
           </ListGroup>
         )}
-      </ScrollView>
+      </PageScroll>
       {rowMenu.sheet}
       <ContactSheet
         open={!!open && !form}

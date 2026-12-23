@@ -33,7 +33,7 @@ import {
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from "@/lib/use-save-settings";
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText } from '@/components/ui/list-item';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -107,12 +107,12 @@ export default function RewardsPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      <HeroLede
+      <PageHead
         layout="inline"
         value={lede.value}
         label={lede.label}
         caption={lede.caption}
-        trailing={
+        actions={
           <>
             {!isOnline && <OfflineHint />}
             {cards.length > 0 && (

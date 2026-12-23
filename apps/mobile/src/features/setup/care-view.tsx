@@ -12,7 +12,6 @@ import {
   Button,
   FloatingBar,
   FLOATING_BAR_CLEARANCE,
-  HeroLede,
   ItemFormSheet,
   LeadingTile,
   ListGroup,
@@ -26,6 +25,7 @@ import {
   cn,
   type ActionMenuAnchor,
   type ActionMenuItem,
+  PageHead,
 } from '@homeup/ui';
 import {
   CARE_PANELS,
@@ -45,6 +45,7 @@ import {
   type MemberProfiles,
   CARE_MODES,
 } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { sectionIconFor } from '@/lib/section-icons';
 import { CareJobSheet } from './care-job-sheet';
 import { CareKpiGrid, CareYearStrip, WearBar } from './care-desk';
@@ -163,7 +164,7 @@ export function CareView({
     </FocusTarget>
   );
 
-  const scrollPad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 };
+  const scrollPad = { gap: 20, paddingBottom: insets.bottom + 96 };
 
   const sheets = (
     <>
@@ -198,17 +199,14 @@ export function CareView({
 
   if (!page.loaded) {
     return (
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4" contentContainerStyle={scrollPad}>
-        {header}
-      </ScrollView>
+      <PageScroll head={<PageHead above={header} />} contentContainerStyle={scrollPad} />
     );
   }
 
   if (page.firstRun) {
     return (
       <>
-        <ScrollView className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={{ ...scrollPad, paddingBottom: FLOATING_BAR_CLEARANCE + 16 }}>
-          {header}
+        <PageScroll head={<PageHead above={header} />} headGap={20} contentContainerStyle={{ ...scrollPad, paddingBottom: FLOATING_BAR_CLEARANCE + 16 }}>
           <View className="gap-1.5">
             <Text className="font-heading text-2xl font-bold text-foreground">What does your home need?</Text>
             <Text className="text-body text-muted-foreground">
@@ -216,7 +214,7 @@ export function CareView({
             </Text>
           </View>
           <PickerList picker={starter.picker} southern={southern} />
-        </ScrollView>
+        </PageScroll>
         <FloatingBar className="p-2">
           <Button variant="outline" className="flex-1" onPress={page.add}>
             <Text className="font-medium text-foreground">Add your own</Text>
@@ -238,9 +236,12 @@ export function CareView({
 
   return (
     <FocusScroll scrollRef={scrollRef}>
-      <ScrollView ref={scrollRef} className="flex-1" contentContainerClassName="gap-5 px-4" contentContainerStyle={scrollPad}>
-        {header}
-        <HeroLede value={overview.dueThisMonth} label="due this month" caption={caption} />
+      <PageScroll
+        ref={scrollRef}
+        head={<PageHead className="gap-5" above={header} value={overview.dueThisMonth} label="due this month" caption={caption} />}
+        headGap={20}
+        contentContainerStyle={scrollPad}
+      >
         <View className="flex-row gap-2">
           <Button variant="outline" className="flex-1" onPress={page.suggest}>
             <Sparkles size={16} className="text-foreground" />
@@ -343,7 +344,7 @@ export function CareView({
             onOpen={page.open}
           />
         ))}
-      </ScrollView>
+      </PageScroll>
       {sheets}
       <PanelsSheet {...panelsSheet} />
     </FocusScroll>

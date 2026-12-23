@@ -9,8 +9,9 @@
 import * as React from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { CHEER_BURST_MS, CHEER_GLOW_ALPHA, CHEER_SWELL, ROOFTAP_SPECTRUM, cheerSparks, type CheerSpark } from '@homeup/core';
+import { CHEER_BURST_MS, CHEER_GLOW_ALPHA, CHEER_SWELL, ROOFTAP_SPECTRUM, cheerSparks, type CheerSpark, type PageHeadPart } from '@homeup/core';
 import { cn } from '../lib/cn';
+import { HeadView } from './page-head-parts';
 import { useStillMotion } from '../theme/theme-provider';
 
 const SWIFT_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -19,10 +20,13 @@ export interface CheerProps {
   /** Goes up by one each time the cheer should play; 0 plays nothing. */
   play: number;
   children: React.ReactNode;
+  /** In a page's own lede (Costs' month total): the thing folds with the page's head as this part, and is pressed as one. */
+  part?: PageHeadPart;
+  onPress?: () => void;
 }
 
 /** Wraps a thing (a Hero number) so it swells and bursts when `play` goes up. */
-export function Cheer({ play, children }: CheerProps) {
+export function Cheer({ play, children, part, onPress }: CheerProps) {
   const still = useStillMotion();
   const [box, setBox] = React.useState({ width: 0, height: 0 });
   const swell = useSharedValue(0);
@@ -39,10 +43,11 @@ export function Cheer({ play, children }: CheerProps) {
     if (width !== box.width || height !== box.height) setBox({ width, height });
   };
   return (
-    <View onLayout={onLayout}>
+    // Not a stop of its own for a screen reader: the words beside it name the press.
+    <HeadView part={part ?? null} onPress={onPress} accessible={false} onLayout={onLayout}>
       <Animated.View style={style}>{children}</Animated.View>
       {play > 0 && !still ? <CheerBurst key={play} width={box.width} height={box.height} /> : null}
-    </View>
+    </HeadView>
   );
 }
 

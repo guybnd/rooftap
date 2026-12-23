@@ -9,7 +9,7 @@
 // Native twin: apps/mobile/src/features/recipes/meal-week.tsx. Shared logic:
 // core's useMealWeek and meal-plan.ts.
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles } from "@/components/ui/icons";
 import {
   cookName,
@@ -22,7 +22,7 @@ import {
   type MemberProfiles,
   useMealWeekPage,
 } from '@homeup/core';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { Button } from '@/components/ui/button';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
 import { AvatarBubble } from '@/app/home/hub-shared';
@@ -36,12 +36,15 @@ export function MealWeek({
   isOnline,
   memberProfiles,
   memberIds,
+  above,
 }: {
   groupId: string;
   currentUserId: string | null;
   isOnline: boolean;
   memberProfiles: MemberProfiles;
   memberIds: string[];
+  /** The switch over the page's head. */
+  above?: ReactNode;
 }) {
   const page = useMealWeekPage({ groupId, currentUserId, memberProfiles, memberIds, api });
   const { week, today, weekStart, changeWeek, draft, draftCount, drafting, runDraft, groceriesLinked } = page;
@@ -49,37 +52,34 @@ export function MealWeek({
   return (
     <div className="space-y-4">
       {/* H1: the week's lede. Week paging sits with it (H5). */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        {draft ? (
-          <HeroLede value={draftCount} label={draftCount === 1 ? 'dinner drafted' : 'dinners drafted'} caption="Keep it, or swap any night" />
-        ) : (
-          <HeroLede
-            value={`${week.plannedCount} of 7`}
-            label="dinners planned"
-            caption={mealWeekRangeLabel(weekStart)}
-            meter={{ done: week.plannedCount, total: 7 }}
-          />
-        )}
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => changeWeek(-7)}
-            aria-label="Previous week"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="min-w-[5.5rem] text-center text-sm font-medium text-foreground">{mealWeekName(weekStart, today)}</span>
-          <button
-            type="button"
-            onClick={() => changeWeek(7)}
-            aria-label="Next week"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <PageHead
+        above={above}
+        value={draft ? draftCount : `${week.plannedCount} of 7`}
+        label={draft ? (draftCount === 1 ? 'dinner drafted' : 'dinners drafted') : 'dinners planned'}
+        caption={draft ? 'Keep it, or swap any night' : mealWeekRangeLabel(weekStart)}
+        meter={draft ? undefined : { done: week.plannedCount, total: 7 }}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => changeWeek(-7)}
+              aria-label="Previous week"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[5.5rem] text-center text-sm font-medium text-foreground">{mealWeekName(weekStart, today)}</span>
+            <button
+              type="button"
+              onClick={() => changeWeek(7)}
+              aria-label="Next week"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        }
+      />
 
       {page.canDraft && (
         <button

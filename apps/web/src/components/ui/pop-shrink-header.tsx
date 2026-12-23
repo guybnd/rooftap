@@ -69,7 +69,8 @@ interface ShrinkValue {
 
 const ShrinkContext = createContext<ShrinkValue | null>(null);
 
-function scrollParent(el: HTMLElement | null): HTMLElement | null {
+/** The box an element scrolls in. */
+export function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
     const oy = getComputedStyle(p).overflowY;
     if (oy === "auto" || oy === "scroll") return p;

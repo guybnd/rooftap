@@ -442,6 +442,7 @@ export * from './data/use-accept-invitation';
 export * from './picker-look';
 export * from './use-picker-time';
 export * from './pop-header';
+export * from './page-head';
 export * from './today-bar';
 export * from './now-card-link';
 export * from './now-stack';

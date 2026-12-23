@@ -56,7 +56,7 @@ import {
   SkipForward,
   Upload,
 } from '@homeup/ui/src/icons';
-import { Text, Button, HeroLede, Pill, ScreenBackground, SectionSearchBar, cn, SkeletonPage } from '@homeup/ui';
+import { Text, Button, Pill, ScreenBackground, SectionSearchBar, cn, SkeletonPage, PageHead } from '@homeup/ui';
 import {
   agents$,
   apartmentAgents$,
@@ -84,6 +84,7 @@ import {
 } from '@homeup/core';
 import { useDebounce } from '@homeup/core/src/hooks/use-debounce';
 import { useFuzzySearch } from '@homeup/core/src/hooks/use-fuzzy-search';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ApartmentGrid, SortPicker } from '@/features/homesearch/apartment-grid';
@@ -321,50 +322,45 @@ export default function HomeSearchScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-4 p-4"
-        contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
+      <PageScroll
+        head={
+          <PageHead
+            title="Home search"
+            actions={
+              <>
+                <ModuleSettingsButton moduleId="search" className="h-9 w-9" />
+                <Button variant="outline" size="sm" onPress={() => router.push('/apartment/bulk')}>
+                  <Upload size={14} className="text-foreground" />
+                  <Text className="text-sm font-medium text-foreground">Bulk</Text>
+                </Button>
+                <Button size="sm" onPress={() => router.push('/apartment/new')}>
+                  <Plus size={14} className="text-primary-foreground" />
+                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+                </Button>
+              </>
+            }
+            value={inPlayCount}
+            label="in play"
+            caption={
+              rebookCount > 0 || toBookCount > 0 ? (
+                <>
+                  {rebookCount > 0 && <Text className="text-caption text-warning">{rebookCount} to rebook</Text>}
+                  {rebookCount > 0 && toBookCount > 0 && ' · '}
+                  {toBookCount > 0 && `${toBookCount} to book`}
+                </>
+              ) : undefined
+            }
+          />
+        }
+        contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}
       >
         <InvitationBanner />
-  
-        {/* H1: one lede. Hearth v2 (Pulse): the listings in play as a Hero
-            number; the screen's name and its actions sit on the label row
-            above it. Bulk / Add replace web's Add Listing / Bulk Upload nav
-            items (packages/core/src/sections.ts homeSearchNavItems). */}
-        <View className="flex-row items-center justify-between gap-3">
-          <Text className="text-micro-label uppercase text-muted-foreground">Home search</Text>
-          <View className="flex-row items-center gap-2">
-            <ModuleSettingsButton moduleId="search" className="h-9 w-9" />
-            <Button variant="outline" size="sm" onPress={() => router.push('/apartment/bulk')}>
-              <Upload size={14} className="text-foreground" />
-              <Text className="text-sm font-medium text-foreground">Bulk</Text>
-            </Button>
-            <Button size="sm" onPress={() => router.push('/apartment/new')}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
-          </View>
-        </View>
-        <HeroLede
-          value={inPlayCount}
-          label="in play"
-          caption={
-            rebookCount > 0 || toBookCount > 0 ? (
-              <>
-                {rebookCount > 0 && <Text className="text-caption text-warning">{rebookCount} to rebook</Text>}
-                {rebookCount > 0 && toBookCount > 0 && ' · '}
-                {toBookCount > 0 && `${toBookCount} to book`}
-              </>
-            ) : undefined
-          }
-        />
-        {/* Saved searches sit under the lede: the label row has no room for
-            them beside Bulk / Add on a phone (web sets them beside the Hero). */}
+
+        {/* Saved searches sit under the head: its buttons leave no room for
+            them on a phone (web sets them beside the lede). */}
         <View className="items-start">
           <SavedSearchPicker />
         </View>
-
         {apartments.length > 0 && (
           <View className="gap-3">
             {/* HOUP-174 (item 4): Archived moved into the search row as a
@@ -486,7 +482,7 @@ export default function HomeSearchScreen() {
           sortBy={sortBy}
           onClearFilters={clearFilters}
         />
-      </ScrollView>
+      </PageScroll>
     </ScreenBackground>
   );
 }

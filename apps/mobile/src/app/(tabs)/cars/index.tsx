@@ -5,14 +5,11 @@
 // so this file only binds it.
 // Web twin: apps/web/src/app/cars/page.tsx.
 import * as React from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Car as CarIcon, Plus, WifiOff } from '@homeup/ui/src/icons';
+import { Car as CarIcon, Plus } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
-  HeroLede,
   LeadingTile,
   ListGroup,
   ListItem,
@@ -22,17 +19,18 @@ import {
   ListItemTitle,
   LoadingPage, ScreenBackground,
   Text,
-  toast,
   useRowMenuSheet,
+  PageHead,
+  OfflineHint,
 } from '@homeup/ui';
 import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady, undoToast } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { CarSheet } from '@/components/cars/car-sheet';
 import { CarFormSheet } from '@/components/cars/car-form-sheet';
 
 export default function CarsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading } = useDataCache();
   const api = useCars(group?.id, currentUserId);
@@ -68,29 +66,26 @@ export default function CarsScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
+      <PageScroll
+        head={
+          <PageHead
+            title="Cars"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                <Button size="sm" onPress={() => setForm({ car: null })}>
+                  <Plus size={14} className="text-primary-foreground" />
+                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+                </Button>
+              </>
+            }
+            value={lede.value}
+            label={lede.label}
+            caption={lede.caption}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Cars
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            <Button size="sm" onPress={() => setForm({ car: null })}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
-          </View>
-        </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
-
         {api.items.length === 0 ? (
           <EmptyState
             icon={CarIcon}
@@ -119,7 +114,7 @@ export default function CarsScreen() {
             ))}
           </ListGroup>
         )}
-      </ScrollView>
+      </PageScroll>
       {rowMenu.sheet}
       <CarSheet
         // A fresh sheet per car: no open picker carries over.

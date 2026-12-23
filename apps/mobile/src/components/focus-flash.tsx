@@ -11,6 +11,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, wi
 import { useLocalSearchParams } from 'expo-router';
 import { MOTION_DURATIONS_MS, setFocusReveal } from '@homeup/core';
 import { cn, useStillMotion } from '@homeup/ui';
+import { useFoldedBarClearance } from './folded-bar';
 
 /** How long the flash holds before its slow fade. */
 const HOLD_MS = 1000;
@@ -99,6 +100,8 @@ function FocusedTarget({ afterMs, className, children }: { afterMs: number; clas
   const scrollRef = React.useContext(ScrollContext);
   const ref = React.useRef<View>(null);
   const still = useStillMotion();
+  // Room above the row, and never less than the page's slim bar needs.
+  const room = Math.max(96, useFoldedBarClearance());
   const done = React.useRef(false);
   const style = useFlash(true, afterMs);
   const onLayout = () => {
@@ -108,7 +111,7 @@ function FocusedTarget({ afterMs, className, children }: { afterMs: number; clas
     if (!inner) return;
     ref.current.measureLayout(
       inner as never,
-      (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 96), animated: !still }),
+      (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - room), animated: !still }),
       () => {}
     );
   };

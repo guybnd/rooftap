@@ -8,6 +8,7 @@
 // caption stack in a column beside the number instead of under it, and
 // `trailing` (the screen's head actions) sits on the right of the same row,
 // in either layout.
+// `data-head-part` marks the pieces a page's folding header moves (page-head.tsx).
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GRAPHITE_HEAD, HERO_ROLL_MS, MOTION_EASE, heroRollDirection, isMoneyText, meterSegments, themeKit } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
@@ -22,18 +23,7 @@ const TONE_CLASS = {
   danger: "text-destructive",
 } as const;
 
-export function HeroLede({
-  value,
-  label,
-  caption,
-  size = "section",
-  meter,
-  tone = "neutral",
-  layout = "stacked",
-  trailing,
-  valuePx,
-  className,
-}: {
+export interface HeroLedeProps {
   value: ReactNode;
   /** What the value counts, in words, set beside it. */
   label?: ReactNode;
@@ -50,7 +40,20 @@ export function HeroLede({
   /** The number's size in px when a layout asks for its own (the Pop sky band header's count, core POP_SKY_BAND.numPx). */
   valuePx?: number;
   className?: string;
-}) {
+}
+
+export function HeroLede({
+  value,
+  label,
+  caption,
+  size = "section",
+  meter,
+  tone = "neutral",
+  layout = "stacked",
+  trailing,
+  valuePx,
+  className,
+}: HeroLedeProps) {
   const head = useNumberHead();
   if (head && size === "home" && layout === "stacked" && trailing == null) {
     // Graphite (kit.head "number", mock .hn): the number, its label and caption in a column beside it, the segments under both.
@@ -122,15 +125,15 @@ export function HeroLede({
             />
             {/* A short label ("to buy") wraps to a second line before it is ever cut to "to…". */}
             {label != null && (
-              <span className={cn("col-start-2 line-clamp-2 font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
+              <span data-head-part="label" className={cn("col-start-2 justify-self-start line-clamp-2 font-heading text-base font-semibold leading-tight text-muted-foreground", caption == null && "row-span-2")}>
                 {label}
               </span>
             )}
           </h1>
           {/* The caption never widens the row: it takes the room the label leaves, so it alone never wraps the actions. */}
-          {caption != null && <p className="col-start-2 line-clamp-2 font-sans text-xs font-normal tracking-normal text-muted-foreground [contain:inline-size]">{caption}</p>}
+          {caption != null && <p data-head-part="fade" className="col-start-2 line-clamp-2 font-sans text-xs font-normal tracking-normal text-muted-foreground [contain:inline-size]">{caption}</p>}
         </div>
-        {trailing != null && <div className="ml-auto flex shrink-0 items-center gap-2">{trailing}</div>}
+        {trailing != null && <div data-head-part="actions" className="ml-auto flex shrink-0 items-center gap-2">{trailing}</div>}
         {meter && <SegmentMeter className="mt-0 basis-full" done={meter.done} total={meter.total} />}
       </div>
     );
@@ -144,10 +147,10 @@ export function HeroLede({
           // The section step's line height to size ratio (62 / 64), kept at a size of the layout's own.
           style={valuePx ? { fontSize: valuePx, lineHeight: `${Math.round((valuePx * 62) / 64)}px` } : undefined}
         />
-        {label != null && <span className="font-heading text-base font-semibold text-muted-foreground">{label}</span>}
+        {label != null && <span data-head-part="label" className="font-heading text-base font-semibold text-muted-foreground">{label}</span>}
       </h1>
       {meter && <SegmentMeter done={meter.done} total={meter.total} />}
-      {caption != null && <p className="text-xs text-muted-foreground">{caption}</p>}
+      {caption != null && <p data-head-part="fade" className="text-xs text-muted-foreground">{caption}</p>}
     </div>
   );
   if (trailing == null) return stacked;
@@ -155,7 +158,7 @@ export function HeroLede({
   return (
     <div className={cn("flex items-start gap-3", className)}>
       {stacked}
-      <div className="flex shrink-0 items-center gap-2 pt-2">{trailing}</div>
+      <div data-head-part="actions" className="flex shrink-0 items-center gap-2 pt-2">{trailing}</div>
     </div>
   );
 }
@@ -229,7 +232,7 @@ function HeroValue({ value, className, style }: { value: ReactNode; className: s
     };
   }, [leaving]);
   return (
-    <span data-money={isMoneyText(shown) ? "" : undefined} className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)} style={style}>
+    <span data-head-part="num" data-money={isMoneyText(shown) ? "" : undefined} className={cn("relative inline-block tabular-nums", leaving && "overflow-hidden", className)} style={style}>
       <span ref={inRef} className="inline-block">
         {shown}
       </span>
@@ -301,6 +304,7 @@ export function SegmentMeter({
       aria-valuenow={done}
       aria-label={`${done} of ${total} done`}
       data-slot="segment-meter"
+      data-head-part="fade"
       className={cn("flex max-w-sm gap-1.5", className)}
     >
       {Array.from({ length: count }, (_, i) => (

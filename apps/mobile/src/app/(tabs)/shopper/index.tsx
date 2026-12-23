@@ -5,16 +5,14 @@
 // Web twin: apps/web/src/app/shopper/page.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ListRenderItem } from '@shopify/flash-list';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { Archive, Plus, ShoppingBag, Sparkles, WifiOff } from '@homeup/ui/src/icons';
+import { Archive, Plus, ShoppingBag, Sparkles } from '@homeup/ui/src/icons';
 import {
   Text,
   Button,
   EmptyState,
-  HeroLede,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -26,7 +24,12 @@ import {
   flattenGroups,
   toast,
   useListCards,
-  type SectionRow, GroupLabel, SkeletonPage } from '@homeup/ui';
+  type SectionRow,
+  GroupLabel,
+  SkeletonPage,
+  PageHead,
+  OfflineHint,
+} from '@homeup/ui';
 import {
   shopperWants$,
   shopperPriceSnapshots$,
@@ -54,6 +57,7 @@ import {
   pageReady,
   SHOPPER_TABS,
 } from '@homeup/core';
+import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { WantRow } from '@/features/shopper/want-row';
@@ -67,7 +71,6 @@ import { useRows } from '@homeup/core';
 import { compareStrings } from '@homeup/core';
 
 export default function ShopperScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
   const currency = useHouseholdCurrency();
@@ -188,19 +191,12 @@ export default function ShopperScreen() {
     .filter(Boolean)
     .join(' · ');
 
-  const listHeader = (
-    <View className="gap-4 pb-4">
-      <View className="flex-row items-center justify-between gap-3">
-        <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-          Shopper
-        </Text>
-        <View className="shrink-0 flex-row items-center gap-1.5">
-          {!isOnline && (
-            <View className="flex-row items-center gap-1 pr-0.5">
-              <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-              <Text className="text-xs text-muted-foreground">Offline</Text>
-            </View>
-          )}
+  const head = (
+    <PageHead
+      title="Shopper"
+      actions={
+        <>
+          {!isOnline && <OfflineHint />}
           <ModuleSettingsButton moduleId="shopper" className="h-9 w-9" />
           {scoutOn && (
             <Button size="sm" variant="secondary" onPress={openScout} disabled={!isOnline}>
@@ -212,9 +208,16 @@ export default function ShopperScreen() {
             <Plus size={14} className="text-primary-foreground" />
             <Text className="text-sm font-medium text-primary-foreground">Add</Text>
           </Button>
-        </View>
-      </View>
-      <HeroLede value={goodNow} label="at a good price now" caption={caption} />
+        </>
+      }
+      value={goodNow}
+      label="at a good price now"
+      caption={caption}
+    />
+  );
+
+  const listHeader = (
+    <PageListTop>
 
       {(recentRuns.length > 0 || archivedRuns > 0) && (
         <View className="gap-1.5">
@@ -258,7 +261,7 @@ export default function ShopperScreen() {
           )}
         </>
       )}
-    </View>
+    </PageListTop>
   );
 
   const renderItem: ListRenderItem<SectionRow<ShopperRowSummary>> = ({ item: row }) => {
@@ -272,13 +275,14 @@ export default function ShopperScreen() {
 
   return (
     <ScreenBackground>
-      <FlashList
+      <PageList
+        head={head}
         data={flatData}
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 32 }}
       />
       {scouting && (
         <ScoutBriefSheet

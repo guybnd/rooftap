@@ -23,7 +23,7 @@ import { QuickAddCard } from './setup-quick-add';
 import { BudgetSummary } from './budget-summary';
 import { SegmentedBar } from './segmented-bar';
 import { PulseTile } from '@/components/ui/pulse-tile';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ModuleSettingsButton } from '@/components/module-settings-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -120,8 +120,8 @@ export default function SetupPage() {
     return (
       <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
         <FocusFlash />
-        {viewSwitch}
         <CareView
+          above={viewSwitch}
           groupId={group?.id}
           currentUserId={currentUserId}
           region={group?.region}
@@ -136,59 +136,63 @@ export default function SetupPage() {
   return (
     <div className={cn('space-y-5 p-4 md:p-6 mx-auto pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-5xl')}>
       <FocusFlash />
-      {viewSwitch}
       {/* Hearth v2 (Pulse, H1): what's still to get is the page's Hero lede,
           with its own meter once something is done (H3); the actions sit
           beside it. Title + tagline stay removed (FLUX-187/190): the nav
           names the section. */}
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <HeroLede
-          value={overall.outstanding}
-          label="to get"
-          meter={page.doneCount > 0 ? { done: page.doneCount, total: overall.total } : undefined}
-          caption={setupHeroCaption(overall, setupMoney)}
-        />
-        <div className="flex items-center gap-2">
-          {reorderMode ? (
-            <button
-              onClick={exitReorder}
-              className={`${headerButtonClass} border-primary/40 bg-primary/15 px-4 text-primary`}
-            >
-              Done
-            </button>
-          ) : (
-            allSetupItems.length > 0 && (
+      <PageHead
+        above={viewSwitch}
+        value={overall.outstanding}
+        label="to get"
+        meter={page.doneCount > 0 ? { done: page.doneCount, total: overall.total } : undefined}
+        caption={setupHeroCaption(overall, setupMoney)}
+        actions={
+          <>
+            {reorderMode ? (
               <button
-                onClick={toggleSelectMode}
-                aria-pressed={selectMode}
-                className={`${headerButtonClass} px-3.5 ${
-                  selectMode
-                    ? 'border-primary/40 bg-primary/15 text-primary'
-                    : 'border-border bg-secondary text-secondary-foreground hover:bg-accent'
-                }`}
+                onClick={exitReorder}
+                className={`${headerButtonClass} border-primary/40 bg-primary/15 px-4 text-primary`}
               >
-                <CheckSquare className="h-4 w-4" />
-                {selectMode ? 'Done' : 'Select'}
+                Done
               </button>
-            )
-          )}
-          <button
-            onClick={() => void page.refresh()}
-            className={`${headerButtonClass} aspect-square border-border bg-secondary text-secondary-foreground hover:bg-accent`}
-            aria-label="Refresh"
-          >
-            <RotateCw className="h-4 w-4" />
-          </button>
-          <ModuleSettingsButton moduleId="setup" className={`${headerButtonClass} aspect-square w-auto border-border bg-secondary text-secondary-foreground hover:bg-accent`} />
-          <button
-            onClick={page.add}
-            className={`${headerButtonClass} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
-          >
-            <Plus className="h-4 w-4" />
-            Add item
-          </button>
-        </div>
-      </div>
+            ) : (
+              allSetupItems.length > 0 && (
+                <button
+                  onClick={toggleSelectMode}
+                  aria-pressed={selectMode}
+                  className={`${headerButtonClass} px-3.5 ${
+                    selectMode
+                      ? 'border-primary/40 bg-primary/15 text-primary'
+                      : 'border-border bg-secondary text-secondary-foreground hover:bg-accent'
+                  }`}
+                >
+                  <CheckSquare className="h-4 w-4" />
+                  {selectMode ? 'Done' : 'Select'}
+                </button>
+              )
+            )}
+            <button
+              onClick={() => void page.refresh()}
+              className={`${headerButtonClass} aspect-square border-border bg-secondary text-secondary-foreground hover:bg-accent`}
+              aria-label="Refresh"
+            >
+              <RotateCw className="h-4 w-4" />
+            </button>
+            <ModuleSettingsButton moduleId="setup" className={`${headerButtonClass} aspect-square w-auto border-border bg-secondary text-secondary-foreground hover:bg-accent`} />
+            <button
+              onClick={page.add}
+              aria-label="Add item"
+              className={`${headerButtonClass} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
+            >
+              <Plus className="h-4 w-4" />
+              {/* The short name leaves the number its room on the folded bar, as on the phone. */}
+              <span>
+                Add<span className="hidden md:inline"> item</span>
+              </span>
+            </button>
+          </>
+        }
+      />
 
       {/* Pulse strip (Hearth 5 / FLUX-277): per-room bars stay local (H3).
           With a single room its tile would restate the Hero number (H1), so
@@ -296,7 +300,7 @@ export default function SetupPage() {
         const storeName = trip.storeName;
         return (
           // H2: a neutral card with the Setup tile; coral is for controls.
-          <div className="sticky top-0 z-20 space-y-2.5 rounded-3xl border border-border/60 bg-card px-4 py-3 shadow-[var(--card-shadow)]">
+          <div className="sticky top-16 z-20 space-y-2.5 md:top-0 rounded-3xl border border-border/60 bg-card px-4 py-3 shadow-[var(--card-shadow)]">
             <div className="flex items-center gap-3">
               <LeadingTile sectionId="setup" Icon={Store} size="md" />
               <div className="min-w-0 flex-1">

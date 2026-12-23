@@ -32,14 +32,14 @@
 // shared between both branches via `GroceriesListHeader`/`GroceriesAddAisleFooter`.
 import { reportError, pageReady } from '@homeup/core';
 import * as React from 'react';
-import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { PageList, PageScroll } from '@/components/page-scroll';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
@@ -55,7 +55,7 @@ import {
   Trash2,
   X,
 } from '@homeup/ui/src/icons';
-import { Text, ActionMenu, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
+import { Text, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
 import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, grocerySearchAddOptions, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, groceryTripTotals, useGrocerySearch, canonicalizeItemName, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, updateSession, closeSession, syncSession, getEnabledModules, isFeatureEnabled, fetchTodaySession, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, loyaltyCards$, sortLoyaltyCards, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type LoyaltyCard, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
@@ -90,7 +90,7 @@ import {
   startSessionFetch,
 } from '@/features/groceries/session-fetch-freshness';
 import { GroupCardSlice, ListSlice, RowHost, groupFrameClass, listCards, useGroupCards, usePopGroupFrame, type RowPos } from '@homeup/ui';
-import { GroceriesListHeader, GroceriesTripSummary, GroceriesCollapsedBar, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
+import { GroceriesListHeader, GroceriesTripSummary, GroceriesHead, GroceriesAddAisleFooter } from '@/features/groceries/list-chrome';
 import { useRows } from '@homeup/core';
 import { HelperActionMenu } from '@/components/helper-button';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
@@ -154,11 +154,6 @@ function groceryRowSpacing(prev: GroceryRow | undefined, current: GroceryRow): s
 // A focused aisle field stops this far above the keyboard, so the item chips
 // that show under it while you type (two rows) stay in view.
 const QUICK_ADD_CHIP_ROOM = 100;
-const GroceriesScroll = React.forwardRef<React.ElementRef<typeof KeyboardAwareScrollView>, React.ComponentProps<typeof KeyboardAwareScrollView>>(
-  function GroceriesScroll(props, ref) {
-    return <KeyboardAwareScrollView {...props} ref={ref} bottomOffset={QUICK_ADD_CHIP_ROOM} />;
-  }
-);
 
 /** An item row inside an aisle card is a card slice; outside one it is drawn as it is. */
 function CardSliceOr({ card, children }: { card?: CardPlace; children: React.ReactNode }) {
@@ -287,23 +282,9 @@ export default function GroceriesSectionScreen() {
   // exclusive with Select mode — mirrors HOUP-129's Setup reorder toggle.
   const [reorderMode, setReorderMode] = React.useState(false);
   const settings = useModuleSettingsSheet('groceries');
-  // Compact header menus (More, List view options), anchored to their buttons.
+  // The head's More menu, anchored to its button.
   const [moreAnchor, setMoreAnchor] = React.useState<ActionMenuAnchor | null>(null);
-  const [viewAnchor, setViewAnchor] = React.useState<ActionMenuAnchor | null>(null);
-  // Collapse on scroll: once the lede + search block has scrolled off, the
-  // slim GroceriesCollapsedBar takes over. `headBottomRef` is that block's
-  // bottom inside the list header; state flips only when the side changes.
   const listRef = React.useRef<React.ElementRef<typeof FlashList<GroceryRow>>>(null);
-  const headBottomRef = React.useRef(0);
-  const [collapsed, setCollapsed] = React.useState(false);
-  const collapsedRef = React.useRef(false);
-  const onListScroll = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = headBottomRef.current > 0 && e.nativeEvent.contentOffset.y > headBottomRef.current;
-    if (next !== collapsedRef.current) {
-      collapsedRef.current = next;
-      setCollapsed(next);
-    }
-  }, []);
   const [bulkSheetOpen, setBulkSheetOpen] = React.useState(false);
   const [bulkAssignOpen, setBulkAssignOpen] = React.useState(false);
 
@@ -1487,7 +1468,6 @@ export default function GroceriesSectionScreen() {
 
   const closeMenus = () => {
     setMoreAnchor(null);
-    setViewAnchor(null);
   };
   const moreItems: ActionMenuItem[] = [
     { key: 'select', label: 'Select', Icon: SquareCheck, onPress: () => (closeMenus(), setSelectMode(true)) },
@@ -1504,30 +1484,27 @@ export default function GroceriesSectionScreen() {
       : []),
     ...(settings.available ? [{ key: 'settings', label: settings.label, Icon: Settings, onPress: () => (closeMenus(), settings.open()) }] : []),
   ];
-  const viewItems: ActionMenuItem[] = [
-    { key: 'aisle', label: 'By aisle', checked: sortMode === 'aisle', onPress: () => (closeMenus(), handleSortModeChange('aisle')) },
-    { key: 'flat', label: 'One list', checked: sortMode === 'flat', onPress: () => (closeMenus(), handleSortModeChange('flat')) },
-  ];
+  const head = (
+    <GroceriesHead
+      neededCount={neededCount}
+      caption={ledeCaption}
+      modeActive={selectMode || reorderMode}
+      onExitMode={() => (selectMode ? exitSelectMode() : setReorderMode(false))}
+      onOpenMore={setMoreAnchor}
+      onOpenCards={() => setCardsOpen(true)}
+      onAddItem={() => openAdd()}
+    />
+  );
 
   const listHeaderElement = (
     <GroceriesListHeader
       itemsCount={items.length}
-      neededCount={neededCount}
-      caption={ledeCaption}
       staplesAvailable={getRegionProvider(group.region).groceryStaples.length > 0}
       onSeedStaples={seedStaples}
-      modeActive={selectMode || reorderMode}
-      onExitMode={() => (selectMode ? exitSelectMode() : setReorderMode(false))}
-      onOpenMore={setMoreAnchor}
       sortMode={sortMode}
       onSortModeChange={handleSortModeChange}
       show={show}
       onShowChange={handleShowChange}
-      onOpenCards={() => setCardsOpen(true)}
-      onAddItem={() => openAdd()}
-      onHeadLayout={(bottom) => {
-        headBottomRef.current = bottom;
-      }}
       search={search}
       onSearchChange={setSearch}
       onSearchSubmit={submitSearchAdd}
@@ -1629,11 +1606,7 @@ export default function GroceriesSectionScreen() {
   return (
     <ScreenBackground>
       {reorderMode ? (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: listPaddingBottom }}
-          keyboardShouldPersistTaps="handled"
-        >
+        <PageScroll head={head} headGap={12} contentContainerStyle={{ paddingBottom: listPaddingBottom }}>
           {listHeaderElement}
 
           {items.length === 0 ? null : (
@@ -1692,9 +1665,11 @@ export default function GroceriesSectionScreen() {
           )}
 
           {searchAddElement ?? addAisleFooterElement}
-        </ScrollView>
+        </PageScroll>
       ) : (
-        <FlashList
+        <PageList
+          head={head}
+          headGap={12}
           data={flatData}
           keyExtractor={(row) => row.id}
           getItemType={(row) => row.kind}
@@ -1709,32 +1684,14 @@ export default function GroceriesSectionScreen() {
               </>
             )
           }
-          keyboardShouldPersistTaps="handled"
-          renderScrollComponent={GroceriesScroll}
+          keyboard={QUICK_ADD_CHIP_ROOM}
           ref={listRef}
-          onScroll={onListScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: listPaddingBottom }}
-        />
-      )}
-
-      {!reorderMode && (
-        <GroceriesCollapsedBar
-          visible={collapsed}
-          topInset={insets.top}
-          neededCount={neededCount}
-          show={show}
-          onShowChange={handleShowChange}
-          onSearch={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
-          onOpenCards={() => setCardsOpen(true)}
-          onOpenView={setViewAnchor}
-          onAddItem={() => openAdd()}
+          contentContainerStyle={{ paddingBottom: listPaddingBottom }}
         />
       )}
 
       {/* The Groceries helper is More's first item, with its count; its brief loads only while More is open. */}
       <HelperActionMenu module="groceries" anchor={moreAnchor} onClose={() => setMoreAnchor(null)} items={moreItems} />
-      <ActionMenu anchor={viewAnchor} onClose={() => setViewAnchor(null)} items={viewItems} />
 
       {showShopPill && pillSession && (
         <ShopTrackingPill

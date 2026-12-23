@@ -5,13 +5,11 @@
 // cards get you, ending soon first. Tapping a card opens it ready to scan.
 // Web twin: apps/web/src/app/rewards/page.tsx.
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard, Plus, WalletCards, WifiOff } from '@homeup/ui/src/icons';
+import { Pressable, View } from 'react-native';
+import { LayoutDashboard, Plus, WalletCards } from '@homeup/ui/src/icons';
 import {
   Button,
   EmptyState,
-  HeroLede,
   ListGroup,
   ListItem,
   ListItemContent,
@@ -21,7 +19,12 @@ import {
   SegmentedControl,
   SectionSearchBar,
   Text,
-  useRowMenuSheet, GroupLabel, SkeletonPage } from '@homeup/ui';
+  useRowMenuSheet,
+  GroupLabel,
+  SkeletonPage,
+  PageHead,
+  OfflineHint,
+} from '@homeup/ui';
 import {
   REWARDS_PANELS,
   REWARDS_TABS,
@@ -43,6 +46,7 @@ import {
   type StoreMatch,
   pageReady,
 } from '@homeup/core';
+import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -56,7 +60,6 @@ import { Chip } from '@/features/rewards/chip';
 import { FirstSteps } from '@/components/first-steps';
 
 export default function RewardsScreen() {
-  const insets = useSafeAreaInsets();
   const { group, currentUserId, isOnline, loading: cacheLoading, userSettings } = useDataCache();
   const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
   const currency = useHouseholdCurrency();
@@ -88,34 +91,31 @@ export default function RewardsScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 32, gap: 16 }}
+      <PageScroll
+        head={
+          <PageHead
+            title="Rewards"
+            actions={
+              <>
+                {!isOnline && <OfflineHint />}
+                {cards.length > 0 && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
+                    <LayoutDashboard size={18} className="text-muted-foreground" />
+                  </Pressable>
+                )}
+                <Button size="sm" onPress={() => formSheet.show({ id: null })}>
+                  <Plus size={14} className="text-primary-foreground" />
+                  <Text className="text-sm font-medium text-primary-foreground">Add</Text>
+                </Button>
+              </>
+            }
+            value={lede.value}
+            label={lede.label}
+            caption={lede.caption}
+          />
+        }
+        contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="shrink text-micro-label uppercase text-muted-foreground">
-            Rewards
-          </Text>
-          <View className="shrink-0 flex-row items-center gap-1.5">
-            {!isOnline && (
-              <View className="flex-row items-center gap-1 pr-0.5">
-                <WifiOff size={12} className="shrink-0 text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground">Offline</Text>
-              </View>
-            )}
-            {cards.length > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
-                <LayoutDashboard size={18} className="text-muted-foreground" />
-              </Pressable>
-            )}
-            <Button size="sm" onPress={() => formSheet.show({ id: null })}>
-              <Plus size={14} className="text-primary-foreground" />
-              <Text className="text-sm font-medium text-primary-foreground">Add</Text>
-            </Button>
-          </View>
-        </View>
-        <HeroLede value={lede.value} label={lede.label} caption={lede.caption} />
-
         {cards.length === 0 && schemes.length === 0 ? (
           <EmptyState
             icon={WalletCards}
@@ -204,7 +204,7 @@ export default function RewardsScreen() {
             )}
           </>
         )}
-      </ScrollView>
+      </PageScroll>
       <PanelsSheet {...panelsSheet} />
       {rowMenu.sheet}
 

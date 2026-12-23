@@ -1,28 +1,19 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { ArrowUpDown, MoreHorizontal, Plus, Receipt, RotateCcw, Search, WalletCards } from '@homeup/ui/src/icons';
-import { AddButton, ArriveView, Text, type ActionMenuAnchor, Button, Card, cn, HeroLede, Input, SectionSearchBar, SegmentedControl } from '@homeup/ui';
-import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, MOTION_DURATIONS_MS, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
+import { MoreHorizontal, Plus, Receipt, RotateCcw, WalletCards } from '@homeup/ui/src/icons';
+import { AddButton, ArriveView, Text, type ActionMenuAnchor, Button, Card, cn, Input, SectionSearchBar, SegmentedControl, PageHead } from '@homeup/ui';
+import { CUSTOM_AISLE_COLOR_KEYS, getAisleColor, type GroceryShowFilter, formatMoney, type GrocerySortMode, type SuggestReAddItem, type GroceryDismissAction } from '@homeup/core';
 import { ReAddSuggestions } from '@/features/groceries/re-add-suggestions';
 import { SwipeHintCard } from '@/features/groceries/swipe-hint-card';
 
 export interface GroceriesListHeaderProps {
   itemsCount: number;
-  neededCount: number;
-  caption: string | undefined;
   staplesAvailable: boolean;
   onSeedStaples: () => void;
-  modeActive: boolean;
-  onExitMode: () => void;
-  onOpenMore: (anchor: ActionMenuAnchor) => void;
   sortMode: GrocerySortMode;
   onSortModeChange: (mode: GrocerySortMode) => void;
   show: GroceryShowFilter;
   onShowChange: (show: GroceryShowFilter) => void;
-  onOpenCards: () => void;
-  onAddItem: () => void;
-  onHeadLayout: (bottom: number) => void;
   search: string;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
@@ -63,34 +54,69 @@ export function MenuIconButton({
   );
 }
 
-/** HOUP-207: the groceries lede, search, and Running low group —
+export interface GroceriesHeadProps {
+  neededCount: number;
+  caption: string | undefined;
+  /** Select or Reorder is on. */
+  modeActive: boolean;
+  onExitMode: () => void;
+  onOpenMore: (anchor: ActionMenuAnchor) => void;
+  onOpenCards: () => void;
+  onAddItem: () => void;
+}
+
+/**
+ * The page's head (Hearth H1/H6): value first, one row with the actions beside it (Guy, 2026-10-20). Rewards cards
+ * stays one tap away, everything else sits in More. H5: Add is the screen's one accent fill. It folds into the slim
+ * bar every page has (PageHead), so the list gets the screen while you shop.
+ */
+export function GroceriesHead({ neededCount, caption, modeActive, onExitMode, onOpenMore, onOpenCards, onAddItem }: GroceriesHeadProps) {
+  return (
+    <PageHead
+      actionsBeside="lede"
+      actions={
+        <>
+          {/* Rewards cards: one tap to the checkout barcode (a household
+              with one card lands straight on it). */}
+          <Button size="icon-sm" variant="outline" onPress={onOpenCards} accessibilityLabel="Rewards cards">
+            <WalletCards size={16} className="text-foreground" />
+          </Button>
+          {/* Select and Reorder live in More; while one is on, Done takes
+              More's place so the mode is never stuck behind a menu. */}
+          {modeActive ? (
+            <Button size="sm" variant="outline" onPress={onExitMode}>
+              Done
+            </Button>
+          ) : (
+            <MenuIconButton label="More" onOpen={onOpenMore}>
+              <MoreHorizontal size={16} className="text-foreground" />
+            </MenuIconButton>
+          )}
+          <AddButton onPress={onAddItem} />
+        </>
+      }
+      layout="inline" value={neededCount} label="to buy" caption={caption}
+    />
+  );
+}
+
+/** HOUP-207: the groceries search and Running low group —
  * hoisted into `FlashList`'s `ListHeaderComponent` (and reused verbatim atop
  * the reorder-mode `ScrollView`) so it scrolls with content in both modes.
  * Passed as a memoized element (never an inline closure) so the search bar's
  * input never remounts mid-type.
  *
- * Compact header (Guy, 2026-10-20): the lede is one row with the actions
- * beside it (Rewards cards stays one tap away, everything else sits in More),
- * the list view options are a menu beside search, re-add suggestions read as
- * the list's first group, and the estimate moved to the This trip summary at
- * the end of the list. Once this block scrolls away the collapsed bar takes
- * over (GroceriesCollapsedBar). */
+ * Compact header (Guy, 2026-10-20): re-add suggestions read as the list's
+ * first group, and the estimate moved to the This trip summary at the end of
+ * the list. */
 export function GroceriesListHeader({
   itemsCount,
-  neededCount,
-  caption,
   staplesAvailable,
   onSeedStaples,
-  modeActive,
-  onExitMode,
-  onOpenMore,
   sortMode,
   onSortModeChange,
   show,
   onShowChange,
-  onOpenCards,
-  onAddItem,
-  onHeadLayout,
   search,
   onSearchChange,
   onSearchSubmit,
@@ -103,46 +129,14 @@ export function GroceriesListHeader({
 }: GroceriesListHeaderProps) {
   return (
     <View className="gap-3 pb-4">
-      <View className="gap-3" onLayout={(e) => onHeadLayout(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-        {/* Lede (Hearth H1/H6): value-first, mirrors web page.tsx's grammar.
-            H5: Add is the screen's one accent fill. */}
-        <HeroLede
-          layout="inline"
-          value={neededCount}
-          label="to buy"
-          caption={caption}
-          trailing={
-            <View className="flex-row items-center gap-2">
-              {/* Rewards cards: one tap to the checkout barcode (a household
-                  with one card lands straight on it). */}
-              <Button size="icon-sm" variant="outline" onPress={onOpenCards} accessibilityLabel="Rewards cards">
-                <WalletCards size={16} className="text-foreground" />
-              </Button>
-              {/* Select and Reorder live in More; while one is on, Done takes
-                  More's place so the mode is never stuck behind a menu. */}
-              {modeActive ? (
-                <Button size="sm" variant="outline" onPress={onExitMode}>
-                  Done
-                </Button>
-              ) : (
-                <MenuIconButton label="More" onOpen={onOpenMore}>
-                  <MoreHorizontal size={16} className="text-foreground" />
-                </MenuIconButton>
-              )}
-              <AddButton onPress={onAddItem} />
-            </View>
-          }
+      <View className="flex-row items-center gap-2">
+        <SectionSearchBar
+          value={search}
+          onChange={onSearchChange}
+          onSubmit={onSearchSubmit}
+          placeholder="Search or add, e.g. 2 milk"
+          className="flex-1"
         />
-
-        <View className="flex-row items-center gap-2">
-          <SectionSearchBar
-            value={search}
-            onChange={onSearchChange}
-            onSubmit={onSearchSubmit}
-            placeholder="Search or add, e.g. 2 milk"
-            className="flex-1"
-          />
-        </View>
       </View>
 
       {/* While searching, the results sit directly under the search bar: the
@@ -276,73 +270,6 @@ export function GroceriesTripSummary({ estTotal, buyableCount, unpricedCount, sh
         </View>
       )}
     </Card>
-  );
-}
-
-export interface GroceriesCollapsedBarProps {
-  topInset: number;
-  neededCount: number;
-  show: GroceryShowFilter;
-  onShowChange: (show: GroceryShowFilter) => void;
-  onSearch: () => void;
-  onOpenCards: () => void;
-  onOpenView: (anchor: ActionMenuAnchor) => void;
-  onAddItem: () => void;
-  /** Shown once the lede has scrolled away. */
-  visible: boolean;
-}
-
-/** The slim bar that takes over once the lede has scrolled away, so the list
- *  gets the screen while you shop: the count and the Show switch, then search
- *  (back to the top), Rewards cards, sort and Add. */
-export function GroceriesCollapsedBar({ topInset, neededCount, show, onShowChange, onSearch, onOpenCards, onOpenView, onAddItem, visible }: GroceriesCollapsedBarProps) {
-  // Always mounted and faded in place: mounting it with an exiting layout
-  // animation could leave a blank layer over the top once you scrolled back
-  // up (Guy, Dec 6), so the head never came back.
-  const shown = useSharedValue(visible ? 1 : 0);
-  React.useEffect(() => {
-    shown.value = withTiming(visible ? 1 : 0, { duration: MOTION_DURATIONS_MS.fast });
-  }, [visible, shown]);
-  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
-  return (
-    <Animated.View
-      pointerEvents={visible ? 'auto' : 'none'}
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      className="absolute inset-x-0 top-0 z-30 border-b border-border bg-background/95"
-      style={[{ paddingTop: topInset }, fade]}
-    >
-      <View className="h-16 flex-row items-center gap-2 px-4">
-        <Text accessibilityRole="header" className="text-display text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-          {neededCount}
-        </Text>
-        <View className="min-w-0 flex-1">
-          <SegmentedControl
-            accessibilityLabel="Show"
-            fitContent
-            size="sm"
-            options={[
-              { value: 'needed', label: 'To buy' },
-              { value: 'all', label: 'All' },
-            ]}
-            value={show}
-            onChange={onShowChange}
-          />
-        </View>
-        <Button size="icon-sm" variant="outline" onPress={onSearch} accessibilityLabel="Search or add">
-          <Search size={16} className="text-foreground" />
-        </Button>
-        <Button size="icon-sm" variant="outline" onPress={onOpenCards} accessibilityLabel="Rewards cards">
-          <WalletCards size={16} className="text-foreground" />
-        </Button>
-        <MenuIconButton label="Sort" onOpen={onOpenView}>
-          <ArrowUpDown size={16} className="text-foreground" />
-        </MenuIconButton>
-        <Button size="icon-sm" onPress={onAddItem} accessibilityLabel="Add item" className="rounded-full">
-          <Plus size={16} className="text-primary-foreground" />
-        </Button>
-      </View>
-    </Animated.View>
   );
 }
 

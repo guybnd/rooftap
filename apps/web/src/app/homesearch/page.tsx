@@ -13,7 +13,7 @@ import { AgentFilter } from "@/components/agent-filter";
 import { SavedSearchPicker } from "@/components/saved-search-picker";
 import { InvitationBanner } from "@/components/invitation-banner";
 import { SectionSearchBar } from "@/components/section-search-bar";
-import { HeroLede } from "@/components/ui/hero-lede";
+import { PageHead } from "@/components/ui/page-head";
 import { ModuleSettingsButton } from "@/components/module-settings-sheet";
 import { buttonVariants } from "@/components/ui/button";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -210,34 +210,36 @@ export default function HomeSearchPage() {
 
   return (
     <main className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-      <InvitationBanner />
       {/* Header: title + tagline removed (FLUX-187/190); nav names the section.
           The Hero lede leads; saved searches and Add sit beside it (they
           wrap under it on a phone). Add replaces the old floating "+" (M1:
           no FABs; it sat on top of the tab bar). Mirrors native's head row. */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-3 gap-y-4">
-        <HeroLede
-          value={lede.inPlay}
-          label="in play"
-          caption={
-            lede.rebook > 0 || lede.toBook > 0 ? (
-              <>
-                {lede.rebook > 0 && <span className="font-medium text-warning">{lede.rebook} to rebook</span>}
-                {lede.rebook > 0 && lede.toBook > 0 && " · "}
-                {lede.toBook > 0 && `${lede.toBook} to book`}
-              </>
-            ) : undefined
-          }
-        />
-        <div className="flex items-center gap-2">
-          <ModuleSettingsButton moduleId="search" className="h-10 w-10" />
-          <SavedSearchPicker />
-          <Link href="/apartment/new" className={cn(buttonVariants(), "h-10 gap-1.5 rounded-xl px-3.5")}>
-            <Plus className="h-4 w-4" />
-            Add
-          </Link>
-        </div>
-      </div>
+      <PageHead
+        className="mb-6"
+        value={lede.inPlay}
+        label="in play"
+        caption={
+          lede.rebook > 0 || lede.toBook > 0 ? (
+            <>
+              {lede.rebook > 0 && <span className="font-medium text-warning">{lede.rebook} to rebook</span>}
+              {lede.rebook > 0 && lede.toBook > 0 && " · "}
+              {lede.toBook > 0 && `${lede.toBook} to book`}
+            </>
+          ) : undefined
+        }
+        actions={
+          <>
+            <ModuleSettingsButton moduleId="search" className="h-10 w-10" />
+            <SavedSearchPicker />
+            <Link href="/apartment/new" className={cn(buttonVariants(), "h-10 gap-1.5 rounded-xl px-3.5")}>
+              <Plus className="h-4 w-4" />
+              Add
+            </Link>
+          </>
+        }
+      />
+
+      <InvitationBanner />
 
       {/* Quick filters (no Total tile: the Hero above already counts) */}
       {apartments.length > 0 && (

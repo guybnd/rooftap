@@ -39,7 +39,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { lookupWhenSynced, shopperSources } from '@/lib/shopper-api';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ModuleSettingsButton } from '@/components/module-settings-sheet';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
 import { navLinkClickHandler } from '@/lib/view-transitions';
@@ -152,12 +152,12 @@ export default function ShopperPage() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      <HeroLede
+      <PageHead
         layout="inline"
         value={goodNow}
         label="at a good price now"
         caption={caption}
-        trailing={
+        actions={
           <>
             {!isOnline && <OfflineHint />}
             <ModuleSettingsButton moduleId="shopper" />

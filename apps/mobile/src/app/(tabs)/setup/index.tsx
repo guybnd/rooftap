@@ -22,16 +22,16 @@
 // controls (lede, filters, notices) and the trailing Budget Summary are
 // shared between both branches via `SetupListHeader`/`SetupBudgetFooter`.
 import * as React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
+import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 // HOUP-318: per-group quick-add rows sit anywhere in the list, so the FlashList
 // scrolls via the keyboard-aware scroll view (Costs precedent, HOUP-284).
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, X } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, Card, FloatingBar, SegmentedControl, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ReorderableList, ScreenBackground, cn, SkeletonPage } from '@homeup/ui';
 import { summarize, type SetupItem, useSetupPage, SETUP_PAGE_VIEWS, type SetupPageView, pageReady, setupMoney } from '@homeup/core';
 import { useLocalSearchParams } from 'expo-router';
+import { PageList, PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { CareView } from '@/features/setup/care-view';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -42,7 +42,7 @@ import { QuickAddRow } from '@/features/setup/quick-add-row';
 import { SegmentedBar } from '@/features/setup/segmented-bar';
 import { BulkActionsSheet } from '@/features/setup/bulk-actions-sheet';
 import { ListSlice, type RowPos } from '@homeup/ui';
-import { SetupListHeader, SetupBudgetFooter } from '@/features/setup/list-header';
+import { SetupHead, SetupListHeader, SetupBudgetFooter } from '@/features/setup/list-header';
 import { FOCUS_SCROLL_DELAY_MS, FOCUS_SCROLL_MS, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 // HOUP-207: the browse-path flattened row union — one room produces a
@@ -264,10 +264,9 @@ export default function SetupSectionScreen() {
     );
   }
 
-  const listHeaderElement = (
-    <View className="gap-4">
-    {viewSwitch}
-    <SetupListHeader
+  const head = (
+    <SetupHead
+      above={viewSwitch}
       allItemsCount={allSetupItems.length}
       reorderMode={reorderMode}
       onExitReorderMode={exitReorder}
@@ -277,6 +276,14 @@ export default function SetupSectionScreen() {
       onAddItem={page.add}
       overall={overall}
       doneCount={page.doneCount}
+    />
+  );
+
+  const listHeaderElement = (
+    <SetupListHeader
+      allItemsCount={allSetupItems.length}
+      reorderMode={reorderMode}
+      overall={overall}
       topRoomSummaries={page.topRooms}
       notice={notice}
       search={search}
@@ -295,7 +302,6 @@ export default function SetupSectionScreen() {
       isSeeding={starter.isSeeding}
       onSeedTemplates={starter.seed}
     />
-    </View>
   );
 
   const budgetFooterElement = <SetupBudgetFooter allItemsCount={allSetupItems.length} allSetupItems={allSetupItems} />;
@@ -310,12 +316,7 @@ export default function SetupSectionScreen() {
   return (
     <ScreenBackground>
       {reorderMode ? (
-        <ScrollView
-          className="flex-1"
-          contentContainerClassName="gap-4 p-4"
-          contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
-          keyboardShouldPersistTaps="handled"
-        >
+        <PageScroll head={head} contentContainerStyle={{ gap: 16, paddingBottom: insets.bottom + 96 }}>
           {listHeaderElement}
 
           {allSetupItems.length > 0 && (
@@ -375,9 +376,10 @@ export default function SetupSectionScreen() {
           )}
 
           {budgetFooterElement}
-        </ScrollView>
+        </PageScroll>
       ) : (
-        <FlashList
+        <PageList
+          head={head}
           ref={listRef}
           data={flatData}
           keyExtractor={(row) => row.id}
@@ -386,9 +388,8 @@ export default function SetupSectionScreen() {
           ListHeaderComponent={listHeaderElement}
           ListEmptyComponent={emptyMatchElement}
           ListFooterComponent={budgetFooterElement}
-          keyboardShouldPersistTaps="handled"
-          renderScrollComponent={KeyboardAwareScrollView}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
+          keyboard
+          contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
         />
       )}
 

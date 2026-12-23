@@ -12,7 +12,7 @@ import { LoadingPage } from "@/components/ui/page-loading";
 import { Plus, Car as CarIcon } from "@/components/ui/icons";
 import { carMeta, carRowMenu, carsLede, useCars, type Car, pageReady, undoToast } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -66,12 +66,12 @@ function CarsScreen() {
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
-      <HeroLede
+      <PageHead
         layout="inline"
         value={lede.value}
         label={lede.label}
         caption={lede.caption}
-        trailing={
+        actions={
           <>
             {!isOnline && <OfflineHint />}
             <button

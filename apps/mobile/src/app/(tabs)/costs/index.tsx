@@ -263,41 +263,40 @@ function CostsScreenBody() {
     <CostCategoriesProvider items={items}>
       <ScreenBackground>
         <FocusScroll scrollRef={scrollRef}>
-        <KeyboardAwareScrollView
-          ref={scrollRef as never}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96, gap: 16 }}
-        >
-          {payments ? (
-            <>
-              <Pressable accessibilityRole="button" onPress={() => setPayments(false)} className="min-h-10 flex-row items-center gap-1 self-start">
-                <ChevronLeft size={16} className="text-foreground" />
-                <Text className="text-sm font-medium text-foreground">Costs</Text>
-              </Pressable>
-              <MoneyView items={items} currentUserId={currentUserId ?? null} nameOf={nameOf} onOpenItem={openItem} onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })} />
-            </>
-          ) : (
-            <CostsOverview
-              items={items}
-              panels={panels}
-              goalCents={goal}
-              onOpenSettings={settings.available ? settings : null}
-              onOpenItem={openItem}
-              focusId={focusId}
-              onAdd={openNew}
-              onArchive={archive}
-              onOpenPayments={upConnected && linking ? () => setPayments(true) : null}
-              canArchive={modules.server('costs.redesign')}
-              nameOf={nameOf}
-              onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })}
-              onPatchItem={(item, patch) => patchRow(item.id, patch)}
-              footer={suggestions}
-              recentPrefs={recentPrefs}
-              canSummarise={canSummarise}
-              insights={insightsOn ? { marks: insightMarks, onMarks: updateMarks, onRemind: modules.feature('insights.reminders') ? remindToCancel : null } : null}
-            />
-          )}
-        </KeyboardAwareScrollView>
+        {payments ? (
+          <KeyboardAwareScrollView
+            ref={scrollRef as never}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96, gap: 16 }}
+          >
+            <Pressable accessibilityRole="button" onPress={() => setPayments(false)} className="min-h-10 flex-row items-center gap-1 self-start">
+              <ChevronLeft size={16} className="text-foreground" />
+              <Text className="text-sm font-medium text-foreground">Costs</Text>
+            </Pressable>
+            <MoneyView items={items} currentUserId={currentUserId ?? null} nameOf={nameOf} onOpenItem={openItem} onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })} />
+          </KeyboardAwareScrollView>
+        ) : (
+          <CostsOverview
+            scrollRef={scrollRef}
+            items={items}
+            panels={panels}
+            goalCents={goal}
+            onOpenSettings={settings.available ? settings : null}
+            onOpenItem={openItem}
+            focusId={focusId}
+            onAdd={openNew}
+            onArchive={archive}
+            onOpenPayments={upConnected && linking ? () => setPayments(true) : null}
+            canArchive={modules.server('costs.redesign')}
+            nameOf={nameOf}
+            onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })}
+            onPatchItem={(item, patch) => patchRow(item.id, patch)}
+            footer={suggestions}
+            recentPrefs={recentPrefs}
+            canSummarise={canSummarise}
+            insights={insightsOn ? { marks: insightMarks, onMarks: updateMarks, onRemind: modules.feature('insights.reminders') ? remindToCancel : null } : null}
+          />
+        )}
         </FocusScroll>
 
         {settings.sheet}

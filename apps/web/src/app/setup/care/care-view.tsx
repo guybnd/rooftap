@@ -5,6 +5,7 @@
 // by hand, and each one's schedule and reminder can be changed or switched
 // off. Mobile twin: apps/mobile/src/features/setup/care-view.tsx.
 
+import { type ReactNode } from 'react';
 import { ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wrench } from "@/components/ui/icons";
 import {
   CARE_PANELS,
@@ -21,7 +22,8 @@ import {
   type MemberProfiles,
   CARE_MODES,
 } from '@homeup/core';
-import { HeroLede, SegmentMeter } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
+import { SegmentMeter } from '@/components/ui/hero-lede';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -50,6 +52,7 @@ export function CareView({
   groupMembers,
   memberProfiles,
   setupRooms,
+  above,
 }: {
   groupId: string | undefined;
   currentUserId: string | null;
@@ -57,6 +60,8 @@ export function CareView({
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
   setupRooms: string[];
+  /** The switch over the page's head. */
+  above?: ReactNode;
 }) {
   const page = useCarePage({ groupId, currentUserId, region, memberProfiles, setupRooms });
   const { care, jobs, southern, today, mode, setMode, overview, due, seasons, rooms, starter } = page;
@@ -78,11 +83,19 @@ export function CareView({
     </>
   );
 
-  if (!page.loaded) return <div className="h-40" aria-busy="true" />;
+  if (!page.loaded) {
+    return (
+      <>
+        {above}
+        <div className="h-40" aria-busy="true" />
+      </>
+    );
+  }
 
   if (page.firstRun) {
     return (
       <div className="space-y-5">
+        {above}
         <div className="space-y-1.5">
           <h1 className="font-heading text-2xl font-bold text-foreground">What does your home need?</h1>
           <p className="max-w-prose text-sm text-muted-foreground">
@@ -136,48 +149,49 @@ export function CareView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <HeroLede
-          value={overview.dueThisMonth}
-          label="due this month"
-          caption={
-            <>
-              {caption.map((c, i) => (
-                <span key={i}>
-                  {i > 0 && ' · '}
-                  {c}
-                </span>
-              ))}
-            </>
-          }
-        />
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={choosePanels}
-            aria-label="Choose panels"
-            className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
-          >
-            <LayoutDashboard className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            onClick={page.suggest}
-            className={`${HEAD_BUTTON} border-border bg-secondary px-3.5 text-secondary-foreground hover:bg-accent`}
-          >
-            <Sparkles className="h-4 w-4" />
-            Suggestions
-          </button>
-          <button
-            type="button"
-            onClick={page.add}
-            className={`${HEAD_BUTTON} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
-          >
-            <Plus className="h-4 w-4" />
-            Add job
-          </button>
-        </div>
-      </div>
+      <PageHead
+        above={above}
+        value={overview.dueThisMonth}
+        label="due this month"
+        caption={
+          <>
+            {caption.map((c, i) => (
+              <span key={i}>
+                {i > 0 && ' · '}
+                {c}
+              </span>
+            ))}
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={choosePanels}
+              aria-label="Choose panels"
+              className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
+            >
+              <LayoutDashboard className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={page.suggest}
+              className={`${HEAD_BUTTON} border-border bg-secondary px-3.5 text-secondary-foreground hover:bg-accent`}
+            >
+              <Sparkles className="h-4 w-4" />
+              Suggestions
+            </button>
+            <button
+              type="button"
+              onClick={page.add}
+              className={`${HEAD_BUTTON} border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary/80`}
+            >
+              <Plus className="h-4 w-4" />
+              Add job
+            </button>
+          </>
+        }
+      />
 
       {panels.arranged
         .filter((p) => p.shown)

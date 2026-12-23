@@ -2,7 +2,8 @@
 
 import { reportError, memberLabel } from '@homeup/core';
 import { saveUserSettings } from "@homeup/core";
-import { HeroLede } from '@/components/ui/hero-lede';
+import { PageHead } from '@/components/ui/page-head';
+import { scrollParent } from '@/components/ui/pop-shrink-header';
 import { SpectrumSweep } from '@/components/ui/spectrum-sweep';
 import { Fragment, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from 'react';
 import { use$ } from '@legendapp/state/react';
@@ -355,8 +356,9 @@ export default function GroceriesPage() {
   }, []);
 
   // ── Collapse on scroll ─────────────────────────────────────────────────────
-  // Once the compact head (lede row + search row) has scrolled out of view, a
-  // slim sticky bar takes over its verbs. An IntersectionObserver on the head,
+  // On a phone the head itself folds into the bar (PageHead). On a wider screen,
+  // once the head (lede row + search row) has scrolled out of view, a slim
+  // sticky bar takes over its verbs. An IntersectionObserver on the head,
   // not a per-frame scroll listener; root is the viewport, and IO clips by the
   // route region's own scroller, so it works under the sidebar and the phone
   // top bar alike. A callback ref, because the head mounts after loading.
@@ -379,7 +381,7 @@ export default function GroceriesPage() {
   const jumpToSearch = () => {
     searchWrapRef.current?.querySelector('input')?.focus({ preventScroll: true });
     const reduce = prefersStillMotion();
-    headEl?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    scrollParent(headEl)?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   };
 
   const sensors = useSensors(
@@ -1015,7 +1017,7 @@ export default function GroceriesPage() {
   // cart total, so aisle headers stick to the very top, or just under the
   // collapsed bar (56px: py-1.5 around 44px targets) while it shows.
   const sessionBarActive = session?.tracking === 'on';
-  const aisleStickyTop = headGone ? 'top-14' : 'top-0';
+  const aisleStickyTop = headGone ? 'top-14' : 'top-14 md:top-0';
   // Hearth §13.7 "Desktop shell": on a wide screen the aisles flow into
   // columns like a store map, beside the Running low sidebar.
   // One list stays a single centred column.
@@ -1174,12 +1176,12 @@ export default function GroceriesPage() {
           once the head has scrolled away. MO: transform + opacity only, base
           swift-out in and fast ease-in out; reduced motion collapses the
           tokens to 0ms. Full-bleed like the page's other sticky rows. */}
-      <div className="sticky top-0 z-30 -mx-4 h-0 md:-mx-6">
+      <div className="sticky top-0 z-30 hidden h-0 md:-mx-6 md:block">
         <div
           inert={!headGone}
           aria-hidden={!headGone}
           className={cn(
-            'absolute inset-x-0 top-0 flex items-center gap-2 border-b border-border/50 bg-background/90 px-4 py-1.5 backdrop-blur-md transition-[opacity,transform] md:px-6',
+            'absolute inset-x-0 top-0 flex items-center gap-2 border-b border-border/50 bg-background/90 px-6 py-1.5 backdrop-blur-md transition-[opacity,transform]',
             headGone
               ? 'translate-y-0 opacity-100 duration-[var(--motion-base)] ease-[var(--motion-ease-out)]'
               : 'pointer-events-none -translate-y-2 opacity-0 duration-[var(--motion-fast)] ease-[var(--motion-ease-in)]'
@@ -1239,74 +1241,75 @@ export default function GroceriesPage() {
           cards stays a one-tap shortcut to the checkout barcode (Guy), and
           the rarer verbs (Select, Library, Track shop, Reset, Groceries settings) live
           behind More. M2: every target is 44px. */}
-      <div ref={setHeadEl} className="!mt-0 space-y-3">
-        <HeroLede
-          layout="inline"
-          value={needed}
-          label="to buy"
-          caption={heroCaption}
-          trailing={
-            <>
-              <button onClick={() => setCardsOpen(true)} aria-label="Rewards cards" title="Rewards cards" className={iconButtonClass}>
-                <WalletCards className="h-4 w-4" />
+      <PageHead
+        className="!mt-0"
+        layout="inline"
+        value={needed}
+        label="to buy"
+        caption={heroCaption}
+        actions={
+          <>
+            <button onClick={() => setCardsOpen(true)} aria-label="Rewards cards" title="Rewards cards" className={iconButtonClass}>
+              <WalletCards className="h-4 w-4" />
+            </button>
+            {/* A mode is never stuck behind a menu: while Select is on,
+                More yields to a visible Done. */}
+            {selectMode ? (
+              <button
+                onClick={exitSelectMode}
+                className="flex h-11 flex-shrink-0 items-center whitespace-nowrap rounded-lg border border-primary/40 bg-primary/15 px-3 text-sm font-medium tabular-nums text-primary transition-colors hover:bg-primary/20"
+              >
+                {selectMode && selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Done'}
               </button>
-              {/* A mode is never stuck behind a menu: while Select is on,
-                  More yields to a visible Done. */}
-              {selectMode ? (
-                <button
-                  onClick={exitSelectMode}
-                  className="flex h-11 flex-shrink-0 items-center whitespace-nowrap rounded-lg border border-primary/40 bg-primary/15 px-3 text-sm font-medium tabular-nums text-primary transition-colors hover:bg-primary/20"
-                >
-                  {selectMode && selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Done'}
-                </button>
-              ) : (
-                <PopMenu
-                  align="right"
-                  width="w-56"
-                  triggerLabel="More"
-                  triggerClassName={iconButtonClass}
-                  trigger={<MoreHorizontal className="h-4 w-4" />}
-                >
-                  {(close) => (
-                    <>
-                      <HelperMenuItem module="groceries" close={close} />
-                      {items.length > 0 && (
-                        <MenuItem icon={<CheckSquare className="h-4 w-4" />} onClick={() => { enterSelectMode(); close(); }}>
-                          Select
-                        </MenuItem>
-                      )}
-                      <MenuItem icon={<BookOpen className="h-4 w-4" />} onClick={() => { close(); router.push('/groceries/shelf-life'); }}>
-                        Item library
+            ) : (
+              <PopMenu
+                align="right"
+                width="w-56"
+                triggerLabel="More"
+                triggerClassName={iconButtonClass}
+                trigger={<MoreHorizontal className="h-4 w-4" />}
+              >
+                {(close) => (
+                  <>
+                    <HelperMenuItem module="groceries" close={close} />
+                    {items.length > 0 && (
+                      <MenuItem icon={<CheckSquare className="h-4 w-4" />} onClick={() => { enterSelectMode(); close(); }}>
+                        Select
                       </MenuItem>
-                      {/* The quiet way back after "Not today" or stopping. */}
-                      {session?.tracking === 'skipped' && (
-                        <MenuItem
-                          icon={<Receipt className="h-4 w-4" />}
-                          onClick={async () => { close(); onSessionChange(await updateGrocerySession(createClient(), session.id, { tracking: 'on' })); }}
-                        >
-                          Track shop
-                        </MenuItem>
-                      )}
-                      {bought > 0 && (
-                        <MenuItem icon={<RotateCcw className="h-4 w-4" />} onClick={() => { close(); void resetBought(); }}>
-                          Reset bought ({bought})
-                        </MenuItem>
-                      )}
-                      {settings.available && (
-                        <MenuItem icon={<SettingsIcon className="h-4 w-4" />} onClick={() => { close(); settings.open(); }}>
-                          {settings.label}
-                        </MenuItem>
-                      )}
-                    </>
-                  )}
-                </PopMenu>
-              )}
-              <AddButton onClick={openAdd} />
-            </>
-          }
-        />
+                    )}
+                    <MenuItem icon={<BookOpen className="h-4 w-4" />} onClick={() => { close(); router.push('/groceries/shelf-life'); }}>
+                      Item library
+                    </MenuItem>
+                    {/* The quiet way back after "Not today" or stopping. */}
+                    {session?.tracking === 'skipped' && (
+                      <MenuItem
+                        icon={<Receipt className="h-4 w-4" />}
+                        onClick={async () => { close(); onSessionChange(await updateGrocerySession(createClient(), session.id, { tracking: 'on' })); }}
+                      >
+                        Track shop
+                      </MenuItem>
+                    )}
+                    {bought > 0 && (
+                      <MenuItem icon={<RotateCcw className="h-4 w-4" />} onClick={() => { close(); void resetBought(); }}>
+                        Reset bought ({bought})
+                      </MenuItem>
+                    )}
+                    {settings.available && (
+                      <MenuItem icon={<SettingsIcon className="h-4 w-4" />} onClick={() => { close(); settings.open(); }}>
+                        {settings.label}
+                      </MenuItem>
+                    )}
+                  </>
+                )}
+              </PopMenu>
+            )}
+            <AddButton onClick={openAdd} />
+          </>
+        }
+      />
 
-        {/* Search row. */}
+      {/* Search row. */}
+      <div ref={setHeadEl} className={items.length > 0 ? '!mt-3' : '!mt-0'}>
         {items.length > 0 && (
           <div ref={searchWrapRef} className={cn('flex items-center gap-2', wideAisles && 'max-w-2xl')}>
             <SectionSearchBar
@@ -1490,7 +1493,7 @@ export default function GroceriesPage() {
                           'flex items-center',
                           !aisleCards && 'gap-2 px-1 py-1',
                           // Columns can't hold a sticky header; each aisle is short there anyway. An aisle card keeps its head inside.
-                          !aisleColumns && !aisleCards && ['sticky z-20 bg-background/90 backdrop-blur-sm', aisleStickyTop]
+                          !aisleColumns && !aisleCards && ['sticky z-[12] bg-background/90 backdrop-blur-sm md:z-20', aisleStickyTop]
                         )}
                       >
                         {/* The grip shows on wide screens; on a phone, aisle

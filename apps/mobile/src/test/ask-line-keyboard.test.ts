@@ -12,7 +12,9 @@ describe('pages with a Tell line', () => {
   it('scroll it clear of the keyboard', () => {
     const withLine = pages.filter((f) => /<(AskLine|FiledCard)\b/.test(readFileSync(path.join(APP, f), 'utf8')));
     expect(withLine.length).toBeGreaterThan(0);
-    const covered = withLine.filter((f) => !/<KeyboardAwareScrollView\b|renderScrollComponent=\{KeyboardAwareScrollView\}/.test(readFileSync(path.join(APP, f), 'utf8')));
+    // A page's own keyboard scroller, or the shared page scroller with `keyboard` on.
+    const clears = /<KeyboardAwareScrollView\b|<Page(List|Scroll)\b[^]*?\n\s+keyboard\b/;
+    const covered = withLine.filter((f) => !clears.test(readFileSync(path.join(APP, f), 'utf8')));
     expect(covered).toEqual([]);
   });
 });

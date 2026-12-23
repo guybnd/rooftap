@@ -12,6 +12,7 @@ import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { SKETCH_MONEY_FACE, usePopPage } from '../theme/sketch';
 import { PopMarker, popHeroGlow } from './pop-marker';
 import { ArriveView } from './arrive';
+import { HeadView, HeadWrap, LedeText } from './page-head-parts';
 import { PopShrinkPart, usePopShrinkProgress } from './pop-shrink-header';
 import { useLoop } from '../primitives/use-loop';
 
@@ -59,25 +60,29 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
   if (layout === 'inline') {
     return (
       <ArriveView className={cn('gap-2', className)} {...props}>
-        <View className="flex-row items-center gap-2.5">
+        <View className="flex-row items-center gap-2.5" pointerEvents="box-none">
           <TickedValue ticked={ticked}>
-            <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
+            <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} />
           </TickedValue>
-          <View className="min-w-0 flex-1 gap-0.5">
+          <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
             {label != null && (
-              <Text numberOfLines={2} className="text-title text-muted-foreground">
+              <LedeText part="label" numberOfLines={2} className="self-start text-title text-muted-foreground">
                 {label}
-              </Text>
+              </LedeText>
             )}
             {caption != null && (
-              <Text numberOfLines={2} className="text-caption text-muted-foreground">
+              <LedeText part="fade" numberOfLines={2} className="text-caption text-muted-foreground">
                 {caption}
-              </Text>
+              </LedeText>
             )}
           </View>
           {trailing}
         </View>
-        {meter && <SegmentMeter done={meter.done} total={meter.total} />}
+        {meter && (
+          <HeadWrap part="fade">
+            <SegmentMeter done={meter.done} total={meter.total} />
+          </HeadWrap>
+        )}
       </ArriveView>
     );
   }
@@ -86,14 +91,24 @@ export function HeroLede({ value, label, caption, size = 'section', meter, tone 
     <ArriveView className={cn('gap-2', className)} {...props}>
       <View className="flex-row flex-wrap items-end gap-x-2.5">
         <TickedValue ticked={ticked}>
-          <HeroValue value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} style={valueStyle} />
+          <HeroValue part={ticked ? null : 'num'} value={value} className={cn(size === 'home' ? 'text-hero' : 'text-hero-section', TONE_CLASS[tone])} style={valueStyle} />
         </TickedValue>
         {label != null && (
-          <Text className={cn('text-title text-muted-foreground', size === 'home' ? 'pb-3' : 'pb-2')}>{label}</Text>
+          <LedeText part="label" className={cn('text-title text-muted-foreground', size === 'home' ? 'pb-3' : 'pb-2')}>
+            {label}
+          </LedeText>
         )}
       </View>
-      {meter && <SegmentMeter done={meter.done} total={meter.total} />}
-      {caption != null && <Text className="text-caption text-muted-foreground">{caption}</Text>}
+      {meter && (
+        <HeadWrap part="fade">
+          <SegmentMeter done={meter.done} total={meter.total} />
+        </HeadWrap>
+      )}
+      {caption != null && (
+        <LedeText part="fade" className="text-caption text-muted-foreground">
+          {caption}
+        </LedeText>
+      )}
     </ArriveView>
   );
 }
@@ -169,10 +184,11 @@ function TickedValue({ ticked, children }: { ticked?: boolean; children: React.R
   const pop = useThemeMaterial().pop;
   const page = usePopPage();
   const [box, setBox] = React.useState<{ w: number; h: number } | null>(null);
-  if (!pop || !ticked) return <>{children}</>;
+  if (!ticked) return <>{children}</>;
+  if (!pop) return <HeadWrap part="num">{children}</HeadWrap>;
   const { count, tiltDeg } = POP_ALL_CLEAR.ticks;
   return (
-    <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <HeadView part="num" onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {children}
       {box != null &&
         Array.from({ length: count }, (_, i) => (
@@ -188,7 +204,7 @@ function TickedValue({ ticked, children }: { ticked?: boolean; children: React.R
             colour={page.look.alert}
           />
         ))}
-    </View>
+    </HeadView>
   );
 }
 
@@ -220,7 +236,7 @@ const ROLL_SPRING = springPhysics(POP_COUNT_ROLL);
  * Pop rolls it on a spring, so the new number lands with a little weight
  * (Hearth 8.2).
  */
-function HeroValue({ value, className, style }: { value: React.ReactNode; className: string; style?: object }) {
+function HeroValue({ value, className, style, part = null }: { value: React.ReactNode; className: string; style?: object; part?: 'num' | null }) {
   const still = useStillMotion();
   const material = useThemeMaterial();
   const pop = material.pop;
@@ -251,7 +267,7 @@ function HeroValue({ value, className, style }: { value: React.ReactNode; classN
       : { fontVariant: ['tabular-nums' as const] };
   const text = style ? [base, style] : base;
   return (
-    <View style={roll ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+    <HeadView part={part} pointerEvents="none" style={roll ? { overflow: 'hidden' } : undefined} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       {/* Pop: three marker strokes in the page's accent, bigger than the number. */}
       {material.pop && !page.look.dark && <PopMarker color={page.tints.markHero} seed={5} lines={3} tight={false} inset={{ top: '6%', bottom: 0, left: -10, right: -10 }} tilt={-1.5} />}
       {material.sketch && !material.pop && !money && (
@@ -264,7 +280,7 @@ function HeroValue({ value, className, style }: { value: React.ReactNode; classN
           {shown}
         </Text>
       )}
-    </View>
+    </HeadView>
   );
 }
 

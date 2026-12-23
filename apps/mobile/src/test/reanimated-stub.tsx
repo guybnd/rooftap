@@ -33,6 +33,18 @@ function useSharedValue<T>(initial: T) {
   return shared;
 }
 
+/** Like the real one, an animated ref is a function to hand the view to, with the view on `current`. */
+function useAnimatedRef() {
+  const [ref] = React.useState(() => {
+    const hold = Object.assign((node?: unknown) => {
+      if (node !== undefined) hold.current = node;
+      return hold.current;
+    }, { current: null as unknown });
+    return hold;
+  });
+  return ref;
+}
+
 export function reanimatedStub() {
   return stubModule({
     default: animated,
@@ -54,7 +66,8 @@ export function reanimatedStub() {
         return {};
       }
     },
-    useAnimatedRef: () => React.useRef(null),
+    useAnimatedRef,
+    useScrollOffset: () => useSharedValue(0),
     useAnimatedScrollHandler: () => () => {},
     useAnimatedReaction: () => {},
     useReducedMotion: () => true,
