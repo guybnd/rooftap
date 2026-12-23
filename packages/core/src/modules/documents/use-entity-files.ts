@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document, DocumentEntityType } from '../../types';
 import { documents$ } from '../../data/stores/documents-store';
+import { useReadAgain } from '../../data/use-reachable';
 import { useRows } from '../../data/use-rows';
 import { compareStrings } from '../../sort';
 import { linkDocument, listDocumentsForEntity, uploadDocument, type DocumentUploadInput } from './documents';
@@ -30,6 +31,9 @@ export interface EntityFiles {
   /** Household documents not linked yet, for the "From Documents" picker. */
   candidates: Document[];
   loading: boolean;
+  /** The files could not be read and none are kept here: say so with Try again (`reload`), never "None". */
+  loadFailed: boolean;
+  reload: () => void;
   busy: boolean;
   link: (documentId: string) => Promise<void>;
   /** Removes the link only: the file stays in Documents. Rejects when it could not. */
@@ -53,12 +57,15 @@ export function useEntityFiles(opts: {
   const active = enabled && !!groupId && !!entityId;
   // The list is kept with the item it was loaded for, so swiping to another
   // policy never shows the last one's files.
-  const [loaded, setLoaded] = useState<{ key: string; files: Document[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; files: Document[]; failed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const key = active ? `${entityType}:${entityId}` : '';
   const files = useMemo(() => (loaded && loaded.key === key ? loaded.files : []), [loaded, key]);
   const loading = active && loaded?.key !== key;
+  const loadFailed = active && loaded?.key === key && !!loaded.failed;
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const again = useReadAgain(active ? `linked-documents:${key}` : undefined);
   const setFiles = useCallback((next: (prev: Document[]) => Document[]) => setLoaded((l) => (l ? { ...l, files: next(l.files) } : l)), []);
   const allDocs = useRows(documents$(active ? groupId! : undefined));
 
@@ -70,12 +77,12 @@ export function useEntityFiles(opts: {
         if (!cancelled) setLoaded({ key, files: d });
       })
       .catch(() => {
-        if (!cancelled) setLoaded((l) => (l?.key === key ? l : { key, files: [] }));
+        if (!cancelled) setLoaded((l) => (l?.key === key ? l : { key, files: [], failed: true }));
       });
     return () => {
       cancelled = true;
     };
-  }, [active, key, entityType, entityId, getClient, version]);
+  }, [active, key, entityType, entityId, getClient, version, again]);
 
   const candidates = useMemo(
     () => (active ? entityFileCandidates(allDocs, files) : []),
@@ -143,5 +150,5 @@ export function useEntityFiles(opts: {
     [active, getClient, groupId, entityType, entityId],
   );
 
-  return { files, candidates, loading, busy, link, unlink, upload };
+  return { files, candidates, loading, loadFailed, reload, busy, link, unlink, upload };
 }

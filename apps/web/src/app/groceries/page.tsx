@@ -90,11 +90,13 @@ import { uploadReceipt } from '@/lib/grocery-sessions';
 import { parseReceiptFile } from '@/lib/grocery-receipt-parse';
 import { RewardsCardsSheet } from './rewards-cards-sheet';
 import { isBoughtToday, useGroceryTrip, effectiveSessionTotal, applyReceiptLearning } from '@homeup/core';
+import { isReachable, keptAnswer, keptRead, useReadAgain } from '@homeup/core';
 import { ReAddSuggestions } from './re-add-suggestions';
 import { QuickAddMatches } from './quick-add-matches';
 import { tick } from '@/lib/haptics';
 import { GrocerySearchResultsCard } from './grocery-search-results';
 import { useSuggestDismiss } from './use-suggest-dismiss';
+import { toast as notify } from '@/lib/toast';
 import { createUndoToastPresenter, deletedLabel } from '@/lib/undo-toast';
 import { useGroceryUndo } from './use-grocery-undo';
 import { GroceryGlyph } from '@/components/grocery-glyph';
@@ -393,38 +395,43 @@ export default function GroceriesPage() {
   const fetchItems = useCallback(async () => {
     if (!group?.id) return;
     try {
-      setLoading(true);
+      // What this device keeps draws the list at once; the server's answer replaces it.
+      const heldAisles = keptAnswer<Awaited<ReturnType<typeof fetchCustomAisles>>>(`aisles:${group.id}`);
+      const heldLibrary = keptAnswer<LibraryOverride[]>(`library:${group.id}`);
+      if (heldAisles) applyCustomAisles(heldAisles);
+      if (heldLibrary) setLibrary(heldLibrary);
+      setLoading(!heldAisles || !heldLibrary);
       const supabase = createClient();
-      const keepHeld = () => {
-        // Offline: the page keeps what it has.
-        return null;
-      };
       // grocery_items now lives in the Legend-State store (FLUX-149); this fetch
       // only loads the auxiliary data (aisles / item library).
-      const [fetchedCustomAisles, libraryRows] = await Promise.all([
-        fetchCustomAisles(supabase, group.id).catch(keepHeld),
-        readItemLibrary(supabase, group.id).catch(keepHeld),
+      // Each lands by itself, so one that fails does not take the other along.
+      await Promise.all([
+        keptRead(`aisles:${group.id}`, () => fetchCustomAisles(supabase, group.id)).then(applyCustomAisles),
+        keptRead(`library:${group.id}`, () => readItemLibrary(supabase, group.id)).then(setLibrary),
       ]);
-      if (fetchedCustomAisles) applyCustomAisles(fetchedCustomAisles);
-      if (libraryRows) setLibrary(libraryRows);
     } catch (err) {
-      reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
+      // Out of reach with nothing kept: the code-default aisles and prices.
+      if (isReachable()) reportError('Failed to fetch grocery items:', err instanceof Error ? err.message : err);
     } finally {
       setLoading(false);
     }
   }, [group?.id, applyCustomAisles]);
 
+  const again = useReadAgain(group?.id && `aisles:${group.id}`, group?.id && `library:${group.id}`);
   useEffect(() => {
     if (group?.id) fetchItems();
-  }, [group?.id, fetchItems]);
+  }, [group?.id, fetchItems, again]);
 
   // An aisle another member just made: read when their item lands in it.
   useReadForMissing(
     useMemo(() => (loading ? '' : unknownAisles(items, customAisles)), [loading, items, customAisles]),
     () => !!group?.id,
     () => {
-      void fetchCustomAisles(createClient(), group!.id).then(applyCustomAisles, () => {
-        // Offline: the aisles it has stay.
+      void fetchCustomAisles(createClient(), group!.id).then((aisles) => {
+        // An empty answer is a failed read here: the item's aisle is known to be missing.
+        if (aisles.length) applyCustomAisles(aisles);
+      }, () => {
+        // Not read: the aisle shows under its own name until the next look.
       });
     }
   );
@@ -610,7 +617,7 @@ export default function GroceriesPage() {
     // Move items out of the deleted aisle via the store; the aisle row itself is
     // not a synced store, so core deletes it on the server.
     items.filter((i) => i.aisle === aisle.name).forEach((i) => patchItem(i.id, { aisle: 'other' }));
-    await removeCustomAisle(createClient(), aisle.id);
+    await removeCustomAisle(createClient(), aisle);
     setCustomAisles((prev) => prev.filter((a) => a.id !== aisle.id));
     setAisleOrder((prev) => prev.filter((a) => a !== aisle.name));
   };
@@ -669,7 +676,7 @@ export default function GroceriesPage() {
     void flushPending();
     const finished = await finishTrip();
     if (!finished) {
-      setToast("Couldn't finish shop. Try again");
+      notify.error("Couldn't finish shop. Try again");
       return;
     }
     setToast(`${finished.count} item${finished.count === 1 ? '' : 's'} marked Have it`);
@@ -711,7 +718,10 @@ export default function GroceriesPage() {
         setReceiptError('Receipt upload failed. Tap to try again.');
         return false;
       }
-      await saveSession({ receipt_path: up.path, receipt_name: up.name });
+      if (!(await saveSession({ receipt_path: up.path, receipt_name: up.name }))) {
+        setReceiptError('Receipt upload failed. Tap to try again.');
+        return false;
+      }
       const parsed = await parseReceiptFile(file);
       if (!parsed) {
         setReceiptError("Couldn't read the receipt. Tap to try again.");
@@ -761,13 +771,13 @@ export default function GroceriesPage() {
 
   const overrideTotal = async (cents: number | null) => {
     if (!session) return;
-    await saveSession({ override_total_cents: cents });
+    if (!(await saveSession({ override_total_cents: cents }))) notify.error("Couldn't change the total. Try again");
   };
 
   const stopTracking = async () => {
     if (!session) return;
     setFinishOpen(false);
-    await saveSession({ tracking: 'skipped' });
+    if (!(await saveSession({ tracking: 'skipped' }))) notify.error("Couldn't stop tracking. Try again");
   };
 
   // ── Quick-add per aisle ──────────────────────────────────────────────────────

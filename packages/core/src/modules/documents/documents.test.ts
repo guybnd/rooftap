@@ -368,6 +368,21 @@ describe('listUnifiedDocuments legacy sources', () => {
     expect(docs.map((d) => d.key).sort()).toEqual(['cost_documents:cd-1', 'grocery_sessions:gs-1']);
   });
 
+  it('still finds the documents on this device when the bill files cannot be read', async () => {
+    const down = () => ({ select: () => { throw new Error('Network request failed'); } });
+    const held = { id: 'd1', filename: 'Lease.pdf', storage_path: 'g/lease.pdf', source: 'upload', created_at: '2026-12-01', deleted: false };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const docs = await listUnifiedDocuments({ from: down } as any, 'group-1', [held as any]);
+    expect(docs.map((d) => d.filename)).toEqual(['Lease.pdf']);
+  });
+
+  it('a file deleted on this device does not come back from a bill row', async () => {
+    const held = { id: 'd1', filename: 'Bill.pdf', storage_path: 'g/bill.pdf', source: 'cost', created_at: '2026-12-01', deleted: true };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const docs = await listUnifiedDocuments(makeListingSupabase(legacyRows) as any, 'group-1', [held as any]);
+    expect(docs.map((d) => d.key)).toEqual(['grocery_sessions:gs-1']);
+  });
+
   it('a file deleted in Documents does not come back from the bill row it left', async () => {
     const supabase = makeListingSupabase({ ...legacyRows, documents: [{ id: 'd1', storage_path: 'g/bill.pdf' }] });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

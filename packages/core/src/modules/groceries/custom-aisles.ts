@@ -2,16 +2,22 @@
 // so web and phone screens never query the table by hand.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GroceryCustomAisle } from '../../types';
+import { answered, keepAnswer, keptAnswer } from '../../data/kept-reads';
+
+/** A change made here goes into the kept aisles too, so the next look does not bring the old ones back. */
+function keepAisles(groupId: string, change: (aisles: GroceryCustomAisle[]) => GroceryCustomAisle[]) {
+  const kept = keptAnswer<GroceryCustomAisle[]>(`aisles:${groupId}`);
+  if (kept) keepAnswer(`aisles:${groupId}`, change(kept));
+}
 
 /** The household's custom aisles, in their saved order. */
 export async function fetchCustomAisles(supabase: SupabaseClient, groupId: string): Promise<GroceryCustomAisle[]> {
-  const { data, error } = await supabase
+  const result = await supabase
     .from('grocery_aisles')
     .select('*')
     .eq('group_id', groupId)
     .order('sort_order', { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as GroceryCustomAisle[];
+  return answered<GroceryCustomAisle>(result);
 }
 
 /** Adds a custom aisle at the end of the list. Throws when the insert fails. */
@@ -26,10 +32,13 @@ export async function addCustomAisle(
     .select()
     .single();
   if (error) throw error;
-  return data as GroceryCustomAisle;
+  const added = data as GroceryCustomAisle;
+  keepAisles(groupId, (aisles) => [...aisles.filter((a) => a.id !== added.id), added]);
+  return added;
 }
 
 /** Removes a custom aisle row. Moving its items to Other is the caller's job (through the store). */
-export async function deleteCustomAisle(supabase: SupabaseClient, aisleId: string): Promise<void> {
-  await supabase.from('grocery_aisles').delete().eq('id', aisleId);
+export async function deleteCustomAisle(supabase: SupabaseClient, aisle: Pick<GroceryCustomAisle, 'id' | 'group_id'>): Promise<void> {
+  const { error } = await supabase.from('grocery_aisles').delete().eq('id', aisle.id);
+  if (!error) keepAisles(aisle.group_id, (aisles) => aisles.filter((a) => a.id !== aisle.id));
 }

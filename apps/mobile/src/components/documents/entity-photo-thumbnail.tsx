@@ -30,7 +30,9 @@ export function EntityPhotoThumbnail({ entityType, entityId, label = 'View photo
         const signed = await signedUrlForDocument(supabase, d);
         if (!cancelled) setUrl(signed);
       }
-    })();
+    })().catch(() => {
+      // Never read here: no chip.
+    });
     return () => {
       cancelled = true;
     };

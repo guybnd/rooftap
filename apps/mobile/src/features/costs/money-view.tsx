@@ -32,6 +32,7 @@ import {
   memoRow,
   toast,
   OfflineNote,
+  FoldChevron,
 } from '@homeup/ui';
 import {
   CATEGORY_META,
@@ -513,7 +514,7 @@ export function TransactionSheet({
                       <Text className="text-xs text-muted-foreground">from Up: {t.categoryLabel}</Text>
                     ) : null}
                   </View>
-                  {canMove ? <ChevronRight size={14} className={cn('text-muted-foreground', moving && 'rotate-90')} /> : null}
+                  {canMove ? <FoldChevron open={moving} from="right" size={14} /> : null}
                 </Pressable>
                 {moving ? (
                   <View className="gap-2 px-3 pb-3">

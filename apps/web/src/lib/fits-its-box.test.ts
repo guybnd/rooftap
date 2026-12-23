@@ -45,4 +45,17 @@ describe("what must fit", () => {
   it("a headline tile's label is never cut", () => {
     expect(read("components/ui/stat-tile.tsx")).toMatch(/<p className="text-xs text-muted-foreground">\{label\}/);
   });
+
+  it("a tile's description is read to its end when you pick your tiles", () => {
+    expect(read("components/module-picker.tsx")).toMatch(/<span className="text-xs text-muted-foreground">\{m\.description\}/);
+  });
+
+  it("a picker with no padding of its own keeps its words inside its pill", () => {
+    expect(css).toMatch(/\[data-look\] select\[class~="p-0"\] \{[^}]*padding/);
+  });
+
+  it("empty Home points at nothing that is not on the screen", () => {
+    expect(read("app/home/today-hero.tsx")).toContain("Nothing on the agenda. Add a task to get started.");
+    expect(read("app/home/today-hero.tsx")).not.toContain("task above");
+  });
 });

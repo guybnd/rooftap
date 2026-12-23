@@ -64,7 +64,7 @@ export default function ScoutRunScreen() {
   const modules = useModules();
   const canTalk = modules.server('shopper.scout-thread');
   const canArchive = modules.server('shopper.scout-archive');
-  const { thread, root, latest, latestPicks, items, suggestions, pending, send, refresh } = useScoutThread(id, API);
+  const { thread, root, latest, latestPicks, items, suggestions, pending, send, refresh, loadFailed } = useScoutThread(id, API);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [about, setAbout] = React.useState<ShopperPick | null>(null);
@@ -82,7 +82,7 @@ export default function ScoutRunScreen() {
   };
 
   if (thread === undefined) {
-    return <LoadingPage />;
+    return <LoadingPage failed={loadFailed ? { message: "Couldn't load this Scout run", onRetry: refresh } : null} />;
   }
   if (thread === null || !root || !latest) {
     return (

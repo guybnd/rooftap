@@ -5,6 +5,7 @@
 // it renews sit up top; who it covers, dates, links, reminder, Costs line and
 // "Just me" sit behind the details. Form state and rules come from core usePolicyForm.
 // Native twin: apps/mobile/src/features/insurance/policy-form-sheet.tsx.
+import { DatePicker } from "@/components/date-picker";
 import { useMemo } from 'react';
 import { Shield } from "@/components/ui/icons";
 import {
@@ -183,8 +184,8 @@ export function PolicyFormSheet({
           </FieldRow>
         )}
         {adoptMatch && adoptField}
-        <FieldRow label="Renews on" htmlFor="policy-renews" hint={f.hint ?? undefined}>
-          <Input id="policy-renews" type="date" value={f.renewsOn} onChange={(e) => f.setRenewsOn(e.target.value)} />
+        <FieldRow label="Renews on" hint={f.hint ?? undefined}>
+          <DatePicker value={f.renewsOn} onChange={f.setRenewsOn} emptyLabel="No renewal date" minYear={new Date().getFullYear() - 2} maxYear={new Date().getFullYear() + 3} />
         </FieldRow>
         <FieldRow label="Excess" htmlFor="policy-excess">
           <Input id="policy-excess" inputMode="decimal" value={f.excess} onChange={(e) => f.setExcess(e.target.value)} placeholder="Optional" className="tabular-nums" />
@@ -203,8 +204,8 @@ export function PolicyFormSheet({
               <FieldRow label="Anyone else" htmlFor="policy-covered-other">
                 <Input id="policy-covered-other" value={f.coveredOther} onChange={(e) => f.setCoveredOther(e.target.value)} placeholder="Optional" maxLength={120} />
               </FieldRow>
-              <FieldRow label="Started on" htmlFor="policy-starts">
-                <Input id="policy-starts" type="date" value={f.startsOn} onChange={(e) => f.setStartsOn(e.target.value)} />
+              <FieldRow label="Started on">
+                <DatePicker value={f.startsOn} onChange={f.setStartsOn} emptyLabel="No start date" minYear={new Date().getFullYear() - 30} maxYear={new Date().getFullYear()} />
               </FieldRow>
               <FieldRow label="Required by" htmlFor="policy-required" hint="For example the bank, for a mortgage">
                 <Input id="policy-required" value={f.requiredBy} onChange={(e) => f.setRequiredBy(e.target.value)} placeholder="Optional" maxLength={120} />

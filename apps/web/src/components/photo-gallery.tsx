@@ -5,6 +5,7 @@ import { Camera, ImagePlus, Trash2, X, ChevronLeft, ChevronRight, Loader2, Star,
 import { Button } from "@/components/ui/button";
 import { FullScreenLayer } from "@/components/ui/full-screen-layer";
 import { useDataCache } from "@/lib/data-cache";
+import { LoadFailed } from '@/components/load-failed';
 import { OfflineNote } from "@/components/ui/offline-note";
 import { cn } from "@/lib/utils";
 import imageCompression from "browser-image-compression";
@@ -144,7 +145,9 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </p>
       )}
 
-      {photos.length === 0 && picked.count === 0 ? (
+      {gallery.loadFailed && picked.count === 0 ? (
+        <LoadFailed message="Couldn't load photos" onRetry={gallery.reload} />
+      ) : photos.length === 0 && picked.count === 0 ? (
         <button
           type="button"
           disabled={!isOnline}

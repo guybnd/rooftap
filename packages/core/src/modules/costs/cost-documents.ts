@@ -3,16 +3,14 @@
 // reads and writes, so the screen never queries the table by hand.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostDocument } from '../../types';
+import { answered, keptRead } from '../../data/kept-reads';
 import { deleteReceiptFile } from '../documents/documents';
 
 /** A cost line's files, newest first. */
 export async function listCostDocuments(supabase: SupabaseClient, costItemId: string): Promise<CostDocument[]> {
-  const { data } = await supabase
-    .from('cost_documents')
-    .select('*')
-    .eq('cost_item_id', costItemId)
-    .order('created_at', { ascending: false });
-  return (data ?? []) as CostDocument[];
+  return keptRead(`cost-documents:${costItemId}`, async () =>
+    answered<CostDocument>(await supabase.from('cost_documents').select('*').eq('cost_item_id', costItemId).order('created_at', { ascending: false }))
+  );
 }
 
 /** Saves the row for a file already stored at `storage_path`. Throws when the insert fails. */

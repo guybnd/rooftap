@@ -241,6 +241,8 @@ describe('DataCacheProvider', () => {
       currentUserId: 'user-1',
       memberProfiles: {},
       groupMembers: [],
+      preliminaryScores: undefined,
+      isGroupOwner: false,
       groupModules: null,
       availableModules: null,
     });

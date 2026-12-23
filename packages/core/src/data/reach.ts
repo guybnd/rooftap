@@ -24,11 +24,48 @@ export const deviceOnline$ = observable(true);
 
 let deviceOnline = true;
 let answering = true;
+/** Out of reach for certain (no network, or a request that failed), not just slow. */
+let lost = false;
+const backListeners = new Set<() => void>();
+/** On a weak signal the server is "back" again and again: every page reads again at most this often, then less. */
+const BACK_GAP_MS = 30_000;
+const BACK_GAP_MAX_MS = 10 * 60_000;
+let backGap = BACK_GAP_MS;
+let lastBack = -Infinity;
+let backTimer: ReturnType<typeof setTimeout> | undefined;
+
+function sayBack(): void {
+  if (backTimer) return;
+  const since = Date.now() - lastBack;
+  if (since < backGap) {
+    backTimer = setTimeout(() => {
+      backTimer = undefined;
+      // Out of reach again by now: the next return says it.
+      if (!reachable$.peek()) lost = true;
+      else {
+        backGap = Math.min(backGap * 2, BACK_GAP_MAX_MS);
+        runBack();
+      }
+    }, backGap - since);
+    return;
+  }
+  if (since > backGap * 2) backGap = BACK_GAP_MS;
+  runBack();
+}
+
+function runBack(): void {
+  lastBack = Date.now();
+  for (const run of [...backListeners]) run();
+}
 
 function settle(): void {
   if (deviceOnline$.peek() !== deviceOnline) deviceOnline$.set(deviceOnline);
   const next = deviceOnline && answering;
   if (reachable$.peek() !== next) reachable$.set(next);
+  if (next && lost) {
+    lost = false;
+    sayBack();
+  }
 }
 
 /** The device's own network state, from each app's listener. */
@@ -36,6 +73,7 @@ export function setDeviceOnline(online: boolean): void {
   // A network that just came back gets the benefit of the doubt.
   if (online && !deviceOnline) answering = true;
   deviceOnline = online;
+  if (!online) lost = true;
   settle();
 }
 
@@ -53,6 +91,16 @@ export function onReachAgain(run: () => void): () => void {
   return reachable$.onChange(({ value }) => {
     if (value) run();
   });
+}
+
+/**
+ * Runs when the server is back after it was really out of reach. A read that
+ * was only slow does not count: reading again because a slow answer came in
+ * would be slow too, and never stop.
+ */
+export function onServerBack(run: () => void): () => void {
+  backListeners.add(run);
+  return () => backListeners.delete(run);
 }
 
 /** Resolves when the server comes back into reach, or after `maxMs` to have another look. */
@@ -77,14 +125,26 @@ const isRead = (input: unknown, init?: RequestInit): boolean => {
 export function watchedFetch(fetchImpl: typeof fetch = (...a) => fetch(...a)): typeof fetch {
   return async (input, init) => {
     // Only reads: an upload or an Assistant reply may take a minute with nothing wrong.
-    const slow = isRead(input, init) ? setTimeout(() => setAnswering(false), SLOW_ANSWER_MS) : undefined;
+    let waited = false;
+    const slow = isRead(input, init)
+      ? setTimeout(() => {
+          waited = true;
+          setAnswering(false);
+        }, SLOW_ANSWER_MS)
+      : undefined;
     try {
       const res = await fetchImpl(input, init);
       setAnswering(true);
       return res;
     } catch (error) {
       // A call its own caller stopped (a page closed) says nothing about the server.
-      if ((error as { name?: string } | null)?.name !== 'AbortError') setAnswering(false);
+      if ((error as { name?: string } | null)?.name !== 'AbortError') {
+        lost = true;
+        setAnswering(false);
+      } else if (waited) {
+        // Given up on with no answer (a client's own time limit): nobody has what it asked for.
+        lost = true;
+      }
       throw error;
     } finally {
       clearTimeout(slow);
@@ -95,5 +155,10 @@ export function watchedFetch(fetchImpl: typeof fetch = (...a) => fetch(...a)): t
 export function resetReachForTests(): void {
   deviceOnline = true;
   answering = true;
+  lost = false;
+  clearTimeout(backTimer);
+  backTimer = undefined;
+  backGap = BACK_GAP_MS;
+  lastBack = -Infinity;
   settle();
 }

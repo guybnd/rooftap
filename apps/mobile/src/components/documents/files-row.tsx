@@ -22,6 +22,7 @@ import {
   haptics,
   toast,
   memoRow,
+  LoadFailed,
 } from "@homeup/ui";
 import { getCurrentSupabaseClient } from "@/lib/supabase-client";
 import { openDocumentExternally } from "./document-preview";
@@ -109,7 +110,7 @@ function FilesRowView({
       id="files"
       leading={<LeadingTile sectionId="documents" Icon={Paperclip} size="sm" />}
       label={label}
-      value={value ?? (f.files.length ? String(f.files.length) : "None")}
+      value={f.loadFailed ? "Not loaded" : (value ?? (f.files.length ? String(f.files.length) : "None"))}
       valueSet={f.files.length > 0}
       pending={f.loading}
       detail={
@@ -118,22 +119,26 @@ function FilesRowView({
         />
       }
     >
-      <LinkedFileList
-        files={f.files}
-        loading={f.loading}
-        busy={f.busy}
-        onOpen={open}
-        onRemove={remove}
-        removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? "item"}`}
-        candidates={f.candidates}
-        onPick={pick}
-        note={
-          privateItem
-            ? "Files here are kept in Documents, where everyone in the household can see them."
-            : undefined
-        }
-        onUpload={() => void upload()}
-      />
+      {f.loadFailed ? (
+        <LoadFailed message="Couldn't load files" onRetry={f.reload} />
+      ) : (
+        <LinkedFileList
+          files={f.files}
+          loading={f.loading}
+          busy={f.busy}
+          onOpen={open}
+          onRemove={remove}
+          removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? "item"}`}
+          candidates={f.candidates}
+          onPick={pick}
+          note={
+            privateItem
+              ? "Files here are kept in Documents, where everyone in the household can see them."
+              : undefined
+          }
+          onUpload={() => void upload()}
+        />
+      )}
     </PropertyRow>
   );
   return standalone ? <PropertyGroup>{row}</PropertyGroup> : row;

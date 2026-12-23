@@ -162,7 +162,9 @@ export function CostCard({
       const legacy = new Set(legacyPaths);
       const storeExtra = storeDocs.filter((d) => !legacy.has(d.storage_path)).length;
       setDocCount(legacyPaths.length + storeExtra);
-    })();
+    })().catch(() => {
+      // Not read and never kept here: the card shows without its files.
+    });
     return () => { cancelled = true; };
   }, [item.id, docsBump, docsLinked]);
 

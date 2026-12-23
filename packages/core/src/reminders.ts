@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllRows } from './data/read-all-rows';
+import { answered } from './data/kept-reads';
 import { addDaysISO, todayISO } from './date-utils';
 import { reminderSourceByPrefix, reminderSourceOf, type ReminderOriginKind } from './reminder-sources';
 
@@ -300,7 +301,7 @@ export async function listDocumentReminderTasks(
   supabase: SupabaseClient,
   groupId: string,
 ): Promise<{ id: string; template_key: string | null }[]> {
-  const { data } = await readAllRows<{ id: string; template_key: string | null }>(() =>
+  const result = await readAllRows<{ id: string; template_key: string | null }>(() =>
     supabase
       .from('household_tasks')
       .select('id, template_key')
@@ -309,5 +310,5 @@ export async function listDocumentReminderTasks(
       .eq('deleted', false)
       .like('template_key', 'doc-reminder:%'),
   );
-  return data ?? [];
+  return answered<{ id: string; template_key: string | null }>(result);
 }

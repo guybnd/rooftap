@@ -1,6 +1,7 @@
 import { reportError } from '../../report';
 import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { answered } from '../../data/kept-reads';
 import { learnItemPrice } from './item-library';
 import { matchGrocery } from './grocery-match';
 import { isCatalogName } from './shelf-life-defaults';
@@ -75,14 +76,14 @@ export async function reopenTrip(supabase: SupabaseClient, session: GrocerySessi
  * HOUP-908.
  */
 export async function fetchGroceryItemsFromServer(supabase: SupabaseClient, groupId: string): Promise<GroceryItem[]> {
-  const { data } = await readAllRows<GroceryItem>(() => supabase.from('grocery_items').select('*').eq('group_id', groupId));
-  return data ?? [];
+  const result = await readAllRows<GroceryItem>(() => supabase.from('grocery_items').select('*').eq('group_id', groupId));
+  return answered<GroceryItem>(result);
 }
 
 const todaySessionQuery = (supabase: SupabaseClient, groupId: string) =>
   supabase.from('grocery_sessions').select('*').eq('group_id', groupId).eq('session_date', todayStr()).maybeSingle();
 
-/** Today's shop, or null when there is none. Throws when it could not be read. */
+/** Today's shop, or null when there is none. Throws when it could not be read, so a failed read never looks like "no shop". */
 export async function readTodaySession(supabase: SupabaseClient, groupId: string): Promise<GrocerySession | null> {
   const { data, error } = await todaySessionQuery(supabase, groupId);
   if (error) throw new Error(error.message);

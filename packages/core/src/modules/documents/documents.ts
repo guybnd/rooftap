@@ -31,6 +31,7 @@ import { syncState, type Observable } from '@legendapp/state';
 import { onChangeRemote } from '@legendapp/state/sync';
 import { writeErrorAction } from '../../data/create-group-store';
 import { documents$ } from '../../data/stores';
+import { answered, keptRead } from '../../data/kept-reads';
 import { envRandomUUID } from '../../data/store-environment';
 import { readAllRows } from '../../data/read-all-rows';
 import { deleteDocumentReminder } from '../../reminders';
@@ -388,16 +389,19 @@ export async function listDocuments(
   groupId: string,
   filters?: ListDocumentsFilters
 ): Promise<Document[]> {
-  const { data } = await readAllRows<Document>(
-    () => {
-      let query = supabase.from('documents').select('*').eq('group_id', groupId);
-      if (filters?.docType) query = query.eq('doc_type', filters.docType);
-      if (filters?.source) query = query.eq('source', filters.source);
-      return query;
-    },
-    { by: 'created_at', descending: true },
+  return keptRead(`documents:${groupId}:${filters?.docType ?? ''}:${filters?.source ?? ''}`, async () =>
+    answered<Document>(
+      await readAllRows<Document>(
+        () => {
+          let query = supabase.from('documents').select('*').eq('group_id', groupId);
+          if (filters?.docType) query = query.eq('doc_type', filters.docType);
+          if (filters?.source) query = query.eq('source', filters.source);
+          return query;
+        },
+        { by: 'created_at', descending: true },
+      ),
+    ),
   );
-  return data ?? [];
 }
 
 /** Distinct tags used across a group's documents — for tag autocomplete (FLUX-114). */
@@ -405,11 +409,11 @@ export async function listDocumentTags(
   supabase: SupabaseClient,
   groupId: string
 ): Promise<string[]> {
-  const { data } = await readAllRows<{ tags: string[] | null }>(() =>
+  const rows = await readAllRows<{ tags: string[] | null }>(() =>
     supabase.from('documents').select('id, tags').eq('group_id', groupId),
   );
   const set = new Set<string>();
-  for (const row of data ?? []) {
+  for (const row of answered<{ tags: string[] | null }>(rows)) {
     for (const t of row.tags ?? []) set.add(t);
   }
   return [...set].sort();
@@ -420,10 +424,9 @@ export async function listLinksForGroup(
   supabase: SupabaseClient,
   groupId: string
 ): Promise<DocumentLink[]> {
-  const { data } = await readAllRows<DocumentLink>(() =>
-    supabase.from('document_links').select('*').eq('group_id', groupId),
+  return answered<DocumentLink>(
+    await readAllRows<DocumentLink>(() => supabase.from('document_links').select('*').eq('group_id', groupId)),
   );
-  return data ?? [];
 }
 
 /** List the documents linked to one service (e.g. a cost item), newest first. */
@@ -432,17 +435,18 @@ export async function listDocumentsForEntity(
   entityType: DocumentEntityType,
   entityId: string
 ): Promise<Document[]> {
-  const { data } = await supabase
-    .from('document_links')
-    .select('documents(*)')
-    .eq('entity_type', entityType)
-    .eq('entity_id', entityId)
-    .order('created_at', { ascending: false });
-
-  // A deleted document keeps its links (soft delete) but its file is gone.
-  return ((data ?? [])
-    .map((row) => (row as unknown as { documents: Document | null }).documents)
-    .filter((d): d is Document => d != null && !d.deleted));
+  return keptRead(`linked-documents:${entityType}:${entityId}`, async () => {
+    const result = await supabase
+      .from('document_links')
+      .select('documents(*)')
+      .eq('entity_type', entityType)
+      .eq('entity_id', entityId)
+      .order('created_at', { ascending: false });
+    // A deleted document keeps its links (soft delete) but its file is gone.
+    return answered<{ documents: Document | null }>(result)
+      .map((row) => row.documents)
+      .filter((d): d is Document => d != null && !d.deleted);
+  });
 }
 
 /** Storage paths of a cost item's legacy cost_documents — for dedup on the cost card. */
@@ -450,11 +454,9 @@ export async function listCostDocumentPaths(
   supabase: SupabaseClient,
   costItemId: string
 ): Promise<string[]> {
-  const { data } = await supabase
-    .from('cost_documents')
-    .select('storage_path')
-    .eq('cost_item_id', costItemId);
-  return (data ?? []).map((r) => (r as { storage_path: string }).storage_path);
+  return keptRead(`cost-document-paths:${costItemId}`, async () =>
+    answered<{ storage_path: string }>(await supabase.from('cost_documents').select('storage_path').eq('cost_item_id', costItemId)).map((r) => r.storage_path)
+  );
 }
 
 // ── Read-merge (FLUX-106) ────────────────────────────────────────────────────
@@ -563,33 +565,33 @@ export async function listLegacyDocuments(
   // Legacy grocery receipts (grocery_sessions.receipt_path, cost-documents bucket).
   // Modules: grocery receipts as documents need documents and groceries (module-features.ts).
   if (legacy.costs === false && legacy.groceries === false) return [];
-  const [{ data: costDocs }, { data: sessions }, { data: deleted }] = await Promise.all([
+  const [costDocs, sessions, deleted] = await Promise.all([
     legacy.costs === false
-      ? Promise.resolve({ data: [] })
+      ? []
       : readAllRows<LegacyCostDocument>(() =>
           supabase
             .from('cost_documents')
             .select('id, storage_path, filename, doc_type, created_at, cost_item_id, cost_items!inner(group_id)')
             .eq('cost_items.group_id', groupId),
-        ),
+        ).then((r) => answered<LegacyCostDocument>(r)),
     legacy.groceries === false
-      ? Promise.resolve({ data: [] })
+      ? []
       : readAllRows<LegacyReceipt>(() =>
           supabase
             .from('grocery_sessions')
             .select('id, receipt_path, receipt_name, created_at')
             .eq('group_id', groupId)
             .not('receipt_path', 'is', null),
-        ),
+        ).then((r) => answered<LegacyReceipt>(r)),
     // A file deleted here whose bill or receipt row is still there (deleted
     // offline, or by an older app) stays deleted.
     readAllRows<{ id: string; storage_path: string }>(() =>
       supabase.from('documents').select('id, storage_path').eq('group_id', groupId).eq('deleted', true).in('source', RECEIPT_SOURCES),
-    ),
+    ).then((r) => answered<{ id: string; storage_path: string }>(r)),
   ]);
-  const gone = new Set((deleted ?? []).map((d) => d.storage_path));
+  const gone = new Set(deleted.map((d) => d.storage_path));
   const out: UnifiedDocument[] = [];
-  for (const r of costDocs ?? []) {
+  for (const r of costDocs) {
     if (gone.has(r.storage_path)) continue;
     out.push({
       key: `cost_documents:${r.id}`, storeId: null, title: null, filename: r.filename,
@@ -599,7 +601,7 @@ export async function listLegacyDocuments(
       impliedEntity: { type: 'cost_item', id: r.cost_item_id },
     });
   }
-  for (const r of sessions ?? []) {
+  for (const r of sessions) {
     if (gone.has(r.receipt_path)) continue;
     out.push({
       key: `grocery_sessions:${r.id}`, storeId: null, title: null, filename: r.receipt_name ?? 'Receipt',
@@ -647,9 +649,14 @@ export async function listUnifiedDocuments(
 ): Promise<UnifiedDocument[]> {
   const [store, legacyDocs] = await Promise.all([
     storeRows ?? listDocuments(supabase, groupId),
-    listLegacyDocuments(supabase, groupId, legacy),
+    keptRead(`legacy-files:${groupId}:${legacy.costs !== false}:${legacy.groceries !== false}`, () => listLegacyDocuments(supabase, groupId, legacy)).catch(() => {
+      // Never read here: the documents themselves are still found.
+      return [];
+    }),
   ]);
-  return mergeUnifiedDocuments(unifiedStoreDocuments(store), legacyDocs);
+  // A kept answer can hold the bill or receipt of a file deleted since.
+  const gone = new Set(store.filter((d) => d.deleted).map((d) => d.storage_path));
+  return mergeUnifiedDocuments(unifiedStoreDocuments(store), gone.size ? legacyDocs.filter((d) => !gone.has(d.storagePath)) : legacyDocs);
 }
 
 // Legacy file silos live in their own buckets; documents registered into the

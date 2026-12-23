@@ -17,6 +17,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReadForMissing } from './use-read-for-missing';
+import { clearKeptAnswers, keepingFor } from './kept-reads';
+import { onServerBack } from './reach';
 import { readLocalPref, readLocalPrefJson, removeLocalPref, writeLocalPref, writeLocalPrefJson } from '../local-prefs';
 
 export interface ServerReadOptions {
@@ -82,6 +84,7 @@ function keepOnDevice(key: string, json: string): void {
  */
 export function clearServerReads(): void {
   lastReads.clear();
+  clearKeptAnswers();
   for (const key of readLocalPrefJson<string[]>('reads.kept') ?? []) removeLocalPref('reads.last', key);
   removeLocalPref('reads.kept');
 }
@@ -161,6 +164,7 @@ export function useServerRead<T>(
   const run = useCallback(async () => {
     if (!key) return;
     const mine = ++seq.current;
+    const mayKeep = keepingFor();
     const data = await readRef.current();
     if (mine !== seq.current) return;
     settled.current = key;
@@ -169,16 +173,19 @@ export function useServerRead<T>(
     const shown = shownFor(stateRef.current, derivedRef.current, key);
     const held = shown && shown.json === json ? shown : lastReads.get(key);
     if (held && held.json === json) {
-      lastReads.set(key, held);
+      if (mayKeep()) lastReads.set(key, held);
       // The same answer: keep the old object, so nothing draws again. A page
       // edit (`update`) since then is replaced by what the server holds.
-      setState((s) => (shownFor(s, derivedRef.current, key) === held ? s : { key, entry: held }));
+      setState((s) => (!s.failed && shownFor(s, derivedRef.current, key) === held ? s : { key, entry: held }));
       onLandRef.current?.();
       return;
     }
     const entry = { data, json };
-    lastReads.set(key, entry);
-    if (keep) keepOnDevice(key, json);
+    // Asked for before a sign-out: shown at most, never held for the next person.
+    if (mayKeep()) {
+      lastReads.set(key, entry);
+      if (keep) keepOnDevice(key, json);
+    }
     setState({ key, entry });
     onLandRef.current?.();
   }, [key, keep]);
@@ -191,6 +198,13 @@ export function useServerRead<T>(
       onErrorRef.current?.(e);
     });
   }, [run, key]);
+
+  // A read that failed runs again once the server is back in reach.
+  const failed = !!state.failed && state.key === key;
+  useEffect(() => {
+    if (!failed) return;
+    return onServerBack(() => void run().catch((e) => onErrorRef.current?.(e)));
+  }, [failed, run]);
 
   const update = useCallback(
     (change: (current: T) => T) => {

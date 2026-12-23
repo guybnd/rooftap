@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
@@ -10,7 +10,7 @@ import { LoadingPage } from '@/components/ui/page-loading';
 import { GroceryGlyph } from '@/components/grocery-glyph';
 import { AISLE_META, AISLE_ORDER, getAisleColor } from '@homeup/core';
 import { formatMoney } from '@homeup/core';
-import { deleteItemLibraryEntry, fetchGroceryListAisles, fetchItemLibrary, upsertLibrary } from '@homeup/core';
+import { deleteItemLibraryEntry, upsertLibrary, useItemLibraryPage } from '@homeup/core';
 import {
   ArrowLeft,
   Search,
@@ -28,11 +28,6 @@ import {
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { FloatingBar } from '@/components/ui/floating-bar';
-
-interface ListItem {
-  name: string;
-  aisle: string;
-}
 
 type MergedEntry = {
   name: string;
@@ -54,9 +49,7 @@ const canon = (s: string) => canonicalizeItemName(s);
 export default function ItemLibraryPage() {
   const router = useRouter();
   const { group, loading: groupLoading } = useDataCache();
-  const [overrides, setOverrides] = useState<ShelfLifeOverride[]>([]);
-  const [listItems, setListItems] = useState<ListItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { overrides, listItems, loading, loadFailed, setOverrides, reload } = useItemLibraryPage(group?.id, createClient);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ShelfLifeSort>('section');
   const [customOnly, setCustomOnly] = useState(false);
@@ -73,21 +66,6 @@ export default function ItemLibraryPage() {
   const [newDays, setNewDays] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [addSaving, setAddSaving] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    if (!group?.id) return;
-    const supabase = createClient();
-    const keepHeld = () => {
-      // Offline: the page keeps what it has.
-      return null;
-    };
-    const [overrideRows, itemRows] = await Promise.all([fetchItemLibrary(supabase, group.id).catch(keepHeld), fetchGroceryListAisles(supabase, group.id)]);
-    if (overrideRows) setOverrides(overrideRows as ShelfLifeOverride[]);
-    setListItems(itemRows as ListItem[]);
-    setLoading(false);
-  }, [group?.id]);
-
-  useEffect(() => { void fetchData(); }, [fetchData]);
 
   // ── Build merged list (canonical keys so potato/potatoes collapse) ──────────
   const overrideMap = new Map(overrides.map((o) => [canon(o.item_name), o]));
@@ -259,7 +237,7 @@ export default function ItemLibraryPage() {
           typical_price_cents: entry.effectivePriceCents,
           aisle: entry.aisle,
         });
-        await fetchData();
+        await reload();
       },
     });
   };
@@ -276,7 +254,7 @@ export default function ItemLibraryPage() {
         shelf_life_days: isNaN(days) ? null : days,
         typical_price_cents: isNaN(priceDollars) ? null : Math.round(priceDollars * 100),
       });
-      await fetchData();
+      await reload();
       setNewName(''); setNewDays(''); setNewPrice('');
       setShowAdd(false);
     } finally {
@@ -433,7 +411,7 @@ export default function ItemLibraryPage() {
     </div>
   );
 
-  if (groupLoading || loading) return <LoadingPage />;
+  if (groupLoading || loading) return <LoadingPage failed={loadFailed ? { message: "Couldn't load the item library", onRetry: () => void reload() } : null} />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (

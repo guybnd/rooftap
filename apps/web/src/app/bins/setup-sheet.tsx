@@ -6,6 +6,7 @@
 // Home Assistant's Waste Collection Schedule. The last two only fill the
 // fields below; nothing is saved until the person checks it and saves.
 // Native twin: apps/mobile/src/features/bins/setup-sheet.tsx.
+import { DatePicker } from "@/components/date-picker";
 import { useRef, useState } from 'react';
 import { Camera, Plus, Trash2, X } from "@/components/ui/icons";
 import {
@@ -299,15 +300,13 @@ function AddChange({ streams, today, onAdd }: { streams: BinStreamDraft[]; today
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1 text-xs text-muted-foreground">
-          Usual day
-          <Input type="date" min={today} value={onDate} onChange={(e) => setOnDate(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-xs text-muted-foreground">
-          Moves to (blank: none)
-          <Input type="date" min={today} value={movedTo} onChange={(e) => setMovedTo(e.target.value)} />
-        </label>
+      <div className="grid gap-3">
+        <div>
+          <DatePicker value={onDate} onChange={setOnDate} min={today} label="Usual day" />
+        </div>
+        <div>
+          <DatePicker value={movedTo} onChange={setMovedTo} min={today} emptyLabel="No collection" label="Moves to" />
+        </div>
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={() => setOpen(false)} className={CHIP}>

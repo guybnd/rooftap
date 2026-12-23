@@ -41,7 +41,7 @@ import { ImagePicker } from '@/lib/device/image-picker';
 import { FileSystem } from '@/lib/device/files';
 import { decode } from 'base64-arraybuffer';
 import { AlertCircle, Camera, ChevronLeft, ChevronRight, ImagePlus, Star, Trash2, X } from '@homeup/ui/src/icons';
-import { Button, cn, OfflineNote } from '@homeup/ui';
+import { Button, cn, LoadFailed, OfflineNote } from '@homeup/ui';
 import { ROOM_OPTIONS, usePhotoGallery, type Photo, type PhotoFile, type PhotoGalleryProps } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 
@@ -213,7 +213,9 @@ export function PhotoGallery({ apartmentId }: PhotoGalleryProps) {
         </View>
       )}
 
-      {photos.length === 0 && picked.count === 0 ? (
+      {gallery.loadFailed && picked.count === 0 ? (
+        <LoadFailed message="Couldn't load photos" onRetry={gallery.reload} />
+      ) : photos.length === 0 && picked.count === 0 ? (
         <Pressable
           onPress={() => isOnline && void pickFromCamera()}
           disabled={!isOnline}

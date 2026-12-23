@@ -57,7 +57,7 @@ export default function ScoutRunPage() {
   const modules = useModules();
   const canTalk = modules.server('shopper.scout-thread');
   const canArchive = modules.server('shopper.scout-archive');
-  const { thread, root, latest, latestPicks, items, suggestions, pending, send, refresh } = useScoutThread(id, API);
+  const { thread, root, latest, latestPicks, items, suggestions, pending, send, refresh, loadFailed } = useScoutThread(id, API);
   const [open, setOpen] = useState<ShopperPick | null>(null);
   const [about, setAbout] = useState<ShopperPick | null>(null);
   // Remounts the composer so it takes focus after "Ask about this".
@@ -74,7 +74,7 @@ export default function ScoutRunPage() {
     </Link>
   );
 
-  if (thread === undefined) return <LoadingPage />;
+  if (thread === undefined) return <LoadingPage failed={loadFailed ? { message: "Couldn't load this Scout run", onRetry: refresh } : null} />;
   if (thread === null || !root || !latest) {
     return (
       <div className="p-6 text-muted-foreground">

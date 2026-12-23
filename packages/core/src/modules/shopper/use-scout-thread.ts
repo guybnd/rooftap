@@ -5,6 +5,8 @@
 // follow-up with the person's words shown at once, and works out what the
 // page shows. Each app passes its own API calls.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { keptRead } from '../../data/kept-reads';
+import { useReadAgain } from '../../data/use-reachable';
 import { scoutRunStatus, type ShopperPick, type ShopperSearch } from './shopper-scout';
 import { scoutLatestRun, scoutSuggestions, scoutTimeline, type ScoutMessage, type ScoutThread } from './shopper-scout-thread';
 
@@ -15,29 +17,42 @@ export interface ScoutThreadApi {
   send: (threadId: string, text: string, pickId: string | null) => Promise<{ messages: ScoutMessage[]; search?: ShopperSearch }>;
 }
 
+type LoadedRun = Awaited<ReturnType<ScoutThreadApi['load']>>;
+
+/** The run, kept on this device. Only the server's own "not found" means it isn't there; any other failure throws. */
+const loadRun = (api: ScoutThreadApi, id: string) =>
+  keptRead<LoadedRun>(`scout:${id}`, () =>
+    api.load(id).catch((error: unknown) => {
+      if ((error as { status?: number } | null)?.status === 404) return { search: null, picks: [] };
+      throw error;
+    }),
+  );
+
 export function useScoutThread(id: string, api: ScoutThreadApi) {
   // undefined while loading, null when it isn't there.
   const [thread, setThread] = useState<ScoutThread | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
+  const again = useReadAgain(`scout:${id}`);
   const [pending, setPending] = useState<{ text: string; pickId: string | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .load(id)
+    loadRun(api, id)
       .then((run) => {
         if (cancelled) return;
+        setFailed(false);
         if (!run.search) return setThread(null);
         // A server from before threads sends only the run and its picks.
         setThread(run.thread ?? { runs: [run.search], picks: run.picks, messages: [] });
       })
-      .catch(() => !cancelled && setThread((prev) => prev ?? null));
+      .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
     // api is a stable module-level object in both apps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, tick]);
+  }, [id, tick, again]);
 
   const running = !!thread?.runs.some((r) => scoutRunStatus(r) === 'running');
   // Poll while a run researches; each lands in a minute or so.
@@ -81,6 +96,8 @@ export function useScoutThread(id: string, api: ScoutThreadApi) {
 
   return {
     thread,
+    /** This run could not be read and none is kept here: LoadingPage says so (`failed`), never "not found". */
+    loadFailed: failed && !thread,
     root,
     latest,
     latestPicks,

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ArrowUpDown, ChevronDown, MoreHorizontal, Plus, X } from '@homeup/ui/src/icons';
-import { Text, Button, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
+import { ArrowUpDown, MoreHorizontal, Plus, X } from '@homeup/ui/src/icons';
+import { Text, Button, FoldChevron, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
 
@@ -170,11 +170,7 @@ export function DocumentsListHeader({
               <Text className={chipText(categoryFilters.size > 0)}>
                 {categoryFilters.size > 0 ? `Type ${categoryFilters.size}` : 'Type'}
               </Text>
-              <ChevronDown
-                size={14}
-                className={categoryFilters.size > 0 ? 'text-primary-foreground' : 'text-muted-foreground'}
-                style={typesOpen ? { transform: [{ rotate: '180deg' }] } : undefined}
-              />
+              <FoldChevron open={typesOpen} size={14} className={categoryFilters.size > 0 ? 'text-primary-foreground' : 'text-muted-foreground'} />
             </FilterChip>
             <Pressable
               onPress={onOpenSort}

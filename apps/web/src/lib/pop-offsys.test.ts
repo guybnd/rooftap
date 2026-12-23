@@ -13,29 +13,16 @@ import { checkBaseline } from "../../../../scripts/guard-baseline.mjs";
 const repo = path.join(__dirname, "../../../..");
 const ROOTS = ["apps/web/src", "apps/mobile/src", "packages/ui/src"];
 const GREY = /\bbg-(gray|grey|neutral|zinc|slate|stone)-\d/;
-const NATIVE_DATE = /type=["'](date|time|datetime-local)["']/;
+// A native date or time input, also one with a computed type that opens the
+// browser's own picker (showPicker), as the documents sub-form did (HOUP-728).
+const NATIVE_DATE = /type=["'](date|time|datetime-local)["']|showPicker/;
 
 const GREY_BASELINE = new Set([
   "apps/mobile/src/features/calendar/day-grid.tsx",
   "apps/mobile/src/features/costs/cost-card.tsx",
 ]);
-const NATIVE_DATE_BASELINE = new Set([
-  "apps/web/src/app/apartment/[id]/page.tsx",
-  "apps/web/src/app/bins/setup-sheet.tsx",
-  "apps/web/src/app/costs/cost-modal.tsx",
-  "apps/web/src/app/groceries/snooze-menu.tsx",
-  "apps/web/src/app/insurance/policy-form-sheet.tsx",
-  "apps/web/src/app/occasions/occasion-form-sheet.tsx",
-  "apps/web/src/app/rewards/card-form-sheet.tsx",
-  "apps/web/src/app/rewards/scheme-sheet.tsx",
-  "apps/web/src/app/setup/care/care-job-sheet.tsx",
-  "apps/web/src/app/shopper/want-form-sheet.tsx",
-  "apps/web/src/app/tasks/task-meta.tsx",
-  "apps/web/src/app/tasks/task-row.tsx",
-  "apps/web/src/components/documents/document-edit-modal.tsx",
-  "apps/web/src/components/home-profile-settings.tsx",
-  "apps/web/src/components/itinerary-map.tsx",
-]);
+// Empty since HOUP-728: every web date control uses DatePicker, DateButton or TimePicker.
+const NATIVE_DATE_BASELINE = new Set<string>([]);
 
 function files(dir: string): string[] {
   const out: string[] = [];

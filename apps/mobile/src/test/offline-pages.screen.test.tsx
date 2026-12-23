@@ -36,7 +36,6 @@ const detailName = (file: string) => file.replace('../app/', '').replace('.tsx',
 const NOT_A_LIST_RECORD: Record<string, string> = {
   'settings/[key]': 'settings, nothing to load',
   'assistant/[id]': 'one chat, read from the server; it says that it needs a connection (offline-note.tsx)',
-  'shopper/scout/[id]': 'one Scout run, read from the server; HOUP-1117 keeps it',
 };
 
 const open = async (folder: string) => show((await screens[`../app/(tabs)/${folder}/index.tsx`]()).default);

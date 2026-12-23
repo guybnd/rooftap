@@ -9,7 +9,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { PopPressable, StickerPressable, type PopPressableProps } from '../primitives/pop-press';
 import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, usePopPage } from '../theme/sketch';
-import { PopOnBlock } from '../theme/pop-ink';
+import { PopOnBlockContext, popBlockInk } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { boxLine } from '../lib/ink-line';
 import { inkClassName } from '../lib/pop-ink-class';
@@ -17,12 +17,12 @@ import { BUTTON_TONES as T, hardDropOf, popDropShadow, type PopLook } from '@hom
 import { cacheByLook } from '../lib/key-cache';
 import { useThemeMaterial } from '../theme/theme-provider';
 
-/** An icon child of a lit Pop sticker, recoloured to ink (a Text child gets ink from PopOnBlock). */
-function inkIcon(child: React.ReactElement, look: PopLook): React.ReactElement {
+/** An icon child of a Pop sticker button, recoloured as its label: ink (a Text child gets it from PopOnBlockContext); `off` is the pale label colour of a button that is off. */
+function inkIcon(child: React.ReactElement, look: PopLook, off: string | null): React.ReactElement {
   if (child.type === Text || child.type === UiText) return child;
   const light = inkClassName((child.props as { className?: unknown }).className);
   if (!light) return child;
-  return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className: light.className, color: light.soft ? look.inkSoft : look.ink });
+  return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className: light.className, color: off ?? (light.soft ? look.inkSoft : look.ink) });
 }
 
 const popPrimaryText = cacheByLook((look) => ({ ...POP_FACE, color: look.ink, fontWeight: '400' }) as const);
@@ -122,7 +122,10 @@ function Button({
   const popOff = material.pop && sketchKind && props.disabled;
   // Its label sits on the ground, so at night it is pale, not ink (ink on
   // the dark ground could not be read); on a bright block it stays ink.
-  const popOffText = popOff ? { color: block ? look.ink : look.line } : undefined;
+  // A label passed as its own Text and an icon take the same colour ("Invite").
+  const popOffColor = popOff ? (block ? look.ink : look.line) : null;
+  const popOffText = popOffColor ? { color: popOffColor } : undefined;
+  const offInk = React.useMemo(() => (popOffColor ? { ink: { color: popOffColor }, soft: { color: popOffColor } } : null), [popOffColor]);
   const popText = popOffText ??
     (material.pop && sketchKind === 'primary'
       ? popPrimaryText(look)
@@ -130,7 +133,7 @@ function Button({
         ? { color: look.ink }
         : undefined);
   // A lit Pop sticker (the day's main button, any night button) letters
-  // everything in ink: a label passed as its own Text through PopOnBlock, an
+  // everything in ink: a label passed as its own Text through PopOnBlockContext, an
   // icon through its colour. Callers often pass text-primary-foreground (white),
   // which could not be read on lime or yellow (Guy's Start cooking shot, Dec 6).
   const popLit = material.pop && sketchKind && !popOff && (look.dark || sketchKind === 'primary');
@@ -181,7 +184,7 @@ function Button({
     <Root {...rootProps} {...(pressedFill && Root === StickerPressable ? { pressedFill } : null)}>
       {/* Vapor: every lit sticker is lettered in ink, so a label passed as
           its own Text (not a bare string) gets ink too. */}
-      <PopOnBlock look={popLit ? look : null}>
+      <PopOnBlockContext.Provider value={popLit ? popBlockInk(look) : offInk}>
       {(() => {
         // Wrap bare string/number children — RN throws "Text strings must be
         // rendered within a <Text> component" for raw text in a Pressable.
@@ -202,14 +205,14 @@ function Button({
         return kids.map((child, i) =>
           typeof child === 'string' || typeof child === 'number' ? (
             <Text key={i} className={textCls} style={popText}>{child}</Text>
-          ) : popLit && React.isValidElement(child) ? (
-            inkIcon(child, look)
+          ) : (popLit || popOffColor) && React.isValidElement(child) ? (
+            inkIcon(child, look, popOffColor)
           ) : (
             child
           )
         );
       })()}
-      </PopOnBlock>
+      </PopOnBlockContext.Provider>
     </Root>
   );
 }

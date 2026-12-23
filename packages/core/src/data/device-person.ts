@@ -67,6 +67,8 @@ async function cleanUp(other: boolean): Promise<{ hadPush: boolean; done: boolea
     within(Promise.resolve().then(() => host?.pushOff(other) ?? false), LEAVE_LIMIT_MS),
     within(Promise.resolve().then(() => host?.clearAnswers()), LEAVE_LIMIT_MS),
   ]);
+  // Again: the app was still up and reading meanwhile.
+  clearMemory();
   return {
     hadPush: push.status === 'fulfilled' && push.value,
     done: push.status === 'fulfilled' && answers.status === 'fulfilled',

@@ -4,6 +4,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearServerReads, clearServerReadsForTests, useServerRead } from './use-server-read';
+import { resetReachForTests, setDeviceOnline } from './reach';
 import { configureLocalPrefs, localPrefKey } from '../local-prefs';
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -126,5 +127,23 @@ describe('clearServerReads', () => {
     expect(kept.size).toBe(0);
     const b = renderHook(() => useServerRead('t.out', 'g1.u1', () => new Promise(() => {}), { keep: true }));
     expect(b.result.current.data).toBeNull();
+  });
+
+  it('a read that failed runs again when the server is back in reach (HOUP-1117)', async () => {
+    let up = false;
+    const read = vi.fn(async () => {
+      if (!up) throw new Error('offline');
+      return { n: 1 };
+    });
+    act(() => setDeviceOnline(false));
+    const { result } = renderHook(() => useServerRead('t.again', 'g1', read));
+    await flush();
+    expect(result.current).toMatchObject({ data: null, loading: false });
+    up = true;
+    act(() => setDeviceOnline(true));
+    await flush();
+    expect(result.current.data).toEqual({ n: 1 });
+    expect(read).toHaveBeenCalledTimes(2);
+    resetReachForTests();
   });
 });

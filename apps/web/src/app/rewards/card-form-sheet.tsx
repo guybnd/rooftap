@@ -5,6 +5,7 @@
 // brings its stores), or a new name. Then the number and code type as in
 // Groceries' rewards sheet, who can see it, and when it expires. Native twin:
 // apps/mobile/src/features/rewards/card-form-sheet.tsx.
+import { DatePicker } from '@/components/date-picker';
 import { WalletCards } from "@/components/ui/icons";
 import {
   LOYALTY_CARD_FORMATS,
@@ -125,8 +126,8 @@ export function CardFormSheet({
             ariaLabel="Who can see it"
           />
         </FieldRow>
-        <FieldRow label="Expires" htmlFor="reward-expires">
-          <Input id="reward-expires" type="date" value={expires} onChange={(e) => form.setExpires(e.target.value)} />
+        <FieldRow label="Expires">
+          <DatePicker value={expires} onChange={form.setExpires} emptyLabel="No expiry" maxYear={new Date().getFullYear() + 10} />
         </FieldRow>
         <FieldRow label="Notes" htmlFor="reward-notes" hint="Not for PINs or passwords.">
           <Input id="reward-notes" value={notes} onChange={(e) => form.setNotes(e.target.value)} placeholder="Optional" maxLength={200} />

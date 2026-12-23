@@ -18,6 +18,7 @@ import {
 import type { EntityComment, EntityCommentSummary, EntityCommentsTarget, LatestComment } from '../comments';
 import { noteCommentsChanged, subscribeCommentsChanged } from '../comments-sheet';
 import { envRandomUUID, storeEnvironmentReady } from './store-environment';
+import { useReadAgain } from './use-reachable';
 import { useTableRealtime, type GroupRowPayload } from './group-realtime';
 
 export interface UseEntityCommentsResult {
@@ -48,18 +49,45 @@ export function useEntityComments(
   const [loadFailed, setLoadFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const reload = useCallback(() => setTries((n) => n + 1), []);
+  const again = useReadAgain(`comments:${target.table}:${target.entityId}`);
+  /** The item whose comments are on screen: reading those again shows no spinner. */
+  const drawn = useRef('');
+  // Posts from this box still in flight, so their echo is not taken twice.
+  const posting = useRef<string[]>([]);
+  // Posts and deletes: how many began or ended here, how many are on their way, and whether a read crossed one.
+  const writes = useRef({ count: 0, open: 0, crossed: false });
+  const write = useCallback((step: 1 | -1) => {
+    const w = writes.current;
+    w.count++;
+    w.open += step;
+    if (w.open > 0 || !w.crossed) return;
+    w.crossed = false;
+    setTries((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    const item = `${target.table}:${target.entityId}`;
+    const before = writes.current.count;
+    if (drawn.current !== item) setLoading(true);
     setLoadFailed(false);
+    setError(null);
     listEntityComments(supabase, target)
       .then(
         (rows) => {
-          if (!cancelled) setComments(rows);
+          if (cancelled) return;
+          const w = writes.current;
+          if (drawn.current === item && (w.open > 0 || w.count !== before)) {
+            // A post or delete crossed this read, so the answer may miss it: read again once it is through.
+            if (w.open > 0) w.crossed = true;
+            else setTries((n) => n + 1);
+            return;
+          }
+          drawn.current = item;
+          setComments(rows);
         },
         () => {
-          if (!cancelled) setLoadFailed(true);
+          if (!cancelled && drawn.current !== item) setLoadFailed(true);
         }
       )
       .finally(() => {
@@ -69,15 +97,13 @@ export function useEntityComments(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, target.table, target.fkColumn, target.entityId, tries]);
+  }, [supabase, target.table, target.fkColumn, target.entityId, tries, again]);
 
   // HOUP-920 (arrive=A): someone else's comment comes in live while the list
   // is open, marked 'arrived' so it plays its move once. Your own echo is
   // skipped: the optimistic copy already shows it. RLS decides which rows
   // reach this device.
-  // Posts from this box still in flight, so their echo is not taken twice.
   // Your own comments from another device or the Assistant still come in.
-  const posting = useRef<string[]>([]);
   const arrived = useRef(onArrived);
   arrived.current = onArrived;
   const onLive = useCallback(
@@ -131,6 +157,7 @@ export function useEntityComments(
       };
       setComments((prev) => [optimistic, ...prev]);
       posting.current.push(trimmed);
+      write(1);
 
       try {
         const saved = await postEntityComment(supabase, target, currentUserId, trimmed, mentions);
@@ -153,25 +180,29 @@ export function useEntityComments(
         setError('Failed to post comment. Please try again.');
         return false;
       } finally {
+        write(-1);
         setSubmitting(false);
       }
     },
-    [supabase, target, currentUserId, onChanged, comments]
+    [supabase, target, currentUserId, onChanged, comments, write]
   );
 
   const removeComment = useCallback(
     async (commentId: string) => {
       const prev = comments;
       setComments((c) => c.filter((x) => x.id !== commentId));
+      write(1);
       try {
         await deleteEntityComment(supabase, target.table, commentId);
         noteCommentsChanged(target.entityId);
         onChanged?.();
       } catch {
         setComments(prev);
+      } finally {
+        write(-1);
       }
     },
-    [supabase, target.table, target.entityId, comments, onChanged]
+    [supabase, target.table, target.entityId, comments, onChanged, write]
   );
 
   return { comments, loading, submitting, error, loadFailed, reload, addComment, removeComment };
@@ -199,6 +230,7 @@ export function useEntityCommentCount(
   const [summary, setSummary] = useState<EntityCommentSummary>({ count: 0, latest: null });
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
+  const again = useReadAgain(`comment-lines:${target.table}:${target.entityId}`);
 
   useEffect(() => {
     let cancelled = false;
@@ -221,7 +253,7 @@ export function useEntityCommentCount(
       stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, target.table, target.fkColumn, target.entityId, refreshToken]);
+  }, [supabase, target.table, target.fkColumn, target.entityId, refreshToken, again]);
 
   return { count: summary.count, latest: summary.latest, loading, refresh: () => setRefreshToken((t) => t + 1) };
 }
@@ -257,6 +289,7 @@ export function useEntityCommentCounts(
   const [loading, setLoading] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
   const idsKey = entityIds.join(',');
+  const again = useReadAgain(`comment-lines:${table}:*`);
 
   useEffect(() => {
     if (!supabase) return;
@@ -280,7 +313,7 @@ export function useEntityCommentCounts(
       stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, table, fkColumn, idsKey, refreshToken]);
+  }, [supabase, table, fkColumn, idsKey, refreshToken, again]);
 
   // The same object until a load lands, so a list that shares it through
   // context (RowCommentsProvider) redraws its rows only when comments change.

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Document } from '../../types';
+import { useReadAgain } from '../../data/use-reachable';
 import { appToast } from '../../app-toast';
 import { errorText } from '../../error-text';
 import { listDocuments, listDocumentsForEntity, unlinkDocument, type DocumentUploadInput } from '../documents/documents';
@@ -45,6 +46,7 @@ export function useEventTickets({
     if (open) setPending([...(first ?? [])]);
   }
 
+  const again = useReadAgain(`documents:${groupId}`, eventId ? `linked-documents:event:${eventId}` : undefined);
   useEffect(() => {
     if (!open || !enabled || !groupId) return;
     let live = true;
@@ -58,14 +60,14 @@ export function useEventTickets({
       setDocuments(all);
       setLinked(own);
     })().catch(() => {
-      // Offline: the sheet shows no documents to pick, and the rest of it works.
+      // Never read here: the sheet shows no documents to pick, and the rest of it works.
     });
     return () => {
       live = false;
     };
     // `getClient` only fetches the app's one client.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, enabled, groupId, eventId, version]);
+  }, [open, enabled, groupId, eventId, version, again]);
 
   const shown = eventId ? linked : pending;
   const candidates = useMemo(() => documents.filter((d) => !shown.some((s) => s.id === d.id)), [documents, shown]);

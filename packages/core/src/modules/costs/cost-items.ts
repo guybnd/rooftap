@@ -6,6 +6,7 @@ import { authGateway } from '../../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CostCadence, CostCategory, CostItem } from '../../types';
 import type { PickerOption } from '../../types';
+import { answered } from '../../data/kept-reads';
 import { CATEGORY_META, CATEGORY_COLOR, costStartDate } from './costs';
 import { formatMoney } from '../../money-format';
 
@@ -79,11 +80,11 @@ export async function listCostItems(
   supabase: SupabaseClient,
   groupId: string
 ): Promise<CostItem[]> {
-  const { data } = await supabase
+  const result = await supabase
     .from('cost_items')
     .select('*')
     .eq('group_id', groupId)
     .eq('deleted', false)
     .order('created_at', { ascending: false });
-  return (data ?? []) as CostItem[];
+  return answered<CostItem>(result);
 }

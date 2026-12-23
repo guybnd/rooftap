@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/date-picker';
 import { createClient } from '@/lib/supabase/client';
 import type { CostItem, CostCategory } from '@homeup/core';
 import { useArchiveHint, useCostForm, COST_CADENCE_CHOICES } from '@homeup/core';
@@ -173,9 +174,9 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
               {formatMoney(c.amount)} from {c.from}
             </p>
           ))}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3">
             <FieldRow label="New price starts" hint="Earlier months keep the old price.">
-              <Input type="date" value={form.priceFrom} onChange={(e) => set({ priceFrom: e.target.value })} />
+              <DatePicker value={form.priceFrom} onChange={(priceFrom) => set({ priceFrom })} emptyLabel="No change" />
             </FieldRow>
             {form.priceFrom && (
               <FieldRow label="New price">
@@ -210,31 +211,19 @@ export function CostModal({ isOpen, item, groupId, defaultCategory, defaultName,
                   placeholder="e.g., AGL, Telstra"
                 />
               </FieldRow>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3">
                 <FieldRow label="Contract start">
-                  <Input
-                    type="date"
-                    value={form.start_date}
-                    onChange={(e) => set({ start_date: e.target.value })}
-                  />
+                  <DatePicker value={form.start_date} onChange={(start_date) => set({ start_date })} emptyLabel="No start date" />
                 </FieldRow>
                 <FieldRow label="Contract end">
-                  <Input
-                    type="date"
-                    value={form.end_date}
-                    onChange={(e) => set({ end_date: e.target.value })}
-                  />
+                  <DatePicker value={form.end_date} onChange={(end_date) => set({ end_date })} emptyLabel="No end date" />
                 </FieldRow>
               </div>
               <FieldRow
                 label="Discount / intro-rate ends"
                 hint={reminderInTasks ? 'A reminder will appear in Tasks before this date.' : "You'll get a reminder before this date."}
               >
-                <Input
-                  type="date"
-                  value={form.discount_end_date}
-                  onChange={(e) => set({ discount_end_date: e.target.value })}
-                />
+                <DatePicker value={form.discount_end_date} onChange={(discount_end_date) => set({ discount_end_date })} emptyLabel="No discount" />
               </FieldRow>
             </FormSection>
           )}

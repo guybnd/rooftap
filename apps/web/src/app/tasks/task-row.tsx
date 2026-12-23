@@ -1,4 +1,5 @@
 'use client';
+import { DateButton } from '@/components/month-date-picker';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { CommentLine } from '@/components/comment-line';
 import { DoneStamp } from '@/components/done-stamp';
@@ -202,9 +203,7 @@ function SnoozePicker({ onPick, onClose }: { onPick: (dur: SnoozeDuration) => vo
           {o.label}
         </button>
       ))}
-      <div className="w-44">
-        <SnoozeDateInput onPick={onPick} />
-      </div>
+      <SnoozeDateInput onPick={onPick} />
       <button
         onClick={(e) => {
           e.stopPropagation();
@@ -474,7 +473,6 @@ export function TaskRow({
   });
   const commentsUnread = useCommentsUnread(supabase, task.group_id, 'task', task.id, commentCount.latest?.created_at);
   const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
-  const [editingDueDate, setEditingDueDate] = useState(false);
   const [showSnooze, setShowSnooze] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const modules = useModules();
@@ -705,26 +703,24 @@ export function TaskRow({
 
         <ListItemMeta>
           {/* Due date — inline editable; absent dates are added via the ⋯ menu */}
-          {(task.due_date || editingDueDate) && (
-            <EditableText
-              value={task.due_date ?? ''}
-              editing={editingDueDate}
-              onEditingChange={setEditingDueDate}
-              onCommit={(v) => handleFieldChange('due_date', v)}
-              type="date"
-              triggerClassName={cn(
+          {task.due_date && (
+            <DateButton
+              value={task.due_date}
+              onChange={(v) => v !== (task.due_date ?? '') && handleFieldChange('due_date', v)}
+              title="Due date"
+              emptyLabel="No date"
+              ariaLabel="Change the due date"
+              className={cn(
                 'flex items-center gap-1 hover:text-primary transition-colors',
                 isDoneVisual ? 'text-muted-foreground/70' : 'text-muted-foreground'
               )}
-              inputClassName="bg-muted border border-input rounded px-1.5 py-0.5 text-xs text-foreground"
-              triggerTitle="Click to edit date"
             >
               {/* H6: relative day, never the raw ISO date; only the status word
                   takes a hue (H2), not the whole line. */}
               <CalendarClock className="h-3 w-3" />
               {due && <span className={cn('font-medium', due.className)}>{due.label}</span>}
               {task.due_time && <span className="font-mono tabular-nums">{formatTime(task.due_time)}</span>}
-            </EditableText>
+            </DateButton>
           )}
 
           {task.recurrence_days != null && (

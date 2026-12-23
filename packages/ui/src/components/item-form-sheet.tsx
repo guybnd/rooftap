@@ -157,6 +157,14 @@ export const ItemFormSheet = React.forwardRef<ScrollView, ItemFormSheetProps>(fu
               </Text>
             </>
           )}
+          {/* Close: level with the header, whatever its height, and out of the row so
+              it never takes room or the first field's autofocus. `bottom-3` is the
+              header's own `pb-3`. The 44dp square is the target, not padding around it. */}
+          <View pointerEvents="box-none" className="absolute bottom-3 right-1 top-0 justify-center">
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} className="h-11 w-11 items-center justify-center">
+              <X size={16} className="text-foreground" />
+            </Pressable>
+          </View>
         </View>
 
         {/* Scrollable grouped body — content-sized, capped by bodyStyle's
@@ -206,18 +214,6 @@ export const ItemFormSheet = React.forwardRef<ScrollView, ItemFormSheetProps>(fu
           </View>
         )}
       </View>
-
-      {/* Close — absolutely positioned so it never steals the first field's
-          autofocus. `h-11 w-11` (44dp) is the measured pressable target
-          itself, not just hit-slop padding around a 16px icon. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        onPress={close}
-        className="absolute right-1 top-6 h-11 w-11 items-center justify-center"
-      >
-        <X size={16} className="text-foreground" />
-      </Pressable>
     </BottomSheet>
   );
 });

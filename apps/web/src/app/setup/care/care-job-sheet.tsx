@@ -3,6 +3,7 @@
 // Home care: add or edit one job. Every part of the schedule is the
 // household's to change: how often, the next date, who, and the reminder.
 
+import { DatePicker } from '@/components/date-picker';
 import {
   CARE_AREAS,
   CARE_REMIND_OPTIONS,
@@ -147,13 +148,12 @@ export function CareJobSheet({
             </select>
           </FieldRow>
         )}
-        <FieldRow label="Next due" htmlFor="care-next" hint={job ? undefined : 'Leave empty and Rooftap picks a date that is not today.'}>
-          <Input
-            id="care-next"
-            type="date"
+        <FieldRow label="Next due" hint={job ? undefined : 'Leave empty and Rooftap picks a date that is not today.'}>
+          <DatePicker
             min={job ? undefined : todayISO()}
             value={form.next_due ?? ''}
-            onChange={(e) => set({ next_due: e.target.value || null })}
+            onChange={(v) => set({ next_due: v || null })}
+            emptyLabel={job ? undefined : 'Rooftap picks'}
           />
         </FieldRow>
         <FieldRow label="Room">

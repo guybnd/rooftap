@@ -12,13 +12,15 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
 import { Paperclip } from '@homeup/ui/src/icons';
-import { Text, Button, toast } from '@homeup/ui';
+import { Text, Button, LoadFailed, toast } from '@homeup/ui';
 import {
   deleteDocument,
   documentBucket,
   documents$,
   getEnabledModules,
   isFeatureEnabled,
+  keptRead,
+  useReadAgain,
   linkDocument,
   listCostItems,
   listDocumentTags,
@@ -74,6 +76,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
 
   const [allLinks, setAllLinks] = React.useState<DocumentLink[]>([]);
   const [linksLoaded, setLinksLoaded] = React.useState(false);
+  const [linksFailed, setLinksFailed] = React.useState(false);
   const [costItems, setCostItems] = React.useState<CostItem[]>([]);
   const [groupTags, setGroupTags] = React.useState<string[]>([]);
 
@@ -82,14 +85,19 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
   const [previewingDoc, setPreviewingDoc] = React.useState<UnifiedDocument | null>(null);
 
   const loadLinks = React.useCallback(async () => {
-    const links = await listLinksForGroup(getCurrentSupabaseClient(), groupId);
-    setAllLinks(links);
-    setLinksLoaded(true);
+    try {
+      setAllLinks(await keptRead(`document-links:${groupId}`, () => listLinksForGroup(getCurrentSupabaseClient(), groupId)));
+      setLinksLoaded(true);
+      setLinksFailed(false);
+    } catch {
+      setLinksFailed(true);
+    }
   }, [groupId]);
 
+  const again = useReadAgain(`document-links:${groupId}`);
   React.useEffect(() => {
     void loadLinks();
-  }, [loadLinks]);
+  }, [loadLinks, again]);
 
   useGroupTableRefetch({ table: 'document_links', groupId, refetch: () => void loadLinks() });
 
@@ -105,7 +113,9 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         setCostItems(items);
         setGroupTags(tags);
       }
-    })();
+    })().catch(() => {
+      // Offline: the files show without their other links' names.
+    });
     return () => {
       cancelled = true;
     };
@@ -164,6 +174,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
   };
 
   if (!linksLoaded) {
+    if (linksFailed) return <LoadFailed message="Couldn't load files" onRetry={() => void loadLinks()} />;
     return (
       <View className="items-center py-3">
         <ActivityIndicator />

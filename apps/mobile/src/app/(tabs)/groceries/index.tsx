@@ -758,7 +758,7 @@ export default function GroceriesSectionScreen() {
           onPress: () => {
             items.filter((i) => i.aisle === aisleName).forEach((i) => patchRow(i.id, { aisle: 'other' }));
             void (async () => {
-              await removeCustomAisle(getCurrentSupabaseClient(), aisle.id);
+              await removeCustomAisle(getCurrentSupabaseClient(), aisle);
               refreshAux();
             })();
           },
@@ -1261,7 +1261,10 @@ export default function GroceriesSectionScreen() {
         setReceiptError('Receipt upload failed. Tap to try again.');
         return false;
       }
-      await saveSession({ receipt_path: up.path, receipt_name: up.name });
+      if (!(await saveSession({ receipt_path: up.path, receipt_name: up.name }))) {
+        setReceiptError('Receipt upload failed. Tap to try again.');
+        return false;
+      }
       const parsed = await parseReceiptFile(`data:${mimeType};base64,${base64}`, mimeType);
       if (!parsed) {
         setReceiptError("Couldn't read the receipt. Tap to try again.");

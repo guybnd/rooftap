@@ -1,5 +1,6 @@
 "use client";
 
+import { DateButton } from "@/components/month-date-picker";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -248,7 +249,14 @@ export default function ApartmentPage() {
             />
           </div>
 
-          <label className="relative flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md hover:bg-accent/50 -mx-1 px-1">
+          <DateButton
+            value={apartment.move_in_date || ""}
+            onChange={(v) => saveField("move_in_date", v || null)}
+            title="Move-in date"
+            emptyLabel="No move-in date"
+            ariaLabel="Move-in date"
+            className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md hover:bg-accent/50 -mx-1 px-1 text-left"
+          >
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             {apartment.move_in_date ? (
               <span className="whitespace-nowrap text-foreground">
@@ -258,21 +266,7 @@ export default function ApartmentPage() {
             ) : (
               <span className="whitespace-nowrap text-muted-foreground">Add move-in</span>
             )}
-            <input
-              type="date"
-              value={apartment.move_in_date || ""}
-              onChange={(e) => saveField("move_in_date", e.target.value || null)}
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker?.();
-                } catch {
-                  /* showPicker throws outside a user gesture; the native tap still opens it */
-                }
-              }}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              aria-label="Move-in date"
-            />
-          </label>
+          </DateButton>
 
           <div className="flex min-w-0 items-center gap-1.5">
             <Navigation className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

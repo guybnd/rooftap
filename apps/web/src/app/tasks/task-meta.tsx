@@ -4,7 +4,7 @@
 // the snooze choices. Hold used to open a quick menu from here
 // (TaskQuickMenuBody); since HOUP-741 hold opens the one to-do sheet
 // (household-task-modal.tsx).
-import { useState } from 'react';
+import { DateButton } from '@/components/month-date-picker';
 import { TASK_SNOOZE_PRESETS, wasDueLabel, type TaskSnooze } from '@homeup/core';
 import { daysBetweenISO, todayISO, addDaysISO } from './moving-tasks';
 import { displayLocale } from '@homeup/core';
@@ -13,33 +13,19 @@ export type SnoozeDuration = TaskSnooze;
 
 export const SNOOZE_PRESETS: readonly { dur: SnoozeDuration; label: string }[] = TASK_SNOOZE_PRESETS;
 
-// Custom snooze date: a native date input plus a Set button (same shape as the
-// groceries SnoozeMenu), so a half-typed date never commits on its own.
+// Custom snooze date: a "Pick a date" chip that opens the shared date dialog
+// (HOUP-728), starting tomorrow, like the phone's snooze sheet.
 export function SnoozeDateInput({ onPick }: { onPick: (dur: SnoozeDuration) => void }) {
-  const [date, setDate] = useState('');
   return (
-    <div className="flex items-center gap-2">
-      <input
-        type="date"
-        aria-label="Snooze until"
-        value={date}
-        min={addDaysISO(todayISO(), 1)}
-        onChange={(e) => setDate(e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        className="min-w-0 flex-1 rounded-md border border-border bg-input px-2 py-1 text-xs text-foreground focus:outline-none focus:border-ring"
-      />
-      <button
-        type="button"
-        disabled={!date}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPick(date as SnoozeDuration);
-        }}
-        className="shrink-0 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-foreground disabled:opacity-40 disabled:cursor-not-allowed hover:bg-muted/70 transition-colors"
-      >
-        Set
-      </button>
-    </div>
+    <DateButton
+      value={addDaysISO(todayISO(), 1)}
+      onChange={(iso) => iso && onPick(iso as SnoozeDuration)}
+      title="Snooze until"
+      min={addDaysISO(todayISO(), 1)}
+      className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground hover:bg-accent"
+    >
+      Pick a date
+    </DateButton>
   );
 }
 

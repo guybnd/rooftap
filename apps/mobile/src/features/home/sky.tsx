@@ -10,9 +10,9 @@
 // colour, signed off with the day ribbon design.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
+import { CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
+import { FoldChevron, POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
 import { POP_HEADER_BAND, POP_SKY_BAND, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, formatDate, type RibbonHour, type WeatherData, POP_RAIN_HOUR, popPick } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
@@ -85,7 +85,7 @@ export function SkyBlock({
           {Math.round(weather.highC)}° / {Math.round(weather.lowC)}°
         </Text>
         {canExpand && (
-          <ChevronDown size={14} className="text-muted-foreground" style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+          <FoldChevron open={open} size={14} />
         )}
       </View>
     </>

@@ -1,10 +1,11 @@
 "use client";
 
 import { reportError, siteName } from "@homeup/core";
-import { useState, useEffect, useCallback } from "react";
+import { LoadFailed } from "@/components/load-failed";
+import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { createSetupStore, deleteSetupStore, listSetupStores, updateSetupStore, type SetupStore } from '@homeup/core';
+import { createSetupStore, deleteSetupStore, updateSetupStore, useSetupStores, type SetupStore } from '@homeup/core';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SettingsInset, SettingsPanel } from "@/components/settings-panel";
@@ -17,8 +18,7 @@ import { Store, Plus, ExternalLink } from "@/components/ui/icons";
  */
 export function SetupStoresSettings() {
   const { group } = useDataCache();
-  const [stores, setStores] = useState<SetupStore[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { stores, loading, failed: loadFailed, reload: fetchStores } = useSetupStores(group?.id, createClient);
 
   // Add form
   const [name, setName] = useState("");
@@ -33,16 +33,6 @@ export function SetupStoresSettings() {
   const [editUrl, setEditUrl] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
-
-  const fetchStores = useCallback(async () => {
-    if (!group?.id) return;
-    setStores(await listSetupStores(createClient(), group.id));
-    setLoading(false);
-  }, [group?.id]);
-
-  useEffect(() => {
-    fetchStores();
-  }, [fetchStores]);
 
   const addStore = async () => {
     const trimmed = name.trim();
@@ -98,6 +88,7 @@ export function SetupStoresSettings() {
       title="Stores"
       description="Where your household buys things for the home. Setup items can be tagged with these."
     >
+      {loadFailed && <LoadFailed message="Couldn't load the stores" onRetry={() => void fetchStores()} />}
       {!loading && stores.length > 0 && (
         <SettingsInset>
           {stores.map((s) =>

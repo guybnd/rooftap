@@ -5,8 +5,8 @@
 // apps/web/src/app/tasks/repeat-field.tsx.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import { Check, ChevronDown, ChevronRight } from '@homeup/ui/src/icons';
-import { Text, ChoiceChips, DatePicker, DragNumberField, SegmentedControl, cn, haptics } from '@homeup/ui';
+import { Check, ChevronRight } from '@homeup/ui/src/icons';
+import { Text, ChoiceChips, DatePicker, DragNumberField, FoldChevron, SegmentedControl, cn, haptics } from '@homeup/ui';
 import {
   REPEAT_END_OPTIONS,
   REPEAT_UNIT_OPTIONS,
@@ -102,7 +102,7 @@ export function RepeatField({ value, dueDate, rules, onChange, inline = false }:
         >
           {repeatValueLabel(value)}
         </Text>
-        <ChevronDown size={16} className="text-muted-foreground" style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+        <FoldChevron open={open} />
       </Pressable>
 
       {open && (

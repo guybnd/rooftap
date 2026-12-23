@@ -62,8 +62,8 @@ interface DataCache {
   // dropped it in HOUP-86, undetected until Documents needed it.
   memberProfiles: Record<string, { email: string; name: string | null; avatar: string | null }>;
   // HOUP-84: admin/identity fields (group-manager, users-manager, invitations)
-  // — fetchGroupData() already returns these; only live-state, not persisted
-  // to the cold-boot snapshot below (admin screens need network anyway).
+  // — fetchGroupData() already returns these; the invitations
+  // are not in the cold-boot snapshot below (they need the network anyway).
   groupMembers: GroupMember[];
   isGroupOwner: boolean;
   pendingInvitations: GroupInvitation[];
@@ -125,11 +125,11 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => setHouseholdCurrency(householdCurrency(group)), [group]);
   const [currentUserId, setCurrentUserId] = React.useState<string | null>(snapshot?.currentUserId ?? null);
   const [userSettings, setUserSettings] = useStableState<UserSettings | null>(snapshot?.userSettings ?? null);
-  const [preliminaryScores, setPreliminaryScores] = useStableState<ApartmentPreliminaryScore[]>([]);
+  const [preliminaryScores, setPreliminaryScores] = useStableState<ApartmentPreliminaryScore[]>(snapshot?.preliminaryScores ?? []);
   // Kept in the snapshot like web's, so names show on a cold start instead of "Former member".
   const [memberProfiles, setMemberProfiles] = useStableState<DataCache['memberProfiles']>(snapshot?.memberProfiles ?? {});
   const [groupMembers, setGroupMembers] = useStableState<GroupMember[]>(snapshot?.groupMembers ?? []);
-  const [isGroupOwner, setIsGroupOwner] = React.useState(false);
+  const [isGroupOwner, setIsGroupOwner] = React.useState(snapshot?.isGroupOwner ?? false);
   const [pendingInvitations, setPendingInvitations] = useStableState<GroupInvitation[]>([]);
   const [sentInvitations, setSentInvitations] = useStableState<GroupInvitation[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -307,6 +307,8 @@ export function DataCacheProvider({ children }: { children: React.ReactNode }) {
       currentUserId: result.currentUserId,
       memberProfiles: result.hasMembership ? result.memberProfiles : {},
       groupMembers: result.hasMembership ? result.groupMembers : [],
+      preliminaryScores: result.preliminaryScores ?? readDataCacheSnapshot()?.preliminaryScores,
+      isGroupOwner: result.hasMembership ? result.isGroupOwner : false,
       groupModules: getModulesSnapshot().rows,
       availableModules: getModulesSnapshot().available,
       serverSchema: getModulesSnapshot().schema,

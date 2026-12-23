@@ -152,7 +152,6 @@ export default function RecipesSectionScreen() {
       tabs={tabs}
       actions={
         <>
-          <OfflineNote about="control" />
           {/* HOUP-231: scan/gallery stay visible while the list is empty (web
               parity). They no longer compete with the empty state's CTA because
               that one's `secondaryAction` renders as a text link, not a button —
@@ -190,6 +189,8 @@ export default function RecipesSectionScreen() {
 
   const listHeader = (
     <PageListTop>
+      {/* Under the head: its three buttons leave a narrow phone no room for the words. */}
+      <OfflineNote about="control" />
 
       {/* Drafts resume strip. H2: a neutral v2 card, not a status-tinted
           callout; the chips open in place, so they stay neutral (PC5). */}

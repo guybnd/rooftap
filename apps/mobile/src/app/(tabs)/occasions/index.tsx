@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/app/occasions/page.tsx.
 import * as React from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
-import { ChevronDown, Gift, LayoutDashboard, Plus } from '@homeup/ui/src/icons';
+import { Gift, LayoutDashboard, Plus } from '@homeup/ui/src/icons';
 import {
   AddButton,
   EmptyState,
@@ -23,6 +23,7 @@ import {
   SkeletonPage,
   PageHead,
   OfflineNote,
+  FoldChevron,
 } from '@homeup/ui';
 import {
   OCCASIONS_PANELS,
@@ -226,7 +227,7 @@ export default function OccasionsScreen() {
                             <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</Text>
                           </ListItem>
                         ))}
-                        <ShowAllRow rows={occasionRows} onToggle={() => previews.toggle('occasions')} />
+                        {showAllRow(occasionRows, () => previews.toggle('occasions'))}
                       </ListGroup>
                     </View>
                   )}
@@ -252,8 +253,8 @@ export default function OccasionsScreen() {
                           {!!w.price_cents && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</Text>}
                         </ListItem>
                       ))}
-                      <ShowAllRow rows={mineRows} onToggle={() => previews.toggle('mine')} />
-                      <ListItem onPress={() => wishSheet.show({ id: null })} accessibilityRole="button">
+                      {showAllRow(mineRows, () => previews.toggle('mine'))}
+                      <ListItem onPress={() => wishSheet.show({ id: null })} accessibilityRole="button" className="items-center">
                         <Plus size={18} className="shrink-0 text-primary" />
                         <ListItemContent>
                           <ListItemTitle className="text-primary">{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
@@ -404,8 +405,8 @@ function FocusBlock({
             {!!budget && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{budget}</Text>}
           </ListItem>
           {ideaRows.shown.map(ideaRow)}
-          <ShowAllRow rows={ideaRows} onToggle={() => previews.toggle(`ideas:${occasion.id}`)} />
-          <ListItem onPress={onAddIdea} accessibilityRole="button">
+          {showAllRow(ideaRows, () => previews.toggle(`ideas:${occasion.id}`))}
+          <ListItem onPress={onAddIdea} accessibilityRole="button" className="items-center">
             <Plus size={18} className="shrink-0 text-primary" />
             <ListItemContent>
               <ListItemTitle className="text-primary">Add a gift idea</ListItemTitle>
@@ -426,7 +427,7 @@ function FocusBlock({
                     </ListItemMeta>
                   </ListItemContent>
                   {year.spentCents > 0 && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(year.spentCents)}</Text>}
-                  <ChevronDown size={16} className="shrink-0 text-muted-foreground" style={open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+                  <FoldChevron open={open} className="shrink-0 text-muted-foreground" />
                 </ListItem>
                 {open && year.ideas.map(ideaRow)}
               </React.Fragment>
@@ -439,11 +440,11 @@ function FocusBlock({
 }
 
 /** The fold under a long list: "Show 3 more", then "Show less". */
-function ShowAllRow({ rows, onToggle }: { rows: { more: number; open: boolean; foldable: boolean }; onToggle: () => void }) {
+function showAllRow(rows: { more: number; open: boolean; foldable: boolean }, onToggle: () => void) {
   if (!rows.foldable) return null;
   return (
-    <ListItem onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: rows.open }}>
-      <ChevronDown size={18} className="shrink-0 text-primary" style={rows.open ? { transform: [{ rotate: '180deg' }] } : undefined} />
+    <ListItem onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: rows.open }} className="items-center">
+      <FoldChevron open={rows.open} size={18} className="shrink-0 text-primary" />
       <ListItemContent>
         <ListItemTitle className="text-primary">{rows.open ? 'Show less' : `Show ${rows.more} more`}</ListItemTitle>
       </ListItemContent>
@@ -509,7 +510,7 @@ function OtherWishlist({
             </ListItem>
           );
         })}
-        <ShowAllRow rows={rows} onToggle={() => previews.toggle(`wishes:${userId}`)} />
+        {showAllRow(rows, () => previews.toggle(`wishes:${userId}`))}
       </ListGroup>
       <Text className="px-1 text-[11px] text-muted-foreground">{name} won&apos;t see who is getting what.</Text>
     </View>

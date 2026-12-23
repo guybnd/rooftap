@@ -10,7 +10,7 @@
 // bespoke local form, and one sheet in add vs. edit mode avoids shipping two
 // near-identical forms.
 import { reportError, siteName, linkHref } from "@homeup/core";
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable } from 'react-native';
 import { ExternalLink, Plus, Store } from '@homeup/ui/src/icons';
 import {
@@ -25,8 +25,9 @@ import {
   ListItemMeta,
   ListItemTitle,
   ListItemTrailing,
+  LoadFailed,
 } from '@homeup/ui';
-import { createSetupStore, deleteSetupStore, listSetupStores, updateSetupStore, type SetupStore } from '@homeup/core';
+import { createSetupStore, deleteSetupStore, updateSetupStore, useSetupStores, type SetupStore } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { SettingsInset, SettingsPanel } from './settings-panel';
@@ -34,8 +35,7 @@ import { SettingsInset, SettingsPanel } from './settings-panel';
 export function SetupStoresSettings() {
   const { group } = useDataCache();
   const groupId = group?.id ?? null;
-  const [stores, setStores] = useState<SetupStore[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { stores, loading, failed: loadFailed, reload: fetchStores } = useSetupStores(groupId, getCurrentSupabaseClient);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingStore, setEditingStore] = useState<SetupStore | null>(null);
@@ -43,16 +43,6 @@ export function SetupStoresSettings() {
   const [url, setUrl] = useState('');
   const [address, setAddress] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const fetchStores = useCallback(async () => {
-    if (!groupId) return;
-    setStores(await listSetupStores(getCurrentSupabaseClient(), groupId));
-    setLoading(false);
-  }, [groupId]);
-
-  useEffect(() => {
-    void fetchStores();
-  }, [fetchStores]);
 
   const openAdd = () => {
     setEditingStore(null);
@@ -109,6 +99,7 @@ export function SetupStoresSettings() {
       title="Stores"
       description="Where your household buys things for the home. Setup items can be tagged with these."
     >
+      {loadFailed && <LoadFailed message="Couldn't load the stores" onRetry={() => void fetchStores()} />}
       {!loading && stores.length > 0 && (
         <SettingsInset>
           {stores.map((s) => {

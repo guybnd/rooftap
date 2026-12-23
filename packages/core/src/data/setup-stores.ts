@@ -6,6 +6,7 @@
 import { authGateway } from '../auth/gateway';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SetupStore } from '../types';
+import { answered, keptRead } from './kept-reads';
 
 export interface SetupStoreFields {
   name: string;
@@ -24,12 +25,9 @@ function storeColumns(fields: SetupStoreFields) {
 
 /** The group's stores, alphabetical. */
 export async function listSetupStores(supabase: SupabaseClient, groupId: string): Promise<SetupStore[]> {
-  const { data } = await supabase
-    .from('setup_stores')
-    .select('*')
-    .eq('group_id', groupId)
-    .order('name', { ascending: true });
-  return (data as SetupStore[]) ?? [];
+  return keptRead(`setup-stores:${groupId}`, async () =>
+    answered<SetupStore>(await supabase.from('setup_stores').select('*').eq('group_id', groupId).order('name', { ascending: true }))
+  );
 }
 
 /** Create a store owned by the signed-in user. Throws on a failed insert. */

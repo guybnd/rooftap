@@ -5,10 +5,11 @@ import { authGateway } from "@homeup/core";
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useDataCache } from '@/lib/data-cache';
+import { LoadFailed } from '@/components/load-failed';
 import { OfflineNote } from '@/components/ui/offline-note';
 import type { CostDocument, DocType } from '@homeup/core';
 import { dialog } from '@homeup/core';
-import { deleteCostDocument, gateFileUrl, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments } from '@homeup/core';
+import { deleteCostDocument, gateFileUrl, gateUpload, getEnabledModules, insertCostDocument, isFeatureEnabled, listCostDocuments, useReadAgain } from '@homeup/core';
 import { registerDocument, linkDocument, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
 import { FileText, Upload, Trash2, Loader2, ExternalLink } from "@/components/ui/icons";
 
@@ -33,20 +34,28 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
   const { isOnline } = useDataCache();
   const [docs, setDocs] = useState<CostDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [docType, setDocType] = useState<CostDocument['doc_type']>('contract');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const data = await listCostDocuments(createClient(), costItemId);
-    setDocs(data);
-    setLoading(false);
-    onCountChange?.(data.length);
+    try {
+      const data = await listCostDocuments(createClient(), costItemId);
+      setDocs(data);
+      setLoadFailed(false);
+      onCountChange?.(data.length);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }, [costItemId, onCountChange]);
 
+  const again = useReadAgain(`cost-documents:${costItemId}`);
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, again]);
 
   const handleUpload = async (file: File) => {
     if (!isOnline) return;
@@ -176,6 +185,8 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
         <div className="flex justify-center py-2">
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
+      ) : loadFailed && docs.length === 0 ? (
+        <LoadFailed message="Couldn't load files" onRetry={() => void load()} />
       ) : docs.length === 0 ? (
         <p className="text-xs text-muted-foreground">No documents yet.</p>
       ) : (

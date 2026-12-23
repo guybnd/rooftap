@@ -2,9 +2,9 @@
 
 // The extra data a grocery card needs beyond the item itself: the group's
 // custom aisles (the card's aisle picker and accent colours) and the shared
-// item library (learned prices and shelf lives). Neither is offline-synced;
-// offline, cards fall back to code-default aisles and prices. Each app passes
-// its own Supabase client getter.
+// item library (learned prices and shelf lives). Neither is in a synced store;
+// offline, cards use the last answer kept on the device, else code-default
+// aisles and prices. Each app passes its own Supabase client getter.
 
 import { useCallback, useMemo } from 'react';
 import { useServerRead } from '../../data/use-server-read';
@@ -48,15 +48,15 @@ export function useGroceryAux(
   // Through core useServerRead (HOUP-1042): a screen that mounts after another
   // reader (Groceries after Home's card) starts with the last aisles and
   // library, and an equal answer keeps the same lists, so its rows draw once
-  // rather than again when the read lands (HOUP-966). Offline, or before the
-  // client is bound, cards use code-default aisles and prices.
+  // rather than again when the read lands (HOUP-966). Offline they start from
+  // the answer kept on this device, or code-default aisles and prices.
   const read = useCallback(async () => {
     const supabase = getClient();
     const [aisles, library] = await Promise.all([fetchCustomAisles(supabase, groupId as string), readItemLibrary(supabase, groupId as string)]);
     return { aisles, library };
   }, [groupId, getClient]);
   const missing = useCallback((held: unknown) => (items ? unknownAisles(items, (held as typeof NO_AUX).aisles) : ''), [items]);
-  const { data, refresh: reread } = useServerRead('groceries.aux', groupId, read, { empty: NO_AUX, missing });
+  const { data, refresh: reread } = useServerRead('groceries.aux', groupId, read, { empty: NO_AUX, keep: true, missing });
   const { aisles: customAisles, library } = data ?? NO_AUX;
 
   const libMap = useMemo(() => buildLibraryMap(library), [library]);

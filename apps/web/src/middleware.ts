@@ -72,8 +72,10 @@ export async function middleware(request: NextRequest) {
   return response();
 }
 
+// Every file in public/ is served as it is, also to visitors with no session: the
+// site's own pictures and link previews. public-files.test.ts checks the list.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|manifest.json|sw.js|swe-worker).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-192.png|icon-512.png|apple-touch-icon.png|manifest.json|sw.js|swe-worker|landing/|icons/).*)",
   ],
 };

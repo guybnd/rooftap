@@ -5,7 +5,8 @@ import { use$ } from '@legendapp/state/react';
 import { SKELETON } from '../skeleton';
 import { copiesOpening } from './opening-copies';
 import { offlineNoteText, type OfflineNoteAbout } from '../offline-copy';
-import { deviceOnline$, reachable$ } from './reach';
+import { onKeptRefresh } from './kept-reads';
+import { deviceOnline$, onServerBack, reachable$ } from './reach';
 
 /** A saved copy that has not opened after this long will not. */
 const COPY_OPEN_MAX_MS = 3_000;
@@ -13,6 +14,30 @@ const COPY_OPEN_MAX_MS = 3_000;
 /** Whether the server can be reached right now (reach.ts). */
 export function useReachable(): boolean {
   return use$(reachable$);
+}
+
+/**
+ * For an effect that reads from the server: a number to put in its deps. It
+ * goes up when the server is back after it was out of reach, and when a newer
+ * answer replaced the kept one this reader was handed. `keys`: the start of each
+ * of the reader's own keptRead keys.
+ */
+export function useReadAgain(...keys: (string | undefined)[]): number {
+  const joined = keys.filter(Boolean).join('\n');
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    const more = () => setAgain((n) => n + 1);
+    const offBack = onServerBack(more);
+    const starts = joined ? joined.split('\n') : [];
+    const offKept = onKeptRefresh((k) => {
+      if (starts.some((start) => k.startsWith(start))) more();
+    });
+    return () => {
+      offBack();
+      offKept();
+    };
+  }, [joined]);
+  return again;
 }
 
 /** What the offline note says right now, or null while it has nothing to say (OfflineNote, phone and web). */

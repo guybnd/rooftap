@@ -5,6 +5,7 @@
 // three live in user_settings, so they follow the person to every device.
 
 import { useEffect, useRef, useState } from 'react';
+import { keptRead } from '../../data/kept-reads';
 import { getStoreEnvironment } from '../../data/store-environment';
 import { removeLocalPref, writeLocalPref } from '../../local-prefs';
 import type { GroceryCustomAisle, UserSettings } from '../../types';
@@ -41,8 +42,8 @@ export function useGroceriesSettings(userSettings: UserSettings | null, groupId:
 
   useEffect(() => {
     if (!groupId) return;
-    void fetchCustomAisles(getStoreEnvironment().supabase, groupId).then(setCustomAisles, () => {
-      // Offline: the built-in aisles still show.
+    void keptRead(`aisles:${groupId}`, () => fetchCustomAisles(getStoreEnvironment().supabase, groupId)).then(setCustomAisles, () => {
+      // Offline and never read here: the built-in aisles still show.
     });
   }, [groupId]);
 

@@ -37,8 +37,8 @@ import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ListRenderItem } from '@shopify/flash-list';
-import { CalendarDays, ChevronDown, Plus } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage, PageHead } from '@homeup/ui';
+import { CalendarDays, Plus } from '@homeup/ui/src/icons';
+import { Text, BottomSheet, Button, EmptyState, FoldChevron, Input, PulseTile, ScreenBackground, cn, ListSlice, useListCards, type RowPos, GroupLabel, SkeletonPage, PageHead } from '@homeup/ui';
 import {
   agents$,
   apartments$,
@@ -195,11 +195,7 @@ export default function AppointmentsSectionScreen() {
           accessibilityRole="button"
           accessibilityState={{ expanded: showPast }}
         >
-          <ChevronDown
-            size={16}
-            className="text-muted-foreground"
-            style={{ transform: [{ rotate: showPast ? '180deg' : '0deg' }] }}
-          />
+          <FoldChevron open={showPast} />
           <Text className="text-sm font-medium text-muted-foreground">Past viewings</Text>
           <Text className="text-sm text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
             {row.count}

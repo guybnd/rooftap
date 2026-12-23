@@ -8,6 +8,7 @@
 // FLUX-234: migrated off the plain Dialog onto the shared ItemFormSheet
 // (Quick/Details split), opened from the row's hold-to-actions sheet.
 
+import { DatePicker } from '@/components/date-picker';
 import { createClient } from '@/lib/supabase/client';
 import {
   DOC_TYPE_PICKER_OPTIONS,
@@ -25,11 +26,6 @@ import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet header wears the section's identity tile.
 const DOCUMENTS_SECTION = { id: 'documents', Icon: sectionIconFor('documents') };
-
-/** Open the native date picker on click — the indicator alone is unreliable in dark mode. */
-function openDatePicker(e: React.MouseEvent<HTMLInputElement>) {
-  try { e.currentTarget.showPicker?.(); } catch { /* not supported — fall back to the indicator */ }
-}
 
 interface DocumentEditModalProps {
   doc: UnifiedDocument;
@@ -86,7 +82,6 @@ export function DocumentEditModal({ doc, docLinks, costItems, onClose, onSaved }
 
         <FieldRow
           label="Expiry date"
-          htmlFor="doc-edit-expiry"
           action={
             EXPIRY_CATEGORIES.has(form.docType)
               // A hint, not a state: no warning hue (H2).
@@ -94,14 +89,7 @@ export function DocumentEditModal({ doc, docLinks, costItems, onClose, onSaved }
               : <span className="text-xs text-muted-foreground">Optional</span>
           }
         >
-          <input
-            id="doc-edit-expiry"
-            type="date"
-            value={form.expiry}
-            onChange={(e) => set({ expiry: e.target.value })}
-            onClick={openDatePicker}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-ring"
-          />
+          <DatePicker value={form.expiry} onChange={(expiry) => set({ expiry })} emptyLabel="No expiry" />
         </FieldRow>
       </FormSection>
 

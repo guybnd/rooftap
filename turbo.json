@@ -4,9 +4,11 @@
     "whats-new/**",
     "CHANGELOG.md",
     "supabase/migrations/**",
+    "supabase/functions/**",
     "patches/**",
     "packages/config/**",
-    "scripts/whats-new.mjs"
+    "scripts/whats-new.mjs",
+    "scripts/guard-baseline.mjs"
   ],
   "globalPassThroughEnv": ["VITEST_MAX_WORKERS"],
   "tasks": {
@@ -22,6 +24,22 @@
     },
     "test": {
       "dependsOn": ["^build"]
+    },
+    "web#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/**",
+        "$TURBO_ROOT$/.gitattributes",
+        "$TURBO_ROOT$/.public-mirror/**",
+        "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/apps/mobile/src/**",
+        "$TURBO_ROOT$/packages/ui/src/**"
+      ]
+    },
+    "mobile#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**", "$TURBO_ROOT$/scripts/**"]
     },
     "smoke": {
       "dependsOn": ["build"]

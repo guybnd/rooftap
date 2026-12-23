@@ -9,6 +9,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllRows } from './data/read-all-rows';
+import { answered, keepEntries, keptEntries, keptRead, readOrKept } from './data/kept-reads';
 
 export interface EntityComment {
   id: string;
@@ -36,13 +37,11 @@ export async function listEntityComments(
   supabase: SupabaseClient,
   target: EntityCommentsTarget
 ): Promise<EntityComment[]> {
-  const { data, error } = await supabase
-    .from(target.table)
-    .select('*')
-    .eq(target.fkColumn, target.entityId)
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data ?? []) as EntityComment[];
+  return keptRead(`comments:${target.table}:${target.entityId}`, async () =>
+    answered<EntityComment>(
+      await supabase.from(target.table).select('*').eq(target.fkColumn, target.entityId).order('created_at', { ascending: false })
+    )
+  );
 }
 
 /** HOUP-172: a head-count query (no row bodies) — for gating a "Comments" affordance on count>0 without fetching every comment just to check it's non-empty. */
@@ -72,10 +71,11 @@ export async function countEntityCommentsBulk(
   entityIds: string[]
 ): Promise<Record<string, number>> {
   if (entityIds.length === 0) return {};
-  const { data, error } = await readAllRows<Record<string, string>>(() => supabase.from(table).select(`id, ${fkColumn}`).in(fkColumn, entityIds));
-  if (error) throw error;
+  const rows = answered<Record<string, string>>(
+    await readAllRows<Record<string, string>>(() => supabase.from(table).select(`id, ${fkColumn}`).in(fkColumn, entityIds))
+  );
   const counts: Record<string, number> = {};
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const id = row[fkColumn];
     counts[id] = (counts[id] ?? 0) + 1;
   }
@@ -105,8 +105,10 @@ export function summarizeCommentRows(rows: readonly (LatestComment & Record<stri
   return out;
 }
 
-/** One item's count and newest comment, in one query. */
-export async function summarizeEntityComments(supabase: SupabaseClient, target: EntityCommentsTarget): Promise<EntityCommentSummary> {
+/** Where this device keeps the comment lines of one kind of item, one entry per item. */
+const summaryKey = (table: string) => `comment-lines:${table}`;
+
+async function readSummary(supabase: SupabaseClient, target: EntityCommentsTarget): Promise<EntityCommentSummary> {
   const { data, count, error } = await supabase
     .from(target.table)
     .select('user_id, content, created_at', { count: 'exact' })
@@ -116,6 +118,17 @@ export async function summarizeEntityComments(supabase: SupabaseClient, target: 
   if (error) throw error;
   const latest = ((data ?? []) as LatestComment[])[0] ?? null;
   return { count: count ?? (latest ? 1 : 0), latest };
+}
+
+/** One item's count and newest comment, in one query. */
+export function summarizeEntityComments(supabase: SupabaseClient, target: EntityCommentsTarget): Promise<EntityCommentSummary> {
+  const key = summaryKey(target.table);
+  const id = target.entityId;
+  return readOrKept<EntityCommentSummary>(`${key}:${id}`, {
+    held: () => keptEntries<EntityCommentSummary>(key, [id])[id],
+    read: () => readSummary(supabase, target),
+    keep: (summary) => keepEntries(key, { [id]: summary }),
+  });
 }
 
 /** How many newest comments the list query reads for the lines (the rest come one by one). */
@@ -136,6 +149,25 @@ export async function summarizeEntityCommentsBulk(
   entityIds: string[]
 ): Promise<Record<string, EntityCommentSummary>> {
   if (entityIds.length === 0) return {};
+  const key = summaryKey(table);
+  return readOrKept(`${key}:*:${entityIds.join()}`, {
+    // Nothing kept is not "no comments": then it throws.
+    held: () => {
+      const held = Object.entries(keptEntries<EntityCommentSummary>(key, entityIds));
+      return held.length ? Object.fromEntries(held.filter(([, s]) => s.count > 0)) : undefined;
+    },
+    read: () => readSummaries(supabase, table, fkColumn, entityIds),
+    // An item with no comment is kept as such, so an old line does not come back offline.
+    keep: (out) => keepEntries(key, Object.fromEntries(entityIds.map((id) => [id, out[id] ?? { count: 0, latest: null }]))),
+  });
+}
+
+async function readSummaries(
+  supabase: SupabaseClient,
+  table: string,
+  fkColumn: string,
+  entityIds: string[]
+): Promise<Record<string, EntityCommentSummary>> {
   const [ids, newest] = await Promise.all([
     readAllRows<Record<string, string>>(() => supabase.from(table).select(`id, ${fkColumn}`).in(fkColumn, entityIds)),
     supabase
@@ -166,7 +198,7 @@ export async function summarizeEntityCommentsBulk(
     .slice(0, BULK_LATEST_FALLBACK);
   await Promise.all(
     missing.map(async (id) => {
-      out[id] = await summarizeEntityComments(supabase, { table, fkColumn, entityId: id });
+      out[id] = await readSummary(supabase, { table, fkColumn, entityId: id });
     })
   );
   return out;

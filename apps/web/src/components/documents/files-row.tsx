@@ -7,6 +7,7 @@
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
 import { FileText, Paperclip } from "@/components/ui/icons";
+import { LoadFailed } from '@/components/load-failed';
 import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, FILES_ROW_FEATURE, FILES_ROW_ITEM_WORD } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';
@@ -71,23 +72,27 @@ export function FilesRow({
       id="files"
       leading={<LeadingTile sectionId="documents" Icon={Paperclip} size="sm" />}
       label={label}
-      value={value ?? (f.files.length ? String(f.files.length) : 'None')}
+      value={f.loadFailed ? 'Not loaded' : (value ?? (f.files.length ? String(f.files.length) : 'None'))}
       valueSet={f.files.length > 0}
       pending={f.loading}
       detail={<PropertyDetailChips items={f.files.map((doc) => ({ key: doc.id, label: doc.title || doc.filename, Icon: FileText }))} />}
     >
-      <LinkedFileList
-        files={f.files}
-        loading={f.loading}
-        busy={f.busy}
-        onOpen={(d) => void open(d)}
-        onRemove={(d) => void f.unlink(d).catch(() => toast.error('Could not remove the file.'))}
-        removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? 'item'}`}
-        candidates={f.candidates}
-        onPick={pick}
-        note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}
-        onUpload={(file) => void upload(file)}
-      />
+      {f.loadFailed ? (
+        <LoadFailed message="Couldn't load files" onRetry={f.reload} />
+      ) : (
+        <LinkedFileList
+          files={f.files}
+          loading={f.loading}
+          busy={f.busy}
+          onOpen={(d) => void open(d)}
+          onRemove={(d) => void f.unlink(d).catch(() => toast.error('Could not remove the file.'))}
+          removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? 'item'}`}
+          candidates={f.candidates}
+          onPick={pick}
+          note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}
+          onUpload={(file) => void upload(file)}
+        />
+      )}
     </PropertyRow>
   );
   return standalone ? <PropertyGroup>{row}</PropertyGroup> : row;

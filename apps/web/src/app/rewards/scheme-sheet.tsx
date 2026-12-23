@@ -5,6 +5,7 @@
 // suggestions from other schemes and the starter list) or as a pasted list,
 // and every change applies straight away (M4). Perks are added underneath,
 // for every store or one. Native twin: apps/mobile/src/features/rewards/scheme-sheet.tsx.
+import { DatePicker } from '@/components/date-picker';
 import { Plus, WalletCards, X } from "@/components/ui/icons";
 import {
   REWARD_PERK_KINDS,
@@ -245,8 +246,8 @@ function PerkForm({
       <FieldRow label="Conditions" htmlFor="perk-conditions">
         <Input id="perk-conditions" value={conditions} onChange={(e) => perk.setConditions(e.target.value)} placeholder="Show card, not on sale items" maxLength={120} />
       </FieldRow>
-      <FieldRow label="Ends" htmlFor="perk-ends">
-        <Input id="perk-ends" type="date" value={ends} onChange={(e) => perk.setEnds(e.target.value)} />
+      <FieldRow label="Ends">
+        <DatePicker value={ends} onChange={perk.setEnds} emptyLabel="No end date" />
       </FieldRow>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" className="h-10" onClick={() => perk.setOpen(false)}>

@@ -63,6 +63,18 @@ describe('Vapor: text on a bright block is ink', () => {
     expect(r.container.querySelector('[data-icon=FolderPlus]')?.getAttribute('data-color')).toBe(POP_LOOKS.night.inkSoft);
   });
 
+  it('a button that is off letters its own Text and icon in the pale line colour, not ink on the dark ground', () => {
+    const r = inTheme(
+      'pop-night',
+      <Button disabled>
+        <FolderPlus size={14} className="text-primary-foreground" />
+        <Text className="text-primary-foreground">Invite</Text>
+      </Button>,
+    );
+    expect(colorOf(r.getByText('Invite'))).toBe(rgb(POP_LOOKS.night.line));
+    expect(r.container.querySelector('[data-icon=FolderPlus]')?.getAttribute('data-color')).toBe(POP_LOOKS.night.line);
+  });
+
   it('its icons take soft ink too: the fold chevron and the tile glyph', () => {
     const r = inTheme(
       'pop-night',

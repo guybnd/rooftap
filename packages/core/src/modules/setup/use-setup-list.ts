@@ -13,10 +13,13 @@ import type { SetupItem, SetupStore } from '../../types';
 import { setupItems$ } from '../../data/stores/setup-items-store';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
+import { useReadAgain } from '../../data/use-reachable';
 import { useRows } from '../../data/use-rows';
 import { deviceKeyValue } from '../../data/store-environment';
+import { answered, keptRead } from '../../data/kept-reads';
 import { localPrefKey } from '../../local-prefs';
 import { listSetupStores } from '../../data/setup-stores';
+import { useServerSetting } from '../../data/use-server-setting';
 import { seedTemplateItems } from './setup-templates';
 import { useEntityCommentCounts } from '../../data/use-entity-comments';
 import { COMMENT_KINDS } from '../../comments-sheet';
@@ -49,30 +52,34 @@ export function useSetupItems(groupId: string | null | undefined, currentUserId:
   );
 }
 
-/** `getClient` must be stable (a module function), or the fetch reruns each render. */
-export function useSetupStores(groupId: string | null | undefined, getClient: () => SupabaseClient) {
-  const [stores, setStores] = useState<SetupStore[]>([]);
+const NO_STORES: SetupStore[] = [];
 
+/**
+ * The household's stores, for the pickers and the Stores panel in Settings:
+ * from the server or, out of reach, as this device last saw them.
+ */
+export function useSetupStores(groupId: string | null | undefined, getClient: () => SupabaseClient) {
   // setup_stores isn't in a Legend store: fetch when the group loads.
+  const { value, failed, reload, replace } = useServerSetting<SetupStore[]>(async () => listSetupStores(getClient(), groupId!), {
+    enabled: !!groupId,
+    key: groupId ?? '',
+  });
+  const again = useReadAgain(groupId ? `setup-stores:${groupId}` : undefined);
   useEffect(() => {
-    if (!groupId) return;
-    let cancelled = false;
-    (async () => listSetupStores(getClient(), groupId))()
-      .then((rows) => {
-        if (!cancelled) setStores(rows);
-      })
-      .catch(() => {
-        // Offline, or not signed in yet: items show without a store name.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, getClient]);
+    if (groupId && again) void reload();
+  }, [groupId, again, reload]);
 
   /** Add a store just made in a picker, without a refetch. */
-  const addStore = useCallback((store: SetupStore) => setStores((prev) => [...prev, store]), []);
+  const addStore = useCallback((store: SetupStore) => replace((prev) => [...prev, store]), [replace]);
 
-  return { stores, addStore };
+  return {
+    stores: value ?? NO_STORES,
+    addStore,
+    loading: value === null,
+    /** Nothing to show: the read failed and this device has no earlier answer. */
+    failed: value === null && failed,
+    reload,
+  };
 }
 
 export interface SetupRowPortals {
@@ -114,21 +121,30 @@ export function useSetupRowPortals(opts: {
       setDocLinks({});
       return;
     }
-    const { data } = await getClient()
-      .from('document_links')
-      .select('entity_id, created_at, documents(storage_path, source)')
-      .eq('group_id', groupId)
-      .eq('entity_type', 'setup_item')
-      .order('created_at', { ascending: false });
-    setDocLinks(setupDocLinks((data ?? []) as unknown as SetupDocLinkRow[]));
+    try {
+      const rows = await keptRead(`setup-files:${groupId}`, async () =>
+        answered<SetupDocLinkRow>(
+          await getClient()
+            .from('document_links')
+            .select('entity_id, created_at, documents(storage_path, source)')
+            .eq('group_id', groupId)
+            .eq('entity_type', 'setup_item')
+            .order('created_at', { ascending: false })
+        )
+      );
+      setDocLinks(setupDocLinks(rows));
+    } catch {
+      // Never read here: no file chips.
+    }
   }, [groupId, getClient]);
 
-  const docsFetchedRef = useRef(false);
+  const filesAgain = useReadAgain(groupId ? `setup-files:${groupId}` : undefined);
+  const docsFetchedRef = useRef(-1);
   useEffect(() => {
-    if (!loaded || !docsOn || docsFetchedRef.current) return;
-    docsFetchedRef.current = true;
+    if (!loaded || !docsOn || docsFetchedRef.current === filesAgain) return;
+    docsFetchedRef.current = filesAgain;
     void fetchDocs();
-  }, [loaded, docsOn, fetchDocs]);
+  }, [loaded, docsOn, fetchDocs, filesAgain]);
 
   return { commentSummaries, docLinks, refreshComments };
 }

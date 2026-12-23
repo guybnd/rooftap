@@ -38,7 +38,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { AppointmentModal } from "@/components/appointment-modal";
-import { ScrollField } from "@/components/scroll-field";
+import { DatePicker } from "@/components/date-picker";
+import { TimePicker } from "@/components/time-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useLongPress } from "@/hooks/use-long-press";
 import { HouseholdTaskModal } from "@/app/tasks/household-task-modal";
@@ -111,11 +112,6 @@ const DESKTOP_SLOT_HEIGHT = 80;
 // Fits ~10-11h of a mobile viewport at once (was 90 — only ~6-7h visible; FLUX-257).
 const MOBILE_SLOT_HEIGHT = 56;
 const SLOTS_PER_HOUR = 4; // 15-min increments
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate();
-}
-
 function pad2(n: number) {
   return String(n).padStart(2, "0");
 }
@@ -1559,22 +1555,34 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
 
       {/* Booking dialog. Modules: booking a viewing needs calendar and search (module-features.ts). */}
       <Dialog open={showViewings && bookingOpen} onOpenChange={setBookingOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Book viewing</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <label className="text-sm font-medium">Date and time</label>
-              <div className="flex items-start justify-center gap-1.5 py-2">
-                <ScrollField value={bookingDay} onChange={setBookingDay} min={1} max={getDaysInMonth(bookingYear, bookingMonth)} label="Day" />
-                <ScrollField value={bookingMonth} onChange={setBookingMonth} min={0} max={11} label="Month" display={MONTHS[bookingMonth]} />
-                <ScrollField value={bookingYear} onChange={setBookingYear} min={2024} max={2030} label="Year" pad={4} wide />
-                <div className="w-3 flex items-center justify-center self-center text-muted-foreground font-medium">·</div>
-                <ScrollField value={bookingHour} onChange={setBookingHour} min={0} max={23} label="Hour" />
-                <div className="self-center text-muted-foreground font-bold mt-[-18px]">:</div>
-                <ScrollField value={bookingMinute} onChange={setBookingMinute} min={0} max={55} step={5} label="Min" />
-              </div>
+              {/* HOUP-728: the shared Pop pickers (DatePicker + TimePicker), as on the phone. */}
+              <DatePicker
+                className="w-full"
+                value={`${bookingYear}-${pad2(bookingMonth + 1)}-${pad2(bookingDay)}`}
+                onChange={(iso) => {
+                  const [y, m, d] = iso.split("-").map(Number);
+                  if (!y || !m || !d) return;
+                  setBookingYear(y);
+                  setBookingMonth(m - 1);
+                  setBookingDay(d);
+                }}
+              />
+              <TimePicker
+                value={`${pad2(bookingHour)}:${pad2(bookingMinute)}`}
+                onChange={(hm) => {
+                  const [h, mi] = hm.split(":").map(Number);
+                  if (Number.isNaN(h) || Number.isNaN(mi)) return;
+                  setBookingHour(h);
+                  setBookingMinute(mi);
+                }}
+              />
               <div className="text-center text-xs text-muted-foreground">
                 {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleDateString(displayLocale(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}
               </div>

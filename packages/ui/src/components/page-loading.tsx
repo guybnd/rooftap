@@ -8,6 +8,7 @@ import { NOT_SAVED_YET, useNothingSaved } from '@homeup/core';
 import { WifiOff } from '../icons';
 import { cn } from '../lib/cn';
 import { EmptyState } from './empty-state';
+import { LoadFailed } from './load-failed';
 import { ScreenBackground } from './screen-background';
 
 function NotSaved() {
@@ -22,10 +23,16 @@ export function NotSavedPage({ className }: { className?: string }) {
   );
 }
 
-/** A detail screen that waits for its data. */
-export function LoadingPage() {
+/** A detail screen that waits for its data. `failed`: the server answers, but this read did not work, so it offers Try again. */
+export function LoadingPage({ failed }: { failed?: { message: string; onRetry: () => void } | null }) {
   const nothingSaved = useNothingSaved();
   if (nothingSaved) return <NotSavedPage />;
+  if (failed)
+    return (
+      <ScreenBackground className="justify-center p-6">
+        <LoadFailed message={failed.message} onRetry={failed.onRetry} />
+      </ScreenBackground>
+    );
   return (
     <ScreenBackground className="items-center justify-center">
       <ActivityIndicator accessibilityLabel="Loading" />

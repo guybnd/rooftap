@@ -13,7 +13,7 @@ import {
   signedUrlForDocument,
   unlinkDocument,
 } from '@/lib/documents';
-import type { Document, DocumentEntityType } from '@homeup/core';
+import { useReadAgain, type Document, type DocumentEntityType } from '@homeup/core';
 import { Loader2 } from "@/components/ui/icons";
 import { LinkedFileList } from './linked-file-list';
 
@@ -28,24 +28,30 @@ export function LinkedDocuments({ entityType, entityId, onCountChange }: LinkedD
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    let d = await listDocumentsForEntity(supabase, entityType, entityId);
-    // FLUX-106: the legacy cost_documents list (rendered alongside this panel on
-    // the cost card) already shows files that were dual-written into the store.
-    // Exclude those here so each file appears once — leaving only store-exclusive
-    // docs (e.g. captured invoices not in cost_documents).
-    if (entityType === 'cost_item') {
-      const legacyPaths = new Set(await listCostDocumentPaths(supabase, entityId));
-      d = d.filter((doc) => !legacyPaths.has(doc.storage_path));
+    try {
+      const supabase = createClient();
+      let d = await listDocumentsForEntity(supabase, entityType, entityId);
+      // FLUX-106: the legacy cost_documents list (rendered alongside this panel on
+      // the cost card) already shows files that were dual-written into the store.
+      // Exclude those here so each file appears once — leaving only store-exclusive
+      // docs (e.g. captured invoices not in cost_documents).
+      if (entityType === 'cost_item') {
+        const legacyPaths = new Set(await listCostDocumentPaths(supabase, entityId));
+        d = d.filter((doc) => !legacyPaths.has(doc.storage_path));
+      }
+      setDocs(d);
+      onCountChange?.(d.length);
+    } catch {
+      // Never read here: the panel shows nothing.
+    } finally {
+      setLoading(false);
     }
-    setDocs(d);
-    setLoading(false);
-    onCountChange?.(d.length);
   }, [entityType, entityId, onCountChange]);
 
+  const again = useReadAgain(`linked-documents:${entityType}:${entityId}`);
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, again]);
 
   const open = async (doc: Document) => {
     const supabase = createClient();

@@ -4,6 +4,7 @@
 // What it is, the words to search for, a target price that raises the
 // alert, the budget, and when it's needed by. Prices are found by the server
 // after save. Native twin: apps/mobile/src/features/shopper/want-form-sheet.tsx.
+import { DatePicker } from '@/components/date-picker';
 import { ShoppingBag } from "@/components/ui/icons";
 import {
   type ShopperWant,
@@ -84,8 +85,8 @@ export function WantFormSheet({
             />
           </FieldRow>
         </div>
-        <FieldRow label="Need it by" htmlFor="want-need-by">
-          <Input id="want-need-by" type="date" value={form.needBy} onChange={(e) => set({ needBy: e.target.value })} />
+        <FieldRow label="Need it by">
+          <DatePicker value={form.needBy} onChange={(needBy) => set({ needBy })} emptyLabel="Any time" />
         </FieldRow>
         <FieldRow label="Status">
           <SegmentedControl

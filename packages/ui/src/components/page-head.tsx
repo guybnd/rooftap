@@ -58,8 +58,8 @@ export interface PageHeadProps extends Omit<HeroLedeProps, 'value' | 'size' | 't
   above?: React.ReactNode;
   /** A switch between the page's name and the lede. */
   tabs?: React.ReactNode;
-  /** The head's opacity while the page shows something over it (Groceries' search card). Only at rest: once the bar
-   *  folds, its ground must stay solid, so the head shows at full. */
+  /** The head's opacity while the page shows something over it (Groceries' search card). Only while the head is
+   *  unfolded: once the bar folds, its ground must stay solid, so the head shows at full. */
   dim?: number;
 }
 
@@ -108,7 +108,15 @@ export function PageHead({ title, actions, value, actionsBeside = 'title', above
     [],
   );
   // Pulled past its top the page takes the head down with it; a head with no number scrolls away.
-  const pin = useAnimatedStyle(() => ({ transform: [{ translateY: num.value.height > 0 ? Math.max(0, -scrollY.value) : -scrollY.value }] }), [scrollY]);
+  // A dim (Groceries' search card) holds while the head is unfolded, also after a scroll back to the top: the ground
+  // is clear then. Once the bar folds, its ground must be solid, so the head shows at full.
+  const pin = useAnimatedStyle(
+    () => ({
+      transform: [{ translateY: num.value.height > 0 ? Math.max(0, -scrollY.value) : -scrollY.value }],
+      opacity: dim !== undefined && progress.value <= 0 ? dim : 1,
+    }),
+    [scrollY, dim],
+  );
 
   const parts = React.useMemo<PageHeadParts>(() => ({ host, progress, status, num, actionsX, tick, folded: stage === 2 }), [progress, status, num, actionsX, tick, stage]);
   const buttons = actions ? (
@@ -127,7 +135,7 @@ export function PageHead({ title, actions, value, actionsBeside = 'title', above
         pointerEvents="box-none"
         onLayout={(e) => note(e.nativeEvent.layout.height)}
         className={cn('gap-4', className)}
-        style={[styles.head, { paddingTop: insets.top + PAGE_HEAD_MARGIN }, dim !== undefined && stage === 0 ? { opacity: dim } : null, pin]}
+        style={[styles.head, { paddingTop: insets.top + PAGE_HEAD_MARGIN }, pin]}
       >
         {stage > 0 ? <PageHeadGround progress={progress} num={num} headH={headH} gap={fold?.gap ?? 0} status={status} onPress={stage === 2 ? fold?.toTop : undefined} /> : null}
         {above ? <HeadView part="fade">{above}</HeadView> : null}

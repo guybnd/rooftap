@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import { ChevronRight, CircleAlert, Ellipsis, ArrowUp, Lock, Plus, UserRound, X, type IconComponent } from '../icons';
+import { CircleAlert, Ellipsis, ArrowUp, Lock, Plus, UserRound, X, type IconComponent } from '../icons';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -52,6 +52,7 @@ import {
   type PersonOption,
   useToday,
 } from '@homeup/core';
+import { FoldChevron } from './fold-chevron';
 import { cn } from '../lib/cn';
 import { stickerStyle } from '../lib/sticker-style';
 import { commit, select, tick, warn } from '../lib/haptics';
@@ -769,7 +770,7 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
                 </Text>
               )}
               {opens && (
-                <ChevronRight size={16} className="text-muted-foreground" style={isOpen ? { transform: [{ rotate: '90deg' }] } : undefined} />
+                <FoldChevron open={isOpen} from="right" />
               )}
             </>
           )}

@@ -8,14 +8,14 @@ import { cacheByLook } from '../lib/key-cache';
 
 type BlockInk = { ink: { color: string }; soft: { color: string } };
 
-const blockInk = cacheByLook((look): BlockInk => ({ ink: { color: look.ink }, soft: { color: look.inkSoft } }));
+export const popBlockInk = cacheByLook((look): BlockInk => ({ ink: { color: look.ink }, soft: { color: look.inkSoft } }));
 
 /** The ink inside a bright block, or null off one. */
 export const PopOnBlockContext = React.createContext<BlockInk | null>(null);
 
 /** Letters everything inside in this look's ink; null for no bright fill here. */
 export function PopOnBlock({ look, children }: { look: PopLook | null; children?: React.ReactNode }) {
-  return <PopOnBlockContext.Provider value={look ? blockInk(look) : null}>{children}</PopOnBlockContext.Provider>;
+  return <PopOnBlockContext.Provider value={look ? popBlockInk(look) : null}>{children}</PopOnBlockContext.Provider>;
 }
 
 /**

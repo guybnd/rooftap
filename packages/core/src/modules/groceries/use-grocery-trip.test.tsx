@@ -72,7 +72,9 @@ vi.mock('./grocery-sessions', async (real) => ({
   }),
 }));
 
-import { effectiveSessionTotal } from './grocery-sessions';
+import { configureLocalPrefs } from '../../local-prefs';
+import { resetReachForTests, setDeviceOnline } from '../../data/reach';
+import { effectiveSessionTotal, readTodaySession } from './grocery-sessions';
 import { clearGroceryTripsForTests, tripChangedByMe, TRIP_SETTLE_MS, useGroceryTrip } from './use-grocery-trip';
 
 const ME = 'me';
@@ -378,4 +380,151 @@ describe('tripChangedByMe', () => {
     expect(tripChangedByMe(before, after, items, ME)).toBe(mine);
   });
 
+});
+
+// HOUP-1117: the shop may be done by now, and writing a total from an old copy
+// would put its cost line back, or empty it.
+describe('a shop kept on this device', () => {
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    configureLocalPrefs({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k), keys: () => [...kept.keys()] });
+  });
+  afterEach(() => configureLocalPrefs(null));
+
+  /** The app saw today's shop, and starts again later. */
+  const seenThenRestarted = async () => {
+    h.rows.set(h.day, session(h.day, { summed_total_cents: 450 }));
+    const first = open([got('milk', 450)]);
+    await settle();
+    first.unmount();
+    clearGroceryTripsForTests();
+    h.synced.length = 0;
+  };
+
+  it('is shown with no connection, and no total is written from it', async () => {
+    await seenThenRestarted();
+    vi.mocked(readTodaySession).mockRejectedValue(new Error('Network request failed'));
+    const view = open([got('milk', 450)]);
+    await settleApart();
+    view.list([got('milk', 450), got('eggs', 700)]);
+    await settleApart();
+    expect(view.result.current.session?.id).toBe(`s-${h.day}`);
+    expect(view.result.current.sessionKnown).toBe(false);
+    expect(h.synced).toEqual([]);
+    expect(h.rows.get(h.day)!.summed_total_cents).toBe(450);
+    vi.mocked(readTodaySession).mockImplementation(async () => h.rows.get(h.day) ?? null);
+  });
+
+  it('takes a change once the server answers, also when nothing told it that the server is back', async () => {
+    await seenThenRestarted();
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    expect(view.result.current.sessionKnown).toBe(false);
+    let saved: GrocerySession | null = null;
+    await act(async () => { saved = await view.result.current.saveSession({ override_total_cents: 999 }); });
+    expect(saved).toMatchObject({ override_total_cents: 999 });
+    expect(view.result.current.sessionKnown).toBe(true);
+  });
+
+  it('saves quick changes in the order they were made', async () => {
+    await seenThenRestarted();
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    // The first change's read is the slow one.
+    const row = h.rows.get(h.day)!;
+    vi.mocked(readTodaySession).mockImplementationOnce(() => new Promise((done) => setTimeout(() => done(row), 500)));
+    await act(async () => {
+      void view.result.current.saveSession({ override_total_cents: 1000 });
+      void view.result.current.saveSession({ override_total_cents: 1200 });
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(h.rows.get(h.day)!.override_total_cents).toBe(1200);
+  });
+
+  it('Done moves nothing while the server cannot say what shop there is, and closes it once it can', async () => {
+    await seenThenRestarted();
+    patchRow.mockClear();
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500')).mockRejectedValueOnce(new Error('500'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    let done: unknown;
+    await act(async () => { done = await view.result.current.finish(); });
+    expect(done).toBeNull();
+    expect(patchRow).not.toHaveBeenCalled();
+    await act(async () => { done = await view.result.current.finish(); });
+    expect(done).toMatchObject({ count: 1 });
+    expect(h.rows.get(h.day)!.closed_at).toBeTruthy();
+  });
+
+  it('counts what went in the cart after somebody else finished the shop that still showed as open', async () => {
+    await seenThenRestarted();
+    h.rows.set(h.day, { ...h.rows.get(h.day)!, carried_cents: 0, closed_at: '2026-12-23T01:00:00Z' });
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500'));
+    const view = open([]);
+    await settle();
+    view.list([got('eggs', 700)]);
+    await act(async () => { await view.result.current.syncNow(); });
+    await act(async () => { await view.result.current.finish(); });
+    expect(h.rows.get(h.day)).toMatchObject({ carried_cents: 450, summed_total_cents: 700 });
+    expect(h.rows.get(h.day)!.closed_at).toBeTruthy();
+  });
+
+  it('leaves a shop alone that was finished since, when the change was made on the open one', async () => {
+    await seenThenRestarted();
+    h.rows.set(h.day, { ...h.rows.get(h.day)!, closed_at: '2026-12-23T01:00:00Z' });
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    let saved: unknown;
+    await act(async () => { saved = await view.result.current.saveSession({ override_total_cents: 999 }); });
+    expect(saved).toBeNull();
+    expect(h.rows.get(h.day)!.override_total_cents).toBeNull();
+    expect(view.result.current.session?.closed_at).toBeTruthy();
+  });
+
+  it('Done still moves the list out of reach when nobody tracks the shop', async () => {
+    await seenThenRestarted();
+    h.rows.set(h.day, { ...h.rows.get(h.day)!, tracking: 'skipped' });
+    const first = open([got('milk', 450)]);
+    await settle();
+    first.unmount();
+    clearGroceryTripsForTests();
+    patchRow.mockClear();
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('500')).mockRejectedValueOnce(new Error('500'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    let done: unknown;
+    await act(async () => { done = await view.result.current.finish(); });
+    expect(done).toMatchObject({ count: 1 });
+    expect(patchRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('is read again when the server is back', async () => {
+    await seenThenRestarted();
+    setDeviceOnline(false);
+    vi.mocked(readTodaySession).mockRejectedValueOnce(new Error('Network request failed'));
+    const view = open([got('milk', 450)]);
+    await settle();
+    expect(view.result.current.sessionKnown).toBe(false);
+    await act(async () => setDeviceOnline(true));
+    await settle(60_000);
+    expect(view.result.current.sessionKnown).toBe(true);
+    resetReachForTests();
+  });
+
+  it('gives way to what the server says, also when the shop is gone', async () => {
+    await seenThenRestarted();
+    h.rows.clear();
+    const view = open([]);
+    expect(view.result.current.session?.id).toBe(`s-${h.day}`);
+    await settle();
+    expect(view.result.current.session).toBeNull();
+    expect(view.result.current.sessionKnown).toBe(true);
+    view.unmount();
+    clearGroceryTripsForTests();
+    expect(open([]).result.current.session).toBeNull();
+  });
 });

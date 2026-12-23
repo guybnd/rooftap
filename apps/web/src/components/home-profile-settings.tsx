@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/date-picker";
 import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
 import { geocodeAddress } from "@/lib/gateways/maps";
@@ -34,12 +35,9 @@ export function HomeProfileSettings() {
             rather than naming the templates it happens to feed. Reflects the
             unsaved value so the consequence updates as you pick a date. */}
         <FieldRow label="Move-in date" hint={profile.movingHint}>
-          <Input
-            type="date"
-            value={form.moveInDate}
-            onChange={(e) => set({ moveInDate: e.target.value })}
-            disabled={saving}
-          />
+          <fieldset disabled={saving} className={saving ? "min-w-0 pointer-events-none opacity-60" : "min-w-0"}>
+            <DatePicker value={form.moveInDate} onChange={(v) => set({ moveInDate: v })} emptyLabel="No move-in date" />
+          </fieldset>
         </FieldRow>
 
         {/* The lease end date marks the home as rented, like the move-in
@@ -49,12 +47,9 @@ export function HomeProfileSettings() {
           label="Lease ends"
           hint={profile.leaseHint}
         >
-          <Input
-            type="date"
-            value={form.leaseEndDate}
-            onChange={(e) => set({ leaseEndDate: e.target.value })}
-            disabled={saving}
-          />
+          <fieldset disabled={saving} className={saving ? "min-w-0 pointer-events-none opacity-60" : "min-w-0"}>
+            <DatePicker value={form.leaseEndDate} onChange={(v) => set({ leaseEndDate: v })} emptyLabel="Not rented" />
+          </fieldset>
         </FieldRow>
 
         {form.leaseEndDate && (

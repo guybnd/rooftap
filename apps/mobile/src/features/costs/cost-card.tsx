@@ -307,7 +307,9 @@ function CostRowView({
     (async () => {
       const count = await listDocumentsForEntity(getCurrentSupabaseClient(), 'cost_item', item.id);
       if (!cancelled) setDocCount(count.length);
-    })();
+    })().catch(() => {
+      // Not read and never kept here: the card shows without its files.
+    });
     return () => {
       cancelled = true;
     };

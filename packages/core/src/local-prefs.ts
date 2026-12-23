@@ -93,6 +93,8 @@ export const LOCAL_PREFS = {
   'sounds.on': { key: 'rooftap-sounds', of: 'device', purpose: 'The Sounds switch: the app plays its sounds', fallback: 'on' },
   'reads.last': { key: 'rooftap.last-read.', of: 'copy', purpose: 'Last server read per page, household and person, for first paint (useServerRead)', dynamic: true },
   'reads.kept': { key: 'rooftap.last-read-keys', of: 'copy', purpose: 'Which last server reads this device keeps, so a sign-out removes them' },
+  'reads.item': { key: 'rooftap.kept-read.', of: 'copy', purpose: 'Last answer per item for reads no store holds (kept-reads.ts), shown offline', dynamic: true },
+  'reads.items': { key: 'rooftap.kept-read-keys', of: 'copy', purpose: 'Which item answers this device keeps, oldest first, for the cap and a sign-out' },
   'localPrefs.person': { key: 'rooftap.prefs-person', of: 'device', purpose: 'Whose the person preferences on this device are now' },
   'localPrefs.oldCopyDropped': { key: 'rooftap.old-copy-dropped.', of: 'device', purpose: 'Preferences whose old SecureStore copy is already deleted, by preference name', dynamic: true },
 } as const satisfies Record<string, LocalPrefSpec>;

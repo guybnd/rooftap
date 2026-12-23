@@ -6,6 +6,7 @@
 // web page's picture on the server (apps/web/src/lib/recipe-photo-server.ts).
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { signedOrKept } from '../../data/kept-links';
 import { envRandomUUID } from '../../data/store-environment';
 import { gateFileUrls, gateRemoveFile, gateUpload } from '../../data/file-gate-client';
 
@@ -74,24 +75,21 @@ export async function recipePhotoUrls(supabase: SupabaseClient, paths: readonly 
     else missing.push(path);
   }
   if (missing.length) {
-    const gated = await gateFileUrls(RECIPE_PHOTO_BUCKET, missing);
-    if (gated) {
-      // The gate's photo links last an hour too.
-      for (const [path, url] of gated) {
-        signed.set(path, { url, until: now + REUSE_MS });
-        out.set(path, url);
-      }
-      return out;
-    }
-    const { data } = await supabase.storage.from(RECIPE_PHOTO_BUCKET).createSignedUrls(missing, RECIPE_PHOTO_URL_TTL_SECONDS);
-    for (const row of data ?? []) {
-      if (row.path && row.signedUrl && !row.error) {
-        signed.set(row.path, { url: row.signedUrl, until: now + REUSE_MS });
-        out.set(row.path, row.signedUrl);
-      }
-    }
+    for (const [path, url] of await signedOrKept('recipe-photo-links', missing, () => signRecipePhotos(supabase, missing, now))) out.set(path, url);
   }
   return out;
+}
+
+async function signRecipePhotos(supabase: SupabaseClient, paths: string[], now: number): Promise<Map<string, string>> {
+  let links = await gateFileUrls(RECIPE_PHOTO_BUCKET, paths);
+  if (!links) {
+    links = new Map();
+    const { data } = await supabase.storage.from(RECIPE_PHOTO_BUCKET).createSignedUrls(paths, RECIPE_PHOTO_URL_TTL_SECONDS);
+    for (const row of data ?? []) if (row.path && row.signedUrl && !row.error) links.set(row.path, row.signedUrl);
+  }
+  // The gate's photo links last an hour too.
+  for (const [path, url] of links) signed.set(path, { url, until: now + REUSE_MS });
+  return links;
 }
 
 let pending: { supabase: SupabaseClient; waiters: Map<string, ((url: string | null) => void)[]> } | null = null;

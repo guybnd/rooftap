@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CalendarDays, Trash2, Download } from "@/components/ui/icons";
-import { ScrollField } from "@/components/scroll-field";
+import { DatePicker } from "@/components/date-picker";
+import { TimePicker } from "@/components/time-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,7 +26,7 @@ function getDaysInMonth(year: number, month: number) {
   return new Date(year, month + 1, 0).getDate();
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 interface AppointmentModalProps {
   open: boolean;
@@ -162,7 +163,7 @@ export function AppointmentModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent onClick={(e) => e.stopPropagation()} className="sm:max-w-md">
+      <DialogContent onClick={(e) => e.stopPropagation()} className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{appointment ? "Edit Appointment" : "Book Appointment"}</DialogTitle>
           {address && (
@@ -189,17 +190,27 @@ export function AppointmentModal({
 
           <div className="grid gap-2">
             <label className="text-sm font-medium">Date & Time</label>
-            <div className="flex items-start justify-center gap-1.5 py-2">
-              <ScrollField value={clampedDay} onChange={setDay} min={1} max={maxDay} label="Day" />
-              <ScrollField value={month} onChange={setMonth} min={0} max={11} label="Month" display={MONTHS[month]} />
-              <ScrollField value={year} onChange={setYear} min={2024} max={2030} label="Year" pad={4} wide />
-              <div className="w-3 flex items-center justify-center self-center text-muted-foreground font-medium">
-                ·
-              </div>
-              <ScrollField value={hour} onChange={setHour} min={0} max={23} label="Hour" />
-              <div className="self-center text-muted-foreground font-bold mt-[-18px]">:</div>
-              <ScrollField value={minute} onChange={setMinute} min={0} max={55} step={5} label="Min" />
-            </div>
+            {/* HOUP-728: the shared Pop pickers (DatePicker + TimePicker), as on the phone. */}
+            <DatePicker
+              className="w-full"
+              value={`${year}-${pad2(month + 1)}-${pad2(clampedDay)}`}
+              onChange={(iso) => {
+                const [y, m, d] = iso.split("-").map(Number);
+                if (!y || !m || !d) return;
+                setYear(y);
+                setMonth(m - 1);
+                setDay(d);
+              }}
+            />
+            <TimePicker
+              value={`${pad2(hour)}:${pad2(minute)}`}
+              onChange={(hm) => {
+                const [h, mi] = hm.split(":").map(Number);
+                if (Number.isNaN(h) || Number.isNaN(mi)) return;
+                setHour(h);
+                setMinute(mi);
+              }}
+            />
             <div className="text-center text-xs text-muted-foreground">
               {new Date(year, month, clampedDay, hour, minute).toLocaleDateString(displayLocale(), {
                 weekday: "long",

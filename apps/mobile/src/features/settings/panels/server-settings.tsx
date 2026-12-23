@@ -76,7 +76,7 @@ function SignOutRowView() {
   };
   return (
     <ListGroup>
-      <ListItem onPress={handleSignOut} disabled={!server}>
+      <ListItem onPress={handleSignOut} disabled={!server} className="items-center">
         <ListItemLeading>
           {/* H2: danger is a word or a glyph, never a tinted block. */}
           <LogOut size={16} className="text-destructive" />
@@ -145,7 +145,7 @@ function DeleteAccountRowView() {
 
   return (
     <ListGroup>
-      <ListItem onPress={handleDelete} disabled={!server || busy}>
+      <ListItem onPress={handleDelete} disabled={!server || busy} className="items-center">
         <ListItemLeading>
           {/* H2: danger is a word or a glyph, never a tinted block. */}
           <UserX size={16} className="text-destructive" />

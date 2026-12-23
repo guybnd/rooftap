@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllRows } from '../../data/read-all-rows';
+import { answered } from '../../data/kept-reads';
 import { lookupDefault, lookupDefaultShelfLife, lookupDefaultPriceCents, canonicalizeItemName } from './shelf-life-defaults';
 
 /** A per-group override row from the grocery_item_library table. */
@@ -22,7 +23,7 @@ export interface ItemDefaults {
 
 /** Fetch all library overrides for a group. Throws when the read fails, so a caller keeps what it has. */
 export async function fetchItemLibrary(supabase: SupabaseClient, groupId: string): Promise<LibraryOverride[]> {
-  const { data, error } = await readAllRows<LibraryOverride>(
+  const result = await readAllRows<LibraryOverride>(
     () =>
       supabase
         .from('grocery_item_library')
@@ -30,8 +31,7 @@ export async function fetchItemLibrary(supabase: SupabaseClient, groupId: string
         .eq('group_id', groupId),
     { key: 'item_name' },
   );
-  if (error) throw error;
-  return data ?? [];
+  return answered<LibraryOverride>(result);
 }
 
 /** Build a canonical name → override lookup (singular/plural-insensitive). */
@@ -140,8 +140,8 @@ export async function deleteItemLibraryEntry(supabase: SupabaseClient, groupId: 
 
 /** The names and aisles on the household's grocery list (the Shelf life screen lists them). */
 export async function fetchGroceryListAisles(supabase: SupabaseClient, groupId: string): Promise<{ name: string; aisle: string | null }[]> {
-  const { data } = await readAllRows<{ name: string; aisle: string | null }>(() =>
+  const result = await readAllRows<{ name: string; aisle: string | null }>(() =>
     supabase.from('grocery_items').select('id, name, aisle').eq('group_id', groupId),
   );
-  return data ?? [];
+  return answered<{ name: string; aisle: string | null }>(result);
 }

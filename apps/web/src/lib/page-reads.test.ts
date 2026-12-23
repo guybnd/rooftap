@@ -18,9 +18,7 @@ const repoRoot = path.resolve(__dirname, '../../../..');
 // What was left when the rule arrived (2026-12-21). Only shrink: move a page
 // onto useServerRead, then lower or delete its entry.
 const BASELINE: Record<string, number> = {
-  'apps/mobile/src/app/groceries/shelf-life.tsx': 1,
   'apps/web/src/app/groceries/page.tsx': 1,
-  'apps/web/src/app/groceries/shelf-life/page.tsx': 1,
   'apps/web/src/lib/data-cache.tsx': 2,
 };
 

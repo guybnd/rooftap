@@ -4,6 +4,7 @@
 // for (a member or a name), the day, whether it comes round every year, and
 // a gift budget. "Keep it from" sits behind the details for a surprise party.
 // Native twin: apps/mobile/src/features/occasions/occasion-form-sheet.tsx.
+import { DatePicker } from '@/components/date-picker';
 import { Gift } from "@/components/ui/icons";
 import {
   OCCASION_KINDS,
@@ -103,8 +104,8 @@ export function OccasionFormSheet({
             maxLength={80}
           />
         </FieldRow>
-        <FieldRow label="Day" htmlFor="occasion-date" required error={tried && !date ? 'Pick the day' : null}>
-          <Input id="occasion-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <FieldRow label="Day" required error={tried && !date ? 'Pick the day' : null}>
+          <DatePicker value={date} onChange={setDate} chips={false} minYear={1920} maxYear={new Date().getFullYear() + 5} />
         </FieldRow>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 text-sm text-foreground">Every year</span>

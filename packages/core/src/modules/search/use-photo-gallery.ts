@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authGateway } from '../../auth/gateway';
 import { envRandomUUID, getStoreEnvironment } from '../../data/store-environment';
+import { useReadAgain } from '../../data/use-reachable';
 import { feel } from '../../feel';
 import type { Photo } from '../../types';
 import {
@@ -56,19 +57,25 @@ export function usePhotoGallery<Picked>({
   const [pending, setPending] = useState<Picked[]>([]);
   const [room, setRoom] = useState('');
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const shown = useRef(photos);
   shown.current = photos;
 
   const reload = useCallback(async () => {
-    const result = await listApartmentPhotos(getStoreEnvironment().supabase, apartmentId);
-    if (!result) return;
-    setPhotos(result.photos);
-    setUrls(result.urls);
+    try {
+      const result = await listApartmentPhotos(getStoreEnvironment().supabase, apartmentId);
+      setPhotos(result.photos);
+      setUrls(result.urls);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
   }, [apartmentId]);
 
+  const again = useReadAgain(`home-photos:${apartmentId}`, 'home-photo-links:');
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, again]);
 
   const cancel = useCallback(() => {
     setPending([]);
@@ -117,6 +124,9 @@ export function usePhotoGallery<Picked>({
   return {
     photos,
     urls,
+    /** The photos could not be read and none are kept here: say so with Try again (`reload`). */
+    loadFailed: loadFailed && photos.length === 0,
+    reload: () => void reload(),
     /** Room by room; `openIndex` counts in `photos`. */
     ordered,
     showRooms,
@@ -144,6 +154,8 @@ export function usePhotoGallery<Picked>({
       const before = photos;
       setPhotos((p) => p.filter((x) => x.id !== photo.id));
       if (await deleteApartmentPhoto(getStoreEnvironment().supabase, photo)) {
+        // A read that crossed the delete may have put it back.
+        setPhotos((p) => p.filter((x) => x.id !== photo.id));
         feel('tick');
         setOpenIndex(null);
       } else setPhotos(before);

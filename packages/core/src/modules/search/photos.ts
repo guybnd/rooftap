@@ -6,6 +6,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Photo } from '../../types';
+import { answered, keptRead } from '../../data/kept-reads';
+import { signedOrKept } from '../../data/kept-links';
 import { gateAvailable, gateFileUrls, gateUpload, removeStoredFile } from '../../data/file-gate-client';
 
 export const APARTMENT_PHOTO_BUCKET = 'apartment-photos';
@@ -51,36 +53,41 @@ export async function apartmentPhotoUrls(
   const bucket = supabase.storage.from(APARTMENT_PHOTO_BUCKET);
   const paths = photos.map((photo) => apartmentPhotoPath(photo.storage_path));
   const toSign = [...new Set(paths.filter((path): path is string => path !== null))];
-  // The file gate signs from wherever the file is (.docs/r2-storage.md).
-  const gated = toSign.length > 0 ? await gateFileUrls(APARTMENT_PHOTO_BUCKET, toSign) : undefined;
-  if (gated) return photos.map((photo, i) => (paths[i] === null ? photo.storage_path : (gated.get(paths[i] as string) ?? '')));
-  const signed = new Map<string, string>();
-  if (toSign.length > 0) {
-    const { data } = await bucket.createSignedUrls(toSign, APARTMENT_PHOTO_URL_TTL_SECONDS);
-    for (const row of data ?? []) {
-      if (row.path && row.signedUrl && !row.error) signed.set(row.path, row.signedUrl);
-    }
-  }
+  const links = toSign.length > 0 ? await signedOrKept('home-photo-links', toSign, () => signApartmentPhotos(bucket, toSign)) : new Map<string, string>();
   return photos.map((photo, i) => {
     const path = paths[i];
     if (path === null) return photo.storage_path;
-    return signed.get(path) ?? bucket.getPublicUrl(path).data.publicUrl;
+    return links.get(path) ?? bucket.getPublicUrl(path).data.publicUrl;
   });
+}
+
+type PhotoBucket = ReturnType<SupabaseClient['storage']['from']>;
+
+async function signApartmentPhotos(bucket: PhotoBucket, paths: string[]): Promise<Map<string, string>> {
+  // The file gate signs from wherever the file is (.docs/r2-storage.md).
+  const gated = await gateFileUrls(APARTMENT_PHOTO_BUCKET, paths);
+  if (gated) return gated;
+  const links = new Map<string, string>();
+  const { data } = await bucket.createSignedUrls(paths, APARTMENT_PHOTO_URL_TTL_SECONDS);
+  for (const row of data ?? []) if (row.path && row.signedUrl && !row.error) links.set(row.path, row.signedUrl);
+  return links;
 }
 
 /** An apartment's photos, main photo first then oldest first, with their URLs keyed by photo id. */
 export async function listApartmentPhotos(
   supabase: SupabaseClient,
   apartmentId: string,
-): Promise<{ photos: Photo[]; urls: Record<string, string> } | null> {
-  const { data } = await supabase
-    .from('photos')
-    .select('*')
-    .eq('apartment_id', apartmentId)
-    .order('is_main', { ascending: false })
-    .order('created_at', { ascending: true });
-  if (!data) return null;
-  const photos = data as Photo[];
+): Promise<{ photos: Photo[]; urls: Record<string, string> }> {
+  const photos = await keptRead(`home-photos:${apartmentId}`, async () =>
+    answered<Photo>(
+      await supabase
+        .from('photos')
+        .select('*')
+        .eq('apartment_id', apartmentId)
+        .order('is_main', { ascending: false })
+        .order('created_at', { ascending: true }),
+    ),
+  );
   const list = await apartmentPhotoUrls(supabase, photos);
   const urls: Record<string, string> = {};
   photos.forEach((photo, i) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { DateButton } from "@/components/month-date-picker";
+import { pickerDayLabel, todayISO } from "@homeup/core";
 import { mapToken } from "@/lib/gateways/maps";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -197,12 +199,15 @@ export function ItineraryMap({ initialDate }: { initialDate?: string } = {}) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="date"
+        <DateButton
           value={selectedDate}
-          onChange={(e) => setSelectedDate(e.target.value)}
+          onChange={setSelectedDate}
+          title="Show the day"
+          ariaLabel="Day to show"
           className="rounded-md border border-border bg-card px-3 py-1.5 text-sm"
-        />
+        >
+          {pickerDayLabel(selectedDate, todayISO()) || "Pick a day"}
+        </DateButton>
         <div className="flex rounded-lg border border-border overflow-hidden" role="radiogroup" aria-label="Travel mode for map route">
           {(["walking", "cycling", "driving"] as const).map((p) => (
             <button
