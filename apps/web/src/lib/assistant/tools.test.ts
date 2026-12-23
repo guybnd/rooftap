@@ -34,7 +34,7 @@ describe("assistantTools", () => {
   it("reads documents in the chat but leaves file uploads to connected apps", () => {
     const names = assistantTools(ctx(["documents"]), { settings: { ...DEFAULT_ASSISTANT_SETTINGS, trust: { documents: "act" } } }).map((t) => t.name);
     expect(names).toContain("read_document");
-    expect(names).not.toContain("upload_document");
+    for (const name of ["upload_document", "start_upload", "finish_upload"]) expect(names).not.toContain(name);
   });
 
   it("hides writes under read trust and for read-only members", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentFolder } from '../../types';
 import {
+  addedViaMetadata,
   documentDisplayFilename,
   documentMimeFromBytes,
   documentMimeFromFilename,
@@ -102,6 +103,14 @@ describe('document row footer', () => {
   const name = (id: string) => (id === 'u1' ? 'Guy' : null);
   it('says the Assistant filed a file it uploaded', () => {
     expect(documentFooter({ uploadedBy: 'u1', source: 'capture', metadata: { added_via: 'assistant' } }, name, {})).toBe('Guy · Assistant');
+  });
+  it('names the connected app that filed it, in its own cleaned words', () => {
+    const footer = (app: string | null) => documentFooter({ uploadedBy: 'u1', source: 'capture', metadata: addedViaMetadata(app) }, name, {});
+    expect(footer('Duet')).toBe('Guy · Duet');
+    expect(footer(' Du\u202Eet\n app ')).toBe('Guy · Duet app');
+    expect(footer('x'.repeat(200))).toBe(`Guy · ${'x'.repeat(40)}`);
+    expect(footer('\u200B')).toBe('Guy · Assistant');
+    expect(footer(null)).toBe('Guy · Assistant');
   });
   it('keeps the old footers', () => {
     expect(documentFooter({ uploadedBy: 'u1', source: 'capture', metadata: {} }, name, {})).toBe('Guy');

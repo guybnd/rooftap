@@ -92,7 +92,7 @@ export const SILENT_CATCH_BASELINE: Record<string, number> = {
   "apps/web/src/lib/hooks/use-legal-links.ts": 1,
   "apps/web/src/lib/mcp/tools/agenda-tools.ts": 4,
   "apps/web/src/lib/mcp/tools/bank-tools.ts": 1,
-  "apps/web/src/lib/mcp/tools/documents-tools.ts": 2,
+  "apps/web/src/lib/mcp/tools/documents-tools.ts": 1,
   "apps/web/src/lib/push.ts": 1,
   "apps/web/src/lib/server-updater.ts": 2,
   "apps/web/src/lib/shopper/scout.ts": 1,

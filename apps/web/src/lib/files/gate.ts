@@ -41,7 +41,7 @@ export interface UploadRequest {
 }
 
 export type UploadAnswer =
-  | { ok: true; path: string; url: string; headers: Record<string, string>; store: FileStore["name"] }
+  | { ok: true; path: string; url: string; headers: Record<string, string>; lastsSeconds: number; store: FileStore["name"] }
   | { ok: false; status: 400 | 404; error: string };
 
 export type FileGate = ReturnType<typeof fileGate>;
@@ -319,8 +319,8 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
         if (refusal) return { ok: false, status: 400, error: refusal };
       }
       const path = `${groupId}/${itemId}/${randomUUID()}-${safeFileName(filename)}`;
-      const { url, headers } = await stores.primary.uploadUrl(`${spec.upload.area}/${path}`, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS);
-      return { ok: true, path, url, headers, store: stores.primary.name };
+      const { url, headers, lastsSeconds = UPLOAD_URL_TTL_SECONDS } = await stores.primary.uploadUrl(`${spec.upload.area}/${path}`, mimeType, sizeBytes, UPLOAD_URL_TTL_SECONDS);
+      return { ok: true, path, url, headers, lastsSeconds, store: stores.primary.name };
     },
   };
 }

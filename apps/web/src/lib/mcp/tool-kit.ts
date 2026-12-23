@@ -40,12 +40,22 @@ export interface HouseholdTool {
   undo?: Pick<HouseholdTool, "inputSchema" | "handler">;
 }
 
+/** An app connected over MCP. */
+export interface AppConnection {
+  /** "oauth:<id>" or "pat:<id>". An upload by link belongs to the connection that started it. */
+  id: string;
+  /** What the app calls itself, shown on files it adds. */
+  app: string | null;
+}
+
 export interface HouseholdToolContext {
   admin: Admin;
   userId: string;
   groupId: string | null;
   /** The household's switched-on modules; task tools hide reminders whose owner module is off. */
   enabled: ReadonlySet<ModuleId>;
+  /** The connected app asking (the MCP route sets it). None in the app's own chat. */
+  connection?: AppConnection;
   /** The device asking (cook mode sends it), so a timer the tools start rings there. */
   deviceId?: string | null;
   /**

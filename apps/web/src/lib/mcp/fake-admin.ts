@@ -19,9 +19,13 @@ export function fakeAdmin(tables: Record<string, Row[]>) {
     const filters: ((r: Row) => boolean)[] = [];
     let op: { kind: "select" } | { kind: "update"; patch: Row } | { kind: "insert"; row: Row | Row[] } | { kind: "delete" } = { kind: "select" };
     let limit = Infinity;
-    const rows = () => (tables[table] ??= []).filter((r) => filters.every((f) => f(r))).slice(0, limit);
+    let offset = 0;
+    const rows = () => (tables[table] ??= []).filter((r) => filters.every((f) => f(r))).slice(offset, offset + limit);
+    // select() after a write asks for the rows it touched.
+    let returning = false;
     const b = {
-      select: () => b,
+      select: () => ((returning = op.kind !== "select"), b),
+      is: (k: string, v: null) => (filters.push((r) => (r[k] ?? null) === v), b),
       eq: (k: string, v: unknown) => (
         filters.push((r) =>
           Array.isArray(r[k]) && v === "{}" ? (r[k] as unknown[]).length === 0 : (r[k] ?? (v === false ? false : null)) === v,
@@ -31,7 +35,10 @@ export function fakeAdmin(tables: Record<string, Row[]>) {
       in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), b),
       gte: (k: string, v: string) => (filters.push((r) => String(r[k]) >= v), b),
       lte: (k: string, v: string) => (filters.push((r) => String(r[k]) <= v), b),
+      gt: (k: string, v: string) => (filters.push((r) => String(r[k]) > v), b),
       lt: (k: string, v: string) => (filters.push((r) => String(r[k]) < v), b),
+      // Only a prefix ("abc%"), which is all the app asks for.
+      like: (k: string, v: string) => (filters.push((r) => String(r[k]).startsWith(v.replace(/%$/, ""))), b),
       ilike: (k: string, v: string) => {
         // PostgREST reads * and % as any text and _ as any one character; a backslash escapes the last two.
         const source = v.replace(/\\([%_\\])|[*%]|_|[.+?^${}()|[\]\\]/g, (m, kept?: string) =>
@@ -49,6 +56,7 @@ export function fakeAdmin(tables: Record<string, Row[]>) {
         return b;
       },
       order: () => b,
+      range: (from: number, to: number) => ((offset = from), (limit = to - from + 1), b),
       limit: (n: number) => ((limit = n), b),
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
       update: (patch: Row) => ((op = { kind: "update", patch }), b),
@@ -60,8 +68,9 @@ export function fakeAdmin(tables: Record<string, Row[]>) {
           const gone = new Set(rows());
           tables[table] = (tables[table] ?? []).filter((r) => !gone.has(r));
         }
-        if (op.kind === "update") for (const r of rows()) Object.assign(r, (op as { patch: Row }).patch);
-        return Promise.resolve({ data: op.kind === "select" ? rows() : null, error: null }).then(resolve);
+        const touched = op.kind === "update" ? rows() : [];
+        if (op.kind === "update") for (const r of touched) Object.assign(r, op.patch);
+        return Promise.resolve({ data: op.kind === "select" ? rows() : returning ? touched : null, error: null }).then(resolve);
       },
     };
     return b;

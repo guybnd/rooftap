@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { s3ConfigFromEnv } from "@/lib/r2-sign.mjs";
-import { s3Store } from "./store";
+import { s3Store, supabaseStore } from "./store";
 
 // The S3-compatible adapter: one store for R2 today and AWS S3, Backblaze B2
 // or MinIO later, picked by settings alone (HOUP-848).
@@ -86,5 +86,20 @@ describe("s3Store", () => {
     expect(calls[0].url.pathname).toBe("/b");
     expect(calls[0].url.searchParams.get("prefix")).toBe("documents/g/");
     expect(calls[1].url.searchParams.get("continuation-token")).toBe("t1");
+  });
+});
+
+describe("supabaseStore", () => {
+  const linkFor = (token: string) =>
+    supabaseStore({ storage: { from: () => ({ createSignedUploadUrl: async () => ({ data: { signedUrl: "https://s.test/x", token }, error: null }) }) } } as never).uploadUrl("documents/g/i/a.pdf", "application/pdf", 42, 900);
+
+  it("reads how long an upload link lasts from the link's own token", async () => {
+    // The storage server picks the life: a self-hosted one may use 60 seconds.
+    const token = (exp: unknown) => `h.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.s`;
+    const seconds = (await linkFor(token(Math.floor(Date.now() / 1000) + 60))).lastsSeconds!;
+    expect(seconds).toBeGreaterThan(57);
+    expect(seconds).toBeLessThanOrEqual(60);
+    expect((await linkFor(token("soon"))).lastsSeconds).toBeUndefined();
+    expect((await linkFor("not a token")).lastsSeconds).toBeUndefined();
   });
 });

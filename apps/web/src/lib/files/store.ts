@@ -21,8 +21,11 @@ export interface StoredObject {
 
 export interface FileStore {
   readonly name: "s3" | "supabase";
-  /** A one-time upload URL, pinned to this content type and size where the provider allows. */
-  uploadUrl(key: string, mimeType: string, sizeBytes: number, expiresIn: number): Promise<{ url: string; headers: Record<string, string> }>;
+  /**
+   * A one-time upload URL, pinned to this content type and size where the provider allows.
+   * `lastsSeconds` is set when the provider picks the link's life itself, not `expiresIn`.
+   */
+  uploadUrl(key: string, mimeType: string, sizeBytes: number, expiresIn: number): Promise<{ url: string; headers: Record<string, string>; lastsSeconds?: number }>;
   /**
    * Whether a browser on `origin` may PUT to this store's upload links (the
    * store's CORS rules). Missing when the store needs no such rule. A store
@@ -43,6 +46,21 @@ export interface FileStore {
 }
 
 const TIMEOUT_MS = 30_000;
+
+/**
+ * Seconds until a Supabase Storage upload token runs out. Its server picks the
+ * life (2 hours hosted, a setting when self-hosted) and writes it in the token.
+ * Undefined when the token can't be read.
+ */
+function tokenLastsSeconds(token: string): number | undefined {
+  try {
+    const { exp } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { exp?: unknown };
+    return typeof exp === "number" ? Math.max(0, exp - Math.floor(Date.now() / 1000)) : undefined;
+  } catch {
+    // Not a token we know. Only the link's shown end time depends on it.
+    return undefined;
+  }
+}
 
 type S3Config = NonNullable<ReturnType<typeof s3ConfigFromEnv>>;
 
@@ -171,7 +189,7 @@ export function supabaseStore(admin: Admin): FileStore {
       const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
       if (error || !data) throw new Error(`Supabase upload slot failed: ${error?.message ?? "no data"}`);
       // A plain PUT of the file's bytes, as supabase-js's uploadToSignedUrl sends it.
-      return { url: data.signedUrl, headers: { "Content-Type": mimeType, "x-upsert": "false" } };
+      return { url: data.signedUrl, headers: { "Content-Type": mimeType, "x-upsert": "false" }, lastsSeconds: tokenLastsSeconds(data.token) };
     },
     async viewUrl(key, expiresIn) {
       const { bucket, path } = splitKey(key);

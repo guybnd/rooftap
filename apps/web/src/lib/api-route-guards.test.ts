@@ -56,6 +56,7 @@ const ROUTES: Record<string, RouteRule> = {
 
   "account/delete": { auth: "session", module: null, why: "deleting your own account" },
   "auth/bypass": { auth: "public", module: null, why: "test login, 404 in production unless ALLOW_AUTH_BYPASS" },
+  "uploads/cleanup": { auth: "cron", module: null, why: "removes unfinished uploads of every household" },
   "demo/reset": { auth: "cron", module: null, why: "resets the demo household, 404 unless the server has a demo account" },
   "demo/stress-reset": { auth: "cron", module: null, why: "resets the stress test household (heavy data for speed runs), 404 unless the server has a demo account" },
 

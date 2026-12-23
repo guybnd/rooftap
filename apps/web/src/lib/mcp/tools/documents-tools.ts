@@ -1,12 +1,13 @@
 import { z } from "zod";
 import {
-  ADDED_VIA_ASSISTANT,
+  addedViaMetadata,
   ASSISTANT_FOLDER_NAME_MAX,
   ASSISTANT_UPLOAD_MAX_BYTES,
   ASSISTANT_UPLOAD_MAX_LABEL,
   DOCUMENT_TEXT_PAGE_CHARS,
   FOLDER_COLOURS,
   FOLDER_ICONS,
+  LINK_UPLOAD_MAX_LABEL,
   addDaysISO,
   canMoveFolder,
   compareStrings,
@@ -28,6 +29,8 @@ import {
   type DocumentFolder,
 } from "@homeup/core";
 import { documentUploadRefusal, readDocumentFile, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
+import { makeFolderPath } from "@/lib/household-folders";
+import { finishUpload, startUpload } from "@/lib/uploads/pending-uploads";
 import { ISO_DATE, compact, fail, ok, personToday, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 
 // Documents: the household's filed papers. find_documents finds them by
@@ -72,22 +75,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const { admin, userId } = ctx;
   const { tools, tool, db, groupId } = toolRegistrar(ctx);
 
-  /**
-   * The folder at a path of names, made where it is missing. One call at a
-   * time per household plans and makes folders, so two calls in one turn share
-   * a new folder instead of making two.
-   */
-  const folderAt = (names: readonly string[]) =>
-    oneAtATime(groupId, async () => {
-      const plan = planFolderPath(await db.rows<DocumentFolder>("document_folders"), names);
-      let parent = plan.parentId;
-      for (const name of plan.missing) {
-        const folder = crypto.randomUUID();
-        await db.insert("document_folders", { id: folder, name, parent_id: parent, created_by: userId });
-        parent = folder;
-      }
-      return { folderId: parent, made: plan.missing };
-    });
+  const folderAt = (names: readonly string[]) => makeFolderPath(db, names);
 
   /**
    * Changes a file, and keeps its expiry reminder on the same name and date, as
@@ -226,7 +214,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "upload_document",
     {
       description:
-        `Documents: file a PDF or a picture (JPG, PNG, WebP) in Documents. file_base64 is the file's bytes in base64, at most ${ASSISTANT_UPLOAD_MAX_LABEL}. folder is a path of folder names, root first ("Israel / Insurance"); folders that don't exist yet are made. Give it a short title and the closest type. The row shows it was added by the Assistant.`,
+        `Documents: file a PDF or a picture (JPG, PNG, WebP) in Documents. file_base64 is the file's bytes in base64, at most ${ASSISTANT_UPLOAD_MAX_LABEL}. For anything bigger, or when you can send a file over HTTP, use start_upload. folder is a path of folder names, root first ("Israel / Insurance"); folders that don't exist yet are made. Give it a short title and the closest type. The row shows which app added it.`,
       inputSchema: {
         // Base64 of the largest file, plus room for a data: prefix.
         file_base64: z.string().min(1).max(Math.ceil((ASSISTANT_UPLOAD_MAX_BYTES * 4) / 3) + 128),
@@ -268,7 +256,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
           source: "capture",
           expiry_date: expiry_date ?? null,
           tags: normalizeTags(tags),
-          metadata: { added_via: ADDED_VIA_ASSISTANT },
+          metadata: addedViaMetadata(ctx.connection?.app),
           uploaded_by: userId,
           folder_id: folderId,
         });
@@ -287,6 +275,67 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         await removeStoredDocumentFile(admin, path, where).catch(() => undefined);
         throw err;
       }
+    },
+    null,
+  );
+
+  const uploadOwner = () => (ctx.connection ? { admin, db, userId, groupId, connection: ctx.connection } : null);
+  const NOT_CONNECTED = "Only a connected app can send a file by link.";
+
+  tool(
+    "start_upload",
+    {
+      description:
+        `Documents: get a link to send one file, a PDF or a picture (JPG, PNG, WebP) of at most ${LINK_UPLOAD_MAX_LABEL} (less when the household's plan allows less). Then send the file's bytes to upload_url with an HTTP PUT and exactly the headers given (curl -T file -H "Content-Type: ..." "<upload_url>"), and call finish_upload with upload_id. size_bytes is the file's exact size. The link works until expires_at; treat it as a secret. Nothing shows in Documents until finish_upload.`,
+      inputSchema: {
+        filename: z.string().min(1).max(200),
+        mime_type: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
+        size_bytes: z.number().int().positive(),
+      },
+    },
+    async ({ filename, mime_type, size_bytes }) => {
+      const owner = uploadOwner();
+      if (!owner) return fail(NOT_CONNECTED);
+      const started = await startUpload(owner, { filename, mimeType: mime_type, sizeBytes: size_bytes });
+      return "error" in started ? fail(started.error!) : ok(started);
+    },
+    null,
+  );
+
+  tool(
+    "finish_upload",
+    {
+      description:
+        "Documents: file what was sent to a start_upload link. Rooftap checks the file, then names and files it by what it says, like a file added in the app. Pass title, doc_type, folder, tags or expiry_date only when the person told you: those stay as you give them. folder is a path of folder names, root first; missing ones are made. Safe to call again: it never files the same upload twice.",
+      inputSchema: {
+        upload_id: z.string(),
+        title: z.string().max(120).optional(),
+        doc_type: z.enum(DOC_TYPES).optional(),
+        folder: z.string().max(400).optional(),
+        tags: z.array(z.string().max(40)).max(10).optional(),
+        expiry_date: ISO_DATE.optional(),
+      },
+    },
+    async ({ upload_id, ...details }) => {
+      const owner = uploadOwner();
+      if (!owner) return fail(NOT_CONNECTED);
+      const done = await finishUpload(owner, upload_id, details);
+      if ("error" in done) return fail(done.error);
+      const doc = done.document;
+      const folders = doc.folder_id ? await db.rows<DocumentFolder>("document_folders") : [];
+      return ok(
+        compact({
+          ok: true,
+          id: doc.id,
+          title: doc.title || doc.filename,
+          type: doc.doc_type,
+          folder: folderBreadcrumb(folders, doc.folder_id).map((f) => f.name).join(" / "),
+          expiry_date: doc.expiry_date,
+          tags: doc.tags,
+          already_filed: done.already || null,
+          link: doc.folder_id ? `/documents?folder=${doc.folder_id}` : "/documents",
+        }),
+      );
     },
     null,
   );
@@ -526,17 +575,4 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   );
 
   return tools;
-}
-
-/** Runs one household's folder work after the previous call's, in this server process. */
-const folderQueues = new Map<string, Promise<unknown>>();
-function oneAtATime<T>(groupId: string, work: () => Promise<T>): Promise<T> {
-  const before = folderQueues.get(groupId) ?? Promise.resolve();
-  const run = before.then(work, work);
-  const settled = run.catch(() => undefined);
-  folderQueues.set(groupId, settled);
-  void settled.then(() => {
-    if (folderQueues.get(groupId) === settled) folderQueues.delete(groupId);
-  });
-  return run;
 }

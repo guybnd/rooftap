@@ -82,7 +82,7 @@ async function listTools(): Promise<{ name: string; description: string }[]> {
 const toolNames = async () => (await listTools()).map((t) => t.name).sort();
 
 const ALL_NAMES = MCP_TOOLS.map((t) => t.name).sort();
-const BLOCKED = ["add_gift_ideas", "add_occasion", "add_wishlist_items", "read_document", "upload_document"];
+const BLOCKED = ["add_gift_ideas", "add_occasion", "add_wishlist_items", "finish_upload", "read_document", "start_upload", "upload_document"];
 
 function limited() {
   sharedDevice = true;

@@ -187,12 +187,14 @@ Two features need a request on a timer. Set `CRON_SECRET` in `.env` and send it 
 |---|---|---|
 | `GET /api/shopper/refresh` | Checks prices for watched Shopper items. See [shopper-sources.md](shopper-sources.md). | Daily |
 | `GET /api/money/summaries` | Posts the money summaries people ask for in Costs to the household's Assistant chat: a weekly note on Sunday and a monthly recap on the 1st. It runs for households with the Assistant, Costs and Money insights. A shared Up Bank connection gives the weekly note on its own. | Daily, in the morning |
+| `GET /api/uploads/cleanup` | Removes files that a connected app started to send by link and did not finish. It only touches uploads that started more than 24 hours ago. | Daily |
 
 For example, in the host's crontab:
 
 ```
 0 5 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-server/api/shopper/refresh
 0 8 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-server/api/money/summaries
+0 3 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://your-server/api/uploads/cleanup
 ```
 
 Each note posts once per week or month, so a second run does nothing. The older `GET /api/up-bank/digest` still works. It posts only the weekly note. If your crontab calls it, you can replace it with the daily request above.

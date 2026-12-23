@@ -28,7 +28,7 @@ export const MCP_SCOPE = "mcp";
 // person, but anyone in the room hears the answers. The mark lives on the
 // connection (oauth_tokens.shared_device), not on the app, so the same app can
 // be a private connection for one person and a shared one for another.
-const SHARED_DEVICE_HIDDEN_TOOLS: ReadonlySet<string> = new Set(["add_occasion", "add_gift_ideas", "add_wishlist_items", "read_document", "upload_document"]);
+const SHARED_DEVICE_HIDDEN_TOOLS: ReadonlySet<string> = new Set(["add_occasion", "add_gift_ideas", "add_wishlist_items", "read_document"]);
 
 const MAX_REDIRECT_URIS = 10;
 const MAX_URI_LENGTH = 2000;
@@ -131,8 +131,8 @@ function secretMatches(client: OAuthClient, sent: string | null): boolean {
 }
 
 /** A tool a shared-device connection may see and call. Other connections are not limited here. */
-export function sharedDeviceAllows(tool: { name: string }): boolean {
-  return !SHARED_DEVICE_HIDDEN_TOOLS.has(tool.name);
+export function sharedDeviceAllows(tool: { name: string; addsFile?: true }): boolean {
+  return !tool.addsFile && !SHARED_DEVICE_HIDDEN_TOOLS.has(tool.name);
 }
 
 export async function saveClient(admin: SupabaseClient, client: OAuthClient): Promise<boolean> {
@@ -349,10 +349,18 @@ export async function refreshAccessToken(admin: SupabaseClient, params: ParamSou
 export interface OAuthIdentity {
   userId: string;
   tokenId: string;
+  /** What the app called itself when it registered. */
+  clientName: string | null;
   /** The person marked this connection as a shared device on the consent screen. */
   sharedDevice: boolean;
   /** What the person lets this app do (core app-access.ts). */
   access: AppAccess;
+}
+
+/** The name the connection's app registered with, from an embedded oauth_clients. */
+function clientNameOf(row: { oauth_clients?: unknown }): string | null {
+  const client = row.oauth_clients as { client_name: string | null } | { client_name: string | null }[] | null | undefined;
+  return (Array.isArray(client) ? client[0]?.client_name : client?.client_name) ?? null;
 }
 
 export function isOAuthAccessToken(authHeader: string | null): boolean {
@@ -367,7 +375,7 @@ export async function resolveOAuthUser(admin: SupabaseClient, authHeader: string
   const { data: row } = await admin
     .from("oauth_tokens")
     // "*" so shared_device is read when it exists, and older schemas still work.
-    .select("*")
+    .select("*,oauth_clients(client_name)")
     .eq("access_token_hash", hashToken(token))
     .maybeSingle();
 
@@ -376,7 +384,7 @@ export async function resolveOAuthUser(admin: SupabaseClient, authHeader: string
 
   // Builders are lazy: an un-awaited update never reaches the database.
   await admin.from("oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
-  return { userId: row.user_id, tokenId: row.id, sharedDevice: row.shared_device === true, access: storedAppAccess(row) };
+  return { userId: row.user_id, tokenId: row.id, clientName: clientNameOf(row), sharedDevice: row.shared_device === true, access: storedAppAccess(row) };
 }
 
 // Same budget and fail-open rule as checkPatRateLimit.
@@ -404,11 +412,9 @@ export async function listConnections(admin: SupabaseClient, userId: string): Pr
     .order("created_at", { ascending: false });
 
   return (data ?? []).map((row) => {
-    const client = row.oauth_clients as { client_name: string | null } | { client_name: string | null }[] | null;
-    const name = Array.isArray(client) ? client[0]?.client_name : client?.client_name;
     return {
       id: row.id,
-      clientName: name || "Unnamed app",
+      clientName: clientNameOf(row) || "Unnamed app",
       createdAt: row.created_at,
       lastUsedAt: row.last_used_at,
       sharedDevice: row.shared_device === true,

@@ -1,0 +1,21 @@
+diff --git a/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js b/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js
+--- a/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js
++++ b/node_modules/vitest/dist/chunks/cli-api.BK8pd4xc.js
+@@ -2791,7 +2791,7 @@
+ 	RunnerState["STOPPED"] = "stopped";
+ 	return RunnerState;
+ }(RunnerState || {});
+-const START_TIMEOUT = 6e4;
++const START_TIMEOUT = 18e4;
+ const STOP_TIMEOUT = 6e4;
+ /** @experimental */
+ class PoolRunner {
+@@ -3392,7 +3392,7 @@
+ 	}
+ }
+ 
+-const WORKER_START_TIMEOUT = 9e4;
++const WORKER_START_TIMEOUT = 18e4;
+ class Pool {
+ 	maxWorkers = 0;
+ 	workerIds = /* @__PURE__ */ new Map();

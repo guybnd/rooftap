@@ -137,6 +137,10 @@ describe("changing household moves every table", () => {
     expect(rules.filter((r) => !schema.household.has(r.table)).map((r) => r.table)).toEqual([]);
   });
 
+  it("leaves a file that an app is still sending behind, and never counts it", () => {
+    expect(newestFunction("household_table_rules")).toMatch(/\('pending_uploads', false, null, null\)/);
+  });
+
   it("finds every table that belongs to a household by its group_id", () => {
     expect([...schema.otherLinks]).toEqual([]);
   });

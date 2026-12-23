@@ -1043,8 +1043,9 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
 
 /**
  * A document row's footer, the same on web and phone: who filed it, and where
- * it came from when that isn't a capture here (the Assistant, or the service a
- * legacy file belongs to, as plain text: it has no portal to open, PC1).
+ * it came from when that isn't a capture here (the connected app
+ * that added it, the Assistant, or the service a legacy file belongs to, as
+ * plain text: it has no portal to open, PC1).
  */
 export function documentFooter(
   doc: Pick<UnifiedDocument, 'uploadedBy' | 'source' | 'impliedEntity' | 'metadata'>,
@@ -1054,7 +1055,7 @@ export function documentFooter(
   const origin = doc.impliedEntity
     ? serviceLabel(doc.impliedEntity.type, doc.impliedEntity.id, costNames)
     : doc.metadata?.added_via === ADDED_VIA_ASSISTANT
-      ? 'Assistant'
+      ? (typeof doc.metadata.added_via_app === 'string' && doc.metadata.added_via_app) || 'Assistant'
       : doc.source !== 'capture' && doc.source !== 'other'
         ? SOURCE_LABEL[doc.source]
         : null;

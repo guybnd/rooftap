@@ -11,7 +11,7 @@ describe('app access levels', () => {
 
   // The whole list on purpose: a tool newly marked addsFile must be added here by hand.
   it('read and add files adds only the tools that add a file', () => {
-    expect(allowed('files').filter((n) => !allowed('read').includes(n))).toEqual(['upload_document']);
+    expect(allowed('files').filter((n) => !allowed('read').includes(n))).toEqual(['upload_document', 'start_upload', 'finish_upload']);
   });
 
   it('full access gets every tool', () => {

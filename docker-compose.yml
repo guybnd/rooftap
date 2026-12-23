@@ -209,6 +209,9 @@ services:
       AUTH_JWT_SECRET: ${JWT_SECRET}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
       FILE_SIZE_LIMIT: "52428800"
+      # An upload link works for 2 hours, as on hosted Supabase. The image's own
+      # default is 60 seconds, too short for an app that sends a file by link.
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: "7200"
       STORAGE_BACKEND: file
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
       TENANT_ID: stub

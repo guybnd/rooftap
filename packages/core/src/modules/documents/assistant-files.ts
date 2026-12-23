@@ -13,6 +13,17 @@ export type AcceptedDocumentType = 'image/jpeg' | 'image/png' | 'image/webp' | '
 
 /** metadata.added_via on a document the Assistant filed (upload_document). */
 export const ADDED_VIA_ASSISTANT = 'assistant';
+const APP_NAME_MAX = 40;
+
+/**
+ * The metadata of a document a tool filed: by the Assistant, or by the
+ * connected app of this name. An app names itself, so the name is cleaned and
+ * cut before the household sees it on the file's row (documentFooter).
+ */
+export function addedViaMetadata(app?: string | null): { added_via: string; added_via_app?: string } {
+  const name = [...(app ?? '').replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, APP_NAME_MAX).join('').trim();
+  return { added_via: ADDED_VIA_ASSISTANT, ...(name ? { added_via_app: name } : {}) };
+}
 
 /** A folder path never nests deeper than this when the Assistant names it. */
 export const ASSISTANT_FOLDER_DEPTH = 8;
@@ -26,6 +37,9 @@ export const DOCUMENT_TEXT_PAGE_CHARS = 10_000;
  */
 export const ASSISTANT_UPLOAD_MAX_BYTES = 3 * 1024 * 1024;
 export const ASSISTANT_UPLOAD_MAX_LABEL = '3 MB';
+/** The largest file a connected app may send by link (start_upload). The server reads it whole to check it. */
+export const LINK_UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+export const LINK_UPLOAD_MAX_LABEL = '25 MB';
 
 /** "Israel / Insurance" or "Israel/Insurance" as folder names, root first. */
 export function splitFolderPath(path: string | null | undefined): string[] {

@@ -7,7 +7,7 @@
 // packages/config/vitest-limits.mjs, high enough that only a hang reaches it:
 // every vitest config spreads it, and no test or hook sets its own.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -71,6 +71,18 @@ describe("test time limits", () => {
       return !source.includes("@homeup/config/vitest-limits.mjs") || !/^\s*\.\.\.testLimits,$/m.test(source) || /\b(testTimeout|hookTimeout)\b/.test(source);
     });
     expect(offenders, "Spread `...testLimits` from @homeup/config/vitest-limits.mjs into `test`, and set no other limit.").toEqual([]);
+  });
+
+  // Vitest gives a worker 60 seconds to start and has no setting for it. On a
+  // full CI machine a good run failed on that (HOUP-1161), so a patch in
+  // patches/ raises it. A new vitest version needs the patch again.
+  it("cover the start of a vitest worker too", () => {
+    const dir = path.join(repoRoot, "node_modules/vitest/dist/chunks");
+    const limits = readdirSync(dir)
+      .filter((f) => f.endsWith(".js"))
+      .flatMap((f) => [...readFileSync(path.join(dir, f), "utf8").matchAll(/^const (?:WORKER_)?START_TIMEOUT = ([\de_]+);/gm)])
+      .map((m) => Number(m[1]!.replaceAll("_", "")));
+    expect(limits, "Patch vitest's own start limits to the shared one: see patches/vitest+*.patch.").toEqual([testLimits.testTimeout, testLimits.testTimeout]);
   });
 
   it("are never set by one test or hook", () => {
