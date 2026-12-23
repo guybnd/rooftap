@@ -33,7 +33,6 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenLink } from '@/lib/use-open-link';
-import { useSettingsApp } from "@/lib/use-save-settings";
 import { PageHead } from '@/components/ui/page-head';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -74,7 +73,7 @@ function InsuranceScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [gapsOpen, setGapsOpen] = useState(false);
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels);
 
   const members = useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);

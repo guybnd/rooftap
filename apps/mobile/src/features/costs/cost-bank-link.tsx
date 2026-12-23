@@ -6,10 +6,9 @@
 // warning (status hue in a small dose). Shows only for a saved line once this
 // person has Up connected on a server that links (core up-overview.ts).
 // Web twin: apps/web/src/app/costs/cost-bank-link.tsx.
-import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { FieldRow, FormSection, Input, Switch, Text, cn } from '@homeup/ui';
-import { formatMoney, timeAgo, useCostMergeTargets, useUpConnected, useUpOverview, usePaidFromUp, bankMatchLabel, type BankPayee, type CostCategory, type CostItem } from '@homeup/core';
+import { formatMoney, timeAgo, useCostMergeTargets, useUpConnected, useUpOverview, usePaidFromUp, usePayeeSearch, bankMatchLabel, type CostCategory, type CostItem } from '@homeup/core';
 import { upBankApi } from './up-bank-api';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -150,28 +149,7 @@ function PayeePicker({
   onPick: (match: string) => void;
   onCancel: () => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [payees, setPayees] = useState<BankPayee[] | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => {
-      upBankApi
-        .payees({ category, query: query.trim() })
-        .then((p) => {
-          if (live) setPayees(p);
-        })
-        .catch(() => {
-          if (live) setPayees([]);
-        });
-    }, 200);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [category, query]);
-
-  const typed = query.trim();
+  const { query, setQuery, typed, payees, offerTyped } = usePayeeSearch(upBankApi, category);
   return (
     <View className="gap-2">
       <FieldRow hint="Pick who you pay, or type part of their name. Start with # for an Up tag.">
@@ -183,7 +161,7 @@ function PayeePicker({
         </View>
       </FieldRow>
       <View className="rounded-2xl bg-muted/40">
-        {typed.length >= 2 && !payees?.some((p) => p.match.toLowerCase() === typed.toLowerCase()) && (
+        {offerTyped && (
           <PayeeRow
             title={typed.startsWith('#') ? `Tagged ${typed}` : `Payments containing "${typed}"`}
             meta="Use what you typed"

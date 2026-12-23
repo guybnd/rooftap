@@ -17,33 +17,12 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, Receipt, Wallet } from '@homeup/ui/src/icons';
 import { Card, PopPressable, ProgressBar, Text, popSticker, usePopPage, useThemeMaterial } from '@homeup/ui';
-import {
-  SPACE_COLLAPSED_ROWS,
-  buildBillsLens,
-  buildBudgetLens,
-  costItems$,
-  daysUntilLabel,
-  formatMoney,
-  goalStatus,
-  goalTone,
-  monthLongName,
-  readRecentSpendPrefs,
-  useCurrentCostMonth,
-  useInsightMarks,
-  useModules,
-  useMonthTotals,
-  useStoreHelpers,
-  type CostInsightMarks,
-  type CostItem,
-  type Group,
-  MONEY_SPACE_FILL_CLASS,
-} from '@homeup/core';
+import { billsSpace, useBudgetSpace, type CostItem, type Group } from '@homeup/core';
 import { CostModal } from '@/features/costs/cost-modal';
 import { CATEGORY_BAR_FILL, CategoryChip } from '@/features/costs/cost-card';
 import { CostsGlanceCard } from '@/features/costs/costs-glance';
 import { GoalStatusLines } from '@/features/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings } from '@/lib/use-save-settings';
 import { TileHeader } from './section-tiles';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -64,10 +43,7 @@ export function BudgetSpace({
   now: Date;
 }) {
   const router = useRouter();
-  const modules = useModules();
   const { userSettings } = useDataCache();
-  const { writeRow } = useStoreHelpers(costItems$(group.id), currentUserId);
-  const [modalOpen, setModalOpen] = React.useState(false);
   // Pop: Add cost is a quiet sticker (tint, ink outline, hard drop), so it reads as a button.
   const addCostMaterial = useThemeMaterial();
   const addCostPage = usePopPage();
@@ -75,20 +51,17 @@ export function BudgetSpace({
   const addCostPop = addCostMaterial.pop
     ? popSticker(addCostPage.tints.buttonFill, addCostPage.look)
     : undefined;
-  const month = useCurrentCostMonth(costItems);
-  const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));
-  // Before the bank's payments are in (month null) no total shows: one without them jumps once they land.
-  const status = month ? goalStatus(month, budgetCents, now) : [];
-  const tone = month ? goalTone(month, budgetCents, now) : 'neutral';
-  const discount = lens.endingDiscounts[0];
-  const bars = expanded && month ? lens.categories : [];
   const openCosts = () => router.push('/costs');
-
-  // Worth a look keeps the marks Costs keeps (user_settings.money_insight_marks).
-  const insightsOn = modules.feature('hub.money-insights');
-  const { save } = useSaveSettings();
-  const saveMarks = React.useCallback((marks: CostInsightMarks) => save({ money_insight_marks: marks }), [save]);
-  const [marks, onMarks] = useInsightMarks(userSettings?.money_insight_marks, modules.server('costs.insight-marks') ? saveMarks : null);
+  const { figure, meter, askForGoal, status, discountNote, bars, glance, addCost, sheet } = useBudgetSpace({
+    group,
+    currentUserId,
+    costItems,
+    budgetCents,
+    expanded,
+    now,
+    settings: userSettings,
+    openCosts,
+  });
 
   return (
     <View>
@@ -96,30 +69,22 @@ export function BudgetSpace({
         <View className="gap-4 px-4">
           <Pressable onPress={openCosts} accessibilityRole="button" accessibilityLabel="Budget, open Costs" className="gap-2">
             <TileHeader Icon={Wallet} sectionId="costs" title="Budget" />
-            {month ? (
+            {figure ? (
               <View className="flex-row items-baseline gap-2 pt-2">
                 <Text className="text-title font-semibold text-foreground" style={tabular}>
-                  {formatMoney(month.paidCents)}
+                  {figure.paid}
                 </Text>
                 <Text className="text-caption text-muted-foreground" style={tabular}>
-                  {budgetCents != null ? `of ${formatMoney(budgetCents)}` : `spent in ${monthLongName(month.month)}`}
+                  {figure.of}
                 </Text>
               </View>
             ) : (
               <View className="mt-2 h-7 w-32 rounded-md bg-muted" accessibilityLabel="Reading your bank payments" />
             )}
-            {!month ? null : budgetCents != null ? (
-              // Solid: paid so far. Faint: what is still to come this month.
-              <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={MONEY_SPACE_FILL_CLASS[tone]} status={tone === 'success' ? 'fine' : undefined} className="h-[3px]" />
-            ) : (
-              <Text className="text-caption text-muted-foreground">Set a monthly budget in Costs to track spend against it.</Text>
-            )}
+            {meter && <ProgressBar {...meter} className="h-[3px]" />}
+            {askForGoal && <Text className="text-caption text-muted-foreground">Set a monthly budget in Costs to track spend against it.</Text>}
             <GoalStatusLines lines={status} />
-            {discount && (
-              <Text className="text-caption text-warning">
-                {discount.label} discount ends {daysUntilLabel(discount.days)}.
-              </Text>
-            )}
+            {discountNote && <Text className="text-caption text-warning">{discountNote}</Text>}
           </Pressable>
           {bars.length > 0 && (
             <View className="gap-3" accessibilityLabel="By category">
@@ -130,29 +95,19 @@ export function BudgetSpace({
                       {c.label}
                     </Text>
                     <Text className="font-mono text-caption text-muted-foreground" style={tabular}>
-                      {formatMoney(c.cents)}
+                      {c.amount}
                     </Text>
                   </View>
-                  <ProgressBar value={c.cents} total={lens.spentCents} fillClassName={CATEGORY_BAR_FILL[c.key]} className="h-[3px]" />
+                  <ProgressBar value={c.value} total={c.total} fillClassName={CATEGORY_BAR_FILL[c.key]} className="h-[3px]" />
                 </View>
               ))}
             </View>
           )}
           <View className="-mx-4">
-            <CostsGlanceCard
-              bare
-              items={costItems}
-              goalCents={budgetCents}
-              current
-              recentPrefs={readRecentSpendPrefs(userSettings?.costs_recent_spend)}
-              insights={insightsOn ? { marks, onMarks, onRemind: null } : null}
-              onOpenPayments={openCosts}
-              onOpenItem={openCosts}
-              onOpenCategory={openCosts}
-            />
+            <CostsGlanceCard {...glance} />
           </View>
           <PopPressable
-            onPress={() => setModalOpen(true)}
+            onPress={addCost}
             accessibilityRole="button"
             accessibilityLabel="Add cost"
             hitSlop={6}
@@ -165,27 +120,14 @@ export function BudgetSpace({
         </View>
       </Card>
 
-      <CostModal
-        key={modalOpen ? 'open' : 'closed'}
-        open={modalOpen}
-        groupId={group.id}
-        currentUserId={currentUserId}
-        onClose={() => setModalOpen(false)}
-        onSave={(saved) => {
-          writeRow(saved);
-          setModalOpen(false);
-        }}
-      />
+      <CostModal key={sheet.key} open={sheet.open} groupId={group.id} currentUserId={currentUserId} onClose={sheet.close} onSave={sheet.onSave} />
     </View>
   );
 }
 
 export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]; expanded: boolean; now: Date }) {
   const router = useRouter();
-  const lens = buildBillsLens(costItems, now);
-  const rows = expanded ? lens.rows : lens.rows.slice(0, SPACE_COLLAPSED_ROWS);
-  const byId = new Map(costItems.map((c) => [c.id, c]));
-  const hidden = lens.rows.length - rows.length;
+  const { empty, due, rows, hidden } = billsSpace(costItems, expanded, now);
 
   return (
     <Pressable onPress={() => router.push('/costs')} accessibilityRole="button" accessibilityLabel="Bills">
@@ -197,44 +139,40 @@ export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]
             title="Bills"
             right={<Text className="text-caption text-muted-foreground">Next 30 days</Text>}
           />
-          {lens.rows.length === 0 ? (
+          {empty ? (
             <Text className="text-body text-muted-foreground">No bills due in the next 30 days.</Text>
           ) : (
             <>
-              {lens.dueCount > 0 && (
+              {due && (
                 <View className="flex-row items-baseline gap-2">
                   <Text className="text-title font-semibold text-foreground" style={tabular}>
-                    {formatMoney(lens.totalCents)}
+                    {due.total}
                   </Text>
                   <Text className="text-caption text-muted-foreground" style={tabular}>
-                    due across {lens.dueCount} {lens.dueCount === 1 ? 'bill' : 'bills'}
+                    {due.across}
                   </Text>
                 </View>
               )}
               <View>
-                {rows.map((row, index) => {
-                  const cost = byId.get(row.costId);
-                  const when = row.discountEnding ? `Discount ends ${daysUntilLabel(row.days)}` : daysUntilLabel(row.days);
-                  return (
-                    <View key={row.key} className={`flex-row items-center gap-3 py-2.5 ${index > 0 ? 'border-t border-border' : ''}`}>
-                      {cost && <CategoryChip category={cost.category} />}
-                      <View className="min-w-0 flex-1 gap-0.5">
-                        <Text numberOfLines={1} className="text-body font-medium text-foreground">
-                          {row.name}
-                        </Text>
-                        <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                          <Text className={row.discountEnding ? 'text-caption text-warning' : 'text-caption text-muted-foreground'}>{when}</Text>
-                          {row.provider ? ` · ${row.provider}` : ''}
-                        </Text>
-                      </View>
-                      {row.cents != null && (
-                        <Text className="font-mono text-body text-foreground" style={tabular}>
-                          {formatMoney(row.cents)}
-                        </Text>
-                      )}
+                {rows.map((row, index) => (
+                  <View key={row.key} className={`flex-row items-center gap-3 py-2.5 ${index > 0 ? 'border-t border-border' : ''}`}>
+                    {row.category && <CategoryChip category={row.category} />}
+                    <View className="min-w-0 flex-1 gap-0.5">
+                      <Text numberOfLines={1} className="text-body font-medium text-foreground">
+                        {row.name}
+                      </Text>
+                      <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                        <Text className={row.warn ? 'text-caption text-warning' : 'text-caption text-muted-foreground'}>{row.when}</Text>
+                        {row.provider ? ` · ${row.provider}` : ''}
+                      </Text>
                     </View>
-                  );
-                })}
+                    {row.amount && (
+                      <Text className="font-mono text-body text-foreground" style={tabular}>
+                        {row.amount}
+                      </Text>
+                    )}
+                  </View>
+                ))}
               </View>
               {hidden > 0 && (
                 <Text className="text-caption text-muted-foreground" style={tabular}>

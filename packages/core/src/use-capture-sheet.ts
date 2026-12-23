@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAssistantUnread } from './modules/assistant/assistant-answers';
-import { openAssistantPopup } from './modules/assistant/assistant-popup';
+import { askAssistant } from './assistant-door';
 import { looksLikeQuestion } from './modules/assistant/assistant-view';
 import { useGroceryAux } from './modules/groceries/use-grocery-aux';
 import { useSetupStores } from './modules/setup/use-setup-list';
@@ -107,9 +107,7 @@ export function useCaptureSheet({
   const canAsk = modules.feature('capture.ask') && isOnline;
   const chat = (request: { ask?: string }) => {
     close();
-    // The pop-up chat opens over this page, or the chat page where the pop-up is not mounted.
-    if (openAssistantPopup(request)) return;
-    go(request.ask ? `/assistant/new?kind=quick&ask=${encodeURIComponent(request.ask)}` : '/assistant/new?kind=quick');
+    askAssistant(go, request);
   };
 
   return {

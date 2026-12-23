@@ -596,9 +596,6 @@ export function ApartmentCard({ apartment, agent, agents: linkedAgents, commentC
           onOpenChange={setBookingModalOpen}
           appointment={appointment}
           apartmentId={apartment.id}
-          apartmentAddress={apartment.address}
-          apartmentSuburb={apartment.suburb}
-          listingUrl={apartment.listing_url}
         />
       </Link>
       {rowMenu.menu}

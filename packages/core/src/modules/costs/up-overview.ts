@@ -519,13 +519,3 @@ function useThisMonthKeys(): string[] {
 function monthKeyOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-
-/** What a cost line was really paid in a YYYY-MM month, or null when the bank has nothing for it. */
-export function useCostActual(costItemId: string, month: string | undefined): number | null {
-  const { data } = useUpOverview();
-  return useMemo(() => {
-    if (!month || !data?.actuals) return null;
-    const hit = data.actuals.filter((a) => a.costItemId === costItemId && a.month === month);
-    return hit.length ? hit.reduce((sum, a) => sum + a.cents, 0) : null;
-  }, [data, costItemId, month]);
-}

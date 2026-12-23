@@ -50,7 +50,6 @@ import {
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenLink } from '@/lib/use-open-link';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { KIND_ICON } from '@/features/insurance/kind-icon';
@@ -73,7 +72,7 @@ export default function InsuranceScreen() {
   const editing = useSheetValue<Editing>();
   const checking = useSheetValue<string>();
   const [gapsOpen, setGapsOpen] = React.useState(false);
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('insurance', INSURANCE_PANELS, userSettings?.screen_panels);
 
   const members = React.useMemo(() => distinctFirstNames(groupMembers.map((m) => ({ id: m.user_id, label: memberLabel(m.user_id, memberProfiles) }))), [groupMembers, memberProfiles]);
   const map = React.useMemo(() => coverMap(api.rows, members, group?.region), [api.rows, members, group?.region]);

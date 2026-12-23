@@ -7,14 +7,10 @@
 // New flow (/checklists/new). Distinct from the legacy /checklist apartment-scoring
 // route (relabelled "Apartment Checklist" in the nav).
 
-import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { use$ } from '@legendapp/state/react';
 import { ListChecks } from "@/components/ui/icons";
 import { useDataCache } from '@/lib/data-cache';
-import { dialog, checklists$, checklistItems$, householdTasks$, useReconnectSync, useStoreHelpers, useStoreLoaded, useModules, pageReady } from '@homeup/core';
-import type { Checklist, ChecklistTaskItem } from '@homeup/core';
-import { deleteChecklist, startChecklistAgain } from '@homeup/core';
+import { useChecklistsPage } from '@homeup/core';
 import { PageHead } from '@/components/ui/page-head';
 import { ChecklistRow } from './checklist-row';
 import { useWideLayout } from '@/lib/desktop-layout';
@@ -22,7 +18,6 @@ import { WideList } from '@/components/wide-list';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useRows } from '@homeup/core';
 import { AddButton } from '@/components/ui/add-button';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
@@ -30,57 +25,9 @@ export default function ChecklistsPage() {
   const router = useRouter();
   const wide = useWideLayout();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
-  // Modules: "Start again" re-links a dashboard to-do only with Tasks and
-  // Checklists on (module-features.ts). Off: no task is read or written.
-  const syncTask = useModules().feature('tasks.checklists');
+  const page = useChecklistsPage({ groupId: group?.id, currentUserId, openList: (id) => router.push(`/checklists/${id}`) });
 
-  const lists$ = checklists$(group?.id);
-  const items$ = checklistItems$(group?.id);
-  const tasks$ = householdTasks$(syncTask ? group?.id : undefined);
-  useReconnectSync(lists$);
-  useReconnectSync(items$);
-  useReconnectSync(tasks$);
-
-  const { patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
-
-  // The row menu's Delete, as the list's own page does it: confirm, then
-  // delete it (logged costs stay as real spend).
-  const deleteList = async (list: Checklist) => {
-    const confirmed = await dialog.confirm({ title: `Delete "${list.title}"?`, message: 'This removes the whole list.', destructive: true });
-    if (!confirmed) return;
-    deleteChecklist(list);
-  };
-  const setDone = (list: Checklist, done: boolean) =>
-    patchList(list.id, { completed_at: done ? new Date().toISOString() : null } as Partial<Checklist>);
-  const storeLoaded = useStoreLoaded(lists$, items$);
-
-  const lists = use$(() =>
-    Object.values(lists$.get() ?? {})
-      .filter((c): c is Checklist => !!c && !c.deleted)
-      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
-  );
-  const allItems = useRows(items$);
-
-  // completion map keyed by checklist id
-  const itemsByList = useMemo(() => {
-    const m = new Map<string, ChecklistTaskItem[]>();
-    for (const it of allItems) {
-      const arr = m.get(it.checklist_id) ?? [];
-      arr.push(it);
-      m.set(it.checklist_id, arr);
-    }
-    return m;
-  }, [allItems]);
-
-  const active = lists.filter((l) => !l.completed_at);
-  const completed = lists.filter((l) => l.completed_at);
-
-  // "Start again": clone a completed list into a fresh unchecked run, archive the
-  // source, re-link a dashboard to-do if it had one, and open the new run.
-  const startAgain = (source: Checklist) =>
-    router.push(`/checklists/${startChecklistAgain(source, { linkTasks: syncTask, userId: currentUserId }).id}`);
-
-  if (cacheLoading || !pageReady(storeLoaded, lists)) return <SkeletonPage />;
+  if (cacheLoading || !page.ready) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
 
   return (
@@ -88,46 +35,44 @@ export default function ChecklistsPage() {
       {/* Hearth v2 (Pulse, H1): the active count is the page's Hero lede;
           New checklist sits beside it. Mirrors mobile's grammar. */}
       <PageHead
-        value={active.length}
-        label="active"
-        caption={completed.length > 0 ? `${completed.length} done` : undefined}
+        {...page.hero}
         actions={
           <AddButton href="/checklists/new" ariaLabel="New checklist" />
         }
       />
 
-      {lists.length === 0 ? (
+      {page.empty ? (
         <EmptyState icon={ListChecks} title="No checklists yet" description="Lists you work through together: packing, hosting, moving in.">
           <FirstSteps moduleId="checklists" add={{ label: 'New checklist', onClick: () => router.push('/checklists/new') }} />
         </EmptyState>
       ) : (
         <>
           <WideList>
-            {active.map((l) => (
+            {page.active.map((l) => (
               <ChecklistRow
                 key={l.id}
                 list={l}
-                items={itemsByList.get(l.id) ?? []}
-                onSetDone={(done) => setDone(l, done)}
-                onDelete={() => void deleteList(l)}
+                items={page.itemsOf(l.id)}
+                onSetDone={(done) => page.setDone(l, done)}
+                onDelete={() => page.remove(l)}
               />
             ))}
           </WideList>
 
-          {completed.length > 0 && (
+          {page.completed.length > 0 && (
             <div className="pt-2">
               <h2 className="mb-2 px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Completed
               </h2>
               <WideList>
-                {completed.map((l) => (
+                {page.completed.map((l) => (
                   <ChecklistRow
                     key={l.id}
                     list={l}
-                    items={itemsByList.get(l.id) ?? []}
-                    onStartAgain={() => startAgain(l)}
-                    onSetDone={(done) => setDone(l, done)}
-                    onDelete={() => void deleteList(l)}
+                    items={page.itemsOf(l.id)}
+                    onStartAgain={() => page.startAgain(l)}
+                    onSetDone={(done) => page.setDone(l, done)}
+                    onDelete={() => page.remove(l)}
                   />
                 ))}
               </WideList>

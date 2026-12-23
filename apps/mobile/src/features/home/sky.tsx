@@ -13,7 +13,7 @@ import { Pressable, View } from 'react-native';
 import { CloudOff, MapPin, Settings, type IconComponent } from '@homeup/ui/src/icons';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { FoldChevron, POP_FACE, PopMarker, PopPressable, PopShrinkBandChrome, PopShrinkPart, PopSkyFold, Text, haptics, stickerStyle, useSketchSmall, useThemeMaterial, cn, usePopInk, usePopPage } from '@homeup/ui';
-import { POP_HEADER_BAND, POP_SKY_BAND, isSkyDark, popSkyName, popSkyWash, hueSchemeTone, hueSwatch, describeDayRibbon, smoothPath, formatDate, type RibbonHour, type WeatherData, POP_RAIN_HOUR, popPick } from '@homeup/core';
+import { POP_HEADER_BAND, POP_RAIN_HOUR, POP_SKY_BAND, RIBBON_CHART, RIBBON_STICKERS, describeDayRibbon, formatDate, hueSchemeTone, hueSwatch, isSkyDark, popPick, popSkyName, popSkyWash, ribbonChart, ribbonHourAt, ribbonHourSentence, ribbonStickers, skyBandSentence, skySentence, type RibbonHour, type WeatherData } from '@homeup/core';
 import { iconAndLabelForCode } from './weather-icons';
 import { migrateFromSecureStore, writeLocalPref } from '@/lib/local-prefs';
 
@@ -66,8 +66,9 @@ export function SkyBlock({
   canExpand: boolean;
 }) {
   const popCard = usePopSkyCard();
-  const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
+  const { Icon } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
+  const words = skySentence(weather, headline);
   const content = (
     <>
       <View className="flex-row items-center gap-2">
@@ -93,7 +94,7 @@ export function SkyBlock({
   const className = 'min-w-[124px] shrink-0 items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3';
   if (!canExpand) {
     return (
-      <View className={className} style={popCard} accessible accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}>
+      <View className={className} style={popCard} accessible accessibilityLabel={words}>
         {content}
       </View>
     );
@@ -103,7 +104,7 @@ export function SkyBlock({
       onPress={onToggle}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${temp} degrees, ${label}. ${headline}`}
+      accessibilityLabel={words}
       accessibilityHint={open ? 'Hides the hourly forecast' : 'Shows the hourly forecast'}
       className={cn(className, 'active:bg-card')}
       style={popCard}
@@ -146,12 +147,11 @@ export function PopSkyBand({
   const G = B.gear;
   // Soft (round 4): no outline and no drop; at night the wash is dark, so the words take the ground's text colour.
   const ink = page.look.text;
-  const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
+  const Icon = weather ? iconAndLabelForCode(weather.weatherCode).Icon : null;
   const temp = weather ? Math.round(weather.tempC) : 0;
   const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', page.look);
   const press = canExpand && !!weather;
-  const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
-  const Icon = sky?.Icon;
+  const words = skyBandSentence(weather, headline, tips);
   // Neither weather nor a tip: the button keeps its place at the row's end.
   const bare = !weather && tips.length === 0;
   const [pressed, setPressed] = React.useState(false);
@@ -257,20 +257,13 @@ const BAND_FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }
 // temperature as a thin line over it, each hour a column of the same width so
 // the labels and marks above and below line up with the chart. Tapping an
 // hour reads it out above the chart; tapping it again clears it.
-const CHART_H = 44;
-/** The temperature line keeps to the top band; rain fills up from the floor. */
-const TEMP_TOP = 6;
-const TEMP_BOTTOM = 20;
-const RAIN_MAX = CHART_H - 6;
+const CHART_H = RIBBON_CHART.height;
 
 export function DayRibbon({ hours }: { hours: RibbonHour[] }) {
   const material = useThemeMaterial();
   if (material.pop) return <StickerRibbon hours={hours} />;
   return <LineRibbon hours={hours} />;
 }
-
-const STICKER_ROW_H = 92;
-const STICKER_H = 34;
 
 /**
  * Pop (Guy picked "Sticker chips", Dec 5): six temperature stickers, one
@@ -284,14 +277,10 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
   const ink = usePopInk();
   const [width, setWidth] = React.useState(0);
   const [picked, setPicked] = React.useState<number | null>(null);
-  const shown = hours.filter((_, i) => i % 2 === 0).slice(0, 6);
-  const col = shown.length > 0 ? width / shown.length : 0;
-  const temps = shown.map((h) => h.tempC).filter((t): t is number => t !== null);
-  const lo = Math.min(...temps);
-  const hi = Math.max(...temps);
-  const top = (t: number | null) => (t === null || hi === lo ? (STICKER_ROW_H - STICKER_H) / 2 : (1 - (t - lo) / (hi - lo)) * (STICKER_ROW_H - STICKER_H - 4) + 2);
-  const centers = shown.map((h, i): [number, number] => [(i + 0.5) * col, top(h.tempC) + STICKER_H / 2]);
-  const at = picked != null ? shown[picked] : null;
+  const { stickers, line, pickedHour } = ribbonStickers(hours);
+  const col = stickers.length > 0 ? width / stickers.length : 0;
+  const dots = line(col);
+  const at = pickedHour(picked);
   const fill = (h: RibbonHour) =>
     h.isNow ? page.accent : h.rainLikely ? popPick(page.look, POP_RAIN_HOUR) : page.tints.buttonFill;
   return (
@@ -309,16 +298,15 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
         )}
         <Text className="text-[11px] text-muted-foreground">Tap a sticker for the hour</Text>
       </View>
-      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={describeDayRibbon(hours)} style={{ height: STICKER_ROW_H }}>
-        {width > 0 && centers.length > 1 && (
-          <Svg width={width} height={STICKER_ROW_H} style={{ position: 'absolute' }}>
-            <Path d={centers.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ')} stroke={page.look.line} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" fill="none" />
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={describeDayRibbon(hours)} style={{ height: RIBBON_STICKERS.rowHeight }}>
+        {width > 0 && dots && (
+          <Svg width={width} height={RIBBON_STICKERS.rowHeight} style={{ position: 'absolute' }}>
+            <Path d={dots} stroke={page.look.line} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" fill="none" />
           </Svg>
         )}
         {width > 0 &&
-          shown.map((h, i) => {
-            const condition = h.weatherCode !== null ? iconAndLabelForCode(h.weatherCode) : null;
-            const Icon = condition?.Icon;
+          stickers.map(({ hour: h, top, temp }, i) => {
+            const Icon = h.weatherCode !== null ? iconAndLabelForCode(h.weatherCode).Icon : null;
             return (
               <Pressable
                 key={h.key}
@@ -327,15 +315,15 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
                   setPicked((p) => (p === i ? null : i));
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={hourSentence(h)}
+                accessibilityLabel={ribbonHourSentence(h)}
                 accessibilityState={{ selected: picked === i }}
                 hitSlop={6}
                 style={{
                   position: 'absolute',
-                  top: top(h.tempC),
+                  top,
                   left: (i + 0.5) * col - Math.min(col - 6, 62) / 2,
                   width: Math.min(col - 6, 62),
-                  height: STICKER_H,
+                  height: RIBBON_STICKERS.height,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -345,13 +333,13 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
                 }}
               >
                 {Icon ? <Icon size={13} color={ink} strokeWidth={2.4} /> : null}
-                <Text style={[POP_FACE, { fontSize: 13, color: ink }]}>{h.tempC === null ? '–' : `${h.tempC}°`}</Text>
+                <Text style={[POP_FACE, { fontSize: 13, color: ink }]}>{temp}</Text>
               </Pressable>
             );
           })}
       </View>
       <View className="mt-1 flex-row">
-        {shown.map((h) => (
+        {stickers.map(({ hour: h }) => (
           <Text key={h.key} className="flex-1 text-center text-[11px] font-bold" style={{ color: page.look.text }}>
             {h.dayStart ?? h.label}
           </Text>
@@ -368,17 +356,7 @@ function LineRibbon({ hours }: { hours: RibbonHour[] }) {
   const [width, setWidth] = React.useState(0);
   const [picked, setPicked] = React.useState<number | null>(null);
   const col = hours.length > 0 ? width / hours.length : 0;
-  const xs = hours.map((_, i) => (i + 0.5) * col);
-  const temps = hours.map((h) => h.tempC).filter((t): t is number => t !== null);
-  const lo = Math.min(...temps);
-  const hi = Math.max(...temps);
-  const tempY = (t: number) => (hi === lo ? (TEMP_TOP + TEMP_BOTTOM) / 2 : TEMP_BOTTOM - ((t - lo) / (hi - lo)) * (TEMP_BOTTOM - TEMP_TOP));
-  const tempPoints = hours.flatMap((h, i): [number, number][] => (h.tempC === null ? [] : [[xs[i], tempY(h.tempC)]]));
-  const rainPoints = hours.map((h, i): [number, number] => [xs[i], CHART_H - (h.precipitationProbability / 100) * RAIN_MAX]);
-  const rainLine =
-    rainPoints.length > 0 ? smoothPath([[0, rainPoints[0][1]], ...rainPoints, [width, rainPoints[rainPoints.length - 1][1]]]) : '';
-  const rainArea = `${rainLine} L${width},${CHART_H} L0,${CHART_H} Z`;
-  const anyRain = hours.some((h) => h.precipitationProbability > 0);
+  const { xs, tempLine, rainLine, rainArea, anyRain } = ribbonChart(hours, col);
   const at = picked != null ? hours[picked] : null;
   const pick = (i: number) => {
     haptics.tick();
@@ -419,9 +397,9 @@ function LineRibbon({ hours }: { hours: RibbonHour[] }) {
                     <Path d={rainLine} fill="none" stroke={hue.glow} strokeOpacity={0.9} strokeWidth={1.5} />
                   </>
                 )}
-                {tempPoints.length > 1 && (
+                {tempLine && (
                   <Path
-                    d={smoothPath(tempPoints)}
+                    d={tempLine}
                     fill="none"
                     stroke={dark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)'}
                     strokeWidth={1.5}
@@ -438,7 +416,7 @@ function LineRibbon({ hours }: { hours: RibbonHour[] }) {
               key={h.key}
               onPress={() => pick(i)}
               accessibilityRole="button"
-              accessibilityLabel={hourSentence(h)}
+              accessibilityLabel={ribbonHourSentence(h)}
               accessibilityState={{ selected: picked === i }}
               className="flex-1 items-center gap-1 py-0.5"
             >
@@ -473,20 +451,12 @@ function LineRibbon({ hours }: { hours: RibbonHour[] }) {
             accessible={false}
             className="absolute left-0 right-0"
             style={{ top: 14, height: CHART_H }}
-            onPress={(e) => pick(Math.max(0, Math.min(hours.length - 1, Math.floor(e.nativeEvent.locationX / col))))}
+            onPress={(e) => pick(ribbonHourAt(e.nativeEvent.locationX, width, hours.length))}
           />
         )}
       </View>
     </View>
   );
-}
-
-function hourSentence(h: RibbonHour): string {
-  const parts = [h.fullLabel];
-  if (h.tempC !== null) parts.push(`${h.tempC} degrees`);
-  parts.push(`${h.precipitationProbability}% chance of rain`);
-  if (h.weatherCode !== null) parts.push(iconAndLabelForCode(h.weatherCode).label);
-  return parts.join(', ');
 }
 
 function HourReadout({ hour, rainColor }: { hour: RibbonHour; rainColor: string }) {

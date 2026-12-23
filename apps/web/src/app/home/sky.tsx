@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { ChevronDown, CloudOff, MapPin, Settings, type IconComponent } from "@/components/ui/icons";
 import type { RibbonHour } from '@homeup/core';
-import { POP_HEADER_BAND, POP_SKY_BAND, describeDayRibbon, isSkyDark, popSkyName, popSkyWash, smoothPath, formatDate } from '@homeup/core';
+import { POP_HEADER_BAND, POP_SKY_BAND, RIBBON_CHART, RIBBON_STICKERS, describeDayRibbon, formatDate, isSkyDark, popSkyName, popSkyWash, ribbonChart, ribbonHourAt, ribbonHourSentence, ribbonStickers, skyBandSentence, skySentence } from '@homeup/core';
 import { cn } from '@/lib/utils';
 import { stickerAttrs } from '@/components/ui/sticker';
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
@@ -67,8 +67,9 @@ export function SkyBlock({
   /** Pop (audit pick hometop A): a small square sticker on the date row. Shown under Pop only (globals.css). */
   compact?: boolean;
 }) {
-  const { Icon, label } = iconAndLabelForCode(weather.weatherCode);
+  const { Icon } = iconAndLabelForCode(weather.weatherCode);
   const temp = Math.round(weather.tempC);
+  const words = skySentence(weather, headline);
   if (compact) {
     const body = (
       <>
@@ -83,13 +84,13 @@ export function SkyBlock({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls="home-day-ribbon"
-        aria-label={`${temp} degrees, ${label}. ${headline}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
+        aria-label={`${words}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
         className={box}
       >
         {body}
       </button>
     ) : (
-      <div role="group" aria-label={`${temp} degrees, ${label}. ${headline}`} className={box}>
+      <div role="group" aria-label={words} className={box}>
         {body}
       </div>
     );
@@ -117,7 +118,7 @@ export function SkyBlock({
   const className = 'pop-sky flex min-w-[124px] shrink-0 flex-col items-end gap-1 rounded-[20px] bg-card/70 px-3.5 py-3 text-right';
   if (!canExpand) {
     return (
-      <div role="group" aria-label={`${temp} degrees, ${label}. ${headline}`} className={className}>
+      <div role="group" aria-label={words} className={className}>
         {content}
       </div>
     );
@@ -128,7 +129,7 @@ export function SkyBlock({
       onClick={onToggle}
       aria-expanded={open}
       aria-controls="home-day-ribbon"
-      aria-label={`${temp} degrees, ${label}. ${headline}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
+      aria-label={`${words}. ${open ? 'Hide' : 'Show'} the hourly forecast`}
       className={cn(className, 'transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
     >
       {content}
@@ -141,11 +142,7 @@ export function SkyBlock({
 // temperature as a thin line over it, each hour a column of the same width
 // so the labels, dots and marks above and below line up with the chart.
 const COL = 40;
-const CHART_H = 44;
-/** The temperature line keeps to the top band; rain fills up from the floor. */
-const TEMP_TOP = 6;
-const TEMP_BOTTOM = 20;
-const RAIN_MAX = CHART_H - 6;
+const CHART_H = RIBBON_CHART.height;
 
 /**
  * Pop Home header (Guy's pick B with fold F1, Dec 11, HOUP-842; round 4 top A + "Soft", HOUP-883): the weather
@@ -177,15 +174,14 @@ export function PopSkyBand({
   onSettings?: () => void;
 }) {
   const B = POP_SKY_BAND;
-  const sky = weather ? iconAndLabelForCode(weather.weatherCode) : null;
+  const Icon = weather ? iconAndLabelForCode(weather.weatherCode).Icon : null;
   const temp = weather ? Math.round(weather.tempC) : 0;
   // Soft (round 4): no outline and no drop; at night the wash is dark, so the words take the ground's text colour.
   const look = usePopLook();
   const ink = look.text;
   const fill = popSkyWash(weather ? popSkyName(weather.weatherCode, isSkyDark(weather.sunset, now)) : 'sun', look);
   const face: CSSProperties = { background: fill, borderRadius: B.radius };
-  const words = [weather && sky ? `${temp} degrees, ${sky.label}. ${headline ?? ''}` : '', tips.map((t) => t.tag).join(', ')].filter(Boolean).join('. ');
-  const Icon = sky?.Icon;
+  const words = skyBandSentence(weather, headline, tips);
   const G = B.gear;
   // Neither weather nor a tip: the button keeps its place at the row's end.
   const bare = !weather && tips.length === 0;
@@ -286,25 +282,14 @@ export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scro
   const [pinned, setPinned] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const picked = hovered ?? pinned;
-  const width = hours.length * COL;
-  const xs = hours.map((_, i) => (i + 0.5) * COL);
-  const temps = hours.map((h) => h.tempC).filter((t): t is number => t !== null);
-  const lo = Math.min(...temps);
-  const hi = Math.max(...temps);
-  const tempY = (t: number) => (hi === lo ? (TEMP_TOP + TEMP_BOTTOM) / 2 : TEMP_BOTTOM - ((t - lo) / (hi - lo)) * (TEMP_BOTTOM - TEMP_TOP));
-  const tempPoints = hours.flatMap((h, i): [number, number][] => (h.tempC === null ? [] : [[xs[i], tempY(h.tempC)]]));
-  const rainPoints = hours.map((h, i): [number, number] => [xs[i], CHART_H - (h.precipitationProbability / 100) * RAIN_MAX]);
-  // The area runs edge to edge: it starts and ends at the first and last hour's level.
-  const rainLine = smoothPath([[0, rainPoints[0][1]], ...rainPoints, [width, rainPoints[rainPoints.length - 1][1]]]);
-  const rainArea = `${rainLine} L${width},${CHART_H} L0,${CHART_H} Z`;
-  const anyRain = hours.some((h) => h.precipitationProbability > 0);
+  const { width, tempLine, rainLine, rainArea, anyRain } = ribbonChart(hours, COL);
   // A scrolling ribbon gives every hour a fixed width; a fitted one shares the row.
   const cols = { gridTemplateColumns: scroll ? `repeat(${hours.length}, ${SCROLL_COL_PX}px)` : `repeat(${hours.length}, minmax(0, 1fr))` };
   const track = scroll ? { width: hours.length * SCROLL_COL_PX } : undefined;
   const at = picked != null ? hours[picked] : null;
   const hourAt = (e: { clientX: number; currentTarget: HTMLElement }) => {
     const box = e.currentTarget.getBoundingClientRect();
-    return Math.max(0, Math.min(hours.length - 1, Math.floor(((e.clientX - box.left) / box.width) * hours.length)));
+    return ribbonHourAt(e.clientX - box.left, box.width, hours.length);
   };
 
   return (
@@ -361,9 +346,9 @@ export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scro
                   <path d={rainLine} fill="none" stroke="var(--hue-glow)" strokeOpacity="0.9" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
                 </>
               )}
-              {tempPoints.length > 1 && (
+              {tempLine && (
                 <path
-                  d={smoothPath(tempPoints)}
+                  d={tempLine}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.5"
@@ -379,7 +364,7 @@ export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scro
               <button
                 key={h.key}
                 type="button"
-                aria-label={hourSentence(h)}
+                aria-label={ribbonHourSentence(h)}
                 aria-pressed={pinned === i}
                 onFocus={() => setHovered(i)}
                 onBlur={() => setHovered(null)}
@@ -414,8 +399,6 @@ export function DayRibbon({ hours, scroll = false }: { hours: RibbonHour[]; scro
 /** Each hour's width on a scrolling ribbon (px). */
 const SCROLL_COL_PX = 40;
 
-const STICKER_ROW_H = 92;
-const STICKER_H = 34;
 
 /**
  * Pop (Guy picked "Sticker chips", Dec 5): six temperature stickers, one
@@ -425,24 +408,22 @@ const STICKER_H = 34;
  */
 function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
   const [picked, setPicked] = useState<number | null>(null);
-  const shown = hours.filter((_, i) => i % 2 === 0).slice(0, 6);
-  const temps = shown.map((h) => h.tempC).filter((t): t is number => t !== null);
-  const lo = Math.min(...temps);
-  const hi = Math.max(...temps);
-  const top = (t: number | null) => (t === null || hi === lo ? (STICKER_ROW_H - STICKER_H) / 2 : (1 - (t - lo) / (hi - lo)) * (STICKER_ROW_H - STICKER_H - 4) + 2);
-  const n = shown.length;
-  const at = picked != null ? shown[picked] : null;
+  const { stickers, line, pickedHour } = ribbonStickers(hours);
+  const n = stickers.length;
+  // Every sticker is a column 100 wide on a drawing that stretches to the row.
+  const dots = line(100);
+  const at = pickedHour(picked);
   return (
     <div className="pop-only pop-stickers" aria-label={describeDayRibbon(hours)}>
       <div className="mb-2 flex h-5 items-center justify-between" aria-live="polite">
         {at ? <HourReadout hour={at} /> : <span className="pop-mk-label text-[12px] font-bold">Next 12 hours</span>}
         <span className="text-[11px] text-muted-foreground">Tap a sticker for the hour</span>
       </div>
-      <div className="relative" style={{ height: STICKER_ROW_H }}>
-        {n > 1 && (
-          <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n * 100} ${STICKER_ROW_H}`} preserveAspectRatio="none" aria-hidden>
+      <div className="relative" style={{ height: RIBBON_STICKERS.rowHeight }}>
+        {dots && (
+          <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n * 100} ${RIBBON_STICKERS.rowHeight}`} preserveAspectRatio="none" aria-hidden>
             <path
-              d={shown.map((h, i) => `${i ? 'L' : 'M'}${(i + 0.5) * 100},${top(h.tempC) + STICKER_H / 2}`).join(' ')}
+              d={dots}
               fill="none"
               stroke="var(--pop-dots-line, var(--pop-ink))"
               strokeWidth={2}
@@ -452,28 +433,28 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
             />
           </svg>
         )}
-        {shown.map((h, i) => {
+        {stickers.map(({ hour: h, top, temp }, i) => {
           const Icon = h.weatherCode !== null ? iconAndLabelForCode(h.weatherCode).Icon : null;
           return (
             <button
               key={h.key}
               type="button"
-              aria-label={hourSentence(h)}
+              aria-label={ribbonHourSentence(h)}
               aria-pressed={picked === i}
               onClick={() => setPicked((p) => (p === i ? null : i))}
               data-now={h.isNow || undefined}
               data-rain={h.rainLikely || undefined}
               className="pop-wx absolute flex items-center justify-center gap-[3px]"
-              style={{ top: top(h.tempC), left: `calc(${((i + 0.5) / n) * 100}% - 31px)`, width: 62, height: STICKER_H }}
+              style={{ top, left: `calc(${((i + 0.5) / n) * 100}% - 31px)`, width: 62, height: RIBBON_STICKERS.height }}
             >
               {Icon ? <Icon className="size-[13px]" strokeWidth={2.4} aria-hidden /> : null}
-              <span className="font-[family-name:var(--font-pop)] text-[13px]">{h.tempC === null ? '–' : `${h.tempC}°`}</span>
+              <span className="font-[family-name:var(--font-pop)] text-[13px]">{temp}</span>
             </button>
           );
         })}
       </div>
       <div className="mt-1 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-        {shown.map((h) => (
+        {stickers.map(({ hour: h }) => (
           <span key={h.key} className="text-center text-[11px] font-bold">
             {h.dayStart ?? h.label}
           </span>
@@ -481,14 +462,6 @@ function StickerRibbon({ hours }: { hours: RibbonHour[] }) {
       </div>
     </div>
   );
-}
-
-function hourSentence(h: RibbonHour): string {
-  const parts = [h.fullLabel];
-  if (h.tempC !== null) parts.push(`${h.tempC} degrees`);
-  parts.push(`${h.precipitationProbability}% chance of rain`);
-  if (h.weatherCode !== null) parts.push(iconAndLabelForCode(h.weatherCode).label);
-  return parts.join(', ');
 }
 
 function HourReadout({ hour }: { hour: RibbonHour }) {

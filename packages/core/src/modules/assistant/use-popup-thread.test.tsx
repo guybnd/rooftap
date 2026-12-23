@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantConversation } from './assistant-api';
 import type { ThreadHost } from './assistant-thread';
-import { onAssistantPopup } from './assistant-popup';
+import { onAssistantPopup } from '../../assistant-door';
 import { chatChipLabel, usePopupThread, type PopupThreadHost, type PopupThreadProps } from './use-popup-thread';
 
 const state = vi.hoisted(() => ({

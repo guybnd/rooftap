@@ -6,7 +6,6 @@ import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from "
 import { ReplyNotificationRows } from "@/components/assistant-settings";
 import { Bell, BellRing, Smartphone } from "@/components/ui/icons";
 import { useDataCache } from "@/lib/data-cache";
-import { useSettingsApp } from "@/lib/use-save-settings";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { enableWebPush, readWebPush, type WebPushSupport } from "@/lib/web-push";
 import {
@@ -154,7 +153,7 @@ function KindRow({ title, description }: { title: string; description: string })
 export function NotificationKinds() {
   const modules = useModules();
   const { userSettings, isOnline } = useDataCache();
-  const priceAlert = usePriceAlertSwitch(userSettings, useSettingsApp());
+  const priceAlert = usePriceAlertSwitch(userSettings);
   const has = (id: ModuleId) => modules.enabled.has(id);
   const assistant = has("assistant") && modules.server("assistant.reply-notifications");
   if (!has("household") && !has("calendar") && !assistant && !has("shopper")) return null;
@@ -207,7 +206,7 @@ export function NotificationKinds() {
 function LeaveAlertSetting() {
   const { userSettings } = useDataCache();
   const modules = useModules();
-  const [minutes, setMinutes] = useUserSetting("leave_alert_minutes", leaveAlertMinutes(userSettings), useSettingsApp());
+  const [minutes, setMinutes] = useUserSetting("leave_alert_minutes", leaveAlertMinutes(userSettings));
   if (!modules.enabled.has("calendar")) return null;
 
   return (

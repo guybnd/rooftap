@@ -18,13 +18,12 @@ import { DonePop, DoneTick, useDoneFlare } from '@/components/done-flare';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { feedRowWhen, heroItemSectionId, rowSourceLabel, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, createPendingWrite, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskFieldPatch, taskRepeatFields, type TaskEditableField, type TaskRepeatFields, isMovingListTask, taskReminderOrigin, useToday, type RowExitPhase, TASK_PRIORITY_CLASS, memberLabel, TASK_PRIORITY_LABEL, type TaskPriority, type MemberProfiles } from '@homeup/core';
+import { useTaskRow, type TaskRowEdits, feedRowWhen, heroItemSectionId, rowSourceLabel, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, useAddChecklistToTask, useModules, createPendingWrite, repeatChoices, repeatValueLabel, selectedRepeatChoice, taskRepeatFields, type TaskRepeatFields, isMovingListTask, useToday, type RowExitPhase, TASK_PRIORITY_CLASS, memberLabel, TASK_PRIORITY_LABEL, type TaskPriority, type MemberProfiles } from '@homeup/core';
 import { KeywordMark } from '@/components/pop/keyword-glyph';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { sectionIconFor } from '@/lib/section-icons';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
-import { EditableText } from '@/components/ui/editable-text';
 import {
   ListItem,
   ListItemLeading,
@@ -51,11 +50,11 @@ import type { GroupMember, HouseholdTask, Checklist, ChecklistTaskItem, RowMenu 
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
 import { todayISO, addDaysISO } from './moving-tasks';
 import { TaskChecklistPanel } from './task-checklist-panel';
-import { completion, heroPeople, isWaitingHeld } from '@homeup/core';
+import { heroPeople, isWaitingHeld } from '@homeup/core';
 import { AssigneePicker } from '../setup/assignee-picker';
 import { GRAPHITE_DONE, blockBandCss, leadingTileShape, memberColors, popDueFill, taskDueTone } from '@homeup/core';
 import type { CSSProperties } from 'react';
-import { assigneesOf, assigneesKeepingPrivacy, canTogglePrivate, privateToggleNote, privateTogglePatch, privateToggleRevert, rowHasAssigneeList } from '@homeup/core';
+import { assigneesOf, canTogglePrivate } from '@homeup/core';
 import { SwipeActions, type SwipeConfig } from '@/components/ui/swipe-actions';
 import { useLongPress as useSharedLongPress, HOLD_FILL_DELAY_MS } from '@/hooks/use-long-press';
 import { AvatarBubble, formatTime12h, stopNav, type HeroItem } from '../home/hub-shared';
@@ -428,7 +427,8 @@ interface TaskRowProps {
   /** When true, scroll into view + briefly highlight (deep-linked via /tasks?focus=). */
   focused?: boolean;
   onToggleComplete: (task: HouseholdTask) => void;
-  onUpdate: (task: HouseholdTask) => void;
+  /** What its menu and person mark change (core useTaskRowActions). */
+  edits: TaskRowEdits;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
   onEdit: (task: HouseholdTask) => void;
   onRequestDelete: (task: HouseholdTask) => void;
@@ -447,7 +447,7 @@ export function TaskRow({
   currentUserId,
   focused = false,
   onToggleComplete,
-  onUpdate,
+  edits,
   onSnooze,
   onEdit,
   onRequestDelete,
@@ -475,16 +475,13 @@ export function TaskRow({
   const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
   const [showSnooze, setShowSnooze] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const modules = useModules();
-  // Where a reminder came from (core reminder-sources.ts), while that module is on.
-  const reminderOrigin = taskReminderOrigin(task, modules.enabled);
-
-  // FLUX-1558: the linked checklist (if any) — drives the "Checklist N/M"
-  // portal chip and its inline expanding panel.
-  // Modules: the chip, panel and "Add checklist" need Tasks and Checklists (module-features.ts).
-  const checklistsOn = modules.feature('tasks.checklists');
-  const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
-  const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
+  const doneFlare = useDoneFlare();
+  const exit = useRowExit(
+    () => onToggleComplete(task),
+    (dur) => onSnooze(task, dur)
+  );
+  // The linked checklist (its chip and inline panel) and where a reminder came from.
+  const { checklistsOn, checklist, checklistItems, checklistProgress, reminderOrigin } = useTaskRow({ task, exit, checklistsById, checklistItemsByChecklistId });
 
   // HOUP-332: "Add checklist" from the quick menu — the row binds the write
   // itself (useStoreHelpers is subscription-free, so per-row binding is free)
@@ -508,61 +505,8 @@ export function TaskRow({
     }
   }, [focused]);
 
-  // Persist a single field (core taskFieldPatch: an empty title is a no-op,
-  // and a hand-set date detaches a moving task from its template).
-  const handleFieldChange = (field: TaskEditableField, value: string) => {
-    const patch = taskFieldPatch(task, field, value);
-    // Offline-safe: route through the store (onUpdate → writeRow) instead of a
-    // direct Supabase update, which throws offline.
-    if (patch) onUpdate({ ...task, ...patch });
-  };
-
-  // A private to-do moved to someone else becomes shared: the server only
-  // keeps a private one with its owner (private-todo.ts).
-  const handleReassign = (assigned_to: string) => {
-    onUpdate({ ...task, ...assigneesKeepingPrivacy(task, assigned_to ? [assigned_to] : [], currentUserId ?? null, rowHasAssigneeList(task)) });
-  };
-
-  const handleTogglePrivate =
-    currentUserId && canTogglePrivate(task, currentUserId)
-      ? () => {
-          const revert = privateToggleRevert(task);
-          const patch = privateTogglePatch(task, currentUserId, rowHasAssigneeList(task));
-          onUpdate({ ...task, ...patch });
-          toastUndoAction(privateToggleNote(task.title, patch.private), () => onUpdate({ ...task, ...revert }));
-        }
-      : undefined;
-
-  // Change recurrence cadence inline — no need to open the full modal.
-  const handleRecurrenceChange = (repeat: TaskRepeatFields) => {
-    onUpdate({ ...task, ...repeat });
-  };
-
-  // Hearth §7 (E3): Priority is now a quick-edit property, same shape as
-  // recurrence — inline update, no modal round-trip.
-  const handlePriorityChange = (nextPriority: TaskPriority) => {
-    onUpdate({ ...task, priority: nextPriority });
-  };
-
-  const doneFlare = useDoneFlare();
-  const exit = useRowExit(
-    () => onToggleComplete(task),
-    (dur) => onSnooze(task, dur)
-  );
-
-  useEffect(() => {
-    // Real data caught up (or was toggled elsewhere) — drop the optimistic flag.
-    if (task.done) exit.cancelComplete();
-  }, [task.done]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    // HOUP-8: the snooze patch landed and the task stayed in this list (new
-    // due_date/due_time sorted it elsewhere in view) — reset the stuck
-    // 'snoozing' phase so the row reappears instead of ghosting as a blank
-    // full-height slot. Guarded to the snoozing phase so an ordinary
-    // quick-edit date change on an idle row is a no-op.
-    if (exit.phase === 'snoozing') exit.cancelComplete();
-  }, [task.due_date, task.due_time]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { togglePrivate } = edits;
+  const handleTogglePrivate = togglePrivate && canTogglePrivate(task, currentUserId ?? null) ? () => togglePrivate(task) : undefined;
 
   const isDoneVisual = task.done || exit.pendingDone;
 
@@ -586,14 +530,14 @@ export function TaskRow({
       commentCount: commentCount.count,
       hasChecklist: !!checklist,
       onToggleDone: task.done ? () => onToggleComplete(task) : exit.startComplete,
-      onDateChange: (v) => handleFieldChange('due_date', v),
+      onDateChange: (v) => edits.setField(task, 'due_date', v),
       onPickDate: () => onEdit(task),
       onSnooze: exit.startSnooze,
-      onRecurrenceChange: handleRecurrenceChange,
-      onReassign: (userId) => handleReassign(userId ?? ''),
+      onRecurrenceChange: (repeat) => edits.setRepeat(task, repeat),
+      onReassign: (userId) => edits.reassign(task, userId),
       isPrivate: !!task.private,
       onTogglePrivate: handleTogglePrivate,
-      onPriorityChange: handlePriorityChange,
+      onPriorityChange: (p) => edits.setPriority(task, p),
       onAddChecklist: checklistsOn ? handleAddChecklist : undefined,
       onOpenChecklist: () => {
         setAutoFocusChecklistAdd(false);
@@ -611,15 +555,15 @@ export function TaskRow({
   // PC7: an empty thread prints nothing (it would cost every row a line);
   // the hold menu's Comments row is how the first one gets added.
   const portalChips: PortalChipDef[] = [];
-  if (checklist) {
-    const { done: checklistDone, total: checklistTotal } = completion(checklistItems);
+  if (checklistProgress) {
+    const { done, total } = checklistProgress;
     portalChips.push({
       key: 'checklist',
       icon: <ListTodo className="h-3 w-3" />,
       label: (
         <span className="flex items-center gap-1.5">
-          Checklist {checklistDone}/{checklistTotal}
-          {checklistTotal > 0 && <ChecklistMeter done={checklistDone} total={checklistTotal} />}
+          Checklist {done}/{total}
+          {total > 0 && <ChecklistMeter done={done} total={total} />}
         </span>
       ),
       tone: 'neutral',
@@ -706,7 +650,7 @@ export function TaskRow({
           {task.due_date && (
             <DateButton
               value={task.due_date}
-              onChange={(v) => v !== (task.due_date ?? '') && handleFieldChange('due_date', v)}
+              onChange={(v) => v !== (task.due_date ?? '') && edits.setField(task, 'due_date', v)}
               title="Due date"
               emptyLabel="No date"
               ariaLabel="Change the due date"
@@ -779,7 +723,7 @@ export function TaskRow({
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
           currentUserId={currentUserId}
-          onChange={handleReassign}
+          onChange={(userId) => edits.reassign(task, userId || null)}
           isPrivate={!!task.private}
           onTogglePrivate={handleTogglePrivate}
         />
@@ -895,7 +839,7 @@ export function HeroTaskRow({
   onToggle,
   onSnooze,
   onEdit,
-  onUpdate,
+  edits,
   onRequestDelete,
   currentUserId,
   checklistsById,
@@ -907,12 +851,9 @@ export function HeroTaskRow({
   onToggle: (item: HeroItem) => void;
   onSnooze: (item: HeroItem, dur: SnoozeDuration) => void;
   onEdit: (item: HeroItem) => void;
-  /** FLUX-239: persist an inline field edit (currently due_date) from the hold
-   *  quick-edit menu's date panel. Optional so a caller that hasn't wired it yet
-   *  degrades gracefully — the menu's date item just doesn't render. */
-  onUpdate?: (item: HeroItem, patch: Partial<HouseholdTask>) => void;
-  /** FLUX-245: soft-delete from the quick-edit menu. Optional — same
-   *  degrade-gracefully pattern as onUpdate. */
+  /** What its menu and person mark change (core useTaskRowActions). Without it the row offers none of them. */
+  edits?: TaskRowEdits;
+  /** FLUX-245: soft-delete from the quick-edit menu. Without it the menu has no Delete. */
   onRequestDelete?: (item: HeroItem) => void;
   /** Hearth §6 — the viewing user; threaded through to the trailing
    *  AssigneePicker for the "yours" accent ring. Optional so today-hero's
@@ -928,37 +869,26 @@ export function HeroTaskRow({
   const today = useToday();
   const [showSnooze, setShowSnooze] = useState(false);
   const [showChecklist, setShowChecklist] = useState(false);
-  // FLUX-1565: the linked checklist (if any) — drives the row's inline
-  // expand/collapse tap behavior (mirrors TaskRow, task-row.tsx:757-758).
-  // Modules: the panel, progress and "Add checklist" need Tasks and Checklists (module-features.ts).
-  const checklistsOn = useModules().feature('tasks.checklists');
-  const checklist = checklistsOn && item.task?.linked_checklist_id ? checklistsById?.[item.task.linked_checklist_id] : undefined;
-  const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
+  // This row only draws to-dos and reminders (today-hero.tsx draws the rest itself), so there is always one.
+  const task = item.task!;
+  // Hearth §8: marking done settles the row into its done look, dwells for a
+  // beat, then collapses its slot (today-hero.tsx's compareHeroItems sorts it
+  // away the moment `item.done` flips) — see useRowExit above.
+  const exit = useRowExit(
+    () => onToggle(item),
+    (dur) => onSnooze(item, dur)
+  );
+  const { checklistsOn, checklist, checklistItems } = useTaskRow({ task, exit, checklistsById, checklistItemsByChecklistId });
 
   // "Just me": switch from the row menu or the avatar, with Undo. Moving a
   // private to-do to someone else makes it shared (private-todo.ts).
-  const heroTask = item.task;
-  const reassign =
-    onUpdate && heroTask
-      ? (uid: string | null) =>
-          onUpdate(item, assigneesKeepingPrivacy(heroTask, uid ? [uid] : [], currentUserId ?? null, rowHasAssigneeList(heroTask)))
-      : undefined;
-  const togglePrivate =
-    onUpdate && heroTask && currentUserId && canTogglePrivate(heroTask, currentUserId)
-      ? () => {
-          const revert = privateToggleRevert(heroTask);
-          const patch = privateTogglePatch(heroTask, currentUserId, rowHasAssigneeList(heroTask));
-          onUpdate(item, patch);
-          toastUndoAction(privateToggleNote(heroTask.title, patch.private), () => onUpdate(item, revert));
-        }
-      : undefined;
+  const reassign = edits ? (uid: string | null) => edits.reassign(task, uid) : undefined;
+  const toggle = edits?.togglePrivate;
+  const togglePrivate = toggle && canTogglePrivate(task, currentUserId ?? null) ? () => toggle(task) : undefined;
 
-  // HOUP-332: "Add checklist" from the quick menu. `item.task` is always
-  // present here — this component only renders for task/reminder hero items
-  // (today-hero.tsx's `inert` branch handles appointment/calendar rows
-  // itself) — mirroring the non-null assertion the mobile HeroTaskRow uses.
+  // HOUP-332: "Add checklist" from the quick menu.
   // `autoFocusChecklistAdd` is a one-shot flag — see TaskRow above.
-  const addChecklistToTask = useAddChecklistToTask(item.task!, currentUserId);
+  const addChecklistToTask = useAddChecklistToTask(task, currentUserId);
   const [autoFocusChecklistAdd, setAutoFocusChecklistAdd] = useState(false);
   const handleAddChecklist = () => {
     const { undo } = addChecklistToTask.addChecklist();
@@ -970,26 +900,7 @@ export function HeroTaskRow({
   // A tap opens its screen (onEdit routes to item.opensAt) and ticking done is
   // its only task action: no hold menu, snooze or assignee picker.
   const opensElsewhere = !!item.opensAt;
-  // Hearth §8: marking done settles the row into its done look, dwells for a
-  // beat, then collapses its slot (today-hero.tsx's compareHeroItems sorts it
-  // away the moment `item.done` flips) — see useRowExit above.
-  const exit = useRowExit(
-    () => onToggle(item),
-    (dur) => onSnooze(item, dur)
-  );
   const isDone = item.done || exit.pendingDone;
-
-  useEffect(() => {
-    // Real data caught up (or was toggled elsewhere) — drop the optimistic flag.
-    if (item.done) exit.cancelComplete();
-  }, [item.done]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    // HOUP-8: same reset as TaskRow above — a 1h snooze on Home keeps the
-    // task inside Today's range, so this row stays mounted post-snooze and
-    // must drop the stuck 'snoozing' phase to reappear in its new slot.
-    if (exit.phase === 'snoozing') exit.cancelComplete();
-  }, [item.dueDate, item.dueTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // FLUX-180: only OPEN rows arm the "loading into edit" fill (progress + grace +
   // 10%-of-width both-axis cancel). Done rows keep the plain long-press.
@@ -1003,17 +914,16 @@ export function HeroTaskRow({
       : {},
   );
 
-  const task = item.task;
   const repeatRules = useModules().server('tasks.repeat-rules');
   const rowMenu = useRowContextMenu(() =>
     taskRowMenu({
       title: item.title,
       isDone: item.done,
       dueDate: item.dueDate,
-      repeat: task ? taskRepeatFields(task) : { recurrence_days: null },
+      repeat: taskRepeatFields(task),
       repeatRules,
       assignedTo: item.assignedTo,
-      priority: task?.priority ?? 'medium',
+      priority: task.priority ?? 'medium',
       groupMembers,
       memberProfiles: profiles,
       commentCount: 0,
@@ -1021,21 +931,21 @@ export function HeroTaskRow({
       // A reminder for a module Tasks can't show opens its own screen.
       onOpen: opensElsewhere ? () => onEdit(item) : undefined,
       onToggleDone: item.done ? () => onToggle(item) : exit.startComplete,
-      onDateChange: !opensElsewhere && onUpdate ? (v) => onUpdate(item, task ? taskFieldPatch(task, 'due_date', v)! : { due_date: v || null }) : undefined,
+      onDateChange: edits && !opensElsewhere ? (v) => edits.setField(task, 'due_date', v) : undefined,
       onPickDate: opensElsewhere ? undefined : () => onEdit(item),
       onSnooze: opensElsewhere ? undefined : exit.startSnooze,
-      onRecurrenceChange: onUpdate && task && !opensElsewhere ? (repeat) => onUpdate(item, repeat) : undefined,
+      onRecurrenceChange: edits && !opensElsewhere ? (repeat) => edits.setRepeat(task, repeat) : undefined,
       onReassign: !opensElsewhere ? reassign : undefined,
-      isPrivate: !!task?.private,
+      isPrivate: !!task.private,
       onTogglePrivate: !opensElsewhere ? togglePrivate : undefined,
-      onPriorityChange: onUpdate && task && !opensElsewhere ? (p) => onUpdate(item, { priority: p }) : undefined,
+      onPriorityChange: edits && !opensElsewhere ? (p) => edits.setPriority(task, p) : undefined,
       onAddChecklist: checklistsOn && !opensElsewhere ? handleAddChecklist : undefined,
       onOpenChecklist: () => {
         setAutoFocusChecklistAdd(false);
         setShowChecklist(true);
       },
       onEdit: () => onEdit(item),
-      onDelete: onRequestDelete && task && !opensElsewhere ? () => onRequestDelete(item) : undefined,
+      onDelete: onRequestDelete && !opensElsewhere ? () => onRequestDelete(item) : undefined,
     })
   );
 
@@ -1152,7 +1062,7 @@ export function HeroTaskRow({
         {exit.phase === 'done-settling' && <DoneStamp quiet />}
         {opensElsewhere ? (
           item.assignedTo ? <AvatarBubble userId={item.assignedTo} profiles={profiles} size={22} /> : null
-        ) : onUpdate ? (
+        ) : edits ? (
           <span {...stopNav} data-no-swipe>
             <AssigneePicker
               value={item.assignedTo}

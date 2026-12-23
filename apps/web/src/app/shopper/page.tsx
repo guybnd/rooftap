@@ -5,43 +5,16 @@
 // filters (H5); each row carries its deal word and trend. Prices come from
 // the server's sources into the synced offer and snapshot stores.
 // Native twin: apps/mobile/src/app/(tabs)/shopper/index.tsx.
-import { useEffect, useMemo, useState } from 'react';
-import { use$ } from '@legendapp/state/react';
-import { toast } from '@/lib/toast';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Archive, Plus, ShoppingBag, Sparkles } from "@/components/ui/icons";
-import {
-  dialog,
-  shopperWants$,
-  shopperPriceSnapshots$,
-  shopperSearches$,
-  useModules,
-  readScoutPrefill,
-  scoutRunLists,
-  syncStoreNow,
-  useScoutOverrides,
-  useReconnectSync,
-  useStoreHelpers,
-  useStoreLoaded,
-  useHouseholdCurrency,
-  summarizeWants,
-  sortWatching,
-  isGoodNow,
-  hitTarget,
-  todayISO,
-  type ShopperWant,
-  type ShopperWantStatus,
-  type ShopperPriceSnapshot,
-  type ScoutPrefill,
-  pageReady,
-  SHOPPER_TABS,
-} from '@homeup/core';
+import { readScoutPrefill, SHOPPER_TABS, useShopperPage } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { lookupWhenSynced, shopperSources } from '@/lib/shopper-api';
+import { shopperApi } from '@/lib/shopper-api';
 import { PageHead } from '@/components/ui/page-head';
 import { ModuleSettingsButton } from '@/components/module-settings-sheet';
-import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
+import { ListItem, ListItemContent, ListItemMeta, ListItemTitle } from '@/components/ui/list-item';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -54,116 +27,42 @@ import { useWideLayout } from '@/lib/desktop-layout';
 import { WideList } from '@/components/wide-list';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
-import { useRows } from '@homeup/core';
-import { compareStrings } from '@homeup/core';
 import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function ShopperPage() {
   const { group, currentUserId, isOnline, loading: cacheLoading } = useDataCache();
-  const currency = useHouseholdCurrency();
-  const wants$ = shopperWants$(group?.id);
-  const snaps$ = shopperPriceSnapshots$(group?.id);
-  useReconnectSync(wants$);
-  useReconnectSync(snaps$);
-  const { writeRow, patchRow: patchWant, softDeleteRow: deleteWant } = useStoreHelpers(wants$, currentUserId);
-  // The row menu's actions, as the item's own page does them.
-  const setBought = (want: ShopperWant, bought: boolean) =>
-    patchWant(want.id, bought ? { status: 'bought', bought_at: new Date().toISOString() } : { status: 'watching', bought_at: null });
-  const removeWant = async (want: ShopperWant) => {
-    if (await dialog.confirm({ title: `Delete "${want.title}"?`, destructive: true })) deleteWant(want.id);
-  };
-  // HOUP-435: Scout needs a server with its tables.
-  const scoutOn = useModules().server('shopper.scout');
-  const searches$ = shopperSearches$(scoutOn ? group?.id : undefined);
-  useReconnectSync(searches$);
-  // Archived and deleted searches leave the list; the latest three show.
-  useScoutOverrides();
-  const runs = use$(() => Object.values(searches$.get() ?? {}));
-  const runLists = scoutRunLists(runs);
-  const recentRuns = runLists.recent.slice(0, 3);
-  const archivedRuns = runLists.archived.length;
-  const runsChanged = () => syncStoreNow(searches$);
-  const [scouting, setScouting] = useState(false);
+  const page = useShopperPage({ groupId: group?.id, currentUserId, isOnline, api: shopperApi, exitMs: 0 });
+  const { rows, tab, currency, scout, addSheet } = page;
   const router = useRouter();
-  // A Home Setup item's "Find with Scout" lands here as ?scout=…&upto=…: open
-  // the brief prefilled once Scout is known to be on, then drop the params so
-  // a reload or Back does not open it again.
-  const [prefill, setPrefill] = useState<ScoutPrefill | null>(null);
+  // A Home Setup item's "Find with Scout" lands here as ?scout=…&upto=…: hand
+  // the brief over, then drop the params so a reload or Back does not open it
+  // again.
+  const openScoutWith = scout.openWith;
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const found = readScoutPrefill({ scout: params.get('scout'), upto: params.get('upto') });
     if (!found) return;
-    setPrefill(found);
+    openScoutWith(found);
     router.replace('/shopper');
-  }, [router]);
-  useEffect(() => {
-    if (prefill && scoutOn) setScouting(true);
-  }, [prefill, scoutOn]);
+  }, [router, openScoutWith]);
   const wide = useWideLayout();
-  const storeLoaded = useStoreLoaded(wants$, snaps$);
+  const openAdd = () => addSheet.show(true);
 
-  const wants = useRows(wants$);
-  const snapshots = useRows(snaps$);
-  const rows = useMemo(() => summarizeWants(wants, snapshots, todayISO()), [wants, snapshots]);
-
-  const [tab, setTab] = useState<ShopperWantStatus>('watching');
-  const [adding, setAdding] = useState(false);
-  const [canSearch, setCanSearch] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!isOnline) return;
-    shopperSources()
-      .then((sources) => setCanSearch(sources.some((s) => s.enabled !== false && s.capabilities.includes('offers'))))
-      .catch(() => setCanSearch(null));
-  }, [isOnline]);
-
-  const shown = useMemo(() => {
-    const inTab = rows.filter((r) => r.want.status === tab);
-    if (tab === 'watching') return sortWatching(inTab);
-    if (tab === 'bought') return inTab.sort((a, b) => (b.want.bought_at ?? '').localeCompare(a.want.bought_at ?? ''));
-    return inTab.sort((a, b) => compareStrings(a.want.title, b.want.title));
-  }, [rows, tab]);
-
-  const watching = rows.filter((r) => r.want.status === 'watching');
-  const goodNow = watching.filter(isGoodNow).length;
-  const targetsHit = watching.filter((r) => hitTarget(r.want)).length;
-
-  const save = (want: ShopperWant, isNew: boolean) => {
-    writeRow(want);
-    if (isNew && want.status === 'watching' && isOnline) {
-      lookupWhenSynced(want.id)
-        .then((res) => {
-          if (res && res.offers === 0 && res.sources.length) toast(`No prices found for ${want.title} yet.`);
-        })
-        .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not check prices.'));
-    }
-  };
-
-  if (cacheLoading || !pageReady(storeLoaded, wants)) return <SkeletonPage />;
+  if (cacheLoading || !page.ready) return <SkeletonPage />;
   if (!group) return <div className="p-6 text-muted-foreground">No group selected</div>;
-
-  const caption = [
-    `${watching.length} watching`,
-    targetsHit > 0 ? `${targetsHit} hit your target` : null,
-    canSearch === false ? 'prices by hand on this server' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <div className={cn('mx-auto space-y-4 p-4 md:p-6 pb-24', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl')}>
       <PageHead
         layout="inline"
-        value={goodNow}
-        label="at a good price now"
-        caption={caption}
+        {...page.hero}
         actions={
           <>
             <ModuleSettingsButton moduleId="shopper" />
-            {scoutOn && (
+            {scout.on && (
               <button
                 type="button"
-                onClick={() => setScouting(true)}
+                onClick={scout.open}
                 disabled={!isOnline}
                 className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-muted px-3.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-40"
               >
@@ -173,7 +72,7 @@ export default function ShopperPage() {
             )}
             <button
               type="button"
-              onClick={() => setAdding(true)}
+              onClick={openAdd}
               className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-medium text-primary-foreground hover:bg-primary/80"
             >
               <Plus className="h-4 w-4" />
@@ -184,14 +83,14 @@ export default function ShopperPage() {
       />
       <OfflineNote about="prices" />
 
-      {(recentRuns.length > 0 || archivedRuns > 0) && (
+      {(scout.recent.length > 0 || scout.archived) && (
         <div className="space-y-1.5">
           <p className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Scout</p>
           <WideList>
-            {recentRuns.map((run) => (
-              <ScoutRunRow key={run.id} run={run} onChanged={runsChanged} />
+            {scout.recent.map((run) => (
+              <ScoutRunRow key={run.id} run={run} onChanged={scout.refresh} />
             ))}
-            {archivedRuns > 0 && (
+            {scout.archived && (
               <ListItem asChild>
                 <Link href="/shopper/scout/archived" onClick={navLinkClickHandler('descend', router, '/shopper/scout/archived')}>
                   <span className="flex size-9 items-center justify-center rounded-[11px] bg-muted">
@@ -200,7 +99,7 @@ export default function ShopperPage() {
                   <ListItemContent>
                     <ListItemTitle>Archived</ListItemTitle>
                     <ListItemMeta>
-                      <span>{archivedRuns === 1 ? '1 search' : `${archivedRuns} searches`}</span>
+                      <span>{scout.archived}</span>
                     </ListItemMeta>
                   </ListItemContent>
                 </Link>
@@ -210,32 +109,30 @@ export default function ShopperPage() {
         </div>
       )}
 
-      {wants.length === 0 ? (
+      {page.empty ? (
         <EmptyState
           icon={ShoppingBag}
           title="Nothing on the list yet"
           description="Add something you want to buy. Rooftap watches the price and tells you when it's a good deal."
         >
-          <FirstSteps moduleId="shopper" add={{ label: 'Add something', onClick: () => setAdding(true) }} />
+          <FirstSteps moduleId="shopper" add={{ label: 'Add something', onClick: openAdd }} />
         </EmptyState>
       ) : (
         <div className="space-y-3">
           <div className={cn(wide && 'max-w-xl')}>
-            <SegmentedControl ariaLabel="Show" value={tab} onChange={setTab} options={SHOPPER_TABS} />
+            <SegmentedControl ariaLabel="Show" value={tab} onChange={page.setTab} options={SHOPPER_TABS} />
           </div>
-          {shown.length === 0 ? (
-            <p className="px-1 py-8 text-center text-sm text-muted-foreground">
-              {tab === 'watching' ? 'Nothing being watched.' : tab === 'idea' ? 'No ideas saved.' : 'Nothing bought yet.'}
-            </p>
+          {rows.length === 0 ? (
+            <p className="px-1 py-8 text-center text-sm text-muted-foreground">{page.nothingHere}</p>
           ) : (
             <WideList>
-              {shown.map((row) => (
+              {rows.map((row) => (
                 <WantRow
                   key={row.want.id}
                   row={row}
                   currency={currency}
-                  onSetBought={(bought) => setBought(row.want, bought)}
-                  onDelete={() => void removeWant(row.want)}
+                  onSetBought={(bought) => page.setBought(row.want, bought)}
+                  onDelete={() => void page.remove(row.want)}
                 />
               ))}
             </WideList>
@@ -243,27 +140,8 @@ export default function ShopperPage() {
         </div>
       )}
 
-      {scouting && (
-        <ScoutBriefSheet
-          isOpen
-          currency={currency}
-          prefill={prefill}
-          onClose={() => {
-            setScouting(false);
-            setPrefill(null);
-          }}
-        />
-      )}
-
-      {adding && (
-        <WantFormSheet
-          isOpen
-          groupId={group.id}
-          currency={currency}
-          onClose={() => setAdding(false)}
-          onSave={save}
-        />
-      )}
+      {scout.sheet.value && <ScoutBriefSheet isOpen currency={currency} prefill={scout.sheet.value.prefill} onClose={() => scout.sheet.hide()} />}
+      {addSheet.value && <WantFormSheet isOpen groupId={group.id} currency={currency} onClose={() => addSheet.hide()} onSave={page.save} />}
     </div>
   );
 }

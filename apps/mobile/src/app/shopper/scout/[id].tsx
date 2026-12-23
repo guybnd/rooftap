@@ -45,7 +45,7 @@ import {
   timeAgo,
   useModules,
   useScoutThread,
-  MOTION_DURATIONS_MS,
+  useSheetValue,
   SCOUT_FOLLOW_UP_MAX,
   type ScoutMessage,
   type ShopperPick,
@@ -65,21 +65,14 @@ export default function ScoutRunScreen() {
   const canTalk = modules.server('shopper.scout-thread');
   const canArchive = modules.server('shopper.scout-archive');
   const { thread, root, latest, latestPicks, items, suggestions, pending, send, refresh, loadFailed } = useScoutThread(id, API);
-  const [openId, setOpenId] = React.useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const pickSheet = useSheetValue<string>();
   const [about, setAbout] = React.useState<ShopperPick | null>(null);
   // Remounts the composer so it takes focus after "Ask Scout about this".
   const [composerKey, setComposerKey] = React.useState(0);
   const scrollRef = React.useRef<ScrollView>(null);
 
-  const openPick = (pick: ShopperPick) => {
-    setOpenId(pick.id);
-    setSheetOpen(true);
-  };
-  const closePick = () => {
-    setSheetOpen(false);
-    setTimeout(() => setOpenId(null), MOTION_DURATIONS_MS.exit);
-  };
+  const openPick = (pick: ShopperPick) => pickSheet.show(pick.id);
+  const closePick = () => pickSheet.hide();
 
   if (thread === undefined) {
     return <LoadingPage failed={loadFailed ? { message: "Couldn't load this Scout run", onRetry: refresh } : null} />;
@@ -100,7 +93,7 @@ export default function ScoutRunScreen() {
   const headline = scoutHeadline(latestPicks, latest.brief);
   const caption = [scoutStoresCaption(latest), timeAgo(latest.finished_at)].filter(Boolean).join(' · ');
   const showComposer = canTalk && scoutRunStatus(root) !== 'running';
-  const open = thread.picks.find((p) => p.id === openId) ?? null;
+  const open = thread.picks.find((p) => p.id === pickSheet.value) ?? null;
 
   const ask = async (text: string, pick: ShopperPick | null = about) => {
     try {
@@ -240,7 +233,7 @@ export default function ScoutRunScreen() {
       {open && (
         <PickSheet
           pick={open}
-          open={sheetOpen}
+          open={pickSheet.open}
           onClose={closePick}
           onWatched={refresh}
           onAsk={

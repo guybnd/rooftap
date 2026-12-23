@@ -49,7 +49,6 @@ import {
 import { useOpenLink } from '@/lib/use-open-link';
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { MiniFace } from '@/features/rewards/card-face';
 import { BestCardPanel, RewardsKpiGrid, WalletItem } from '@/features/rewards/wallet-desk';
@@ -62,7 +61,7 @@ import { FirstSteps } from '@/components/first-steps';
 
 export default function RewardsScreen() {
   const { group, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels);
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);

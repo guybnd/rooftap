@@ -5,8 +5,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { addDaysISO, householdTasks$, MOTION_DURATIONS_MS, nextCopyId, todayISO, useStoreHelpers, type HouseholdTask } from '@homeup/core';
-import { createHouseholdTaskModalCallbacks } from '@/features/tasks/deferred-sheet-close';
+import { addDaysISO, householdTasks$, MOTION_DURATIONS_MS, nextCopyId, todayISO, useSheetValue, useStoreHelpers, type HouseholdTask } from '@homeup/core';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { renderScreen } from './render-screen';
 import { ME, screenState } from './screen-state';
@@ -164,10 +163,22 @@ describe('the to-do sheet a hold opens', () => {
     const open = { recurrence_days: 7, done: wasDone, completed_at: wasDone ? '2026-11-09T10:00:00Z' : null };
     function Tab() {
       const { writeRow, softDeleteRow } = useStoreHelpers(householdTasks$(screenState.groupId), ME);
-      const [modalOpen, setModalOpen] = React.useState(true);
-      const editingTask = task({ group_id: screenState.groupId, ...open });
-      const callbacks = createHouseholdTaskModalCallbacks({ editingTask, setModalOpen, setEditingTask: () => {}, writeRow, softDeleteRow, pinNewTask: () => {} });
-      return <HouseholdTaskModal open={modalOpen} task={editingTask} groupId={screenState.groupId} currentUserId={ME} groupMembers={[]} memberProfiles={{}} {...callbacks} />;
+      const sheet = useSheetValue<HouseholdTask>();
+      React.useEffect(() => sheet.show(task({ group_id: screenState.groupId, ...open })), [sheet.show]);
+      return (
+        <HouseholdTaskModal
+          key={sheet.key}
+          open={sheet.open}
+          task={sheet.value ?? undefined}
+          groupId={screenState.groupId}
+          currentUserId={ME}
+          groupMembers={[]}
+          memberProfiles={{}}
+          onClose={() => sheet.hide()}
+          onSave={(saved) => sheet.save(() => writeRow(saved))}
+          onDelete={(id) => sheet.save(() => softDeleteRow(id))}
+        />
+      );
     }
     const r = await renderScreen(Tab, { modules: ['household'], tables: { household_tasks: [row(open)] } });
     const states: unknown[] = [];

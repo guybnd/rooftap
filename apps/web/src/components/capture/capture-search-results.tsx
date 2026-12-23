@@ -106,7 +106,7 @@ const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_E
  */
 export function useLiveRowRenderer(sources: LiveRowSources): (hit: LiveRowRef) => ReactNode | null {
   const { currentUserId, groupMembers, memberProfiles, onEditTask, onEditGrocery, onEditCost, onEditSetup, onBeforeNavigate } = sources;
-  const { setupStores, addSetupStore, customAisles, libraryPriceFor, writeTask, writeGrocery, softDeleteGrocery, patchCost, patchSetup, softDeleteSetup } = sources;
+  const { setupStores, addSetupStore, customAisles, libraryPriceFor, writeGrocery, softDeleteGrocery, patchCost, patchSetup, softDeleteSetup } = sources;
   const groupId = sources.groupId ?? "";
   const currency = useHouseholdCurrency();
   const rows = useLiveRows(sources, bumpBadge);
@@ -123,13 +123,10 @@ export function useLiveRowRenderer(sources: LiveRowSources): (hit: LiveRowRef) =
             memberProfiles={memberProfiles}
             currentUserId={currentUserId}
             onToggleComplete={rows.toggleTask}
-            onUpdate={(updated) => {
-              writeTask(updated);
-              bumpBadge();
-            }}
-            onSnooze={(t, dur: TaskSnooze) => rows.snoozeTask(t, dur, todayISO())}
+            edits={rows.taskActions}
+            onSnooze={(t, dur: TaskSnooze) => rows.taskActions.snooze(t, dur, todayISO())}
             onEdit={onEditTask}
-            onRequestDelete={rows.deleteTask}
+            onRequestDelete={rows.taskActions.remove}
             checklistsById={rows.checklistsById}
             checklistItemsByChecklistId={rows.checklistItemsByChecklistId}
           />
@@ -167,7 +164,7 @@ export function useLiveRowRenderer(sources: LiveRowSources): (hit: LiveRowRef) =
             groupId={groupId}
             groupMembers={groupMembers}
             memberProfiles={memberProfiles}
-            onUpdate={(updated) => patchCost(updated.id, updated)}
+            onPatch={patchCost}
             onRequestDelete={rows.deleteCost}
             onEdit={onEditCost}
           />

@@ -14,7 +14,6 @@
 // shows its category (its cost line's, else the closest fit to Up's), and
 // the sheet opens the line to edit it.
 // Web twin: apps/web/src/app/costs/money-view.tsx.
-import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowRight, ChevronLeft, ChevronRight, EyeOff } from '@homeup/ui/src/icons';
 import {
@@ -28,9 +27,7 @@ import {
   Switch,
   Text,
   cn,
-  haptics,
   memoRow,
-  toast,
   OfflineNote,
   FoldChevron,
 } from '@homeup/ui';
@@ -38,29 +35,21 @@ import {
   CATEGORY_META,
   bankDayLabel,
   formatMoney,
-  groupByDay,
   monthLabel,
-  paymentCategoryLabel,
   shiftMonth,
-  useUpConnected,
   bankDataOn,
   useUpOverview,
+  signedAmount,
   useMoneyTransactions,
+  type MoneyPaymentRow,
   useTransactionSheet,
-  bankRowMeta,
   type BankTransactionPatch,
   type BankTransactionView,
   type CostItem,
-  costPaymentMenu,
-  likelyCostCategories,
   useCostCategoryChoices,
   useModules,
-  type CostCategory,
   useToday,
-  type CostsView,
   MAKE_COST_CADENCE_WORD,
-  type CategoryPick,
-  type CostRowSheetState,
   useReachable,
 } from '@homeup/core';
 import { upBankApi } from './up-bank-api';
@@ -68,38 +57,6 @@ import { CategoryGrid, CategoryPickerSheet } from './category-picker';
 import { CostRowSheet } from './cost-row-sheet';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
-
-export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChange: (v: CostsView) => void }) {
-  const connected = useUpConnected();
-  const { linking, scope, setScope } = useUpOverview();
-  if (!connected || !linking) return null;
-  return (
-    <View className="gap-2">
-      <SegmentedControl
-        accessibilityLabel="Costs view"
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: 'plan', label: 'Plan' },
-          { value: 'money', label: 'Money' },
-        ]}
-      />
-      {/* Household (joint, shared) or Mine (personal accounts) for the Up card and Money. */}
-      {scope ? (
-        <SegmentedControl
-          accessibilityLabel="Whose money"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'household', label: 'Household' },
-            { value: 'mine', label: 'Mine' },
-          ]}
-          size="sm"
-        />
-      ) : null}
-    </View>
-  );
-}
 
 export function MoneyView({
   items,
@@ -116,6 +73,7 @@ export function MoneyView({
 }) {
   const reachable = useReachable();
   const { status, data, month, setMonth, error: readError, connected } = useUpOverview();
+  const money = useMoneyTransactions(upBankApi, items, nameOf);
   const {
     rows,
     error,
@@ -128,57 +86,16 @@ export function MoneyView({
     setCategory,
     direction,
     setDirection,
-    itemById,
-    categoryOf,
     load,
     apply,
-    moveTo,
     madeCost,
     accounts,
     total,
     open,
     shown,
     income,
-  } = useMoneyTransactions(upBankApi, items, (m) => toast.message(m));
-  const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
-  const [pick, setPick] = useState<CategoryPick | null>(null);
-  const quickMove = useModules().server('costs.quick-move');
-  const choices = useCostCategoryChoices();
+  } = money;
   const thisMonth = `${useToday().slice(0, 7)}-01`;
-
-  const pickFor = (t: BankTransactionView) => {
-    const current = categoryOf(t);
-    haptics.select();
-    setPick({
-      title: `Move ${t.description}`,
-      current,
-      likely: likelyCostCategories({ sourceCategory: t.category }, current, null, choices),
-      scope: { label: `Every payment at ${t.description}`, hint: 'Off moves this payment only' },
-      onPick: (c, whole) => void moveTo(t, c, whole),
-    });
-  };
-  const menuFor = (t: BankTransactionView) => {
-    haptics.commit();
-    const current = categoryOf(t);
-    setRowSheet({
-      category: current,
-      amount: `${t.amountCents > 0 ? '+' : ''}${formatMoney(Math.abs(t.amountCents))}`,
-      meta: bankRowMeta(t, t.costItemId ? itemById.get(t.costItemId) ?? null : null, paymentCategoryLabel(t, categoryOf(t)), t.mine ? null : nameOf(t.userId)),
-      menu: costPaymentMenu({
-        t,
-        category: current,
-        choices,
-        quickMove,
-        onMove: (c) => void moveTo(t, c, false),
-        onOpen: () => setOpenId(t.id),
-        onHide: t.mine ? () => void apply(t.id, { hidden: !t.hidden }) : null,
-      }),
-    });
-  };
-
-  // The day headings, worked out when the list or the day changes, not on every render.
-  const today = useToday();
-  const days = useMemo(() => (shown ? groupByDay(shown) : []), [shown, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status && !bankDataOn(status)) return <Text className="text-sm text-muted-foreground">Connect your bank or import a statement in Settings, Connectors to see your money here.</Text>;
   if (!data && !reachable) return connected ? <OfflineNote about="bank" /> : null;
@@ -314,22 +231,11 @@ export function MoneyView({
         </Text>
       ) : (
         <CardBox className="overflow-hidden rounded-3xl border border-border/60 bg-card">
-          {days.map((g) => (
+          {money.days.map((g) => (
             <View key={g.label}>
               <Text className="px-4 pb-1 pt-3 text-xs text-muted-foreground">{g.label}</Text>
               {g.rows.map((t, i) => (
-                <MoneyRow
-                  key={t.id}
-                  t={t}
-                  divided={i > 0}
-                  line={t.costItemId ? itemById.get(t.costItemId) ?? null : null}
-                  categoryLabel={paymentCategoryLabel(t, categoryOf(t))}
-                  owner={t.mine ? null : nameOf(t.userId)}
-                  onOpen={() => setOpenId(t.id)}
-                  onToggleHidden={t.mine ? () => apply(t.id, { hidden: !t.hidden }) : undefined}
-                  onMove={t.mine && quickMove && t.amountCents < 0 && !t.isTransfer ? () => pickFor(t) : undefined}
-                  onMenu={() => menuFor(t)}
-                />
+                <MoneyRow key={t.id} t={t} {...money.paymentRow(t)} divided={i > 0} />
               ))}
             </View>
           ))}
@@ -337,7 +243,7 @@ export function MoneyView({
       )}
       {!showHidden && rows && rows.length > 0 ? (
         <Text className="text-center text-xs text-muted-foreground">
-          {quickMove ? 'Swipe right to move a payment, left to hide it. Hold one for more.' : 'Swipe left to hide a payment. Tap one to file it under a cost.'}
+          {money.quickMove ? 'Swipe right to move a payment, left to hide it. Hold one for more.' : 'Swipe left to hide a payment. Tap one to file it under a cost.'}
         </Text>
       ) : null}
 
@@ -357,37 +263,17 @@ export function MoneyView({
         onSetAmount={onSetAmount}
         onShopMoved={() => void load()}
       />
-      <CostRowSheet state={rowSheet} choices={choices} onClose={() => setRowSheet(null)} />
-      <CategoryPickerSheet pick={pick} choices={choices} onClose={() => setPick(null)} />
+      <CostRowSheet state={money.rowSheet} choices={money.choices} onClose={money.closeRowSheet} />
+      <CategoryPickerSheet pick={money.pick} choices={money.choices} onClose={money.closePick} />
     </View>
   );
 }
 
-function MoneyRowView({
-  t,
-  line,
-  categoryLabel,
-  owner,
-  divided,
-  onOpen,
-  onToggleHidden,
-  onMove,
-  onMenu,
-}: {
-  t: BankTransactionView;
-  line: CostItem | null;
-  categoryLabel: string | null;
-  owner: string | null;
-  divided: boolean;
-  onOpen: () => void;
-  onToggleHidden?: () => void;
-  onMove?: () => void;
-  onMenu: () => void;
-}) {
+function MoneyRowView({ t, divided, meta, open, sheet, move, toggleHidden }: MoneyPaymentRow & { t: BankTransactionView; divided: boolean }) {
   const body = (
     <Pressable
       accessibilityRole="button"
-      onPress={onOpen}
+      onPress={open}
       className={cn('min-h-[52px] flex-row items-center gap-3 bg-card px-4 py-2', divided && 'border-t border-border/60')}
     >
       <View className="min-w-0 flex-1">
@@ -395,22 +281,21 @@ function MoneyRowView({
           {t.description}
         </Text>
         <Text numberOfLines={1} className="text-xs text-muted-foreground">
-          {bankRowMeta(t, line, categoryLabel, owner)}
+          {meta}
         </Text>
       </View>
       <Text className={cn('text-sm', t.amountCents > 0 ? 'text-success' : 'text-foreground')} style={TABULAR}>
-        {t.amountCents > 0 ? '+' : ''}
-        {formatMoney(Math.abs(t.amountCents))}
+        {signedAmount(t.amountCents)}
       </Text>
     </Pressable>
   );
   return (
     <SwipeActions
-      onLongPress={onMenu}
-      onSwipeLeft={onToggleHidden}
-      left={onToggleHidden ? { bg: 'bg-muted', activeBg: 'bg-muted-foreground/30', icon: <EyeOff size={16} className="text-foreground" />, label: t.hidden ? 'Show' : 'Hide' } : undefined}
-      onSwipeRight={onMove}
-      right={onMove ? { bg: 'bg-muted', activeBg: 'bg-muted-foreground/30', icon: <ArrowRight size={16} className="text-foreground" />, label: 'Move' } : undefined}
+      onLongPress={sheet}
+      onSwipeLeft={toggleHidden}
+      left={toggleHidden ? { bg: 'bg-muted', activeBg: 'bg-muted-foreground/30', icon: <EyeOff size={16} className="text-foreground" />, label: t.hidden ? 'Show' : 'Hide' } : undefined}
+      onSwipeRight={move}
+      right={move ? { bg: 'bg-muted', activeBg: 'bg-muted-foreground/30', icon: <ArrowRight size={16} className="text-foreground" />, label: 'Move' } : undefined}
     >
       {body}
     </SwipeActions>
@@ -444,7 +329,7 @@ export function TransactionSheet({
 }) {
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
-  const sheet = useTransactionSheet(upBankApi, { t, items, quickMove, onPatch, onMadeCost, onShopMoved, notify: (m) => toast.message(m) });
+  const sheet = useTransactionSheet(upBankApi, { t, items, quickMove, onPatch, onMadeCost, onShopMoved });
   const {
     note,
     setNote,
@@ -470,10 +355,6 @@ export function TransactionSheet({
     paid,
     setAlways,
   } = sheet;
-  const moveTo = (c: CostCategory) => {
-    haptics.tick();
-    void sheet.moveTo(c);
-  };
 
   return (
     <BottomSheet open={!!t} onOpenChange={(o) => !o && onClose()} className="max-h-[88%] pb-3">
@@ -481,8 +362,7 @@ export function TransactionSheet({
         <View className="gap-3 px-4 pb-2">
           <View>
             <Text className={cn('text-4xl font-extrabold', t.amountCents > 0 ? 'text-success' : 'text-foreground')} style={TABULAR}>
-              {t.amountCents > 0 ? '+' : ''}
-              {formatMoney(Math.abs(t.amountCents))}
+              {signedAmount(t.amountCents)}
             </Text>
             <Text className="text-base font-semibold text-foreground">{t.description}</Text>
             <Text className="text-xs text-muted-foreground">
@@ -518,7 +398,7 @@ export function TransactionSheet({
                 </Pressable>
                 {moving ? (
                   <View className="gap-2 px-3 pb-3">
-                    <CategoryGrid choices={choices} current={category} onPick={(c) => void moveTo(c)} />
+                    <CategoryGrid choices={choices} current={category} onPick={(c) => void sheet.moveTo(c)} />
                     <View className="min-h-12 flex-row items-center gap-3 px-1">
                       <View className="min-w-0 flex-1">
                         <Text className="text-sm text-foreground">Every payment at {t.description}</Text>

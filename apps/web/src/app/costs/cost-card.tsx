@@ -2,13 +2,12 @@
 
 import { CommentLine } from '@/components/comment-line';
 import { useDataCache } from '@/lib/data-cache';
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { CostItem, CostCadence, CostCategory, GroupMember } from '@homeup/core';
-import { CATEGORY_META, CADENCE_LABEL, costRowDateLabel, expiryLabel, soonestCostExpiry, formatMoney, useEntityCommentCount, openCommentsSheet, commentLineParts, commentRowAction, useCommentsUnread, type StepBackResult, currencySymbol, type MemberProfiles, COST_CADENCE_OPTIONS, memberLabel, type SegmentOption } from '@homeup/core';
-import { monthLabel, timeAgo, useCostActual, useCostBankLink, useCostCategoryChoices } from '@homeup/core';
+import { useCostRow, type CostRowNote, CATEGORY_META, CADENCE_LABEL, formatMoney, commentRowAction, currencySymbol, type MemberProfiles, COST_CADENCE_OPTIONS, memberLabel, type SegmentOption } from '@homeup/core';
 import { CATEGORY_ICON, CategoryGlyph } from './category-glyph';
 import { EditableText } from '@/components/ui/editable-text';
 import {
@@ -29,7 +28,6 @@ import { CostDocuments } from './cost-documents';
 
 import { LinkedDocuments } from '@/components/documents/linked-documents';
 import { listCostDocumentPaths, listDocumentsForEntity } from '@/lib/documents';
-import { syncCostReminders } from '@homeup/core';
 import { findReminderTaskId, reminderKey, useModules } from '@homeup/core';
 import { useLongPress as useSharedLongPress, HOLD_FILL_DELAY_MS } from '@/hooks/use-long-press';
 import { DragNumberField } from '@/components/ui/drag-number-field';
@@ -79,16 +77,7 @@ interface CostCardProps {
   groupId: string;
   groupMembers: GroupMember[];
   memberProfiles: MemberProfiles;
-  /** Leading slot — a select checkbox in bulk mode. */
-  leading?: ReactNode;
-  selected?: boolean;
-  /** FLUX-1563: this month's step-back for an is_estimate item's category — undefined for non-estimate items. */
-  estimateStepBack?: StepBackResult;
-  /** A hand-made estimate that became its category's target: out of the totals (core costTargets). */
-  target?: boolean;
-  /** The month the list shows, YYYY-MM: a line linked to the bank says what was paid in it. */
-  month?: string;
-  onUpdate: (item: CostItem) => void;
+  onPatch: (id: string, change: Partial<CostItem>) => void;
   onRequestDelete: (item: CostItem) => void;
   onEdit: (item: CostItem) => void;
 }
@@ -100,24 +89,20 @@ const CADENCE_SEGMENTS: SegmentOption<CostCadence>[] = COST_CADENCE_OPTIONS.map(
   label: CADENCE_LABEL[c],
 }));
 
+const NOTE_TONE: Record<CostRowNote['tone'], string | undefined> = { muted: undefined, success: 'text-success', warning: 'text-warning', danger: 'text-destructive' };
+
 export function CostCard({
   item,
   groupId,
   groupMembers,
   memberProfiles,
-  leading,
-  selected,
-  estimateStepBack,
-  target,
-  month,
-  onUpdate,
+  onPatch,
   onRequestDelete,
   onEdit,
 }: CostCardProps) {
   const [expanded, setExpanded] = useState<'docs' | null>(null);
-  const bankLink = useCostBankLink(item.id);
-  const categoryChoices = useCostCategoryChoices(item.category);
-  const paidInMonth = useCostActual(item.id, month);
+  const { currentUserId } = useDataCache();
+  const { note, categoryChoices, patch, setCadence, comments } = useCostRow({ item, currentUserId, memberProfiles, onPatch });
   const [holdMenuOpen, setHoldMenuOpen] = useState(false);
   const [docCount, setDocCount] = useState<number | null>(null);
   // FLUX-109: bumped whenever a docs panel mutates, to recompute the eager count.
@@ -125,17 +110,6 @@ export function CostCard({
   // FLUX-116: the reminder task this cost's expiry generated, to surface "Open reminder".
   const [reminderTaskId, setReminderTaskId] = useState<string | null>(null);
   const router = useRouter();
-  const commentCount = useEntityCommentCount(createClient(), {
-    table: 'cost_item_comments',
-    fkColumn: 'cost_item_id',
-    entityId: item.id,
-  });
-  // HOUP-892 (peek A): comments open in the one sheet over the list.
-  const openComments = () =>
-    openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
-  const { currentUserId } = useDataCache();
-  const commentsUnread = useCommentsUnread(createClient(), item.group_id, 'cost', item.id, commentCount.latest?.created_at);
-  const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
   const modules = useModules();
   // Modules: the "Open reminder" link needs household and costs; the reminder
   // itself is still created and synced (module-features.ts).
@@ -181,32 +155,7 @@ export function CostCard({
     return () => { cancelled = true; };
   }, [item.id, item.group_id, item.end_date, item.discount_end_date, reminderLinked]);
 
-  const patch = (payload: Partial<CostItem>) => {
-    const updated = { ...item, ...payload } as CostItem;
-    // Offline-safe: route the write through the Legend store (onUpdate →
-    // patchRow), which writes to IndexedDB and syncs when online. A direct
-    // supabase.update() here throws while offline ("Failed to update cost: {}")
-    // and round-trips separately from the local-first store when online.
-    onUpdate(updated);
-    // Keep the reminder task title/assignee in sync when this cost has expiry
-    // dates. Fire-and-forget and offline-tolerant — if it fails offline the
-    // reminder reconciles on the next online edit.
-    if (updated.end_date || updated.discount_end_date || item.end_date || item.discount_end_date) {
-      void syncCostReminders(updated, createClient(), item).catch(() => {});
-    }
-  };
-
   const cat = CATEGORY_META[item.category];
-
-  // FLUX-1563: this month's actuals have covered (or partially covered) the
-  // estimate — the headline stopped counting the full forecast for this
-  // category, so the "est" chip reflects it (muted "covered", or the
-  // remaining not-yet-covered amount) instead of silently going stale.
-  const estimateCovered = !!estimateStepBack && estimateStepBack.est > 0 && estimateStepBack.act >= estimateStepBack.est;
-  const estimatePartial = !!estimateStepBack && !estimateCovered && estimateStepBack.act > 0;
-
-  // Soonest relevant expiry for the at-a-glance reminder hint.
-  const expiry = soonestCostExpiry(item);
 
   const iconBtn =
     'flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted flex-shrink-0 transition-colors';
@@ -224,7 +173,7 @@ export function CostCard({
         group: 'set',
         icon: 'repeat',
         value: CADENCE_LABEL[item.cadence],
-        options: COST_CADENCE_OPTIONS.map((c) => ({ id: c, label: CADENCE_LABEL[c], checked: item.cadence === c, run: () => patch({ cadence: c }) })),
+        options: COST_CADENCE_OPTIONS.map((c) => ({ id: c, label: CADENCE_LABEL[c], checked: item.cadence === c, run: () => setCadence(c) })),
       },
       {
         id: 'category',
@@ -251,72 +200,11 @@ export function CostCard({
         ],
       },
       { id: 'files', label: 'Files', group: 'edit', icon: 'note', value: docCount ? String(docCount) : undefined, run: () => setExpanded('docs') },
-      commentRowAction(commentCount.count, openComments),
+      commentRowAction(comments.count, comments.open),
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => onEdit(item) },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, run: () => onRequestDelete(item) },
     ],
   }));
-
-  // FLUX-1560: the date fragment applying to the month in view — a one-off
-  // always shows its own start_date; a recurring cost shows the cadence-
-  // extrapolated occurrence for the current month. Since FLUX-262,
-  // nextOccurrence returns null once the recurring cadence's next occurrence
-  // falls after end_date, so the `if (occurrence)` guard below is load-bearing
-  // (not dead code) — it falls through to the "added {relative}" branch for
-  // an ended recurring cost. Falls back to "added {relative}" from created_at
-  // when there's no start_date at all. Both dates are null-guarded — local-first
-  // inserts can have created_at null until server sync — so a row with neither
-  // renders no fragment.
-  const dateLabel = costRowDateLabel(item);
-
-  // Meta grammar (Hearth §6, H6): at most two fragments, so one middle dot.
-  // A contract or discount ending within 30 days (or already ended) is the
-  // status fragment and takes the date's place, tinted as a word; otherwise
-  // the line is when · provider. The full dates live in the editor.
-  // A line linked to Up payments says when it was last paid instead of its
-  // date (core up-overview.ts), so the row answers "has this gone out yet?".
-  const expirySoon = !!expiry && expiry.days <= 30;
-  const paidAgo = bankLink?.lastPaidAt ? timeAgo(bankLink.lastPaidAt) : null;
-  const metaParts: ReactNode[] = [];
-  if (target) {
-    // Out of the totals: the vendor lines the bank files carry the spend.
-    metaParts.push(
-      <span key="target" className="shrink-0">
-        Target for the category
-      </span>
-    );
-  } else if (paidInMonth != null && month) {
-    metaParts.push(
-      <span key="paid" className="shrink-0 tabular-nums text-success">
-        Paid {formatMoney(paidInMonth)} in {monthLabel(`${month}-01`)}
-      </span>
-    );
-  } else if (expirySoon) {
-    metaParts.push(
-      <span key="expiry" className={cn('shrink-0 tabular-nums', expiry.days < 0 ? 'text-destructive' : 'text-warning')}>
-        {expiryLabel(expiry.kind, expiry.days)}
-      </span>
-    );
-  } else if (paidAgo) {
-    metaParts.push(
-      <span key="paid" className="shrink-0 tabular-nums text-success">
-        Paid {paidAgo.toLowerCase()}
-      </span>
-    );
-  } else if (dateLabel) {
-    metaParts.push(
-      <span key="date" className="shrink-0 tabular-nums">
-        {dateLabel}
-      </span>
-    );
-  }
-  if (item.provider) {
-    metaParts.push(
-      <span key="provider" className="min-w-0 truncate">
-        {item.provider}
-      </span>
-    );
-  }
 
   // Portals (PC1-7): attachments + comments open in place (neutral); the
   // reminder leaves for Tasks (accent). A portal with nothing behind it yet
@@ -350,16 +238,12 @@ export function CostCard({
         {...withRowMenu(longPress.handlers, rowMenu)}
         className={cn(
           'items-center gap-2.5 py-2.5 pr-3 pl-4 transition-colors select-none [-webkit-touch-callout:none]',
-          'bg-card hover:bg-accent/50',
-          selected && 'ring-1 ring-primary/60'
+          'bg-card hover:bg-accent/50'
         )}
       >
         <ListItemLeading className="gap-1">
-          {leading}
-
           {/* Category chip (Hearth §6 cost tenant): the category's glyph in a
               neutral chip, also the quick category menu. */}
-          {!leading && (
           <PopMenu
             align="left"
             width="w-44"
@@ -389,7 +273,6 @@ export function CostCard({
               </>
             )}
           </PopMenu>
-          )}
         </ListItemLeading>
 
         <ListItemContent>
@@ -409,44 +292,26 @@ export function CostCard({
                 <Landmark className="h-3 w-3" />
               </span>
             )}
-            {item.is_estimate && (
-              <span
-                className={cn(
-                  'text-[10px] uppercase font-medium rounded px-1.5 py-0.5 flex-shrink-0',
-                  estimateCovered ? 'text-muted-foreground/60 bg-muted/50' : 'text-muted-foreground bg-muted'
-                )}
-                title={
-                  estimateCovered
-                    ? `Covered by ${formatMoney(estimateStepBack!.act)} in actual spend this month`
-                    : estimatePartial
-                      ? `${formatMoney(estimateStepBack!.act)} spent this month so far`
-                      : undefined
-                }
-              >
-                {estimateCovered ? 'covered' : estimatePartial ? `${formatMoney(estimateStepBack!.remaining)} left` : 'est'}
-              </span>
-            )}
+            {item.is_estimate && <span className="flex-shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">est</span>}
           </ListItemTitle>
 
-          {metaParts.length > 0 && (
+          {/* At most two fragments (H6), so one middle dot: when, then the provider. The full dates live in the editor. */}
+          {(note || item.provider) && (
             <ListItemMeta className="flex-nowrap">
-              {metaParts.flatMap((part, i) =>
-                i === 0
-                  ? [part]
-                  : [
-                      <span key={`dot-${i}`} aria-hidden className="shrink-0 text-muted-foreground/40">
-                        ·
-                      </span>,
-                      part,
-                    ]
+              {note && <span className={cn('shrink-0 tabular-nums', NOTE_TONE[note.tone])}>{note.text}</span>}
+              {note && item.provider && (
+                <span aria-hidden className="shrink-0 text-muted-foreground/40">
+                  ·
+                </span>
               )}
+              {item.provider && <span className="min-w-0 truncate">{item.provider}</span>}
             </ListItemMeta>
           )}
 
           {portalChips.length > 0 && <PortalChipRow chips={portalChips} overflowTitle="More" className="mt-1" />}
 
           {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
-          {commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
+          {comments.line && <CommentLine {...comments.line} onOpen={comments.open} />}
         </ListItemContent>
 
         {/* Trailing: max two elements (H2) — amount+cadence reads as the one
@@ -485,7 +350,7 @@ export function CostCard({
                       key={c}
                       active={item.cadence === c}
                       onClick={() => {
-                        if (c !== item.cadence) patch({ cadence: c });
+                        if (c !== item.cadence) setCadence(c);
                         close();
                       }}
                     >
@@ -550,7 +415,7 @@ export function CostCard({
                   <SegmentedControl
                     options={CADENCE_SEGMENTS}
                     value={item.cadence}
-                    onChange={(cadence) => patch({ cadence })}
+                    onChange={setCadence}
                     wrap
                     size="sm"
                     ariaLabel="Cadence"
@@ -586,9 +451,9 @@ export function CostCard({
                 </MenuItem>
                 <MenuItem
                   icon={<MessageSquare className="h-3.5 w-3.5" />}
-                  trailing={<span className="text-xs text-muted-foreground">{commentCount.count > 0 ? commentCount.count : 'Add'}</span>}
+                  trailing={<span className="text-xs text-muted-foreground">{comments.count > 0 ? comments.count : 'Add'}</span>}
                   onClick={() => {
-                    openComments();
+                    comments.open();
                     close();
                   }}
                 >

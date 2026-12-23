@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { arrangePanels, movePanel, readScreenPanels, togglePanel, type PanelPref, type ScreenPanel, type ScreenPanelsPrefs } from './screen-panels';
 import { useModules } from './modules-store';
-import { useSaveUserSettings, type UserSettingSaver } from './use-user-setting';
+import { useSaveSettings } from './use-user-setting';
 
 export function useScreenPanels(
   screen: string,
@@ -51,10 +51,10 @@ export function useScreenPanels(
  * A screen's panels kept with the account, and its "Choose panels" sheet. A
  * server without the column keeps a change for this visit only.
  */
-export function useSavedScreenPanels(screen: string, panels: readonly ScreenPanel[], stored: unknown, saver: UserSettingSaver) {
+export function useSavedScreenPanels(screen: string, panels: readonly ScreenPanel[], stored: unknown) {
   const [open, setOpen] = useState(false);
   const canSave = useModules().server('screen-panels');
-  const save = useSaveUserSettings(saver);
+  const { save } = useSaveSettings();
   const keep = useCallback((next: ScreenPanelsPrefs) => save({ screen_panels: next }), [save]);
   const api = useScreenPanels(screen, panels, stored, canSave ? keep : null);
   return { panels: api, sheet: { open, onOpenChange: setOpen, panels: api }, choose: () => setOpen(true) };

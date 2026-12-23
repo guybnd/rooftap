@@ -6,9 +6,13 @@
 // the shop the way a move does, so it never comes back. Skip hides a shop for
 // the rest of the month on this device (getStoreEnvironment().keyValue).
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { deviceKeyValue } from '../../data/store-environment';
 import { localPrefKey, onLocalPrefsPersonChange } from '../../local-prefs';
+import { feel } from '../../feel';
+import { formatMoney } from '../../money-format';
+import { lineMeta } from './cost-month-view';
+import { likelyCostCategories } from './cost-row-actions';
 import { squashVendor } from './up-bank';
 import type { CostMonth, CostMonthLine } from './cost-month';
 import type { CostCategory } from '../../types';
@@ -95,6 +99,57 @@ function subscribe(listener: () => void): () => void {
 /** The shops skipped in `month`, re-rendering when one is skipped. */
 export function useSkippedShops(month: string): readonly string[] {
   return useSyncExternalStore(subscribe, () => getSkippedShops(month), () => NONE);
+}
+
+/** The colour of each dot under the card. */
+export const TO_SORT_DOT = { done: 'bg-muted-foreground', now: 'bg-foreground', next: 'bg-muted' } as const;
+
+/** At most this many dots under the card. */
+const DOTS = 6;
+
+export interface ToSortCardProps {
+  month: CostMonth;
+  monthName: string;
+  choices: readonly CostCategory[];
+  onSort: (line: CostMonthLine, category: CostCategory) => void;
+  /** Opens the full picker. `then` takes the shop off the card once one is picked. */
+  onOther: (line: CostMonthLine, then: () => void) => void;
+}
+
+/** The card's shop and what to do with it, or null when every shop is sorted. */
+export function useToSortCard({ month, monthName, choices, onSort, onOther }: ToSortCardProps) {
+  const skipped = useSkippedShops(month.month);
+  // Sorted here: gone at once, before the bank overview reads again.
+  const [done, setDone] = useState<string[]>([]);
+  const list = costShopsToSort(month, [...skipped, ...done]);
+  if (!list.length) return null;
+  const { line, guess } = list[0];
+  const vendor = line.vendor ?? line.name;
+  const finish = () => setDone((cur) => [...cur, squashVendor(vendor)]);
+  const handled = done.length + skipped.length;
+  const total = handled + list.length;
+  const at = Math.min(handled, DOTS - 1);
+  return {
+    name: line.name,
+    /** The bank's guess, for the one-tap Yes. */
+    guess,
+    count: list.length === 1 ? '1 new shop' : `${list.length} new shops`,
+    meta: [formatMoney(line.paidCents), lineMeta(line, monthName)].filter(Boolean).join(' · '),
+    /** The likely categories under the guess. */
+    others: likelyCostCategories(line, guess, month, choices, guess ? 2 : 3),
+    sort: (category: CostCategory) => {
+      feel('commit');
+      finish();
+      onSort(line, category);
+    },
+    other: () => onOther(line, finish),
+    skip: () => {
+      feel('select');
+      skipShop(month.month, vendor);
+    },
+    place: `${handled + 1} of ${total}`,
+    dots: Array.from({ length: Math.min(total, DOTS) }, (_, n) => (n < at ? ('done' as const) : n === at ? ('now' as const) : ('next' as const))),
+  };
 }
 
 /** For tests: forget the cached skips. */

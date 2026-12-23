@@ -76,6 +76,7 @@ import {
 import { HeroTaskRow, useRowLongPress, type SnoozeDuration } from '../tasks/task-row';
 import { TaskQuickAdd } from '../tasks/task-quick-add';
 import { useRowContextMenu, withRowMenu } from '@/components/ui/row-context-menu';
+import type { TaskRowEdits } from '@homeup/core';
 import type { Checklist, ChecklistTaskItem, GroupEvent, GroupMember, HouseholdTask } from '@homeup/core';
 import { slapIn } from '@/components/ui/drop-in';
 import { ShowMoreRow } from '@/components/ui/show-more-row';
@@ -142,7 +143,8 @@ interface TodayHeroProps {
   onHideEvent?: (event: GroupEvent) => void;
   /** FLUX-239: persist an inline field edit (currently due_date) from a hero row's
    *  hold quick-edit menu. Optional — omit to leave that menu's date item hidden. */
-  onUpdate?: (item: HeroItem, patch: Partial<HouseholdTask>) => void;
+  /** What a to-do row's menu and person mark change (core useTaskRowActions). */
+  edits?: TaskRowEdits;
   /** FLUX-245: group members for the quick-edit menu's inline Assignee panel. */
   groupMembers: GroupMember[];
   /** FLUX-245: soft-delete from a hero row's quick-edit menu. Optional — omit to
@@ -196,7 +198,7 @@ export function TodayHero({
   onDismissCalendar,
   onEditEvent,
   onHideEvent,
-  onUpdate,
+  edits,
   groupMembers,
   onRequestDelete,
   checklistsById,
@@ -361,7 +363,7 @@ export function TodayHero({
     onToggle,
     onSnooze,
     onEdit,
-    onUpdate,
+    edits,
     onRequestDelete,
     onDismissCalendar,
     onEditEvent,
@@ -788,7 +790,7 @@ function HeroRow({
   onToggle,
   onSnooze,
   onEdit,
-  onUpdate,
+  edits,
   onRequestDelete,
   onDismissCalendar,
   onEditEvent,
@@ -803,7 +805,8 @@ function HeroRow({
   onToggle: (item: HeroItem) => void;
   onSnooze: (item: HeroItem, dur: SnoozeDuration) => void;
   onEdit: (item: HeroItem) => void;
-  onUpdate?: (item: HeroItem, patch: Partial<HouseholdTask>) => void;
+  /** What a to-do row's menu and person mark change (core useTaskRowActions). */
+  edits?: TaskRowEdits;
   onRequestDelete?: (item: HeroItem) => void;
   onDismissCalendar: (item: HeroItem) => void;
   onEditEvent?: (event: GroupEvent) => void;
@@ -853,7 +856,7 @@ function HeroRow({
         onToggle={onToggle}
         onSnooze={onSnooze}
         onEdit={onEdit}
-        onUpdate={onUpdate}
+        edits={edits}
         onRequestDelete={onRequestDelete}
         currentUserId={currentUserId}
         checklistsById={checklistsById}

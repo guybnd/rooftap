@@ -11,30 +11,19 @@ import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollE
 import { ArriveView, CardBox, PopOnBlock, PopPressable, SegmentedControl, stickerStyle, usePopBlock, Text, cn, haptics, usePopInk, usePopPage, useThemeMaterial, memoRow } from '@homeup/ui';
 import {
   popBlockFill,
-  DEFAULT_RECENT_SPEND,
+  useCostsGlance,
+  type CostsGlanceCardProps,
+  type CostsGlanceLatest,
+  type GlancePage,
+  type GlancePayment,
+  type RecentBarScale,
   formatMoney,
-  hasUnseenInsights,
-  markInsightsSeen,
   recentDayLabel,
-  recentBillsNote,
   recentVerdictText,
-  timeAgo,
-  useToday,
-  useCostInsights,
-  useRecentSpend,
-  useSeenInsights,
-  useUpOverview,
-  type CostCategory,
-  type CostItem,
-  type RecentBar,
-  type RecentSpendPrefs,
-  type RecentSpendState,
   type SpendingTransaction,
   POP_COST_FILL,
   GLANCE_BARE_CLASS,
-  usePaymentCategory,
   SPEND_VERDICT_CLASS,
-  type CostInsightsCardProps,
 } from '@homeup/core';
 import { CATEGORY_BAR_FILL, CategoryChip } from './cost-card';
 import { CostInsightsCard } from './cost-insights';
@@ -49,35 +38,6 @@ function GlanceBox({ bare, ...props }: ViewProps & { bare?: boolean }) {
 }
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
-export interface GlancePage {
-  key: string;
-  label: string;
-  /** Something new on the page: a dot on its tab. */
-  dot?: boolean;
-  node: React.ReactNode;
-}
-
-export interface CostsGlanceCardProps {
-  items: readonly CostItem[];
-  goalCents: number | null;
-  /** The month on show is this one: the card only shows then. */
-  current: boolean;
-  /** Recent spending on the Latest page (set in Costs settings). */
-  recentPrefs?: RecentSpendPrefs;
-  /** The money-insights module's Worth a look page; null when it's off. */
-  insights: Pick<CostInsightsCardProps, 'marks' | 'onMarks' | 'onRemind'> | null;
-  /** A tap on a latest payment. */
-  onOpenPayments: () => void;
-  /** A hold on a latest payment (move it); null for no hold. */
-  onHoldPayment?: ((t: SpendingTransaction) => void) | null;
-  /** The "Change" link under an open recent window; null hides it. */
-  onSettings?: (() => void) | null;
-  onOpenItem: (item: CostItem) => void;
-  onOpenCategory: (category: CostCategory | null) => void;
-  /** Drawn inside another card (Home's Budget space): no frame of its own. */
-  bare?: boolean;
-}
-
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const CostsGlanceCard = memoRow(CostsGlanceCardView);
 
@@ -86,59 +46,26 @@ export const CostsGlanceCard = memoRow(CostsGlanceCardView);
  * insights: Costs shows it under the month, Home in its Budget space.
  */
 function CostsGlanceCardView(props: CostsGlanceCardProps) {
-  const { items, goalCents, current, insights, bare } = props;
-  const { data } = useUpOverview();
-  const { insights: insightList } = useCostInsights(items, { goalCents, marks: insights?.marks });
-  const insightKeys = insights ? insightList.map((i) => i.key) : [];
-  const seenInsights = useSeenInsights();
-  const lineById = React.useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const categoryOf = usePaymentCategory(items);
-  const latest = (data?.recent ?? []).slice(0, 3);
-  const recentPrefs = props.recentPrefs ?? DEFAULT_RECENT_SPEND;
-  const recent = useRecentSpend(upBankApi, items, recentPrefs);
+  const { items, goalCents, current, recentPrefs, insights, bare } = props;
+  const glance = useCostsGlance(upBankApi, { items, goalCents, current, recentPrefs, marks: insights?.marks ?? null });
 
-  const pages: GlancePage[] = [];
-  if (current && (latest.length || recent.windows.length)) {
-    pages.push({
-      key: 'latest',
-      label: 'Latest',
-      node: (
-        <LatestPage
-          recent={recent}
-          latest={latest}
-          lineById={lineById}
-          categoryOf={categoryOf}
-          onOpen={props.onOpenPayments}
-          onHold={props.onHoldPayment}
-          onSettings={props.onSettings ?? null}
-          skipBills={recentPrefs.skipBills}
-        />
-      ),
-    });
+  const pages: GlancePage<React.ReactNode>[] = [];
+  if (glance.latest) {
+    pages.push({ key: 'latest', label: 'Latest', node: <LatestPage latest={glance.latest} onOpen={props.onOpenPayments} onMove={props.onMovePayment} onSettings={props.onSettings ?? null} /> });
   }
-  if (insights && current && insightKeys.length) {
+  if (insights && glance.insights) {
     pages.push({
       key: 'insights',
       label: 'Worth a look',
-      dot: hasUnseenInsights(insightKeys, seenInsights),
+      dot: glance.insights.unseen,
       node: <CostInsightsCard bare items={items} goalCents={goalCents} onOpenItem={props.onOpenItem} onOpenCategory={props.onOpenCategory} {...insights} />,
     });
   }
   if (!pages.length) return null;
-  return (
-    <CostsGlance
-      key={pages.map((p) => p.key).join('|')}
-      pages={pages}
-      initial={Math.max(0, pages.findIndex((p) => p.dot))}
-      bare={bare}
-      onPage={(key) => {
-        if (key === 'insights') markInsightsSeen(insightKeys);
-      }}
-    />
-  );
+  return <CostsGlance key={pages.map((p) => p.key).join('|')} pages={pages} initial={Math.max(0, pages.findIndex((p) => p.dot))} bare={bare} onPage={glance.onPage} />;
 }
 
-export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePage[]; initial: number; onPage?: (key: string) => void; bare?: boolean }) {
+export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePage<React.ReactNode>[]; initial: number; onPage?: (key: string) => void; bare?: boolean }) {
   const [width, setWidth] = React.useState(0);
   const [page, setPage] = React.useState(() => Math.max(0, Math.min(initial, pages.length - 1)));
   const tabsPop = useThemeMaterial().pop;
@@ -260,33 +187,17 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
 }
 
 /** The last few payments, as rows. */
-export function LatestRows({
-  payments,
-  lineById,
-  categoryOf,
-  onOpen,
-  onHold,
-}: {
-  payments: readonly SpendingTransaction[];
-  lineById: ReadonlyMap<string, CostItem>;
-  categoryOf: (t: SpendingTransaction) => CostCategory | null;
-  onOpen: () => void;
-  onHold?: ((t: SpendingTransaction) => void) | null;
-}) {
-  // The shared day clock (core useToday): "3d ago" moves on at midnight inside the memoised glance card.
-  useToday();
+function LatestRows({ payments, onOpen, onMove }: { payments: readonly GlancePayment[]; onOpen: () => void; onMove?: ((t: SpendingTransaction) => void) | null }) {
   return (
     <View>
-      {payments.map((t, n) => {
-        const line = t.costItemId ? lineById.get(t.costItemId) : undefined;
-        const category = categoryOf(t);
+      {payments.map(({ payment: t, category, meta, amount }, n) => {
         return (
           <Pressable
             key={t.id}
             accessibilityRole="button"
-            accessibilityHint={onHold ? 'Hold to move it to another category' : undefined}
+            accessibilityHint={onMove ? 'Hold to move it to another category' : undefined}
             onPress={onOpen}
-            onLongPress={onHold && t.amountCents < 0 ? () => onHold(t) : undefined}
+            onLongPress={onMove && t.amountCents < 0 ? () => onMove(t) : undefined}
             className={cn('min-h-[52px] flex-row items-center gap-3 px-4 py-2', n > 0 && 'border-t border-border/60')}
           >
             {category ? <CategoryChip category={category} /> : <View className="h-7 w-7 rounded-[9px] border border-dashed border-muted-foreground/60" />}
@@ -295,12 +206,11 @@ export function LatestRows({
                 {t.description}
               </Text>
               <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {[t.pending ? 'Pending' : null, timeAgo(t.occurredAt), line ? line.name : t.categoryLabel].filter(Boolean).join(' · ')}
+                {meta}
               </Text>
             </View>
             <Text className={cn('text-sm', t.amountCents > 0 ? 'text-success' : 'text-foreground')} style={TABULAR}>
-              {t.amountCents > 0 ? '+' : ''}
-              {formatMoney(Math.abs(t.amountCents))}
+              {amount}
             </Text>
           </Pressable>
         );
@@ -341,26 +251,18 @@ function windowSticker(on: boolean, page: ReturnType<typeof usePopPage>, ink: st
  * and that stretch's payments in a list that scrolls. Tapping it again goes
  * back to the last few payments. Web twin: costs-glance.tsx RecentStrip.
  */
-export function LatestPage({
-  recent,
+function LatestPage({
   latest,
-  lineById,
-  categoryOf,
   onOpen,
-  onHold,
+  onMove,
   onSettings,
-  skipBills,
 }: {
-  recent: RecentSpendState;
-  latest: readonly SpendingTransaction[];
-  lineById: ReadonlyMap<string, CostItem>;
-  categoryOf: (t: SpendingTransaction) => CostCategory | null;
+  latest: CostsGlanceLatest;
   onOpen: () => void;
-  onHold?: ((t: SpendingTransaction) => void) | null;
+  onMove?: ((t: SpendingTransaction) => void) | null;
   onSettings: (() => void) | null;
-  skipBills: boolean;
 }) {
-  const { windows, open, toggle, bars, payments, day, pickDay, error } = recent;
+  const { windows, open, toggle, day, pickDay, detail } = latest;
   const { pop } = useThemeMaterial();
   const page = usePopPage();
   const ink = usePopInk();
@@ -379,10 +281,7 @@ export function LatestPage({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={`${w.label}, ${formatMoney(w.cents)}${verdict ? `, ${verdict}` : ''}`}
-                onPress={() => {
-                  haptics.select();
-                  toggle(w.days);
-                }}
+                onPress={() => toggle(w.days)}
                 className={cn('flex-1 gap-0.5 px-3 py-2.5', !pop && n > 0 && 'border-l border-border/60', !pop && on && 'bg-muted/50')}
                 style={pop ? windowSticker(on, page, ink) : undefined}
               >
@@ -402,28 +301,28 @@ export function LatestPage({
           })}
         </View>
       ) : null}
-      {open == null && recentBillsNote(windows) ? (
+      {latest.billsNote ? (
         <Text className="border-b border-border/60 px-4 py-2 text-xs text-muted-foreground" style={TABULAR}>
-          {recentBillsNote(windows)}
+          {latest.billsNote}
         </Text>
       ) : null}
-      {open != null && bars ? (
+      {detail ? (
         <View>
-          <RecentBars bars={bars} usualCents={windows.find((w) => w.days === open)?.usualCents ?? null} days={open} picked={day} onPick={pickDay} />
-          {payments ? (
-            payments.length ? (
+          <RecentBars chart={detail.chart} picked={day} onPick={pickDay} />
+          {detail.rows ? (
+            detail.rows.length ? (
               <ScrollView style={{ maxHeight: 312 }} nestedScrollEnabled className="border-t border-border/60">
-                <LatestRows payments={payments} lineById={lineById} categoryOf={categoryOf} onOpen={onOpen} onHold={onHold} />
+                <LatestRows payments={detail.rows} onOpen={onOpen} onMove={onMove} />
               </ScrollView>
             ) : (
-              <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{day ? `Nothing went out on ${recentDayLabel(day)}.` : 'Nothing went out.'}</Text>
+              <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{detail.emptyText}</Text>
             )
           ) : (
-            <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{error ?? 'Reading payments'}</Text>
+            <Text className="border-t border-border/60 px-4 py-4 text-sm text-muted-foreground">{detail.waitText}</Text>
           )}
           <View className="flex-row items-center justify-between border-t border-border/60 px-4 py-2.5">
             <Text className={cn('text-xs', pop ? 'font-semibold text-foreground' : 'text-muted-foreground')} style={TABULAR}>
-              {[payments ? `${payments.length} ${payments.length === 1 ? 'payment' : 'payments'}${day ? ` on ${recentDayLabel(day)}` : ''}` : null, skipBills ? 'Bills left out' : null].filter(Boolean).join(' · ')}
+              {detail.foot}
             </Text>
             {onSettings ? (
               <Pressable accessibilityRole="button" onPress={onSettings} hitSlop={8}>
@@ -432,8 +331,8 @@ export function LatestPage({
             ) : null}
           </View>
         </View>
-      ) : latest.length ? (
-        <LatestRows payments={latest} lineById={lineById} categoryOf={categoryOf} onOpen={onOpen} onHold={onHold} />
+      ) : latest.rows.length ? (
+        <LatestRows payments={latest.rows} onOpen={onOpen} onMove={onMove} />
       ) : null}
     </View>
   );
@@ -446,22 +345,8 @@ const BARS_HEIGHT = 72;
  * days lit and a dashed line at a usual day. Tapping a bar lists just that
  * day; tapping it again shows the whole window.
  */
-function RecentBars({
-  bars,
-  usualCents,
-  days,
-  picked,
-  onPick,
-}: {
-  bars: readonly RecentBar[];
-  usualCents: number | null;
-  days: number;
-  picked: string | null;
-  onPick: (day: string) => void;
-}) {
-  // A usual day: the usual stretch spread over its days.
-  const usualDay = usualCents != null ? usualCents / days : null;
-  const top = Math.max(1, ...bars.map((b) => b.cents), usualDay ?? 0);
+function RecentBars({ chart, picked, onPick }: { chart: RecentBarScale; picked: string | null; onPick: (day: string) => void }) {
+  const { bars, usualDay, heightOf } = chart;
   const { pop } = useThemeMaterial();
   const ink = usePopInk();
   const { look } = usePopPage();
@@ -478,15 +363,12 @@ function RecentBars({
               accessibilityRole="button"
               accessibilityState={{ selected: b.day === picked }}
               accessibilityLabel={`${recentDayLabel(b.day)}, ${formatMoney(b.cents)}`}
-              onPress={() => {
-                haptics.select();
-                onPick(b.day);
-              }}
+              onPress={() => onPick(b.day)}
               className="h-full flex-1 justify-end"
             >
               <View
                 className={cn('overflow-hidden rounded-[3px]', dim && (pop ? 'opacity-45' : 'opacity-35'), !b.cents && 'bg-muted')}
-                style={[{ height: Math.max(2, Math.round((b.cents / top) * BARS_HEIGHT)) }, pop && b.cents ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : null]}
+                style={[{ height: Math.max(2, heightOf(b.cents, BARS_HEIGHT)) }, pop && b.cents ? { borderWidth: 2, borderColor: ink, borderRadius: 4 } : null]}
               >
                 {b.segments
                   .slice()
@@ -506,7 +388,7 @@ function RecentBars({
           <View
             pointerEvents="none"
             className="absolute left-0 right-0 border-t border-dashed border-muted-foreground/70"
-            style={{ bottom: Math.round((usualDay / top) * BARS_HEIGHT) }}
+            style={{ bottom: heightOf(usualDay, BARS_HEIGHT) }}
           />
         ) : null}
       </View>

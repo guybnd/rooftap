@@ -9,7 +9,7 @@
 // it. The list comes from core useCostInsights, the same on both apps. Phone
 // twin: apps/mobile/src/features/costs/cost-insights.tsx.
 
-import { useState, type ComponentType } from 'react';
+import { type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
@@ -26,19 +26,13 @@ import {
   Wallet,
 } from "@/components/ui/icons";
 import {
-  COST_INSIGHT_GROUPS,
-  formatMoney,
-  scoutPrefillHref,
-  useCostInsights,
+  useInsightsCard,
+  type InsightAction,
+  type InsightsReview,
   subscriptionNote,
-  useModules,
-  withInsightMark,
-  withoutInsightMark,
-  withSubscriptionDecision,
   type CostInsight,
-  type SubscriptionLine,
   INSIGHT_TONE_CLASS,
-  type CostInsightsCardProps, undoToast
+  type CostInsightsCardProps,
 } from '@homeup/core';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { LeadingTile } from '@/components/ui/leading-tile';
@@ -49,9 +43,6 @@ const CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card shadow
 const SHEET =
   'max-h-[88dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-popover px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground shadow-2xl shadow-black/50 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pt-4';
 const CHIP = 'inline-flex min-h-8 items-center rounded-full border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted';
-/** Rows the card shows before "See all". */
-const SHOWN = 3;
-
 const ICON: Record<CostInsight['kind'], ComponentType<{ className?: string }>> = {
   short: Wallet,
   missing: Clock,
@@ -69,44 +60,33 @@ const ICON: Record<CostInsight['kind'], ComponentType<{ className?: string }>> =
 };
 
 export function CostInsightsCard(props: CostInsightsCardProps) {
-  const { items, goalCents, marks, onMarks } = props;
-  const { insights, subscriptions } = useCostInsights(items, { goalCents, marks });
-  const [sheet, setSheet] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  if (!insights.length) return null;
-
-  const openSheet = (key: string | null) => {
-    setExpanded(key);
-    setSheet(true);
-  };
-  const hide = (i: CostInsight) => {
-    onMarks((cur) => withInsightMark(cur, i.key));
-    setExpanded(null);
-    undoToast('Hidden', () => onMarks((cur) => withoutInsightMark(cur, i.key)));
-  };
+  const router = useRouter();
+  const card = useInsightsCard(props, (href) => router.push(href));
+  if (!card.count) return null;
+  const { sheet, expanded } = card;
 
   return (
     <section className={props.bare ? undefined : 'space-y-2'} aria-label="Worth a look">
       {props.bare ? null : <h2 className={cn(LABEL, 'px-1')}>Worth a look</h2>}
       <div className={props.bare ? undefined : CARD}>
-        {insights.slice(0, SHOWN).map((i, n) => (
-          <InsightRow key={i.key} insight={i} divided={n > 0} onClick={() => openSheet(i.key)} />
+        {card.top.map((i, n) => (
+          <InsightRow key={i.key} insight={i} divided={n > 0} onClick={() => sheet.show(i.key)} />
         ))}
-        {insights.length > SHOWN && (
+        {card.hasMore && (
           <button
             type="button"
-            onClick={() => openSheet(null)}
+            onClick={() => sheet.show(null)}
             className="flex min-h-11 w-full items-center justify-between border-t border-border/60 px-4 text-sm font-medium text-primary hover:bg-muted/40"
           >
-            <span>See all {insights.length}</span>
+            <span>See all {card.count}</span>
             <ChevronRight className="size-4" />
           </button>
         )}
       </div>
 
       <BottomSheet
-        open={sheet}
-        onOpenChange={setSheet}
+        open={sheet.open}
+        onOpenChange={sheet.setOpen}
         overlayClassName="bg-black/40"
         className={SHEET}
         handleClassName="sm:hidden"
@@ -114,31 +94,21 @@ export function CostInsightsCard(props: CostInsightsCardProps) {
       >
         <h3 className="px-1 pb-1 pt-1 font-heading text-lg font-semibold">Worth a look</h3>
         <p className="px-1 pb-2 text-xs text-muted-foreground">Tap one for what you can do. Hiding one keeps it away until it changes.</p>
-        {COST_INSIGHT_GROUPS.map((g) => {
-          const rows = insights.filter((i) => i.group === g.id);
-          if (!rows.length) return null;
-          return (
+        {card.groups.map((g) => (
             <div key={g.id} className="pb-2">
               <h4 className={cn(LABEL, 'px-1 pb-1 pt-3')}>{g.label}</h4>
               <div className="overflow-hidden rounded-2xl bg-muted/40">
-                {rows.map((i, n) => (
+                {g.insights.map((i, n) => (
                   <div key={i.key} className={cn(n > 0 && 'border-t border-border/60')}>
-                    <InsightRow insight={i} divided={false} expanded={expanded === i.key} onClick={() => setExpanded((cur) => (cur === i.key ? null : i.key))} />
+                    <InsightRow insight={i} divided={false} expanded={expanded === i.key} onClick={() => card.toggle(i.key)} />
                     {expanded === i.key && (
-                      <InsightActions
-                        insight={i}
-                        subscriptions={subscriptions}
-                        onHide={() => hide(i)}
-                        onDone={() => setSheet(false)}
-                        {...props}
-                      />
+                      <InsightActions actions={card.actions(i)} review={i.action === 'review' ? card.review : null} onHide={() => card.hide(i)} />
                     )}
                   </div>
                 ))}
               </div>
             </div>
-          );
-        })}
+        ))}
       </BottomSheet>
     </section>
   );
@@ -163,44 +133,16 @@ function InsightRow({ insight: i, divided, expanded, onClick }: { insight: CostI
   );
 }
 
-function InsightActions({
-  insight: i,
-  subscriptions,
-  onMarks,
-  onHide,
-  onDone,
-  onOpenItem,
-  onOpenCategory,
-  onRemind,
-}: CostInsightsCardProps & { insight: CostInsight; subscriptions: SubscriptionLine[]; onHide: () => void; onDone: () => void }) {
-  const router = useRouter();
-  const modules = useModules();
-  const compare = modules.feature('insights.compare') && i.compare;
-
+function InsightActions({ actions, review, onHide }: { actions: InsightAction[]; review: InsightsReview | null; onHide: () => void }) {
   return (
     <div className="space-y-2 px-4 pb-3 pl-[64px]">
-      {i.action === 'review' && <SubscriptionReview subscriptions={subscriptions} onMarks={onMarks} onRemind={onRemind} />}
+      {review && <SubscriptionReview {...review} />}
       <div className="flex flex-wrap gap-2">
-        {i.action === 'open-item' && i.item && (
-          <button type="button" className={CHIP} onClick={() => { onDone(); onOpenItem(i.item!); }}>
-            Open {i.item.name}
+        {actions.map((a) => (
+          <button key={a.id} type="button" className={CHIP} onClick={a.run}>
+            {a.label}
           </button>
-        )}
-        {i.action === 'open-category' && (
-          <button type="button" className={CHIP} onClick={() => { onDone(); onOpenCategory(i.category ?? null); }}>
-            Show the category
-          </button>
-        )}
-        {i.action === 'compare' && compare && (
-          <button type="button" className={CHIP} onClick={() => { onDone(); router.push(scoutPrefillHref(i.compare!)); }}>
-            Compare with Scout
-          </button>
-        )}
-        {i.action === 'compare' && i.item && (
-          <button type="button" className={CHIP} onClick={() => { onDone(); onOpenItem(i.item!); }}>
-            Open {i.item.name}
-          </button>
-        )}
+        ))}
         <button type="button" className={cn(CHIP, 'text-muted-foreground')} onClick={onHide}>
           Hide
         </button>
@@ -210,16 +152,7 @@ function InsightActions({
 }
 
 /** Keep or Cancel each subscription; the bar counts the ones decided. */
-function SubscriptionReview({
-  subscriptions,
-  onMarks,
-  onRemind,
-}: Pick<CostInsightsCardProps, 'onMarks' | 'onRemind'> & { subscriptions: SubscriptionLine[] }) {
-  const decided = subscriptions.filter((s) => s.kept || s.cancelling).length;
-  const decide = (s: SubscriptionLine, choice: 'keep' | 'cancel') => {
-    onMarks((cur) => withSubscriptionDecision(cur, s, choice));
-    if (choice === 'cancel' && !s.cancelling && onRemind && s.item) onRemind(s);
-  };
+function SubscriptionReview({ subscriptions, decided, decide }: InsightsReview) {
   return (
     <div className="space-y-2">
       <div
@@ -233,8 +166,7 @@ function SubscriptionReview({
         <div className="h-full rounded-full bg-success transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(decided / Math.max(1, subscriptions.length)) * 100}%` }} />
       </div>
       <ul className="divide-y divide-border/60 rounded-xl bg-card">
-        {subscriptions.map((s) => {
-          const choice = s.kept ? 'keep' : s.cancelling ? 'cancel' : null;
+        {subscriptions.map(({ sub: s, choice }) => {
           return (
             <li key={s.key} className="flex items-center gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">

@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AssistantApiError, type AssistantApi, type AssistantConversation, type AssistantErrorCode, type AssistantStatus } from './assistant-api';
-import { onAssistantPopup } from './assistant-popup';
+import { onAssistantPopup } from '../../assistant-door';
 import { cachedConversations, type ThreadTarget } from './assistant-thread';
 import { onConversationsChanged } from '../../archive-undo';
 import { setAssistantUnread } from './assistant-answers';

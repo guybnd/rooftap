@@ -11,7 +11,9 @@ import type {
 } from '../../types';
 import type { CalendarEntry } from '../../slots/types';
 import { daysBetweenISO, toISODate } from '../../date-utils';
+import { memberLabel, type MemberProfiles } from '../../household-people';
 import { getEventsForDay, isAllDayOn } from './calendar-overlap';
+import { eventDetailLabel } from './events';
 import { formatDate, formatTime } from '../../locale';
 
 /** Same local calendar day. */
@@ -208,4 +210,40 @@ export function calendarAgenda(date: Date, sources: CalendarAgendaSources): Cale
     });
 
   return items.sort((a, b) => a.sortMinutes - b.sortMinutes);
+}
+
+/** What an agenda row says beside its time, the same on web and phone. */
+export interface CalendarAgendaLine {
+  title: string;
+  subtitle: string | null;
+  /** The subtitle asks for a look (a suggested viewing). */
+  warn: boolean;
+  /** The section whose tile leads the row; null for a to-do, which leads with its checkbox. */
+  sectionId: string | null;
+  /** A viewing that will not happen. */
+  off: boolean;
+}
+
+export function calendarAgendaLine(item: CalendarAgendaItem, profiles: MemberProfiles): CalendarAgendaLine {
+  const line = (title: string, subtitle: string | null | undefined, sectionId: string | null): CalendarAgendaLine => ({ title, subtitle: subtitle || null, warn: false, sectionId, off: false });
+  switch (item.kind) {
+    case 'appointment': {
+      const { status } = item.appointment;
+      const off = status === 'skipped' || status === 'rebook';
+      const home = item.apartment;
+      return { ...line(home?.address ?? 'Apartment viewing', off ? 'Skipped' : status === 'optional' ? 'Optional' : home?.suburb, 'search'), off };
+    }
+    case 'calendarEvent': {
+      const ev = item.calendarEvent;
+      const suggested = ev.state === 'suggested';
+      const from = ev.sharedByUserId ? `Shared by ${memberLabel(ev.sharedByUserId, profiles)}` : null;
+      return { ...line(ev.title || 'Untitled event', suggested ? 'Looks like a viewing' : from, 'calendar'), warn: suggested };
+    }
+    case 'event':
+      return line(item.event.title, eventDetailLabel(item.event), 'calendar');
+    case 'entry':
+      return line(item.entry.title, item.entry.subtitle, item.entry.moduleId);
+    case 'task':
+      return line(item.task.title, null, null);
+  }
 }

@@ -39,16 +39,17 @@ const item = {
   id: 't1', type: 'task', title: task.title, date: task.due_date, done: false, assignedTo: 'ava', assignees: people, task,
 } as unknown as HeroItem;
 
+const EDITS = { reassign: vi.fn(), togglePrivate: vi.fn(), setPriority: vi.fn(), setRepeat: vi.fn(), setField: vi.fn() };
 let container: HTMLDivElement;
 let root: Root;
 const onToggle = vi.fn();
 const taskRow = () => (
   <TaskRow task={task} groupMembers={[]} memberProfiles={profiles} currentUserId="ava" onToggleComplete={onToggle}
-    onUpdate={vi.fn()} onSnooze={vi.fn()} onEdit={vi.fn()} onRequestDelete={vi.fn()} />
+    edits={EDITS} onSnooze={vi.fn()} onEdit={vi.fn()} onRequestDelete={vi.fn()} />
 );
 const heroRow = () => (
   <HeroTaskRow item={item} groupMembers={[]} profiles={profiles} currentUserId="ava" onToggle={onToggle}
-    onUpdate={vi.fn()} onSnooze={vi.fn()} onEdit={vi.fn()} />
+    edits={EDITS} onSnooze={vi.fn()} onEdit={vi.fn()} />
 );
 
 beforeEach(() => {

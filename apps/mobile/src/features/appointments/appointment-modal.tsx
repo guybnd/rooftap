@@ -1,166 +1,38 @@
-// HOUP-81: native add/edit sheet for an appointment. Trimmed vs.
-// apps/web/src/components/appointment-modal.tsx: the caller resolves
-// apartment/agent and passes them in (this screen only ever shows one
-// modal at a time, so there's no need for the sheet to re-subscribe to the
-// apartments$/agents$ stores itself); and the .ics "Add to Calendar" export
-// is dropped entirely — no expo-file-system/expo-sharing dependency exists
-// in apps/mobile yet, and adding one mid-port would need an EAS rebuild
-// before the HOUP-77 on-device smoke this ticket is gated on could even
-// run. apps/web keeps the export button; native gets it in a follow-up once
-// that dependency lands. Duration persists to user_settings on save,
-// mirroring web's handleSave — same getCurrentSupabaseClient() +
-// user_settings upsert pattern as apps/mobile/src/app/(tabs)/costs/index.tsx's
-// persistSettings.
-//
-// HOUP-191: migrated off a hand-built BottomSheet shell onto the shared
-// `ItemFormSheet` (@homeup/ui) — same header/scrollable-body/sticky-footer
-// anatomy as household-task-modal.tsx, incl. its centralized destructive
-// confirm + `warn()` haptic (this component's own `dialog.alert` delete
-// confirm is gone; `deleteConfirmTitle`/`deleteConfirmMessage`/`deleteLabel`
-// reproduce the same copy). Fields/logic are unchanged.
+// The add and edit sheet for a viewing, on the shared ItemFormSheet. Its
+// fields and what it writes are core useViewingForm, the same as the web's
+// AppointmentModal and booking dialog. The caller decides when the write runs
+// (useSheetValue `save`, once the sheet has left). The web's .ics export is
+// not here: the phone app has no file sharing dependency yet.
 import * as React from 'react';
 import { View } from 'react-native';
 import { Text, DatePicker, FieldRow, ItemFormSheet, Input, SegmentedControl, TimePicker } from '@homeup/ui';
-import { pickAgentColor, type Agent, type Apartment, type Appointment, saveUserSettings } from '@homeup/core';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { randomUUID } from '@/lib/uuid';
+import { useViewingForm, VIEWING_MINUTES, VIEWING_STATUSES, type Appointment } from '@homeup/core';
+import { useDataCache } from '@/lib/data-cache';
 import { sectionIconFor } from '@/lib/section-icons';
 
 // Hearth v2 (E1): the sheet header wears the section's identity tile.
 const SEARCH_SECTION = { id: 'search', Icon: sectionIconFor('search') };
 
-const DURATIONS = [15, 30, 45, 60] as const;
-const STATUS_OPTIONS: { value: Appointment['status']; label: string }[] = [
-  { value: 'scheduled', label: 'Active' },
-  { value: 'viewed', label: 'Viewed' },
-  { value: 'optional', label: 'Optional' },
-  { value: 'skipped', label: 'Skipped' },
-  { value: 'rebook', label: 'Rebook' },
-];
-
 interface AppointmentModalProps {
   open: boolean;
+  /** The viewing to edit. Leave it out to book one. */
   appointment?: Appointment;
   apartmentId: string;
-  apartment: Apartment | null;
-  agent: Agent | null;
-  /** HOUP-112: existing agents, for the new-booking agent-capture fields (name
-   *  match + color pool). Omitted by callers that never book a new appointment. */
-  agents?: Agent[];
-  groupId: string;
-  currentUserId: string | null;
-  defaultDurationMinutes: number;
-  /** HOUP-87: pre-fill a new appointment's date/time from a calendar slot long-press. Ignored when `appointment` is set (editing). */
+  /** Books in this slot, from a hold on the calendar. */
   initialScheduledAt?: Date;
   onClose: () => void;
-  onSave: (appointment: Appointment) => void;
-  onDelete?: (id: string) => void;
-  /** HOUP-112: creates a new agent row when the booking form's name field doesn't match an existing agent. */
-  onSaveAgent?: (agent: Agent) => void;
-  /** HOUP-112: assigns the (found-or-created) agent to the apartment being booked. */
-  onAssignApartmentAgent?: (apartmentId: string, agentId: string) => void;
+  /** Closes the sheet and runs what it saves or removes. */
+  onWrite: (write: () => void) => void;
 }
 
-export function AppointmentModal({
-  open,
-  appointment,
-  apartmentId,
-  apartment,
-  agent,
-  agents,
-  groupId,
-  currentUserId,
-  defaultDurationMinutes,
-  initialScheduledAt,
-  onClose,
-  onSave,
-  onDelete,
-  onSaveAgent,
-  onAssignApartmentAgent,
-}: AppointmentModalProps) {
-  // The caller remounts this component on `appointment?.id ?? apartmentId`
-  // (mirrors household-task-modal.tsx), so these initializers alone re-seed
-  // the form — no resync effect needed.
-  const initDate = appointment ? new Date(appointment.scheduled_at) : initialScheduledAt ?? new Date();
-  const [dateStr, setDateStr] = React.useState(() => {
-    const y = initDate.getFullYear();
-    const m = String(initDate.getMonth() + 1).padStart(2, '0');
-    const d = String(initDate.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  });
-  const [timeStr, setTimeStr] = React.useState(() => {
-    const h = String(appointment || initialScheduledAt ? initDate.getHours() : 9).padStart(2, '0');
-    const m = String(appointment || initialScheduledAt ? initDate.getMinutes() : 0).padStart(2, '0');
-    return `${h}:${m}`;
-  });
-  const [duration, setDuration] = React.useState<number>(defaultDurationMinutes);
-  const [notes, setNotes] = React.useState(appointment?.notes ?? '');
-  const [status, setStatus] = React.useState<Appointment['status']>(appointment?.status ?? 'scheduled');
-  const [agentName, setAgentName] = React.useState('');
-  const [agentPhone, setAgentPhone] = React.useState('');
-
-  const address = apartment?.address ?? 'Appointment';
-  const suburb = apartment?.suburb;
-  // HOUP-112: only a new booking with no agent on the listing yet offers
-  // agent capture — editing an existing appointment never touches the
-  // apartment's agent (mirrors apps/web's booking-dialog-only agent fields).
-  const showAgentCapture = !appointment && !agent && !!onSaveAgent && !!onAssignApartmentAgent;
-
+/** Give it a new `key` for each opening: the fields start from the viewing once. */
+export function AppointmentModal({ open, appointment, apartmentId, initialScheduledAt, onClose, onWrite }: AppointmentModalProps) {
+  const { group, currentUserId, userSettings } = useDataCache();
+  const form = useViewingForm({ groupId: group?.id, currentUserId, userSettings, appointment, apartmentId, at: initialScheduledAt });
+  const { home, agent, remove } = form;
   const save = () => {
-    if (!currentUserId || !groupId) return;
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const [h, min] = timeStr.split(':').map(Number);
-    const scheduledAt = new Date(y, m - 1, d, h, min);
-
-    if (duration !== defaultDurationMinutes) {
-      // Offline, or the client isn't bound yet: saveUserSettings gives up
-      // quietly, the appointment save below still proceeds, and the next
-      // duration change will retry.
-      void saveUserSettings(getCurrentSupabaseClient(), { appointment_duration_minutes: duration }, { userId: currentUserId });
-    }
-
-    if (showAgentCapture && agentName.trim()) {
-      const existing = (agents ?? []).find((a) => (a.name ?? '').toLowerCase() === agentName.trim().toLowerCase());
-      const assignAgentId = existing?.id ?? randomUUID();
-      if (!existing) {
-        onSaveAgent!({
-          id: assignAgentId,
-          user_id: currentUserId,
-          group_id: groupId,
-          name: agentName.trim(),
-          phone: agentPhone.trim() || null,
-          color: pickAgentColor(agents ?? []),
-          notes: null,
-          deleted: false,
-          created_at: null as unknown as string,
-          updated_at: null as unknown as string,
-        });
-      }
-      onAssignApartmentAgent!(apartmentId, assignAgentId);
-    }
-
-    if (appointment) {
-      onSave({ ...appointment, scheduled_at: scheduledAt.toISOString(), notes: notes || null, status });
-    } else {
-      onSave({
-        id: randomUUID(),
-        user_id: currentUserId,
-        group_id: groupId,
-        apartment_id: apartmentId,
-        scheduled_at: scheduledAt.toISOString(),
-        notes: notes || null,
-        status: 'scheduled',
-        deleted: false,
-        created_at: null as unknown as string,
-        updated_at: null as unknown as string,
-      });
-    }
-  };
-
-  const requestDelete = () => {
-    if (!appointment || !onDelete) return;
-    onDelete(appointment.id);
-    onClose();
+    const write = form.submit();
+    if (write) onWrite(write);
   };
 
   return (
@@ -172,18 +44,18 @@ export function AppointmentModal({
       previewContent={
         <>
           <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-medium text-foreground">
-            {address}
-            {suburb ? ` (${suburb})` : ''}
+            {home?.address ?? 'Appointment'}
+            {home?.suburb ? ` (${home.suburb})` : ''}
           </Text>
           {appointment && (
             <Text className="shrink-0 text-xs font-medium text-muted-foreground">
-              {STATUS_OPTIONS.find((o) => o.value === status)?.label}
+              {VIEWING_STATUSES.find((o) => o.value === form.status)?.label}
             </Text>
           )}
         </>
       }
       onSubmit={save}
-      onDelete={appointment && onDelete ? requestDelete : undefined}
+      onDelete={remove ? () => onWrite(remove) : undefined}
       deleteLabel="Remove"
       deleteConfirmTitle={appointment ? 'Remove this appointment?' : undefined}
       deleteConfirmMessage="This can't be undone."
@@ -196,45 +68,45 @@ export function AppointmentModal({
         </View>
       )}
 
-      {showAgentCapture && (
-        <FieldRow label="Agent (optional)" hint={agentName.trim() ? 'Agent will be saved to this listing and your settings' : undefined}>
+      {form.asksAgent && (
+        <FieldRow label="Agent (optional)" hint={form.agentName.trim() ? 'Agent will be saved to this listing and your settings' : undefined}>
           <View className="gap-1.5">
-            <Input value={agentName} onChangeText={setAgentName} placeholder="Agent name" />
-            <Input value={agentPhone} onChangeText={setAgentPhone} placeholder="Agent phone (optional)" keyboardType="phone-pad" />
+            <Input value={form.agentName} onChangeText={form.setAgentName} placeholder="Agent name" />
+            <Input value={form.agentPhone} onChangeText={form.setAgentPhone} placeholder="Agent phone (optional)" keyboardType="phone-pad" />
           </View>
         </FieldRow>
       )}
 
       <FieldRow label="Date">
         <View className="rounded-lg border border-border bg-muted/30 py-2">
-          <DatePicker value={dateStr} onChange={setDateStr} />
+          <DatePicker value={form.date} onChange={form.setDate} />
         </View>
       </FieldRow>
 
       <FieldRow label="Time">
         <View className="rounded-lg border border-border bg-muted/30 py-2">
-          <TimePicker value={timeStr} onChange={setTimeStr} />
+          <TimePicker value={form.time} onChange={form.setTime} />
         </View>
       </FieldRow>
 
       <FieldRow label="Duration">
         <SegmentedControl
-          options={DURATIONS.map((d) => ({ value: String(d), label: d < 60 ? `${d}m` : '1hr' }))}
-          value={String(duration)}
-          onChange={(v) => setDuration(Number(v))}
+          options={VIEWING_MINUTES.map((d) => ({ value: String(d), label: d < 60 ? `${d}m` : '1hr' }))}
+          value={String(form.minutes)}
+          onChange={(v) => form.setMinutes(Number(v))}
         />
       </FieldRow>
 
       {appointment && (
         <FieldRow label="Status">
-          <SegmentedControl options={STATUS_OPTIONS} value={status} onChange={setStatus} wrap size="sm" />
+          <SegmentedControl options={VIEWING_STATUSES} value={form.status} onChange={form.setStatus} wrap size="sm" />
         </FieldRow>
       )}
 
       <FieldRow label="Notes">
         <Input
-          value={notes}
-          onChangeText={setNotes}
+          value={form.notes}
+          onChangeText={form.setNotes}
           placeholder="e.g. Bring tape measure"
           multiline
           numberOfLines={2}

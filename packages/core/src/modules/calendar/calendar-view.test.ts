@@ -4,6 +4,7 @@ import type { CalendarEntry } from '../../slots/types';
 import {
   CALENDAR_DEFAULT_HOUR,
   calendarAgenda,
+  calendarAgendaLine,
   calendarDayCount,
   calendarDayHasItems,
   calendarOpenHour,
@@ -193,5 +194,28 @@ describe('calendarAgenda', () => {
       calendarEvents: [],
     });
     expect(items).toEqual([expect.objectContaining({ kind: 'event', sortMinutes: 540, timeLabel: '9:00 AM' })]);
+  });
+});
+
+describe('calendarAgendaLine', () => {
+  const at = { key: 'k', sortMinutes: 600, timeLabel: '10:00 AM' };
+  const profiles = { u: { email: 'm@x', name: 'Maya', avatar: null } };
+  const viewing = (status: string) => calendarAgendaLine({ ...at, kind: 'appointment', appointment: { status } as never, apartment: { address: '1 High St', suburb: 'Fitzroy' } as never }, profiles);
+  const pulled = (over: object) => calendarAgendaLine({ ...at, kind: 'calendarEvent', calendarEvent: { title: null, ...over } as never }, profiles);
+
+  it('says where a viewing is, and strikes one that will not happen', () => {
+    expect(viewing('scheduled')).toEqual({ title: '1 High St', subtitle: 'Fitzroy', warn: false, sectionId: 'search', off: false });
+    expect(viewing('optional')).toMatchObject({ subtitle: 'Optional', off: false });
+    expect(viewing('rebook')).toMatchObject({ subtitle: 'Skipped', off: true });
+  });
+
+  it('flags a suggested viewing and names who shared an event', () => {
+    expect(pulled({ state: 'suggested', sharedByUserId: 'u' })).toMatchObject({ title: 'Untitled event', subtitle: 'Looks like a viewing', warn: true });
+    expect(pulled({ sharedByUserId: 'u' })).toMatchObject({ subtitle: 'Shared by Maya', warn: false });
+    expect(pulled({})).toMatchObject({ subtitle: null, sectionId: 'calendar' });
+  });
+
+  it('leaves a to-do to its checkbox', () => {
+    expect(calendarAgendaLine({ ...at, kind: 'task', task: { title: 'Pay rent' } as never }, profiles)).toMatchObject({ title: 'Pay rent', sectionId: null });
   });
 });

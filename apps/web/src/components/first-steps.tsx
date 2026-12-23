@@ -8,7 +8,7 @@
 import { useMemo, type ComponentType, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Plus } from "@/components/ui/icons";
-import { emptyFirstSteps, openAssistantPopup, useModules } from '@homeup/core';
+import { emptyFirstSteps, askAssistant, useModules } from '@homeup/core';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from '@/components/ui/list-item';
 import { RooftapTile } from '@/components/brand/rooftap-mark';
@@ -66,9 +66,7 @@ export function FirstSteps({ moduleId, add }: { moduleId: string; add?: FirstSte
             lead={<RooftapTile size="md" />}
             title={ask}
             meta="Ask Rooftap"
-            onClick={() => {
-              if (!openAssistantPopup({ ask })) router.push(`/assistant/new?kind=quick&ask=${encodeURIComponent(ask)}`);
-            }}
+            onClick={() => askAssistant((href) => router.push(href), { ask })}
           />
         )}
       </ListGroup>

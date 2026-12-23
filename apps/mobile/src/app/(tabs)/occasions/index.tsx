@@ -3,6 +3,7 @@
 // under it, the ideas for the occasion in focus, then every occasion, then
 // the wishlists. A gift kept from someone never reaches their device (the
 // database drops it), so on their own day a member sees only their wishlist.
+// What the page shows and does is core useOccasionsPage.
 // Web twin: apps/web/src/app/occasions/page.tsx.
 import * as React from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
@@ -25,45 +26,11 @@ import {
   OfflineNote,
   FoldChevron,
 } from '@homeup/ui';
-import {
-  OCCASIONS_PANELS,
-  OCCASIONS_PREVIEW,
-  occasionPeople,
-  occasionsKpis,
-  occasionsRibbon,
-  personName,
-  useSavedScreenPanels,
-  useSheetValue,
-  confirmRemoveIdea,
-  formatMoney,
-  giftIdeaRowMenu,
-  ideaRowMeta,
-  memberFirstName,
-  occasionFocusView,
-  occasionSubtitle,
-  occasionTitle,
-  pastGiftsLine,
-  occasionWhenLabel,
-  setIdeaStatus,
-  takenBy,
-  useListPreviews,
-  useModules,
-  useOccasions,
-  useOccasionsScreen,
-  wishMeta,
-  wishTakenLabel,
-  type GiftIdea,
-  type Occasion,
-  type OccasionsApi,
-  type WishlistItem,
-  pageReady,
-  type MemberProfiles,
-} from '@homeup/core';
+import { useOccasionsPage, type FoldedRows, type GiftIdeaRow, type OccasionFocus, type OtherWishRow } from '@homeup/core';
 import { useFoldedBarClearance } from '@/components/folded-bar';
 import { PageScroll } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { useOpenLink } from '@/lib/use-open-link';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { IdeaCard } from '@/features/occasions/idea-card';
 import { IdeaFormSheet } from '@/features/occasions/idea-form-sheet';
@@ -74,59 +41,28 @@ import { PanelsSheet } from '@/components/panels-sheet';
 import { OccasionsKpiGrid, OccasionsRibbon, PeopleCards } from '@/features/occasions/occasions-desk';
 import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 
-type Previews = ReturnType<typeof useListPreviews>;
-
-
 export default function OccasionsScreen() {
-  const { group, groupMembers, memberProfiles, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
-  const modules = useModules();
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('occasions', OCCASIONS_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { group, groupMembers, memberProfiles, currentUserId, loading, userSettings } = useDataCache();
   const scrollRef = React.useRef<ScrollView>(null);
   const listY = React.useRef(0);
-  const features = React.useMemo(
-    () => ({ costs: modules.feature('occasions.costs'), shopper: modules.feature('occasions.shopper') }),
-    [modules],
-  );
-  const api = useOccasions(group?.id, currentUserId, features);
-  const { today, focus, setFocusId, mine, othersLists, lede, empty } = useOccasionsScreen(api, currentUserId);
-
-  const occasionSheet = useSheetValue<{ id: string | null }>();
-  const ideaSheet = useSheetValue<{ id: string | null; occasionId: string | null }>();
-  const wishSheet = useSheetValue<{ id: string | null }>();
-  const ideaCard = useSheetValue<{ id: string }>();
-  const rowMenu = useRowMenuSheet();
-  const previews = useListPreviews();
-  const kpis = React.useMemo(
-    () => occasionsKpis({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, today }),
-    [api.occasions, api.ideas, api.wishlist, currentUserId, today],
-  );
-  const ribbon = React.useMemo(() => occasionsRibbon(api.occasions, today), [api.occasions, today]);
-  const people = React.useMemo(
-    () => occasionPeople({ occasions: api.occasions, ideas: api.ideas, wishlist: api.wishlist, me: currentUserId, profiles: memberProfiles, today }),
-    [api.occasions, api.ideas, api.wishlist, currentUserId, memberProfiles, today],
-  );
   const barClearance = useFoldedBarClearance();
-  const openOccasion = (id: string) => {
-    setFocusId(id);
-    scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - barClearance), animated: true });
-  };
+  const page = useOccasionsPage({
+    group,
+    currentUserId,
+    memberProfiles,
+    userSettings,
+    loading,
+    openUrl: (url) => void Linking.openURL(url),
+    showList: () => scrollRef.current?.scrollTo({ y: Math.max(0, listY.current - barClearance), animated: true }),
+  });
+  const { lede, focus, occasions, mine, occasionSheet, ideaCard, ideaSheet, wishSheet } = page;
+  const rowMenu = useRowMenuSheet();
   // A link to one occasion (?focus=<id>, the Assistant's rows) opens it, once it has loaded.
   useFocusId();
-  useOpenLink('focus', openOccasion, { ready: (id) => api.occasions.some((o) => o.id === id), delayMs: FOCUS_SCROLL_DELAY_MS });
+  useOpenLink('focus', page.openOccasion, { ready: (id) => page.api.occasionById.has(id), delayMs: FOCUS_SCROLL_DELAY_MS });
 
-  if (cacheLoading || !pageReady(api.loaded, api.occasions)) {
-    return (
-      <SkeletonPage />
-    );
-  }
+  if (!page.ready) return <SkeletonPage />;
   if (!group || !currentUserId) return <NoGroupScreen />;
-
-  const editingOccasion = occasionSheet.value?.id ? api.occasionById.get(occasionSheet.value.id) : undefined;
-  const editingIdea = ideaSheet.value?.id ? api.ideas.find((i) => i.id === ideaSheet.value?.id) : undefined;
-  const ideaOccasion = ideaSheet.value?.occasionId ? api.occasionById.get(ideaSheet.value.occasionId) ?? null : null;
-  const occasionRows = previews.rows('occasions', api.occasions, OCCASIONS_PREVIEW.occasions);
-  const mineRows = previews.rows('mine', mine, OCCASIONS_PREVIEW.wishes);
-  const editingWish = wishSheet.value?.id ? api.wishlist.find((w) => w.id === wishSheet.value?.id) : undefined;
 
   return (
     <ScreenBackground>
@@ -137,12 +73,12 @@ export default function OccasionsScreen() {
             actions={
               <>
                 <OfflineNote />
-                {!empty && (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={choosePanels} className="size-9 items-center justify-center rounded-full">
+                {!page.empty && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Choose panels" onPress={page.choosePanels} className="size-9 items-center justify-center rounded-full">
                     <LayoutDashboard size={18} className="text-muted-foreground" />
                   </Pressable>
                 )}
-                <AddButton onPress={() => occasionSheet.show({ id: null })} accessibilityLabel="Add an occasion" />
+                <AddButton onPress={page.addOccasion} accessibilityLabel="Add an occasion" />
               </>
             }
             value={lede.value}
@@ -153,81 +89,57 @@ export default function OccasionsScreen() {
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: 32, gap: 16 }}
       >
-        {empty ? (
+        {page.empty ? (
           <EmptyState
             icon={Gift}
             title="No occasions yet"
             description="Add birthdays and other days to plan gifts for. A gift idea can be kept from the person it's for, so the surprise holds."
           >
-            <FirstSteps moduleId="occasions" add={{ label: 'Add an occasion', onPress: () => occasionSheet.show({ id: null }) }} />
+            <FirstSteps moduleId="occasions" add={{ label: 'Add an occasion', onPress: page.addOccasion }} />
           </EmptyState>
         ) : (
-          panels.arranged
-            .filter((p) => p.shown)
-            .map((panel) =>
+          page.panels.map((panel) =>
               panel.id === 'kpis' ? (
-                <OccasionsKpiGrid key="kpis" kpis={kpis} nameOf={(o) => personName({ userId: o.person_id, name: o.person_name }, memberProfiles) ?? o.title} />
+                <OccasionsKpiGrid key="kpis" kpis={page.kpis} nameOf={page.nameOf} />
               ) : panel.id === 'year' ? (
                 <OccasionsRibbon
                   key="year"
-                  marks={ribbon.marks}
-                  months={ribbon.months}
-                  labelOf={(m) => personName({ userId: m.occasion.person_id, name: m.occasion.person_name }, memberProfiles) ?? m.occasion.title}
-                  onOpen={(m) => openOccasion(m.occasion.id)}
+                  marks={page.ribbon.marks}
+                  months={page.ribbon.months}
+                  labelOf={(m) => page.nameOf(m.occasion)}
+                  onOpen={(m) => page.openOccasion(m.occasion.id)}
                 />
               ) : panel.id === 'people' ? (
-                <PeopleCards key="people" people={people} onOpen={(p) => openOccasion(p.occasion.id)} />
+                <PeopleCards key="people" people={page.people} onOpen={(p) => page.openOccasion(p.occasion.id)} />
               ) : (
                 <View key="list" className="gap-4" onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
-                  {focus && (
-                    <FocusBlock
-                      occasion={focus}
-                      api={api}
-                      me={currentUserId}
-                      profiles={memberProfiles}
-                      onEditOccasion={() => occasionSheet.show({ id: focus.id })}
-                      onAddIdea={() => ideaSheet.show({ id: null, occasionId: focus.id })}
-                      onOpenIdea={(idea) => ideaCard.show({ id: idea.id })}
-                      onHoldIdea={(idea) =>
-                        rowMenu.open(
-                          giftIdeaRowMenu(idea, {
-                            onOpen: () => ideaCard.show({ id: idea.id }),
-                            onOpenLink: (url) => void Linking.openURL(url),
-                            onStatus: (status) => setIdeaStatus(api, idea, status),
-                            onEdit: () => ideaSheet.show({ id: idea.id, occasionId: idea.occasion_id }),
-                            onRemove: () => void confirmRemoveIdea(api, idea),
-                          }),
-                        )
-                      }
-                      previews={previews}
-                    />
-                  )}
+                  {focus && <FocusBlock focus={focus} onHoldIdea={(idea) => rowMenu.open(idea.menu())} />}
 
-                  {api.occasions.length > 0 && (
+                  {occasions.rows.length > 0 && (
                     <View className="gap-1.5">
                       <GroupLabel className="mx-1">Occasions</GroupLabel>
                       <ListGroup cap={false}>
-                        {occasionRows.shown.map((o) => (
+                        {occasions.rows.map((o) => (
                           <ListItem
                             key={o.id}
-                            onPress={() => setFocusId(o.id)}
+                            onPress={o.pick}
                             accessibilityRole="button"
-                            accessibilityState={{ selected: focus?.id === o.id }}
-                            className={focus?.id === o.id ? 'bg-muted/40' : undefined}
+                            accessibilityState={{ selected: o.current }}
+                            className={o.current ? 'bg-muted/40' : undefined}
                           >
                             <LeadingTile sectionId="occasions" Icon={Gift} size="md" />
                             <ListItemContent>
-                              <ListItemTitle>{occasionTitle(o, currentUserId)}</ListItemTitle>
+                              <ListItemTitle>{o.title}</ListItemTitle>
                               <ListItemMeta>
                                 <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                                  {occasionSubtitle(o, api.ideas, currentUserId, memberProfiles, today)}
+                                  {o.subtitle}
                                 </Text>
                               </ListItemMeta>
                             </ListItemContent>
-                            <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{occasionWhenLabel(o, today)}</Text>
+                            <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{o.when}</Text>
                           </ListItem>
                         ))}
-                        {showAllRow(occasionRows, () => previews.toggle('occasions'))}
+                        {showAllRow(occasions.fold)}
                       </ListGroup>
                     </View>
                   )}
@@ -238,8 +150,8 @@ export default function OccasionsScreen() {
                       <Text className="text-[11px] text-muted-foreground">Everyone can see this</Text>
                     </View>
                     <ListGroup cap={false}>
-                      {mineRows.shown.map((w) => (
-                        <ListItem key={w.id} onPress={() => wishSheet.show({ id: w.id })} accessibilityRole="button">
+                      {mine.rows.map((w) => (
+                        <ListItem key={w.id} onPress={w.open} accessibilityRole="button">
                           <ListItemContent>
                             <ListItemTitle>{w.title}</ListItemTitle>
                             {!!w.notes && (
@@ -250,88 +162,85 @@ export default function OccasionsScreen() {
                               </ListItemMeta>
                             )}
                           </ListItemContent>
-                          {!!w.price_cents && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(w.price_cents)}</Text>}
+                          {!!w.price && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{w.price}</Text>}
                         </ListItem>
                       ))}
-                      {showAllRow(mineRows, () => previews.toggle('mine'))}
-                      <ListItem onPress={() => wishSheet.show({ id: null })} accessibilityRole="button" className="items-center">
+                      {showAllRow(mine.fold)}
+                      <ListItem onPress={mine.add} accessibilityRole="button" className="items-center">
                         <Plus size={18} className="shrink-0 text-primary" />
                         <ListItemContent>
-                          <ListItemTitle className="text-primary">{mine.length ? 'Add to your wishlist' : 'Start your wishlist'}</ListItemTitle>
+                          <ListItemTitle className="text-primary">{mine.addLabel}</ListItemTitle>
                         </ListItemContent>
                       </ListItem>
                     </ListGroup>
                   </View>
 
-                  {othersLists.map(([userId, items]) => (
-                    <OtherWishlist key={userId} userId={userId} items={items} api={api} me={currentUserId} profiles={memberProfiles} previews={previews} />
+                  {page.others.map((o) => (
+                    <OtherWishlist key={o.userId} {...o} />
                   ))}
                 </View>
               ),
             )
         )}
       </PageScroll>
-      <PanelsSheet {...panelsSheet} />
+      <PanelsSheet {...page.panelsSheet} />
 
-      {occasionSheet.value && (
+      {occasionSheet.shown && (
         <OccasionFormSheet
-          key={occasionSheet.value.id ?? 'new'}
+          key={occasionSheet.key}
           open={occasionSheet.open}
-          onOpenChange={(open) => !open && occasionSheet.hide()}
-          occasion={editingOccasion}
-          api={api}
+          onOpenChange={(open) => !open && occasionSheet.close()}
+          occasion={occasionSheet.occasion}
+          api={page.api}
           groupId={group.id}
           currentUserId={currentUserId}
           members={groupMembers}
           profiles={memberProfiles}
-          onSaved={(o) => setFocusId(o.id)}
-          calendar={modules.feature('calendar.occasions') && modules.server('occasions.calendar')}
+          onSaved={occasionSheet.onSaved}
+          calendar={occasionSheet.calendar}
         />
       )}
 
-      {ideaCard.value && (
+      {ideaCard.shown && (
         <IdeaCard
-          key={ideaCard.value.id}
-          ideaId={ideaCard.value.id}
+          key={ideaCard.key}
+          ideaId={ideaCard.shown.id}
           open={ideaCard.open}
-          onOpenChange={(open) => !open && ideaCard.hide()}
-          onEditAll={(idea) => {
-            ideaCard.hide();
-            ideaSheet.show({ id: idea.id, occasionId: idea.occasion_id });
-          }}
-          api={api}
+          onOpenChange={(open) => !open && ideaCard.close()}
+          onEditAll={ideaCard.editAll}
+          api={page.api}
           currentUserId={currentUserId}
           members={groupMembers}
           profiles={memberProfiles}
-          features={features}
+          features={page.features}
         />
       )}
 
       {rowMenu.sheet}
 
-      {ideaSheet.value && (
+      {ideaSheet.shown && (
         <IdeaFormSheet
-          key={ideaSheet.value.id ?? 'new'}
+          key={ideaSheet.key}
           open={ideaSheet.open}
-          onOpenChange={(open) => !open && ideaSheet.hide()}
-          idea={editingIdea}
-          occasion={ideaOccasion}
-          api={api}
+          onOpenChange={(open) => !open && ideaSheet.close()}
+          idea={ideaSheet.idea}
+          occasion={ideaSheet.occasion}
+          api={page.api}
           groupId={group.id}
           currentUserId={currentUserId}
           members={groupMembers}
           profiles={memberProfiles}
-          features={features}
+          features={page.features}
         />
       )}
 
-      {wishSheet.value && (
+      {wishSheet.shown && (
         <WishFormSheet
-          key={wishSheet.value.id ?? 'new'}
+          key={wishSheet.key}
           open={wishSheet.open}
-          onOpenChange={(open) => !open && wishSheet.hide()}
-          item={editingWish}
-          api={api}
+          onOpenChange={(open) => !open && wishSheet.close()}
+          item={wishSheet.item}
+          api={page.api}
           groupId={group.id}
           currentUserId={currentUserId}
         />
@@ -341,37 +250,14 @@ export default function OccasionsScreen() {
 }
 
 /** The occasion in focus: its ideas and budget, or on your own day only a note. */
-function FocusBlock({
-  occasion,
-  api,
-  me,
-  profiles,
-  onEditOccasion,
-  onAddIdea,
-  onOpenIdea,
-  onHoldIdea,
-  previews,
-}: {
-  occasion: Occasion;
-  api: OccasionsApi;
-  me: string;
-  profiles: MemberProfiles;
-  onEditOccasion: () => void;
-  onAddIdea: () => void;
-  onOpenIdea: (idea: GiftIdea) => void;
-  /** A long press: the row menu, with Edit. */
-  onHoldIdea: (idea: GiftIdea) => void;
-  previews: Previews;
-}) {
-  const { own, ideas, allKept, heading, title, line, budget, past } = occasionFocusView(occasion, api.ideas, me, profiles, api.today);
-  const ideaRows = previews.rows(`ideas:${occasion.id}`, ideas, OCCASIONS_PREVIEW.ideas);
-  const ideaRow = (idea: GiftIdea) => (
-    <ListItem key={idea.id} onPress={() => onOpenIdea(idea)} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">
+function FocusBlock({ focus, onHoldIdea }: { focus: OccasionFocus; onHoldIdea: (idea: GiftIdeaRow) => void }) {
+  const ideaRow = (idea: GiftIdeaRow) => (
+    <ListItem key={idea.id} onPress={idea.open} onLongPress={() => onHoldIdea(idea)} accessibilityRole="button">
       <ListItemContent>
         <ListItemTitle>{idea.title}</ListItemTitle>
         <ListItemMeta>
           <Text numberOfLines={1} className="text-caption text-muted-foreground">
-            {ideaRowMeta(idea, occasion, profiles, allKept)}
+            {idea.meta}
           </Text>
         </ListItemMeta>
       </ListItemContent>
@@ -381,12 +267,12 @@ function FocusBlock({
   return (
     <View className="gap-1.5">
       <View className="flex-row items-center justify-between gap-2 px-1">
-        <GroupLabel className="shrink">{heading}</GroupLabel>
-        <Pressable onPress={onEditOccasion} accessibilityRole="button" hitSlop={8} className="min-h-9 justify-center">
+        <GroupLabel className="shrink">{focus.heading}</GroupLabel>
+        <Pressable onPress={focus.edit} accessibilityRole="button" hitSlop={8} className="min-h-9 justify-center">
           <Text className="text-[12.5px] font-medium text-primary">Edit</Text>
         </Pressable>
       </View>
-      {own ? (
+      {focus.own ? (
         <View className="items-center gap-1 rounded-xl bg-muted/30 px-4 py-6">
           <Gift size={20} className="text-muted-foreground" />
           <Text className="text-center text-sm text-muted-foreground">Nothing to see here. Your wishlist is where you can drop hints.</Text>
@@ -395,44 +281,40 @@ function FocusBlock({
         <ListGroup cap={false}>
           <ListItem>
             <ListItemContent>
-              <ListItemTitle>{title}</ListItemTitle>
+              <ListItemTitle>{focus.title}</ListItemTitle>
               <ListItemMeta>
                 <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                  {line}
+                  {focus.line}
                 </Text>
               </ListItemMeta>
             </ListItemContent>
-            {!!budget && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{budget}</Text>}
+            {!!focus.budget && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{focus.budget}</Text>}
           </ListItem>
-          {ideaRows.shown.map(ideaRow)}
-          {showAllRow(ideaRows, () => previews.toggle(`ideas:${occasion.id}`))}
-          <ListItem onPress={onAddIdea} accessibilityRole="button" className="items-center">
+          {focus.ideas.rows.map(ideaRow)}
+          {showAllRow(focus.ideas.fold)}
+          <ListItem onPress={focus.addIdea} accessibilityRole="button" className="items-center">
             <Plus size={18} className="shrink-0 text-primary" />
             <ListItemContent>
               <ListItemTitle className="text-primary">Add a gift idea</ListItemTitle>
             </ListItemContent>
           </ListItem>
-          {past.map((year) => {
-            const key = `past:${occasion.id}:${year.day}`;
-            const open = previews.isOpen(key);
-            return (
-              <React.Fragment key={key}>
-                <ListItem onPress={() => previews.toggle(key)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
-                  <ListItemContent>
-                    <ListItemTitle>{year.label}</ListItemTitle>
-                    <ListItemMeta>
-                      <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                        {pastGiftsLine(year)}
-                      </Text>
-                    </ListItemMeta>
-                  </ListItemContent>
-                  {year.spentCents > 0 && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatMoney(year.spentCents)}</Text>}
-                  <FoldChevron open={open} className="shrink-0 text-muted-foreground" />
-                </ListItem>
-                {open && year.ideas.map(ideaRow)}
-              </React.Fragment>
-            );
-          })}
+          {focus.past.map((year) => (
+            <React.Fragment key={year.key}>
+              <ListItem onPress={year.toggle} accessibilityRole="button" accessibilityState={{ expanded: year.open }}>
+                <ListItemContent>
+                  <ListItemTitle>{year.label}</ListItemTitle>
+                  <ListItemMeta>
+                    <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                      {year.line}
+                    </Text>
+                  </ListItemMeta>
+                </ListItemContent>
+                {!!year.spent && <Text className="shrink-0 text-sm tabular-nums text-muted-foreground">{year.spent}</Text>}
+                <FoldChevron open={year.open} className="shrink-0 text-muted-foreground" />
+              </ListItem>
+              {year.ideas.map(ideaRow)}
+            </React.Fragment>
+          ))}
         </ListGroup>
       )}
     </View>
@@ -440,77 +322,46 @@ function FocusBlock({
 }
 
 /** The fold under a long list: "Show 3 more", then "Show less". */
-function showAllRow(rows: { more: number; open: boolean; foldable: boolean }, onToggle: () => void) {
-  if (!rows.foldable) return null;
+function showAllRow(fold: FoldedRows<unknown>['fold']) {
+  if (!fold) return null;
   return (
-    <ListItem onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: rows.open }} className="items-center">
-      <FoldChevron open={rows.open} size={18} className="shrink-0 text-primary" />
+    <ListItem onPress={fold.toggle} accessibilityRole="button" accessibilityState={{ expanded: fold.open }} className="items-center">
+      <FoldChevron open={fold.open} size={18} className="shrink-0 text-primary" />
       <ListItemContent>
-        <ListItemTitle className="text-primary">{rows.open ? 'Show less' : `Show ${rows.more} more`}</ListItemTitle>
+        <ListItemTitle className="text-primary">{fold.label}</ListItemTitle>
       </ListItemContent>
     </ListItem>
   );
 }
 
 /** Another member's wishlist, with "I'll get this" on each wish nobody has taken. */
-function OtherWishlist({
-  userId,
-  items,
-  api,
-  me,
-  profiles,
-  previews,
-}: {
-  userId: string;
-  items: WishlistItem[];
-  api: OccasionsApi;
-  me: string;
-  profiles: MemberProfiles;
-  previews: Previews;
-}) {
-  const name = memberFirstName(userId, profiles);
-  const rows = previews.rows(`wishes:${userId}`, items, OCCASIONS_PREVIEW.wishes);
+function OtherWishlist({ name, rows, fold }: { name: string } & FoldedRows<OtherWishRow>) {
   return (
     <View className="gap-1.5">
       <GroupLabel className="mx-1">{name}&apos;s wishlist</GroupLabel>
       <ListGroup>
-        {rows.shown.map((w) => {
-          const taken = takenBy(w, api.ideas);
-          const meta = wishMeta(w);
-          return (
-            <ListItem
-              key={w.id}
-              onPress={w.url ? () => void Linking.openURL(w.url!) : undefined}
-              accessibilityRole={w.url ? 'link' : undefined}
-            >
-              <ListItemContent>
-                <ListItemTitle>{w.title}</ListItemTitle>
-                {!!meta && (
-                  <ListItemMeta>
-                    <Text numberOfLines={1} className="text-caption text-muted-foreground">
-                      {meta}
-                    </Text>
-                  </ListItemMeta>
-                )}
-              </ListItemContent>
-              {taken ? (
-                <Text className="shrink-0 text-xs text-muted-foreground">
-                  {wishTakenLabel(taken, me, profiles)}
-                </Text>
-              ) : (
-                <Pressable
-                  onPress={() => api.takeWish(w)}
-                  accessibilityRole="button"
-                  hitSlop={4}
-                  className="min-h-9 shrink-0 justify-center rounded-full bg-muted px-3"
-                >
-                  <Text className="text-[12.5px] font-medium text-foreground">I&apos;ll get this</Text>
-                </Pressable>
+        {rows.map((w) => (
+          <ListItem key={w.id} onPress={w.link?.open} accessibilityRole={w.link ? 'link' : undefined}>
+            <ListItemContent>
+              <ListItemTitle>{w.title}</ListItemTitle>
+              {!!w.meta && (
+                <ListItemMeta>
+                  <Text numberOfLines={1} className="text-caption text-muted-foreground">
+                    {w.meta}
+                  </Text>
+                </ListItemMeta>
               )}
-            </ListItem>
-          );
-        })}
-        {showAllRow(rows, () => previews.toggle(`wishes:${userId}`))}
+            </ListItemContent>
+            {w.taken ? (
+              <Text className="shrink-0 text-xs text-muted-foreground">{w.taken}</Text>
+            ) : (
+              <Pressable onPress={w.take} accessibilityRole="button" hitSlop={4} className="min-h-9 shrink-0 justify-center rounded-full bg-muted px-3">
+                <Text className="text-[12.5px] font-medium text-foreground">I&apos;ll get this</Text>
+              </Pressable>
+            )}
+          </ListItem>
+        ))}
+        {showAllRow(fold)}
       </ListGroup>
       <Text className="px-1 text-[11px] text-muted-foreground">{name} won&apos;t see who is getting what.</Text>
     </View>

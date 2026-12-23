@@ -44,7 +44,7 @@ import {
   apartments$,
   appointments$,
   useViewings,
-  MOTION_DURATIONS_MS,
+  useSheetValue,
   useReconnectSync,
   useStoreHelpers,
   useStoreLoaded,
@@ -53,6 +53,7 @@ import {
   formatRelativeDay,
   relativeDayFragment,
   useAppointmentsOverview,
+  viewingMinutes,
   toISODate,
   type Agent,
   type Apartment,
@@ -91,14 +92,12 @@ export default function AppointmentsSectionScreen() {
 
   const appts$ = appointments$(group?.id);
   useReconnectSync(appts$);
-  const { writeRow, softDeleteRow } = useStoreHelpers(appts$, currentUserId);
+  const { softDeleteRow } = useStoreHelpers(appts$, currentUserId);
 
   const apartmentsStore$ = apartments$(group?.id);
   useReconnectSync(apartmentsStore$);
-  const { patchRow: patchApartment } = useStoreHelpers(apartmentsStore$, currentUserId);
   const agentsStore$ = agents$(group?.id);
   useReconnectSync(agentsStore$);
-  const { writeRow: writeAgent } = useStoreHelpers(agentsStore$, currentUserId);
 
   const apartments = useRows(apartmentsStore$);
   const appointments = useViewings(useRows(appts$), apartments);
@@ -106,15 +105,14 @@ export default function AppointmentsSectionScreen() {
 
   const storeLoaded = useStoreLoaded(appts$, apartmentsStore$, agentsStore$);
 
-  const [editingAppointment, setEditingAppointment] = React.useState<Appointment | null>(null);
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [bookingModalOpen, setBookingModalOpen] = React.useState(false);
-  const [bookingApartmentId, setBookingApartmentId] = React.useState<string | null>(null);
+  const editSheet = useSheetValue<Appointment>();
+  /** Booking a viewing of this apartment. */
+  const bookingSheet = useSheetValue<string>();
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [pickerSearch, setPickerSearch] = React.useState('');
   const [showPast, setShowPast] = React.useState(false);
 
-  const durationMinutes = userSettings?.appointment_duration_minutes ?? 20;
+  const durationMinutes = viewingMinutes(userSettings);
 
   // Hero lede caption (the next viewing) + pulse strip (Hearth H1/H3, mirrors apps/web).
   const { upcomingGroups, upcomingCount, past, nextApartment, nextDate, thisWeekCount, optionalCount, showWeek, showOptional } =
@@ -230,7 +228,7 @@ export default function AppointmentsSectionScreen() {
           appointment={row.appointment}
           apartment={apt}
           agent={agentFor(apt)}
-          onEdit={(a) => { setEditingAppointment(a); setModalOpen(true); }}
+          onEdit={editSheet.show}
           onDelete={(a) => softDeleteRow(a.id)}
         />
       </ListSlice>
@@ -247,8 +245,6 @@ export default function AppointmentsSectionScreen() {
     return <NoGroupScreen />;
   }
 
-  const editingApartment = editingAppointment ? apartmentById(editingAppointment.apartment_id) : null;
-  const bookingApartment = bookingApartmentId ? apartmentById(bookingApartmentId) : null;
 
   // Unlike tasks/groceries/costs' own ListHeaderComponent, this header has no
   // TextInput — the picker's search field lives inside the BottomSheet below,
@@ -323,50 +319,24 @@ export default function AppointmentsSectionScreen() {
         }}
       />
 
-      {/* HOUP-191: always render — only `open` toggles — so the sheet's
-          250ms exit animation gets to play instead of being unmounted
-          mid-animation by a wrapping `{x && (...)}` (same fix as
-          apps/mobile/src/app/(tabs)/calendar/index.tsx). Every close path flips
-          `open` first and defers clearing the edited item (plus its store
-          write) until after MOTION_DURATIONS_MS.exit. */}
+      {/* Always rendered, and only `open` toggles, so a closing sheet plays its
+          way out (HOUP-191). useSheetValue keeps what it shows, and its save,
+          until it has left. */}
       <AppointmentModal
-        key={editingAppointment?.id ?? 'edit-appointment'}
-        open={modalOpen}
-        appointment={editingAppointment ?? undefined}
-        apartmentId={editingAppointment?.apartment_id ?? ''}
-        apartment={editingApartment}
-        agent={agentFor(editingApartment)}
-        groupId={group.id}
-        currentUserId={currentUserId}
-        defaultDurationMinutes={durationMinutes}
-        onClose={() => { setModalOpen(false); setTimeout(() => setEditingAppointment(null), MOTION_DURATIONS_MS.exit); }}
-        onSave={(saved) => {
-          setModalOpen(false);
-          setTimeout(() => { writeRow(saved); setEditingAppointment(null); }, MOTION_DURATIONS_MS.exit);
-        }}
-        onDelete={(id) => {
-          setModalOpen(false);
-          setTimeout(() => { softDeleteRow(id); setEditingAppointment(null); }, MOTION_DURATIONS_MS.exit);
-        }}
+        key={`viewing-${editSheet.key}`}
+        open={editSheet.open}
+        appointment={editSheet.value ?? undefined}
+        apartmentId={editSheet.value?.apartment_id ?? ''}
+        onClose={() => editSheet.hide()}
+        onWrite={editSheet.save}
       />
 
       <AppointmentModal
-        key={bookingApartmentId ? `new-${bookingApartmentId}` : 'new-booking'}
-        open={bookingModalOpen}
-        apartmentId={bookingApartmentId ?? ''}
-        apartment={bookingApartment}
-        agent={agentFor(bookingApartment)}
-        agents={agents}
-        groupId={group.id}
-        currentUserId={currentUserId}
-        defaultDurationMinutes={durationMinutes}
-        onClose={() => { setBookingModalOpen(false); setTimeout(() => setBookingApartmentId(null), MOTION_DURATIONS_MS.exit); }}
-        onSave={(created) => {
-          setBookingModalOpen(false);
-          setTimeout(() => { writeRow(created); setBookingApartmentId(null); }, MOTION_DURATIONS_MS.exit);
-        }}
-        onSaveAgent={writeAgent}
-        onAssignApartmentAgent={(apartmentId, agentId) => patchApartment(apartmentId, { agent_id: agentId })}
+        key={`booking-${bookingSheet.key}`}
+        open={bookingSheet.open}
+        apartmentId={bookingSheet.value ?? ''}
+        onClose={() => bookingSheet.hide()}
+        onWrite={bookingSheet.save}
       />
 
       <BottomSheet open={pickerOpen} onOpenChange={setPickerOpen}>
@@ -378,7 +348,7 @@ export default function AppointmentsSectionScreen() {
               {filteredApartments.slice(0, 20).map((apt) => (
                 <Pressable
                   key={apt.id}
-                  onPress={() => { setBookingApartmentId(apt.id); setBookingModalOpen(true); setPickerOpen(false); setPickerSearch(''); }}
+                  onPress={() => { bookingSheet.show(apt.id); setPickerOpen(false); setPickerSearch(''); }}
                   className="min-h-[44px] justify-center rounded-lg px-3 py-2 active:bg-muted"
                 >
                   <Text className="text-sm font-medium text-foreground">

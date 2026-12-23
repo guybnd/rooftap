@@ -72,7 +72,6 @@ import {
   DoneTick,
   DonePop,
   type PortalChipDef,
-  type PeelCommand,
   type SwipeConfig,
   usePopRoundCheck,
   PopOnBlockContext,
@@ -81,16 +80,14 @@ import {
   memoRow,
 } from '@homeup/ui';
 import {
-  completion,
+  useTaskRow,
   daysBetweenISO,
   feedRowWhen,
   heroItemSectionId,
   rowSourceLabel,
   isMovingListTask,
   onLocalPrefsPersonChange,
-  taskReminderOrigin,
   useToday,
-  useModules,
   repeatValueLabel,
   type Checklist,
   type ChecklistTaskItem,
@@ -208,7 +205,7 @@ interface TaskRowProps {
   onDelete: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
   onReassign: (task: HouseholdTask, userId: string | null) => void;
-  /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
+  /** Switches a to-do between Just me and shared (core useTaskRowActions); omit to hide it. */
   onTogglePrivate?: (task: HouseholdTask) => void;
   onPriorityChange: (task: HouseholdTask, priority: TaskPriority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
@@ -286,19 +283,13 @@ function TaskRowView({
   // `holdProgress` renders the pencil fill (packages/ui's HoldFillOverlay).
   const holdFill = useHoldFill(LONG_PRESS_MS);
 
-  const modules = useModules();
-  // HOUP-123: the linked checklist (if any) — drives the "Checklist N/M"
-  // portal chip and its inline expanding panel (mirrors web's task-row.tsx).
-  // Modules: the chip, panel and "Add checklist" need Tasks and Checklists (module-features.ts).
-  const checklistsOn = modules.feature('tasks.checklists');
-  const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
-  const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
-
   const exit = useRowExit<SnoozeDuration>(
     task.id,
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  // The linked checklist (its chip and inline panel) and where a reminder came from.
+  const { checklist, checklistItems, checklistProgress, reminderOrigin } = useTaskRow({ task, exit, checklistsById, checklistItemsByChecklistId });
   // Hold (and the lift's More) opens the one to-do sheet, the same one a tap
   // or search opens (HOUP-741). The old quick menu is gone.
   const openSheet = () => {
@@ -315,27 +306,13 @@ function TaskRowView({
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
 
-  // Real data caught up (or a snooze changed the due date while mid-exit,
-  // HOUP-8 parity) — drop the optimistic phase rather than double-fire.
-  React.useEffect(() => {
-    if (task.done) exit.cancelComplete();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.done]);
-  React.useEffect(() => {
-    if (exit.phase === 'snoozing') exit.cancelComplete();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.due_date, task.due_time]);
-
-  // Where a reminder came from (core reminder-sources.ts), while that module is on.
-  const reminderOrigin = taskReminderOrigin(task, modules.enabled);
-
   // Comments + (when linked) Checklist portal chips. Portal budget stays ≤3
   // (PC4). PC7: an empty thread prints nothing (it would cost every row a
   // line); the hold menu's Comments row is how the first one gets added
   // (HOUP-283's "a first comment must be reachable"). Mirrors web.
   const portalChips: PortalChipDef[] = [];
-  if (checklist) {
-    const { done: checklistDone, total: checklistTotal } = completion(checklistItems);
+  if (checklistProgress) {
+    const { done, total } = checklistProgress;
     portalChips.push({
       key: 'checklist',
       icon: <ListTodo size={11} className="text-muted-foreground" />,
@@ -345,9 +322,9 @@ function TaskRowView({
             className="text-caption font-medium text-muted-foreground"
             style={Platform.OS === 'android' ? { includeFontPadding: false } : undefined}
           >
-            Checklist {checklistDone}/{checklistTotal}
+            Checklist {done}/{total}
           </Text>
-          {checklistTotal > 0 && <ChecklistMeter done={checklistDone} total={checklistTotal} />}
+          {total > 0 && <ChecklistMeter done={done} total={total} />}
         </View>
       ),
       tone: 'neutral',
@@ -602,7 +579,7 @@ export interface HeroTaskRowProps {
   onDelete: (task: HouseholdTask) => void;
   onSnooze: (task: HouseholdTask, dur: SnoozeDuration) => void;
   onReassign: (task: HouseholdTask, userId: string | null) => void;
-  /** Switches a to-do between Just me and shared (use-task-privacy.ts); omit to hide it. */
+  /** Switches a to-do between Just me and shared (core useTaskRowActions); omit to hide it. */
   onTogglePrivate?: (task: HouseholdTask) => void;
   onPriorityChange: (task: HouseholdTask, priority: TaskPriority) => void;
   onRecurrenceChange: (task: HouseholdTask, repeat: TaskRepeatFields) => void;
@@ -643,18 +620,12 @@ function HeroTaskRowView({
   // its only task action: no hold menu, snooze or assignee picker.
   const opensElsewhere = !!item.opensAt;
 
-  // FLUX-1565: the linked checklist (if any) — drives the row's inline
-  // expand/collapse tap behavior (mirrors TaskRow above).
-  // Modules: the panel, progress and "Add checklist" need Tasks and Checklists (module-features.ts).
-  const checklistsOn = useModules().feature('tasks.checklists');
-  const checklist = checklistsOn && task.linked_checklist_id ? checklistsById?.[task.linked_checklist_id] : undefined;
-  const checklistItems = checklist ? checklistItemsByChecklistId?.[checklist.id] ?? [] : [];
-
   const exit = useRowExit<SnoozeDuration>(
     task.id,
     () => onToggleComplete(task),
     (dur) => onSnooze(task, dur)
   );
+  const { checklistsOn, checklist, checklistItems } = useTaskRow({ task, exit, checklistsById, checklistItemsByChecklistId });
   // Hold (and the lift's More) opens the one to-do sheet, the same one a tap
   // or search opens (HOUP-741). The old quick menu is gone.
   const openSheet = () => {
@@ -670,15 +641,6 @@ function HeroTaskRowView({
     { key: 'more', label: 'More', kind: 'more', icon: (color) => <Ellipsis size={17} strokeWidth={2.5} color={color} />, onPress: () => openSheet() },
   ];
   const isDone = task.done || exit.pendingDone;
-
-  React.useEffect(() => {
-    if (task.done) exit.cancelComplete();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.done]);
-  React.useEffect(() => {
-    if (exit.phase === 'snoozing') exit.cancelComplete();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.due_date, task.due_time]);
 
   const tileSection = heroItemSectionId(item);
   const Icon = heroRowIcon(item, tileSection);

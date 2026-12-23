@@ -22,10 +22,8 @@ const ALLOWED = new Set(['packages/core/src/data/use-rows.ts', 'packages/core/sr
 
 const BASELINE: Record<string, number> = {
   'apps/mobile/src/app/(tabs)/groceries/index.tsx': 1,
-  'apps/mobile/src/app/(tabs)/shopper/index.tsx': 1,
   'apps/mobile/src/app/checklists/[id].tsx': 1,
   'apps/mobile/src/app/checklists/new.tsx': 1,
-  'apps/mobile/src/app/shopper/scout/archived.tsx': 1,
   'apps/mobile/src/features/calendar/document-calendar-flow.tsx': 1,
   'apps/mobile/src/features/homesearch/apartment-appointment.tsx': 2,
   'apps/mobile/src/features/homesearch/apartment-comments.tsx': 1,
@@ -33,8 +31,6 @@ const BASELINE: Record<string, number> = {
   'apps/web/src/app/checklists/new/page.tsx': 2,
   'apps/web/src/app/checklists/page.tsx': 1,
   'apps/web/src/app/groceries/page.tsx': 1,
-  'apps/web/src/app/shopper/page.tsx': 1,
-  'apps/web/src/app/shopper/scout/archived/page.tsx': 1,
   'apps/web/src/app/~offline/page.tsx': 1,
   'apps/web/src/components/apartment-appointment.tsx': 1,
   'apps/web/src/components/apartment-comments.tsx': 1,
@@ -78,10 +74,8 @@ describe('store reads go through useRows', () => {
 // order cannot break main.
 const NEW_ARRAY_BASELINE: Record<string, number> = {
   'apps/mobile/src/app/(tabs)/groceries/index.tsx': 1,
-  'apps/mobile/src/app/(tabs)/shopper/index.tsx': 1,
   'apps/mobile/src/app/checklists/[id].tsx': 1,
   'apps/mobile/src/app/checklists/new.tsx': 1,
-  'apps/mobile/src/app/shopper/scout/archived.tsx': 1,
   'apps/mobile/src/features/calendar/document-calendar-flow.tsx': 1,
   'apps/mobile/src/features/costs/cost-documents.tsx': 1,
   'apps/mobile/src/features/homesearch/apartment-comments.tsx': 1,
@@ -89,8 +83,6 @@ const NEW_ARRAY_BASELINE: Record<string, number> = {
   'apps/web/src/app/checklists/new/page.tsx': 2,
   'apps/web/src/app/checklists/page.tsx': 1,
   'apps/web/src/app/groceries/page.tsx': 2,
-  'apps/web/src/app/shopper/page.tsx': 1,
-  'apps/web/src/app/shopper/scout/archived/page.tsx': 1,
   'apps/web/src/app/~offline/page.tsx': 8,
   'apps/web/src/components/apartment-comments.tsx': 1,
   'apps/web/src/components/documents/document-calendar-flow.tsx': 1,

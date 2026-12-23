@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { ChevronRight, Plus, type IconComponent } from '@homeup/ui/src/icons';
-import { emptyFirstSteps, openAssistantPopup, useModules } from '@homeup/core';
+import { emptyFirstSteps, askAssistant, useModules } from '@homeup/core';
 import {
   LeadingTile,
   ListGroup,
@@ -89,9 +89,7 @@ export function FirstSteps({ moduleId, add }: { moduleId: string; add?: FirstSte
             lead={<RooftapTile size="md" />}
             title={ask}
             meta="Ask Rooftap"
-            onPress={() => {
-              if (!openAssistantPopup({ ask })) openRoute(`/assistant/new?kind=quick&ask=${encodeURIComponent(ask)}`);
-            }}
+            onPress={() => askAssistant(openRoute, { ask })}
           />
         )}
       </ListGroup>

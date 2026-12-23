@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { Building2, Check, CalendarDays, Navigation } from '@homeup/ui/src/icons';
 import { Text, Button, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from '@homeup/ui';
 import {
-  eventDetailLabel,
+  calendarAgendaLine,
   legText,
   type CalendarAgendaItem,
   type CalendarEntry,
@@ -22,12 +22,6 @@ import { sectionIconFor } from '@/lib/section-icons';
 import { useEventForecast } from './use-event-forecast';
 import { useLegTravel } from './use-event-travel';
 import { ModuleRowTrailing } from '@/components/module-row-parts';
-
-function memberLabel(userId: string, profiles: MemberProfiles | undefined): string {
-  const profile = profiles?.[userId];
-  if (!profile) return 'Former member';
-  return profile.name || profile.email || 'Member';
-}
 
 // The day's items come from core's calendarAgenda (calendar-view.ts), shared with web.
 export type AgendaItem = CalendarAgendaItem;
@@ -53,16 +47,7 @@ interface AgendaListProps {
 
 /** The row's meta line: its time (mono only for a clock time, T3, never for
     "All day") and, when there is one, a subtitle. Mirrors web's agenda row. */
-function AgendaMeta({
-  timeLabel,
-  subtitle,
-  subtitleTone,
-}: {
-  timeLabel: string;
-  subtitle?: string | null;
-  subtitleTone?: 'warning';
-}) {
-  const timed = timeLabel !== 'All day';
+function AgendaMeta({ timed, timeLabel, subtitle, warn }: { timed: boolean; timeLabel: string; subtitle: string | null; warn: boolean }) {
   return (
     <ListItemMeta className="flex-nowrap">
       <Text
@@ -72,7 +57,7 @@ function AgendaMeta({
         {timeLabel}
       </Text>
       {subtitle ? (
-        <Text numberOfLines={1} className={`text-caption ${subtitleTone === 'warning' ? 'text-warning' : 'text-muted-foreground'}`}>
+        <Text numberOfLines={1} className={`text-caption ${warn ? 'text-warning' : 'text-muted-foreground'}`}>
           {subtitle}
         </Text>
       ) : null}
@@ -96,11 +81,12 @@ function LegLine({ leg }: { leg: EventLeg }) {
 }
 
 /** An event row's meta line: its place, then the forecast once it's within range. */
-function EventAgendaMeta({ timeLabel, event }: { timeLabel: string; event: GroupEvent }) {
+function EventAgendaMeta({ event, subtitle, ...meta }: React.ComponentProps<typeof AgendaMeta> & { event: GroupEvent }) {
   const forecast = useEventForecast(event);
-  const detail = eventDetailLabel(event);
-  return <AgendaMeta timeLabel={timeLabel} subtitle={forecast ? `${detail} · ${forecast}` : detail} />;
+  return <AgendaMeta {...meta} subtitle={forecast ? `${subtitle} · ${forecast}` : subtitle} />;
 }
+
+const NO_PROFILES: MemberProfiles = {};
 
 export function AgendaList({
   items,
@@ -112,7 +98,7 @@ export function AgendaList({
   onToggleTaskDone,
   onAddSomething,
   addPhrase = 'an appointment, event, or to-do',
-  memberProfiles,
+  memberProfiles = NO_PROFILES,
   legs,
 }: AgendaListProps) {
   if (items.length === 0) {
@@ -139,112 +125,49 @@ export function AgendaList({
   // Hearth v2 (§6 feed row): every row leads with its owner section's tile (a
   // viewing wears Home search's, everything else the calendar's), except a
   // to-do, which leads with its checkbox. The time moves into the meta line.
-  const CalendarIcon = sectionIconFor('calendar');
-  const legOf = (eventId: string) => legs?.find((l) => l.toId === eventId);
+  const legOf = (item: AgendaItem) => (item.kind === 'event' ? legs?.find((l) => l.toId === item.event.id) : undefined);
+  const open = (item: AgendaItem) => {
+    if (item.kind === 'appointment') onPressAppointment(item.appointment);
+    else if (item.kind === 'event') onPressEvent(item.event);
+    else if (item.kind === 'calendarEvent') onPressCalendarEvent?.(item.calendarEvent);
+    else if (item.kind === 'entry') onPressEntry?.(item.entry);
+    else onPressTask(item.task);
+  };
 
   return (
     <ListGroup>
       {items.map((item) => {
-        if (item.kind === 'appointment') {
-          const status = item.appointment.status;
-          const muted = status === 'skipped' || status === 'rebook';
-          return (
-            <ListItem key={item.key} onPress={() => onPressAppointment(item.appointment)}>
-              <ListItemLeading>
-                <LeadingTile sectionId="search" Icon={Building2} size="md" />
-              </ListItemLeading>
-              <ListItemContent>
-                <ListItemTitle className={muted ? 'text-muted-foreground line-through' : undefined}>
-                  {item.apartment?.address ?? 'Apartment viewing'}
-                </ListItemTitle>
-                <AgendaMeta
-                  timeLabel={item.timeLabel}
-                  subtitle={muted ? 'Skipped' : status === 'optional' ? 'Optional' : item.apartment?.suburb}
-                />
-              </ListItemContent>
-            </ListItem>
-          );
-        }
-
-        if (item.kind === 'event') {
-          return (
-            <ListItem key={item.key} onPress={() => onPressEvent(item.event)}>
-              <ListItemLeading>
-                <LeadingTile sectionId="calendar" Icon={CalendarIcon} size="md" />
-              </ListItemLeading>
-              <ListItemContent>
-                <ListItemTitle>{item.event.title}</ListItemTitle>
-                <EventAgendaMeta timeLabel={item.timeLabel} event={item.event} />
-                {legOf(item.event.id) && <LegLine leg={legOf(item.event.id)!} />}
-              </ListItemContent>
-            </ListItem>
-          );
-        }
-
-        if (item.kind === 'entry') {
-          const entry = item.entry;
-          return (
-            <ListItem key={item.key} onPress={() => onPressEntry?.(entry)}>
-              <ListItemLeading>
-                <LeadingTile sectionId={entry.moduleId} Icon={sectionIconFor(entry.moduleId)} size="md" />
-              </ListItemLeading>
-              <ListItemContent>
-                <ListItemTitle>{entry.title}</ListItemTitle>
-                <AgendaMeta timeLabel={item.timeLabel} subtitle={entry.subtitle} />
-              </ListItemContent>
-              <ModuleRowTrailing moduleId={entry.moduleId} detail={entry.detail} />
-            </ListItem>
-          );
-        }
-
-        if (item.kind === 'calendarEvent') {
-          const ev = item.calendarEvent;
-          return (
-            <ListItem key={item.key} onPress={() => onPressCalendarEvent?.(ev)}>
-              <ListItemLeading>
-                <LeadingTile sectionId="calendar" Icon={CalendarIcon} size="md" />
-              </ListItemLeading>
-              <ListItemContent>
-                <ListItemTitle>{ev.title || 'Untitled event'}</ListItemTitle>
-                <AgendaMeta
-                  timeLabel={item.timeLabel}
-                  subtitle={
-                    ev.state === 'suggested'
-                      ? 'Looks like a viewing'
-                      : ev.sharedByUserId
-                        ? `Shared by ${memberLabel(ev.sharedByUserId, memberProfiles)}`
-                        : null
-                  }
-                  subtitleTone={ev.state === 'suggested' ? 'warning' : undefined}
-                />
-              </ListItemContent>
-            </ListItem>
-          );
-        }
-
+        const line = calendarAgendaLine(item, memberProfiles);
+        const meta = { timed: item.sortMinutes >= 0, timeLabel: item.timeLabel, subtitle: line.subtitle, warn: line.warn };
+        const leg = legOf(item);
+        const struck = line.off || (item.kind === 'task' && item.task.done);
         return (
-          <ListItem key={item.key} onPress={() => onPressTask(item.task)}>
+          <ListItem key={item.key} onPress={() => open(item)}>
             <ListItemLeading>
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation();
-                  onToggleTaskDone(item.task);
-                }}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: item.task.done }}
-                accessibilityLabel={item.task.done ? 'Mark as not done' : 'Mark as done'}
-                hitSlop={14}
-                className={`h-4 w-4 items-center justify-center rounded-full ${item.task.done ? 'bg-success' : 'border border-border'}`}
-              >
-                {item.task.done && <Check size={10} className="text-success-foreground" />}
-              </Pressable>
+              {item.kind === 'task' ? (
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onToggleTaskDone(item.task);
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: item.task.done }}
+                  accessibilityLabel={item.task.done ? 'Mark as not done' : 'Mark as done'}
+                  hitSlop={14}
+                  className={`h-4 w-4 items-center justify-center rounded-full ${item.task.done ? 'bg-success' : 'border border-border'}`}
+                >
+                  {item.task.done && <Check size={10} className="text-success-foreground" />}
+                </Pressable>
+              ) : (
+                <LeadingTile sectionId={line.sectionId ?? 'calendar'} Icon={item.kind === 'appointment' ? Building2 : sectionIconFor(line.sectionId ?? 'calendar')} size="md" />
+              )}
             </ListItemLeading>
             <ListItemContent>
-              <ListItemTitle className={item.task.done ? 'text-muted-foreground line-through' : undefined}>
-                {item.task.title}
-              </ListItemTitle>
-              <AgendaMeta timeLabel={item.timeLabel} />
+              <ListItemTitle className={struck ? 'text-muted-foreground line-through' : undefined}>{line.title}</ListItemTitle>
+              {item.kind === 'event' ? <EventAgendaMeta event={item.event} {...meta} /> : <AgendaMeta {...meta} />}
+              {leg && <LegLine leg={leg} />}
             </ListItemContent>
+            {item.kind === 'entry' && <ModuleRowTrailing moduleId={item.entry.moduleId} detail={item.entry.detail} />}
           </ListItem>
         );
       })}

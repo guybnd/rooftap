@@ -17,7 +17,6 @@ import { Pressable, View } from 'react-native';
 // inline field low on the page scrolls above the on-screen keyboard.
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ArrowLeft, CalendarDays, RotateCcw, ChevronRight, GripVertical, MoreHorizontal } from '@homeup/ui/src/icons';
 import {
@@ -44,45 +43,10 @@ import {
   cn,
   haptics,
 } from '@homeup/ui';
-import {
-  checklists$,
-  checklistItems$,
-  householdTasks$,
-  costItems$,
-  useReconnectSync,
-  useStoreHelpers,
-  useStoreAnswered,
-  useChecklistItemActions,
-  useChecklistViewPrefs,
-  useModules,
-  typeMeta,
-  completion,
-  spendTotals,
-  centsToDollars,
-  isRepeatingDue,
-  deleteChecklist,
-  renameChecklist,
-  renewChecklist,
-  useChecklistSettings,
-  startChecklistAgain,
-  RENEWAL_MODES,
-  CHECKLIST_SORT_LABELS,
-  availableSortModes,
-  sortItems,
-  partitionDone,
-  type Checklist,
-  type ChecklistTaskItem,
-  currencySymbol,
-  dialog,
-  pageReady,
-  scheduledDateMeta,
-  SCHEDULED_TONE_CLASS,
-  useToday,
-} from '@homeup/core';
+import { availableSortModes, CHECKLIST_SORT_LABELS, RENEWAL_MODES, useChecklistPage } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
 import { NoGroupScreen } from '@/components/no-group-screen';
-import { createUndoToastPresenter } from '@/lib/undo-toast';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { checklistTypeIcon } from '@/features/checklists/checklist-ui';
 
@@ -102,52 +66,23 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 type MenuView = 'menu' | 'sort' | 'rename';
 
 export default function ChecklistDetailScreen() {
-  const dayNow = useToday();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const openRoute = useOpenRoute();
   const { id: checklistId } = useLocalSearchParams<{ id: string }>();
   const { group, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
-  const modules = useModules();
-  // Modules: creating the date's dashboard to-do needs Tasks and Checklists
-  // (module-features.ts). Off: the list keeps its own date and no new to-do
-  // is written, but one that already exists still follows the list (date,
-  // title, done, removal), so it is right when Tasks comes back.
-  const syncTask = modules.feature('tasks.checklists');
-  // Modules: the "log costs" option needs Costs and Checklists (module-features.ts).
-  const logCostsOn = modules.feature('costs.from-checklists');
-
-  const lists$ = checklists$(group?.id);
-  const items$ = checklistItems$(group?.id);
-  const tasks$ = householdTasks$(group?.id);
-  const costs$ = costItems$(logCostsOn ? group?.id : undefined);
-  useReconnectSync(lists$);
-  useReconnectSync(items$);
-  useReconnectSync(tasks$);
-  useReconnectSync(costs$);
-
-  const { patchRow: patchList } = useStoreHelpers(lists$, currentUserId);
-  const { patchRow: patchItem, softDeleteRow: softDeleteItem } = useStoreHelpers(items$, currentUserId);
-  const answered = useStoreAnswered(lists$);
-
-  const checklist = use$(() => {
-    const rec = lists$.get() ?? {};
-    const c = (rec as Record<string, Checklist>)[checklistId];
-    // A copy: Legend changes the row object in place, so returning it as is
-    // hands use$ the same object after an edit and the screen does not draw
-    // again (the date spinner did nothing until the picker closed).
-    return c && !c.deleted ? { ...c } : null;
+  const page = useChecklistPage({
+    checklistId,
+    groupId: group?.id,
+    currentUserId,
+    userSettings,
+    openList: (id, { replace }) => (replace ? router.replace : router.push)(`/checklists/${id}` as Href),
+    leave: () => {
+      setShowMenuSheet(false);
+      router.back();
+    },
   });
-
-  // D7: the flat, order-ascending, unpartitioned array. Reorder mode and every
-  // "true order" consumer (reindex on drop) read THIS, never the sorted/
-  // partitioned display array below — sorting or sinking done items to a
-  // band is a view, and must never perturb real manual order.
-  const orderedItems = use$(() =>
-    Object.values(items$.get() ?? {})
-      .filter((i): i is ChecklistTaskItem => !!i && !i.deleted && i.checklist_id === checklistId)
-      .sort((a, b) => a.order - b.order)
-  );
+  const { checklist, orderedItems, viewPrefs, progress, spend, items, date, repeat, renewal } = page;
 
   // HOUP-304: "Remove date" demoted from an inline full-width row action into
   // this sheet's own action (Decision 2 default, Hearth M4).
@@ -164,147 +99,18 @@ export default function ChecklistDetailScreen() {
   // HOUP-328: List rename sub-panel draft — set when entering the panel.
   const [renameDraft, setRenameDraft] = React.useState('');
 
-  const viewPrefs = useChecklistViewPrefs(checklistId, checklist?.type ?? 'plain', {
-    sortMode: userSettings?.checklists_default_sort ?? null,
-    completedToBottom: userSettings?.checklists_completed_to_bottom ?? true,
-    collapsed: userSettings?.checklists_collapse_completed ?? false,
-  });
-
-  // View-only projection (D2): sort never writes `order`. When "Completed to
-  // bottom" is on, done rows split into their own band below open rows; when
-  // off, the sorted array renders flat (done rows stay wherever the sort put
-  // them, still individually muted).
-  const sortedItems = React.useMemo(
-    () => sortItems(orderedItems, viewPrefs.sortMode),
-    [orderedItems, viewPrefs.sortMode],
-  );
-  const { open: openItems, done: doneItems } = React.useMemo(
-    () => partitionDone(sortedItems),
-    [sortedItems],
-  );
-
-  const { done, total, complete } = completion(orderedItems);
-  // HOUP-330: running total for shopping lists — one fragment on the count
-  // line (H6), hidden when no item carries a price.
-  const { spentCents, totalCents } = React.useMemo(() => spendTotals(orderedItems), [orderedItems]);
-
-  // HOUP-332: the one item-write hook (add/delete/restore/rename/reprice),
-  // composing useChecklistToggle internally so the completion sync stays
-  // owned in one place — shared with the web detail page + the /tasks inline
-  // panel. `addItems`/`deleteItem`/`restoreItems` read state through an
-  // internal freshness ref, so binding them once here (and again inside the
-  // memoized undo presenter below) is safe even though an Undo tap fires long
-  // after the render that armed it.
-  const actions = useChecklistItemActions(checklist, orderedItems, currentUserId);
-  const { toggleItem, setItemsDone, syncAfterClear } = actions;
-
-  // HOUP-245: delete-undo pill for checklist items. `restoreItems` reads fresh
-  // state via its own internal ref, so capturing it once here (memoized with
-  // `[]`) is safe even though Undo fires well after this render.
-  const checklistUndo = React.useMemo(
-    () =>
-      createUndoToastPresenter<ChecklistTaskItem>({
-        message: (count) => (count === 1 ? 'Item deleted' : `${count} items deleted`),
-        restore: (item) => actions.restoreItems([item]),
-        // D4: a batched restore (Clear completed undone all at once) fires ONE
-        // completion sync against the fully-restored projection, never N syncs
-        // each racing the next against a stale intermediate state.
-        restoreAll: (restored) => actions.restoreItems(restored),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-
-  // HOUP-200/HOUP-304: drag-to-reorder via ReorderableList (HOUP-129/HOUP-175
-  // pattern) — reindexes `order` 0..n over the full list on drop. The resting
-  // up/down arrows this used to share with web's `move()` are gone (Hearth
-  // §6 "retired from rows everywhere"); reordering now lives in Reorder mode
-  // only.
-  const reorderItems = (nextOrderedIds: string[]) => {
-    nextOrderedIds.forEach((id, index) => patchItem(id, { order: index } as Partial<ChecklistTaskItem>));
-  };
-
-  const deleteItem = (item: ChecklistTaskItem) => {
-    haptics.remove();
-    actions.deleteItem(item);
-    checklistUndo.addAndShow(item);
-  };
-
-  // HA: a single check that finishes the list gets the same celebrate() roll as
-  // a bulk Check all — computed against orderedItems (the true, unsorted set)
-  // so band/sort never change what counts as "the last open row".
-  const handleToggle = (item: ChecklistTaskItem) => {
-    const completing = !item.is_done && orderedItems.every((i) => i.id === item.id || i.is_done);
-    toggleItem(item);
-    if (completing) haptics.celebrate();
-    else if (!item.is_done) haptics.tick();
-    else haptics.select();
-  };
-
-  const checkAll = () => {
-    if (openItems.length === 0) return;
-    setItemsDone(openItems, true);
-    haptics.celebrate();
+  /** A menu row that acts on the items, then closes the menu. */
+  const thenClose = (act: () => void) => () => {
+    act();
     setShowMenuSheet(false);
   };
-
-  const uncheckAll = () => {
-    if (doneItems.length === 0) return;
-    setItemsDone(doneItems, false);
-    haptics.select();
-    setShowMenuSheet(false);
-  };
-
-  const clearCompleted = () => {
-    if (doneItems.length === 0) return;
-    doneItems.forEach((item) => {
-      softDeleteItem(item.id);
-      checklistUndo.addAndShow(item);
-    });
-    syncAfterClear(openItems);
-    haptics.remove();
-    setShowMenuSheet(false);
-  };
-
-  const confirmDeleteList = () => {
-    if (!checklist) return;
-    dialog.alert(`Delete "${checklist.title}"?`, 'This removes the whole list.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          setShowMenuSheet(false);
-          deleteChecklist(checklist);
-          router.back();
-        },
-      },
-    ]);
-  };
-
-  const runOptions = { linkTasks: syncTask, userId: currentUserId };
-  const { setScheduledDate, setCadence, setRenewalMode, setLogCosts } = useChecklistSettings(checklist, currentUserId, runOptions);
-
-  // HOUP-328: title rename from the menu's Rename row; an empty one reverts.
   const commitRename = () => {
-    if (checklist && renameChecklist(checklist, renameDraft)) haptics.tick();
+    page.rename(renameDraft);
     setShowMenuSheet(false);
     setMenuView('menu');
   };
 
-  const startAgain = () => {
-    if (!checklist) return;
-    router.push(`/checklists/${startChecklistAgain(checklist, runOptions).id}` as Href);
-  };
-
-  const renewDue = !!checklist && !checklist.completed_at && isRepeatingDue(checklist, dayNow);
-
-  const renewNow = () => {
-    const next = checklist && renewChecklist(checklist, runOptions);
-    if (next && next.id !== checklist.id) router.replace(`/checklists/${next.id}` as Href);
-  };
-
-  if (cacheLoading || !pageReady(answered, checklist)) {
+  if (cacheLoading || !page.ready) {
     return <LoadingPage />;
   }
 
@@ -322,10 +128,6 @@ export default function ChecklistDetailScreen() {
       </ScreenBackground>
     );
   }
-
-  const meta = typeMeta(checklist.type);
-  const renewalMode = checklist.repeat_renewal_mode ?? 'clone';
-  const date = checklist.scheduled_date ? scheduledDateMeta(checklist.scheduled_date, { long: true }) : null;
 
   return (
     <ScreenBackground>
@@ -365,18 +167,18 @@ export default function ChecklistDetailScreen() {
 
         {/* Repeating: due-to-renew card, explicit action, never passive. H2: a
             neutral card with the section tile; its button is the one primary. */}
-        {renewDue && (
+        {renewal && (
           <Card className="rounded-3xl">
             <View className="flex-row flex-wrap items-center gap-3 px-4">
               <LeadingTile sectionId="checklists" Icon={RotateCcw} size="md" />
               <View className="min-w-0 flex-1">
                 <Text className="text-body font-semibold text-foreground">Due to renew</Text>
                 <Text className="text-caption text-muted-foreground">
-                  {renewalMode === 'clone' ? 'A fresh copy replaces this run' : 'Every item unchecks'}
+                  {renewal.text}
                 </Text>
               </View>
-              <Button size="sm" onPress={renewNow}>
-                {renewalMode === 'clone' ? 'Start next cycle' : 'Reset for next cycle'}
+              <Button size="sm" onPress={renewal.run}>
+                {renewal.button}
               </Button>
             </View>
           </Card>
@@ -385,51 +187,39 @@ export default function ChecklistDetailScreen() {
         {/* Settings card: one v2 card, hairline dividers between its rows (H4). */}
         <Card className="rounded-3xl">
           <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4">
-            {checklist.completed_at ? (
-              <Text className="text-caption font-medium text-success">Completed</Text>
-            ) : (
-              <Text className="text-caption text-muted-foreground">{meta.label}</Text>
-            )}
+            <Text className={cn('text-caption', page.state.done ? 'font-medium text-success' : 'text-muted-foreground')}>{page.state.label}</Text>
             <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-              {done} of {total} done
-              {checklist.type === 'shopping' && totalCents > 0 && (
+              {progress.done} of {progress.total} done
+              {spend && (
                 <>
                   {' · '}
-                  <Text className="text-foreground">{currencySymbol()}{centsToDollars(spentCents)}</Text>
-                  {` of ${currencySymbol()}${centsToDollars(totalCents)}`}
+                  <Text className="text-foreground">{spend.spent}</Text>
+                  {` of ${spend.total}`}
                 </>
               )}
             </Text>
           </View>
-          {total > 0 && <ProgressBar value={done} total={total} className="mx-4 h-[3px] w-auto" />}
+          {progress.total > 0 && <ProgressBar value={progress.done} total={progress.total} className="mx-4 h-[3px] w-auto" />}
 
           {/* Date property row (E2): shows its value, tap opens the date
               sheet (picker + Remove, Hearth M4). Same row on web. */}
           <Pressable
             onPress={() => setShowDateSheet(true)}
             accessibilityRole="button"
-            accessibilityLabel={syncTask ? 'Date on dashboard' : 'Date'}
+            accessibilityLabel={date.label}
             className="min-h-11 flex-row items-center gap-3 border-t border-border/60 px-4 pt-3"
           >
             <CalendarDays size={16} className="text-muted-foreground" />
-            <Text className="flex-1 text-body text-foreground">{syncTask ? 'Date on dashboard' : 'Date'}</Text>
-            <Text
-              className={cn(
-                'text-caption',
-                date ? SCHEDULED_TONE_CLASS[date.tone] : 'text-muted-foreground',
-                date && date.tone !== 'muted' && 'font-medium'
-              )}
-            >
-              {date ? date.label : 'Add date'}
-            </Text>
+            <Text className="flex-1 text-body text-foreground">{date.label}</Text>
+            <Text className={cn('text-caption', date.className)}>{date.text}</Text>
             <ChevronRight size={14} className="text-muted-foreground" />
           </Pressable>
 
           {/* Shopping: cost-logging toggle */}
-          {checklist.type === 'shopping' && logCostsOn && (
+          {page.logsCosts && (
             <View className="min-h-11 flex-row items-center gap-3 border-t border-border/60 px-4 pt-3">
               <Text className="flex-1 text-body text-foreground">Log checked items in Costs</Text>
-              <Switch checked={checklist.log_costs} onChange={setLogCosts} label="Log checked items in Costs" />
+              <Switch checked={checklist.log_costs} onChange={page.setLogCosts} label="Log checked items in Costs" />
             </View>
           )}
 
@@ -441,40 +231,36 @@ export default function ChecklistDetailScreen() {
                 <Text className="text-sm text-foreground">Repeats every</Text>
                 <Input
                   keyboardType="number-pad"
-                  value={String(checklist.repeat_cadence_days ?? 7)}
-                  onChangeText={(v) => setCadence(parseInt(v, 10) || null)}
+                  value={String(repeat.days)}
+                  onChangeText={repeat.setDays}
                   className="w-14 text-center"
                 />
                 <Text className="text-sm text-foreground">days</Text>
               </View>
               <SegmentedControl
                 options={RENEWAL_MODES.map((m) => ({ value: m, label: m === 'clone' ? 'Clone a fresh copy' : 'Reset in place' }))}
-                value={renewalMode}
-                onChange={setRenewalMode}
+                value={repeat.mode}
+                onChange={repeat.setMode}
                 accessibilityLabel="Renewal"
               />
-              <Text className="text-xs text-muted-foreground">
-                {renewalMode === 'clone'
-                  ? 'On the date, this run archives and a fresh copy starts.'
-                  : 'On the date, every item unchecks.'}
-              </Text>
+              <Text className="text-xs text-muted-foreground">{repeat.hint}</Text>
             </View>
           )}
         </Card>
 
         <BottomSheet open={showDateSheet} onOpenChange={setShowDateSheet}>
           <View className="gap-3 px-4 pb-4">
-            <Text className="text-sm font-medium text-foreground">{syncTask ? 'Date on dashboard' : 'Date'}</Text>
+            <Text className="text-sm font-medium text-foreground">{date.label}</Text>
             <DatePicker
-              value={checklist.scheduled_date ?? ''}
-              onChange={(v) => setScheduledDate(v)}
+              value={date.value}
+              onChange={date.set}
               emptyLabel="No date"
             />
             {/* E4: destructive sits alone, danger text, no fill. */}
-            {checklist.scheduled_date && (
+            {!!date.value && (
               <Pressable
                 onPress={() => {
-                  setScheduledDate(null);
+                  date.set(null);
                   setShowDateSheet(false);
                 }}
                 accessibilityRole="button"
@@ -516,12 +302,12 @@ export default function ChecklistDetailScreen() {
                 <View className="my-1 h-px bg-border" />
 
                 <GroupLabel>Items</GroupLabel>
-                {openItems.length > 0 && <SheetMenuItem label="Check all" onPress={checkAll} />}
-                {doneItems.length > 0 && <SheetMenuItem label="Uncheck all" onPress={uncheckAll} />}
+                {page.openCount > 0 && <SheetMenuItem label="Check all" onPress={thenClose(page.checkAll)} />}
+                {page.doneCount > 0 && <SheetMenuItem label="Uncheck all" onPress={thenClose(page.uncheckAll)} />}
                 <SheetMenuItem
-                  label={`Clear completed · ${doneItems.length}`}
-                  onPress={clearCompleted}
-                  disabled={doneItems.length === 0}
+                  label={`Clear completed · ${page.doneCount}`}
+                  onPress={thenClose(page.clearCompleted)}
+                  disabled={page.doneCount === 0}
                 />
 
                 {settings.available ? (
@@ -541,7 +327,7 @@ export default function ChecklistDetailScreen() {
                 <View className="my-1 h-px bg-border" />
 
                 <GroupLabel>Danger</GroupLabel>
-                <SheetMenuItem label="Delete list" danger onPress={confirmDeleteList} />
+                <SheetMenuItem label="Delete list" danger onPress={() => void page.remove()} />
               </>
             )}
 
@@ -603,7 +389,7 @@ export default function ChecklistDetailScreen() {
             <ReorderableList
               data={orderedItems}
               keyExtractor={(item) => item.id}
-              onReorder={reorderItems}
+              onReorder={items.reorder}
               renderItem={(item, dragging) => (
                 <ListItem className={dragging ? 'bg-accent/30' : undefined}>
                   <ListItemLeading>
@@ -620,7 +406,7 @@ export default function ChecklistDetailScreen() {
             {/* Review fix (HOUP-332): the add well used to be an unconditional
                 sibling here; moving it inside ChecklistItemList hid it whenever
                 reorder mode swapped that primitive out for ReorderableList. */}
-            <ChecklistAddWell checklist={checklist} orderedItems={orderedItems} onAdd={actions.addItems} />
+            <ChecklistAddWell checklist={checklist} orderedItems={orderedItems} onAdd={items.add} />
           </>
         ) : (
           <ChecklistItemList
@@ -628,17 +414,17 @@ export default function ChecklistDetailScreen() {
             orderedItems={orderedItems}
             viewPrefs={viewPrefs}
             variant="detail"
-            onToggle={handleToggle}
-            onAdd={actions.addItems}
-            onRename={actions.renameItem}
-            onReprice={actions.repriceItem}
-            onDelete={deleteItem}
+            onToggle={items.toggle}
+            onAdd={items.add}
+            onRename={items.rename}
+            onReprice={items.reprice}
+            onDelete={items.remove}
           />
         )}
 
         {/* Start again (when complete or archived) */}
-        {(complete || checklist.completed_at) && (
-          <Button variant="outline" onPress={startAgain} className="h-11">
+        {page.canStartAgain && (
+          <Button variant="outline" onPress={page.startAgain} className="h-11">
             <RotateCcw size={14} className="text-foreground" />
             <Text className="text-sm font-medium text-foreground">Start again</Text>
           </Button>

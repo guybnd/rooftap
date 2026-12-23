@@ -24,6 +24,7 @@ vi.mock('./task-checklist-panel', () => ({ TaskChecklistPanel: () => <div>checkl
 
 import { TaskRow } from './task-row';
 
+const EDITS = { reassign: vi.fn(), togglePrivate: vi.fn(), setPriority: vi.fn(), setRepeat: vi.fn(), setField: vi.fn() };
 const TITLE = 'Mail the apartment agents about the keys, the broken lock and the deposit refund';
 
 function task(patch: Partial<HouseholdTask> = {}): HouseholdTask {
@@ -55,7 +56,7 @@ describe('a click on a to-do row', () => {
           memberProfiles={{}}
           currentUserId="u1"
           onToggleComplete={onToggleComplete}
-          onUpdate={vi.fn()}
+          edits={EDITS}
           onSnooze={vi.fn()}
           onEdit={onEdit}
           onRequestDelete={vi.fn()}
@@ -110,7 +111,7 @@ describe('a click on a to-do with a checklist', () => {
           memberProfiles={{}}
           currentUserId="u1"
           onToggleComplete={vi.fn()}
-          onUpdate={vi.fn()}
+          edits={EDITS}
           onSnooze={vi.fn()}
           onEdit={onEdit}
           onRequestDelete={vi.fn()}

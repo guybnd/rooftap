@@ -40,7 +40,7 @@ export const MODULES_WITHOUT_CORE: Partial<Record<ModuleId, string>> = {
 export const PLATFORM_DEFERRALS: Partial<Record<ModuleId, { platform: "web" | "mobile"; ticket: string; why: string }>> = {};
 
 export const MODULE_BASELINE: Partial<Record<ModuleId, ModuleBaseline>> = {
-  household: { duplicated: ["dueMeta", "formatTime", "heroRowIcon", "useTaskSnoozeUndo"] },
+  household: { duplicated: ["dueMeta", "formatTime", "heroRowIcon"] },
   calendar: { gaps: ["web-no-list-item"] },
   checklists: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["checklistTypeIcon"] },
   documents: { gaps: ["mobile-no-row-menu"] },

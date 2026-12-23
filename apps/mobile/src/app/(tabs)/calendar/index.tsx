@@ -33,20 +33,14 @@ import {
   ListPlus,
   Plus,
 } from '@homeup/ui/src/icons';
-import { Text, ActionMenu, ArriveView, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
+import { Text, ActionMenu, ArriveView, type ActionMenuAnchor, BottomSheet, Button, HeroLede, Input, MonthDatePicker, ScreenBackground, SegmentedControl, cn, haptics, GroupLabel, SkeletonPage } from '@homeup/ui';
 import {
-  calendarRangeOf,
-  useCalendarEntries,
+  useCalendarPage,
+  viewingMinutes,
   type CalendarEntry,
-  agents$,
-  apartments$,
-  appointments$,
-  useViewings,
   CALENDAR_DEFAULT_HOUR,
   CALENDAR_SPAN_OPTIONS,
   calendarAddPhrase,
-  calendarAgenda,
-  calendarDayHasItems,
   calendarOpenHour,
   calendarSpanDays,
   calendarSpanLabel,
@@ -54,31 +48,13 @@ import {
   monthGridDays,
   shiftCalendarDate,
   type CalendarSpan,
-  eventTravelLegs,
   filterApartments,
   getEventsForDay,
   getWeekDays,
-  groupEvents$,
-  costItems$,
   heroDayLabel,
-  householdTasks$,
   isSameLocalDay,
-  isTaskOwnerEnabled,
-  MOTION_DURATIONS_MS,
   toISODate,
-  useCalendarOverlay,
-  useModules,
-  useReconnectSync,
-  useEventSave,
-  useStoreHelpers,
-  useStoreLoaded,
-  type Agent,
-  type Apartment,
-  type Appointment,
-  type GroupEvent,
-  type GoogleCalendarEventWithAttribution,
   type HouseholdTask,
-  pageReady,
   useDayTurn,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
@@ -95,77 +71,18 @@ import { WeekView, WEEK_SLOT_HEIGHT } from '@/features/calendar/week-view';
 import { CalendarEventSheet } from '@/features/calendar/calendar-event-sheet';
 import { calendarApi } from '@/features/calendar/calendar-api';
 import { ModuleSettingsButton } from '@/features/settings/module-settings-sheet';
-import { setTaskDone, useRows } from '@homeup/core';
+import { setTaskDone } from '@homeup/core';
 import { FOCUS_SCROLL_DELAY_MS, useFocusId } from '@/components/focus-flash';
 import { displayLocale } from '@homeup/core';
-import { visibleTo } from '@homeup/core';
 
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const NO_CALENDAR_EVENTS: GoogleCalendarEventWithAttribution[] = [];
 
 export default function CalendarSectionScreen() {
   const insets = useSafeAreaInsets();
   const { group, currentUserId, userSettings, groupMembers, memberProfiles, loading: cacheLoading } = useDataCache();
-  const modules = useModules();
-  // Modules: tasks on the calendar need calendar and household; viewings need
-  // calendar and search (module-features.ts). Off, their stores aren't read
-  // (an undefined group id gives the inert empty store), so nothing renders.
-  const showTasks = modules.feature('calendar.tasks');
-  const showViewings = modules.feature('calendar.viewings');
-  // Pulled Google events need calendar and google-calendar; off, nothing is fetched.
-  const showGoogleEvents = modules.feature('calendar.google-events');
-  const viewingsGroupId = showViewings ? group?.id : undefined;
-  // An event's ticket cost as a Budget line needs calendar and costs.
-  const showBudget = modules.feature('calendar.budget');
   const openRoute = useOpenRoute();
   // A slot entry (bin night, an occasion) opens its module's screen.
   const openEntry = React.useCallback((entry: CalendarEntry) => openRoute(entry.href), [openRoute]);
-
-  const apts$ = apartments$(viewingsGroupId);
-  const agentsStore$ = agents$(viewingsGroupId);
-  const appts$ = appointments$(viewingsGroupId);
-  const tasks$ = householdTasks$(showTasks ? group?.id : undefined);
-  const events$ = groupEvents$(group?.id);
-  const costs$ = costItems$(showBudget ? group?.id : undefined);
-  useReconnectSync(apts$);
-  useReconnectSync(agentsStore$);
-  useReconnectSync(appts$);
-  useReconnectSync(tasks$);
-  useReconnectSync(events$);
-  useReconnectSync(costs$);
-
-  const apartments = useRows(apts$);
-  const agents = useRows(agentsStore$);
-  const appointments = useViewings(useRows(appts$), apartments);
-  const allTasks = useRows(tasks$);
-  // Modules: a bill or document reminder whose module is off stays off the
-  // calendar, even while Tasks is on (task-modules.ts).
-  const tasks = React.useMemo(
-    () => allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled)),
-    [allTasks, modules.enabled]
-  );
-  const allGroupEvents = useRows(events$);
-  const groupEvents = React.useMemo(
-    () => allGroupEvents.filter(visibleTo('events', currentUserId)),
-    [allGroupEvents, currentUserId]
-  );
-  // Travel between back-to-back events with places, on the later one's agenda row (core event-legs.ts).
-  const eventLegs = React.useMemo(() => eventTravelLegs(groupEvents), [groupEvents]);
-
-  const { writeRow: writeAppointment, softDeleteRow: deleteAppointment } = useStoreHelpers(appts$, currentUserId);
-  const { writeRow: writeTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
-  // Saving an event also creates, updates or removes its Budget line (event-budget.ts).
-  const { linkedCostOf, saveEvent: saveEventWithCost, deleteEvent: deleteEventWithCost } = useEventSave(group?.id, currentUserId, showBudget);
-  const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
-  const { writeRow: writeAgent } = useStoreHelpers(agentsStore$, currentUserId);
-
-  // The inert empty store never reports loaded, so only wait on stores in use.
-  const storeLoaded = useStoreLoaded(
-    events$,
-    ...(showViewings ? [apts$, appts$] : []),
-    ...(showTasks ? [tasks$] : [])
-  );
-  const durationMinutes = userSettings?.appointment_duration_minutes ?? 20;
 
   const [currentDate, setCurrentDate] = React.useState(() => new Date());
   // Left on today, the screen moves on with the day; a picked day stays.
@@ -183,26 +100,10 @@ export default function CalendarSectionScreen() {
   const showDayGrid = span === 'day' && !listMode;
   const [datePickerOpen, setDatePickerOpen] = React.useState(false);
 
-  const [chooserOpen, setChooserOpen] = React.useState(false);
-  const [chooserAt, setChooserAt] = React.useState<Date | null>(null);
   // The header "+" pops a small menu out of itself instead of the bottom sheet.
   const addButtonRef = React.useRef<View>(null);
   const [addMenuAnchor, setAddMenuAnchor] = React.useState<ActionMenuAnchor | null>(null);
 
-  const [eventModalOpen, setEventModalOpen] = React.useState(false);
-  // Each new event gets a fresh form: the modal seeds its fields once, so a
-  // shared key kept the last event's title in the next one.
-  const [newEventSeq, setNewEventSeq] = React.useState(0);
-  const [editEvent, setEditEvent] = React.useState<GroupEvent | null>(null);
-
-  const [taskModalOpen, setTaskModalOpen] = React.useState(false);
-  const [editTask, setEditTask] = React.useState<HouseholdTask | null>(null);
-
-  const [appointmentModalOpen, setAppointmentModalOpen] = React.useState(false);
-  const [editAppointment, setEditAppointment] = React.useState<Appointment | null>(null);
-  const [bookingModalOpen, setBookingModalOpen] = React.useState(false);
-  const [bookingApartmentId, setBookingApartmentId] = React.useState<string | null>(null);
-  const [bookingAt, setBookingAt] = React.useState<Date | null>(null);
   const [apartmentPickerOpen, setApartmentPickerOpen] = React.useState(false);
   const [apartmentSearch, setApartmentSearch] = React.useState('');
 
@@ -213,36 +114,10 @@ export default function CalendarSectionScreen() {
     [span, currentDate, weekDays]
   );
   const spanDays = React.useMemo(() => calendarSpanDays(span, currentDate), [span, currentDate]);
-  // Other modules' entries (bin night, occasions): the calendar slot, each gated on its own feature.
-  const slotRange = React.useMemo(() => calendarRangeOf([...overlayDays, ...spanDays]), [overlayDays, spanDays]);
-  const slotEntries = useCalendarEntries(group?.id, currentUserId, slotRange);
-
-  // Google Calendar overlay (HOUP-100): core's useCalendarOverlay, shared with
-  // web. Best-effort: a failed call keeps what's shown, never blocks.
-  const overlayTo = React.useMemo(() => {
-    const to = new Date(overlayDays[overlayDays.length - 1]);
-    to.setDate(to.getDate() + 1);
-    return to;
-  }, [overlayDays]);
-  const overlay = useCalendarOverlay({
-    api: calendarApi,
-    enabled: showGoogleEvents,
-    showViewings,
-    from: overlayDays[0],
-    to: overlayTo,
-    notifyError: (message) => toast.error(message),
-    onImported: () => haptics.success(),
-  });
-  const {
-    connected: calendarConnected,
-    events: calendarEvents,
-    selected: selectedCalendarEvent,
-    setSelected: setSelectedCalendarEvent,
-    busy: calendarActionBusy,
-  } = overlay;
-  // The same empty list every render while Google Calendar is off, so the
-  // memoised Week and Month views keep their memo.
-  const shownCalendarEvents = calendarConnected ? calendarEvents : NO_CALENDAR_EVENTS;
+  const page = useCalendarPage({ group, currentUserId, loading: cacheLoading, api: calendarApi, days: overlayDays, moreDays: spanDays });
+  const { shows, apartments, appointments, groupEvents, calendarEvents, legs, agendaOn, dayHasItems, overlay, chooser, eventSheet, taskSheet, viewingSheet, bookingSheet, openEvent, openTask } = page;
+  const openAppointment = viewingSheet.show;
+  const durationMinutes = viewingMinutes(userSettings);
 
   const shiftSpan = React.useCallback(
     (step: number) => setCurrentDate((d) => shiftCalendarDate(span, d, step)),
@@ -296,29 +171,8 @@ export default function CalendarSectionScreen() {
     [groupEvents, currentDate]
   );
 
-  const dayCalendarEvents = React.useMemo(
-    () => (calendarConnected ? getEventsForDay(calendarEvents, currentDate) : []),
-    [calendarConnected, calendarEvents, currentDate]
-  );
-
-  const dayHasItems = React.useCallback(
-    (date: Date) =>
-      calendarDayHasItems(date, { appointments, groupEvents, tasks, calendarEvents: calendarConnected ? calendarEvents : [] }),
-    [appointments, calendarConnected, calendarEvents, groupEvents, tasks]
-  );
-
-  const agendaItems = React.useMemo(
-    () =>
-      calendarAgenda(currentDate, {
-        appointments,
-        apartments,
-        groupEvents,
-        tasks,
-        calendarEvents: dayCalendarEvents,
-        entries: slotEntries,
-      }),
-    [currentDate, appointments, apartments, groupEvents, tasks, dayCalendarEvents, slotEntries]
-  );
+  const dayCalendarEvents = React.useMemo(() => getEventsForDay(calendarEvents, currentDate), [calendarEvents, currentDate]);
+  const agendaItems = React.useMemo(() => agendaOn(currentDate), [agendaOn, currentDate]);
 
   // Day view opens scrolled to roughly the current time when viewing today,
   // instead of the top of a mostly-empty morning, or to the day's first item
@@ -369,99 +223,41 @@ export default function CalendarSectionScreen() {
   // List mode: the span's agenda, one group per day that has anything on.
   const spanAgenda = React.useMemo(() => {
     if (!listMode) return [];
-    return spanDays
-      .map((day) => ({
-        day,
-        items: calendarAgenda(day, {
-          appointments,
-          apartments,
-          groupEvents,
-          tasks,
-          calendarEvents: calendarConnected ? getEventsForDay(calendarEvents, day) : [],
-          entries: slotEntries,
-        }),
-      }))
-      .filter((group) => group.items.length > 0 || span === 'day');
-  }, [listMode, spanDays, appointments, apartments, groupEvents, tasks, calendarConnected, calendarEvents, span, slotEntries]);
+    return spanDays.map((day) => ({ day, items: agendaOn(day) })).filter((group) => group.items.length > 0 || span === 'day');
+  }, [listMode, spanDays, agendaOn, span]);
 
   const taskCountFor = React.useCallback(
     (day: Date) => {
       const key = toISODate(day);
-      return tasks.filter((t) => t.due_date === key).length;
+      return page.tasks.filter((t) => t.due_date === key).length;
     },
-    [tasks]
+    [page.tasks]
   );
-
-  const apartmentById = React.useCallback((id: string) => apartments.find((a) => a.id === id) ?? null, [apartments]);
-  const agentFor = React.useCallback(
-    (apt: Apartment | null) => (apt?.agent_id ? agents.find((a) => a.id === apt.agent_id) ?? null : null),
-    [agents]
-  );
-
-  const openAppointment = (appointment: Appointment) => {
-    setEditAppointment(appointment);
-    setAppointmentModalOpen(true);
-  };
-  const openEvent = (event: GroupEvent) => {
-    setEditEvent(event);
-    setEventModalOpen(true);
-  };
-  const openTask = (task: HouseholdTask) => {
-    setEditTask(task);
-    setTaskModalOpen(true);
-  };
   const toggleTaskDone = (task: HouseholdTask) => {
     setTaskDone(task, !task.done);
   };
 
-  const openChooserAt = (at: Date) => {
-    setChooserAt(at);
-    // Modules: with tasks and viewings both off, "Event" is the only choice,
-    // so open it directly instead of a one-item chooser.
-    if (!showTasks && !showViewings) {
-      setEditEvent(null);
-      setNewEventSeq((n) => n + 1);
-      setEventModalOpen(true);
-      return;
-    }
-    setChooserOpen(true);
-  };
-
   const openAddMenu = () => {
     const at = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), new Date().getHours());
-    if (!showTasks && !showViewings) {
-      openChooserAt(at);
-      return;
-    }
-    setChooserAt(at);
-    addButtonRef.current?.measureInWindow((x, y, width, height) => setAddMenuAnchor({ x, y, width, height }));
+    if (chooser.startAt(at)) addButtonRef.current?.measureInWindow((x, y, width, height) => setAddMenuAnchor({ x, y, width, height }));
   };
 
-  const chooseNewEvent = () => {
+  // Both menus give the same choices, so each one closes both.
+  const choose = (then: () => void) => () => {
     setAddMenuAnchor(null);
-    setChooserOpen(false);
-    setEditEvent(null);
-    setNewEventSeq((n) => n + 1);
-    setEventModalOpen(true);
+    chooser.setOpen(false);
+    then();
   };
-  // The Capture sheet's Event cell (/calendar?compose=event).
-  useOpenLink('compose', () => {
-    setChooserAt(null);
-    chooseNewEvent();
-  });
-  const chooseNewTodo = () => {
-    setAddMenuAnchor(null);
-    setChooserOpen(false);
-    setEditTask(null);
-    setTaskModalOpen(true);
-  };
-  const chooseNewAppointment = () => {
-    setAddMenuAnchor(null);
-    setChooserOpen(false);
-    setBookingAt(chooserAt);
+  const chooseNewEvent = choose(chooser.newEvent);
+  const chooseNewTodo = choose(chooser.newTask);
+  const chooseNewAppointment = choose(() => {
     setApartmentSearch('');
     setApartmentPickerOpen(true);
-  };
+  });
+  // The Capture sheet's Event cell (/calendar?compose=event).
+  useOpenLink('compose', () => {
+    if (chooser.startAt(null)) chooser.newEvent();
+  });
 
   const filteredApartments = React.useMemo(() => filterApartments(apartments, apartmentSearch), [apartments, apartmentSearch]);
 
@@ -474,22 +270,15 @@ export default function CalendarSectionScreen() {
         ? dayAppointments.length + dayGroupEvents.length + dayCalendarEvents.length
         : appointments.filter((a) => spanDays.some((d) => isSameLocalDay(new Date(a.scheduled_at), d))).length +
           groupEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length +
-          (calendarConnected ? calendarEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length : 0),
-    [span, dayAppointments, dayGroupEvents, dayCalendarEvents, appointments, groupEvents, calendarConnected, calendarEvents, spanDays]
+          calendarEvents.filter((ev) => spanDays.some((d) => getEventsForDay([ev], d).length > 0)).length,
+    [span, dayAppointments, dayGroupEvents, dayCalendarEvents, appointments, groupEvents, calendarEvents, spanDays]
   );
 
-  if (cacheLoading || !pageReady(storeLoaded, appointments, groupEvents, tasks)) {
-    return (
-      <SkeletonPage />
-    );
-  }
+  if (!page.ready) return <SkeletonPage />;
 
   if (!group) {
     return <NoGroupScreen />;
   }
-
-  const bookingApartment = bookingApartmentId ? apartmentById(bookingApartmentId) : null;
-  const editingApartment = editAppointment ? apartmentById(editAppointment.apartment_id) : null;
 
   const spanLede = span === 'day' ? heroDayLabel(currentDate) : calendarSpanLede(span, currentDate);
 
@@ -676,18 +465,18 @@ export default function CalendarSectionScreen() {
                     </GroupLabel>
                   )}
                   <AgendaList
-              legs={eventLegs}
+              legs={legs}
                     items={items}
                     memberProfiles={memberProfiles}
                     onPressAppointment={openAppointment}
                     onPressEvent={openEvent}
-                    onPressCalendarEvent={setSelectedCalendarEvent}
+                    onPressCalendarEvent={overlay.setSelected}
                     onPressTask={openTask}
               onPressEntry={openEntry}
                     onToggleTaskDone={toggleTaskDone}
-                    addPhrase={calendarAddPhrase({ tasks: showTasks, viewings: showViewings })}
+                    addPhrase={calendarAddPhrase({ tasks: shows.tasks, viewings: shows.viewings })}
                     onAddSomething={() =>
-                      openChooserAt(new Date(day.getFullYear(), day.getMonth(), day.getDate(), new Date().getHours()))
+                      chooser.show(new Date(day.getFullYear(), day.getMonth(), day.getDate(), new Date().getHours()))
                     }
                   />
                 </View>
@@ -705,7 +494,7 @@ export default function CalendarSectionScreen() {
               apartments={apartments}
               durationMinutes={durationMinutes}
               groupEvents={groupEvents}
-              calendarEvents={shownCalendarEvents}
+              calendarEvents={calendarEvents}
               scrollRef={weekScrollRef}
               focusId={focusId}
               onPressDay={(d) => {
@@ -714,8 +503,8 @@ export default function CalendarSectionScreen() {
               }}
               onPressAppointment={openAppointment}
               onPressEvent={openEvent}
-              onPressCalendarEvent={setSelectedCalendarEvent}
-              onLongPressSlot={openChooserAt}
+              onPressCalendarEvent={overlay.setSelected}
+              onLongPressSlot={chooser.show}
             />
           </ArriveView>
         </GestureDetector>
@@ -728,7 +517,7 @@ export default function CalendarSectionScreen() {
                 selectedDay={currentDate}
                 appointments={appointments}
                 groupEvents={groupEvents}
-                calendarEvents={shownCalendarEvents}
+                calendarEvents={calendarEvents}
                 taskCountFor={taskCountFor}
                 onPressDay={setCurrentDate}
               />
@@ -740,17 +529,17 @@ export default function CalendarSectionScreen() {
               {isSameLocalDay(currentDate, new Date()) ? 'Today' : calendarSpanLabel('day', currentDate)}
             </GroupLabel>
             <AgendaList
-                    legs={eventLegs}
+                    legs={legs}
               items={agendaItems}
               memberProfiles={memberProfiles}
               onPressAppointment={openAppointment}
               onPressEvent={openEvent}
-              onPressCalendarEvent={setSelectedCalendarEvent}
+              onPressCalendarEvent={overlay.setSelected}
               onPressTask={openTask}
               onPressEntry={openEntry}
               onToggleTaskDone={toggleTaskDone}
-              addPhrase={calendarAddPhrase({ tasks: showTasks, viewings: showViewings })}
-              onAddSomething={() => openChooserAt(new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), new Date().getHours()))}
+              addPhrase={calendarAddPhrase({ tasks: shows.tasks, viewings: shows.viewings })}
+              onAddSomething={() => chooser.show(new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate(), new Date().getHours()))}
             />
           </View>
         </ScrollView>
@@ -761,7 +550,7 @@ export default function CalendarSectionScreen() {
             groupEvents={dayGroupEvents}
             calendarEvents={dayCalendarEvents}
             onPressEvent={openEvent}
-            onPressCalendarEvent={setSelectedCalendarEvent}
+            onPressCalendarEvent={overlay.setSelected}
           />
           {/* Above the scroll, not inside it: an empty day opens on 8 AM, which
               would scroll a hint at the grid's top out of view. */}
@@ -779,8 +568,8 @@ export default function CalendarSectionScreen() {
               calendarEvents={dayCalendarEvents}
               onPressAppointment={openAppointment}
               onPressEvent={openEvent}
-              onPressCalendarEvent={setSelectedCalendarEvent}
-              onLongPressSlot={openChooserAt}
+              onPressCalendarEvent={overlay.setSelected}
+              onLongPressSlot={chooser.show}
               focusId={focusId}
             />
             </ArriveView>
@@ -809,24 +598,24 @@ export default function CalendarSectionScreen() {
         items={[
           { key: 'event', label: 'Event', Icon: CalendarDays, onPress: chooseNewEvent },
           // Modules: calendar.viewings / calendar.tasks (module-features.ts).
-          ...(showViewings ? [{ key: 'viewing', label: 'Apartment viewing', Icon: Building2, onPress: chooseNewAppointment }] : []),
-          ...(showTasks ? [{ key: 'todo', label: 'To-do', Icon: ListPlus, onPress: chooseNewTodo }] : []),
+          ...(shows.viewings ? [{ key: 'viewing', label: 'Apartment viewing', Icon: Building2, onPress: chooseNewAppointment }] : []),
+          ...(shows.tasks ? [{ key: 'todo', label: 'To-do', Icon: ListPlus, onPress: chooseNewTodo }] : []),
         ]}
       />
 
-      <BottomSheet open={chooserOpen} onOpenChange={setChooserOpen}>
+      <BottomSheet open={chooser.open} onOpenChange={chooser.setOpen}>
         <View className="gap-2 px-4 pb-2 pt-1">
           <Text className="font-heading text-title font-medium text-foreground">New…</Text>
           <Button variant="outline" onPress={chooseNewEvent}>
             Event
           </Button>
           {/* Modules: calendar.viewings / calendar.tasks (module-features.ts). */}
-          {showViewings && (
+          {shows.viewings && (
             <Button variant="outline" onPress={chooseNewAppointment}>
               Apartment viewing
             </Button>
           )}
-          {showTasks && (
+          {shows.tasks && (
             <Button variant="outline" onPress={chooseNewTodo}>
               To-do
             </Button>
@@ -834,101 +623,60 @@ export default function CalendarSectionScreen() {
         </View>
       </BottomSheet>
 
-      {/* HOUP-191: these four modals always render — only `open` toggles — so
-          the sheet's 250ms exit animation gets to play. Wrapping in `{x &&
-          (...)}` used to unmount the whole component the instant the boolean
-          flipped false, killing the animation; every close path below now
-          flips `open` first and defers clearing the edited item (plus its
-          store write) until after MOTION_DURATIONS_MS.exit, mirroring
-          apps/mobile/src/app/(tabs)/tasks/index.tsx's HouseholdTaskModal usage. */}
+      {/* These four always render, and only `open` toggles, so a closing sheet
+          plays its way out (HOUP-191). useSheetValue keeps what each shows, and
+          its save, until it has left. */}
       <EventModal
-        key={editEvent?.id ?? `new-event-${newEventSeq}`}
-        open={eventModalOpen}
-        event={editEvent ?? undefined}
+        key={`event-${eventSheet.key}`}
+        open={eventSheet.open}
+        event={eventSheet.event}
         groupId={group.id}
-        defaultDate={chooserAt ? toISODate(chooserAt) : undefined}
-        defaultTime={chooserAt ? `${String(chooserAt.getHours()).padStart(2, '0')}:${String(chooserAt.getMinutes()).padStart(2, '0')}` : undefined}
-        onClose={() => { setEventModalOpen(false); setTimeout(() => setEditEvent(null), MOTION_DURATIONS_MS.exit); }}
-        showBudget={showBudget}
-        costCents={linkedCostOf(editEvent)?.amount ?? null}
-        onSave={(saved, costCents) => {
-          setEventModalOpen(false);
-          setTimeout(() => { saveEventWithCost(saved, costCents); setEditEvent(null); }, MOTION_DURATIONS_MS.exit);
-        }}
-        onDelete={(id) => {
-          setEventModalOpen(false);
-          // The event's Budget line goes with it.
-          const target = editEvent;
-          setTimeout(() => { if (target?.id === id) deleteEventWithCost(target); setEditEvent(null); }, MOTION_DURATIONS_MS.exit);
-        }}
+        defaultDate={eventSheet.date}
+        defaultTime={eventSheet.time}
+        onClose={eventSheet.close}
+        showBudget={shows.budget}
+        costCents={eventSheet.costCents}
+        onSave={eventSheet.save}
+        onDelete={eventSheet.remove}
       />
 
       {/* Modules: adding a to-do from the calendar needs calendar and household (module-features.ts). */}
-      {showTasks && (
+      {shows.tasks && (
         <HouseholdTaskModal
-          key={editTask?.id ?? 'new-task'}
-          open={taskModalOpen}
-          task={editTask ?? undefined}
+          key={`task-${taskSheet.key}`}
+          open={taskSheet.open}
+          task={taskSheet.task}
           groupId={group.id}
           currentUserId={currentUserId}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
-          initialDueDate={chooserAt ? toISODate(chooserAt) : undefined}
-          initialDueTime={chooserAt ? `${String(chooserAt.getHours()).padStart(2, '0')}:${String(chooserAt.getMinutes()).padStart(2, '0')}` : undefined}
-          onClose={() => { setTaskModalOpen(false); setTimeout(() => setEditTask(null), MOTION_DURATIONS_MS.exit); }}
-          onSave={(saved) => {
-            setTaskModalOpen(false);
-            setTimeout(() => { writeTask(saved); setEditTask(null); }, MOTION_DURATIONS_MS.exit);
-          }}
-          onDelete={(id) => {
-            setTaskModalOpen(false);
-            setTimeout(() => { deleteTask(id); setEditTask(null); }, MOTION_DURATIONS_MS.exit);
-          }}
+          initialDueDate={taskSheet.date}
+          initialDueTime={taskSheet.time}
+          onClose={taskSheet.close}
+          onSave={taskSheet.save}
+          onDelete={taskSheet.remove}
         />
       )}
 
       {/* Modules: viewings and booking one need calendar and search (module-features.ts). */}
-      {showViewings && (
+      {shows.viewings && (
         <>
           <AppointmentModal
-            key={editAppointment?.id ?? 'edit-appointment'}
-            open={appointmentModalOpen}
-            appointment={editAppointment ?? undefined}
-            apartmentId={editAppointment?.apartment_id ?? ''}
-            apartment={editingApartment}
-            agent={agentFor(editingApartment)}
-            groupId={group.id}
-            currentUserId={currentUserId}
-            defaultDurationMinutes={durationMinutes}
-            onClose={() => { setAppointmentModalOpen(false); setTimeout(() => setEditAppointment(null), MOTION_DURATIONS_MS.exit); }}
-            onSave={(saved) => {
-              setAppointmentModalOpen(false);
-              setTimeout(() => { writeAppointment(saved); setEditAppointment(null); }, MOTION_DURATIONS_MS.exit);
-            }}
-            onDelete={(id) => {
-              setAppointmentModalOpen(false);
-              setTimeout(() => { deleteAppointment(id); setEditAppointment(null); }, MOTION_DURATIONS_MS.exit);
-            }}
+            key={`viewing-${viewingSheet.key}`}
+            open={viewingSheet.open}
+            appointment={viewingSheet.value ?? undefined}
+            apartmentId={viewingSheet.value?.apartment_id ?? ''}
+            onClose={() => viewingSheet.hide()}
+            onWrite={viewingSheet.save}
           />
 
           <AppointmentModal
-            key={bookingApartmentId ? `new-${bookingApartmentId}` : 'new-booking'}
-            open={bookingModalOpen}
-            apartmentId={bookingApartmentId ?? ''}
-            apartment={bookingApartment}
-            agent={agentFor(bookingApartment)}
-            agents={agents}
-            groupId={group.id}
-            currentUserId={currentUserId}
-            defaultDurationMinutes={durationMinutes}
-            initialScheduledAt={bookingAt ?? undefined}
-            onClose={() => { setBookingModalOpen(false); setTimeout(() => setBookingApartmentId(null), MOTION_DURATIONS_MS.exit); }}
-            onSave={(created) => {
-              setBookingModalOpen(false);
-              setTimeout(() => { writeAppointment(created); setBookingApartmentId(null); }, MOTION_DURATIONS_MS.exit);
-            }}
-            onSaveAgent={writeAgent}
-            onAssignApartmentAgent={(apartmentId, agentId) => patchApartment(apartmentId, { agent_id: agentId })}
+            key={`booking-${bookingSheet.key}`}
+            open={bookingSheet.open}
+            apartmentId={bookingSheet.value?.apartmentId ?? ''}
+            initialScheduledAt={bookingSheet.value?.at ?? undefined}
+            onClose={() => bookingSheet.hide()}
+            onWrite={bookingSheet.save}
           />
 
           <BottomSheet open={apartmentPickerOpen} onOpenChange={setApartmentPickerOpen}>
@@ -940,7 +688,7 @@ export default function CalendarSectionScreen() {
                   {filteredApartments.slice(0, 20).map((apt) => (
                     <Pressable
                       key={apt.id}
-                      onPress={() => { setBookingApartmentId(apt.id); setBookingModalOpen(true); setApartmentPickerOpen(false); setApartmentSearch(''); }}
+                      onPress={() => { bookingSheet.show({ apartmentId: apt.id, at: chooser.at }); setApartmentPickerOpen(false); setApartmentSearch(''); }}
                       className="rounded-md px-3 py-2 active:bg-muted"
                     >
                       <Text className="text-sm font-medium text-foreground">
@@ -960,16 +708,16 @@ export default function CalendarSectionScreen() {
       )}
 
       <CalendarEventSheet
-        event={selectedCalendarEvent}
-        onClose={() => setSelectedCalendarEvent(null)}
+        event={overlay.selected}
+        onClose={() => overlay.setSelected(null)}
         memberProfiles={memberProfiles}
         apartments={apartments}
-        busy={calendarActionBusy}
+        busy={overlay.busy}
         onShareToggle={overlay.toggleShare}
         onDismiss={overlay.dismiss}
         // Modules: import as a to-do or a viewing only when the calendar shows them (module-features.ts).
-        onImportAsTask={showTasks ? overlay.importAsTask : undefined}
-        onImportAsAppointment={showViewings ? overlay.importAsAppointment : undefined}
+        onImportAsTask={shows.tasks ? overlay.importAsTask : undefined}
+        onImportAsAppointment={shows.viewings ? overlay.importAsAppointment : undefined}
       />
     </ScreenBackground>
   );

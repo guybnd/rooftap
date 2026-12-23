@@ -1,7 +1,6 @@
 "use client";
 
 import { useDataCache } from "@/lib/data-cache";
-import { useSettingsApp } from "@/lib/use-save-settings";
 import { Input } from "@/components/ui/input";
 import { FormSection, FieldRow } from "@/components/ui/item-form-sheet";
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from "@/components/settings-panel";
@@ -24,7 +23,6 @@ export function HouseholdSettings() {
   const [startPrivate, setStartPrivate] = useUserSetting(
     "tasks_default_private",
     userSettings?.tasks_default_private,
-    useSettingsApp(),
   );
 
   return (

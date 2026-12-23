@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CostInsightMarks } from './modules/money-insights/cost-insights';
 import { useInsightMarks } from './modules/money-insights/use-cost-insights';
 import { useScreenPanels } from './use-screen-panels';
-import { SETTING_NOT_SAVED, configureSettingNotSaved, useSettingsSave, useUserSetting } from './use-user-setting';
+import { SETTING_NOT_SAVED, configureSettingNotSaved, configureSettingsApp, useSettingsSave, useUserSetting } from './use-user-setting';
 
 let sent: Record<string, unknown>[];
 let fails: boolean;
@@ -31,6 +31,7 @@ beforeEach(() => {
   said.mockClear();
   refresh.mockClear();
   configureSettingNotSaved(said);
+  configureSettingsApp(() => ({ client, refresh }));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -39,7 +40,7 @@ const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0))
 describe('useUserSetting', () => {
   it('puts the stored value back and says so when the save fails', async () => {
     fails = true;
-    const { result } = renderHook(() => useUserSetting('morning_summary', true, { client, refresh }));
+    const { result } = renderHook(() => useUserSetting('morning_summary', true));
     act(() => result.current[1](false));
     expect(result.current[0]).toBe(false);
     await settle();
@@ -48,7 +49,7 @@ describe('useUserSetting', () => {
   });
 
   it('keeps the new value and reloads the cache when it saved', async () => {
-    const { result } = renderHook(() => useUserSetting('morning_summary', true, { client, refresh }));
+    const { result } = renderHook(() => useUserSetting('morning_summary', true));
     act(() => result.current[1](false));
     await settle();
     expect(result.current[0]).toBe(false);
@@ -60,7 +61,8 @@ describe('useUserSetting', () => {
     const none = () => {
       throw new Error('not signed in');
     };
-    const { result } = renderHook(() => useUserSetting('morning_summary', true, { client: none, refresh }));
+    configureSettingsApp(() => ({ client: none, refresh }));
+    const { result } = renderHook(() => useUserSetting('morning_summary', true));
     act(() => result.current[1](false));
     await settle();
     expect(result.current[0]).toBe(true);

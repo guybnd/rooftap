@@ -1,14 +1,12 @@
 'use client';
 
-import { reportError, pageReady, useToday, type TaskGroupBy, memberLabel } from '@homeup/core';
+import { pageReady, useTasksPage, type TaskListGroup } from '@homeup/core';
 import { PageHead } from '@/components/ui/page-head';
 import { HelperMenuItem } from '@/components/helper-button';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { syncState } from '@legendapp/state';
+import { useState, useEffect } from 'react';
 import { useDataCache } from '@/lib/data-cache';
-import { createClient } from '@/lib/supabase/client';
-import { HouseholdTask, Checklist, householdTasks$, checklists$, checklistItems$, useReconnectSync, useStoreHelpers, useStoreLoaded, createPendingActionTracker, usePendingIds, useModules, isTaskOwnerEnabled, splitUpcomingByWindow, upcomingWindowDays, bucketTasksByDueDate, compareTasksByDueDateTimeOrder, groupTasksByPerson, moveInCountdown, checklistsById, checklistItemsByChecklistId, setTaskDone, filterTasksByWho, TASK_WHO_FILTERS, type TaskSnooze, type TaskWhoFilter } from '@homeup/core';
+import { TASK_WHO_FILTERS } from '@homeup/core';
 import {
   RotateCw,
   Sparkles,
@@ -31,28 +29,16 @@ import { CommentLink } from '@/components/comment-link';
 import { TaskQuickAdd } from './task-quick-add';
 import { ListGroup } from '@/components/ui/list-item';
 import { SectionSearchBar } from '@/components/section-search-bar';
-import { useFuzzySearch } from '@/hooks/use-fuzzy-search';
 import { PopMenu, MenuItem } from '../setup/pop-menu';
-import {
-  generateMovingTasks,
-  fetchTaskTemplateKeys,
-  findOutOfSyncTasks,
-  syncMovingTaskDates,
-  isMovingActive,
-  todayISO,
-} from './moving-tasks';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
-import { createUndoToastPresenter, deletedLabel } from '@/lib/undo-toast';
-import { useTaskSnoozeUndo } from './use-task-snooze-undo';
 import { useWideLayout } from '@/lib/desktop-layout';
 import { cn } from '@/lib/utils';
 import { FirstSteps } from '@/components/first-steps';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DropIn } from '@/components/ui/drop-in';
-import { useRows, useWaitingStickers, wasJustAdded } from '@homeup/core';
+import { wasJustAdded } from '@homeup/core';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SkeletonPage } from "@/components/ui/skeleton";
-import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 
 // FLUX-60: Household tasks & reminders — generic recurring tasks + moving template
 // FLUX-64: Mobile-first UX pass — overflow menus, pill filters, group-by, undo toasts
@@ -61,271 +47,28 @@ import { readLocalPref, writeLocalPref } from '@/lib/local-prefs-web';
 export default function TasksPage() {
   const { group, groupMembers, memberProfiles, currentUserId, userSettings, loading: cacheLoading } = useDataCache();
 
-  const tasks$ = householdTasks$(group?.id);
-  useReconnectSync(tasks$);
-  const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(tasks$, currentUserId);
-  const snoozeWithUndo = useTaskSnoozeUndo(patchRow);
-
-  // FLUX-1558: linked checklists — feeds the inline "Checklist N/M" chip + panel
-  // on each TaskRow (mirrors home/page.tsx's checklistByTaskId derivation).
-  // Modules: not fetched with Checklists off; the row hides the chip itself
-  // (tasks.checklists needs Tasks and Checklists, module-features.ts).
-  const modules = useModules();
-  const checklistsGroupId = modules.feature('tasks.checklists') ? group?.id : undefined;
-  const checklistsStore$ = checklists$(checklistsGroupId);
-  const checklistItemsStore$ = checklistItems$(checklistsGroupId);
-  useReconnectSync(checklistsStore$);
-  useReconnectSync(checklistItemsStore$);
-
-  const checklists = useRows(checklistsStore$);
-  const checklistTaskItems = useRows(checklistItemsStore$);
-
-  const checklistsMap = useMemo(() => checklistsById(checklists), [checklists]);
-  const checklistItemsMap = useMemo(() => checklistItemsByChecklistId(checklistTaskItems), [checklistTaskItems]);
-
-  // Date ascending, all-day before timed, then time, then sort_order (core, shared with the phone).
-  // useRows hands out copies: Legend edits a row in place, so a row read by
-  // hand kept its object and a memoised row kept its old date (HOUP-880).
-  const taskRows = useRows(tasks$);
-  const allTasks = useMemo(() => [...taskRows].sort(compareTasksByDueDateTimeOrder), [taskRows]);
-  // Modules: bill and document reminders go with Costs and Documents, so one
-  // whose module is off leaves the list and its counts (task-modules.ts).
-  const tasks = useMemo(() => allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled)), [allTasks, modules.enabled]);
-
-  const storeLoaded = useStoreLoaded(tasks$);
-
-  // HOUP-245: tick-off "linger" + delete-undo pill. One tracker instance per
-  // screen (module-scope-equivalent via useMemo) — no cross-screen singleton
-  // needed since only one screen showing this list is ever mounted at a time.
-  const pendingTracker = useMemo(() => createPendingActionTracker(), []);
-  const pendingIds = usePendingIds(pendingTracker);
-  const deletes = useMemo(
-    () => createUndoToastPresenter<HouseholdTask>({ message: deletedLabel, restore: (t) => patchRow(t.id, { deleted: false }) }),
-    [patchRow],
-  );
-
-  const [showDone, setShowDone] = useState(false);
-  const [showLater, setShowLater] = useState(false);
-  // Hearth §13.7 "Desktop shell": on a wide screen each group (Overdue, This
-  // week, Upcoming, Later; or each person) is its own column, Later open.
-  const wide = useWideLayout();
-  const [whoFilter, setWhoFilter] = useState<TaskWhoFilter>('all');
-  const [search, setSearch] = useState('');
-  const [groupBy, setGroupBy] = useState<TaskGroupBy>('date');
-  // Tasks added via quick-add this session — surfaced at the top so a freshly
-  // added task is immediately visible/editable instead of sinking into a bucket
-  // further down the list. Each pin self-expires after PIN_MS so the task then
-  // re-buckets normally (FLUX-142).
-  const [newTaskIds, setNewTaskIds] = useState<string[]>([]);
-  const pinTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const PIN_MS = 15000;
-
-  // Pin a just-added task to the top, then auto-release it after PIN_MS.
-  const pinNewTask = useCallback((id: string) => {
-    setNewTaskIds((prev) => (prev.includes(id) ? prev : [id, ...prev]));
-    const existing = pinTimers.current.get(id);
-    if (existing) clearTimeout(existing);
-    const timer = setTimeout(() => {
-      setNewTaskIds((prev) => prev.filter((x) => x !== id));
-      pinTimers.current.delete(id);
-    }, PIN_MS);
-    pinTimers.current.set(id, timer);
-  }, []);
-
-  // Clear any outstanding pin timers on unmount.
-  useEffect(() => {
-    const timers = pinTimers.current;
-    return () => timers.forEach((t) => clearTimeout(t));
-  }, []);
-
-  const settings = useModuleSettingsSheet('household');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<HouseholdTask | undefined>();
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  // FLUX-193: search collapses to an icon in the header; expands on tap (or when a
-  // query is present). Keeps the top section tight.
-  const [searchOpen, setSearchOpen] = useState(false);
-  // FLUX-193: the move-in countdown is one-time info once you've moved in — let it
-  // be dismissed permanently (persisted per move-in date, so a new date re-shows it).
-  const [countdownDismissed, setCountdownDismissed] = useState(false);
-  // FLUX-116: deep-link target from /tasks?focus=<id> (read client-side to avoid a Suspense boundary).
+  // A link opens the page on one to-do (?focus=<id>), read here to avoid a Suspense boundary.
   const [focusId, setFocusId] = useState<string | null>(null);
   useEffect(() => {
     setFocusId(new URLSearchParams(window.location.search).get('focus'));
   }, []);
 
-  const moveInDate = group?.home_move_in_date ?? null;
+  // The list, its groups and everything a row or the sheet does: one hook with the phone (core use-tasks-page.ts).
+  const page = useTasksPage({ group, currentUserId, groupMembers, memberProfiles, userSettings, focusId, exitMs: 0 });
+  const { loaded, tasks, groups, row, filters, moving, sheet, openCount, overdueCount, doneCount } = page;
+  const { countdown, outOfSyncCount } = moving;
+  const searchOn = filters.searchOpen || !!filters.search;
+  // Hearth §13.7 "Desktop shell": on a wide screen each group (Overdue, This
+  // week, Upcoming, Later; or each person) is its own column, Later open.
+  const wide = useWideLayout();
+  const settings = useModuleSettingsSheet('household');
 
-  useEffect(() => {
-    setCountdownDismissed(!!moveInDate && readLocalPref('tasks.countdownDismissed') === moveInDate);
-  }, [moveInDate]);
-
-  const dismissCountdown = () => {
-    if (moveInDate) writeLocalPref('tasks.countdownDismissed', moveInDate);
-    setCountdownDismissed(true);
-  };
-
-  // Notify the nav overdue badge whenever the open task count changes.
-  const openTaskCount = tasks.filter((t) => !t.done).length;
+  // The nav's overdue badge counts again whenever the number of open to-dos changes.
   useEffect(() => {
     window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
-  }, [openTaskCount]);
+  }, [openCount]);
 
-  // Auto-dismiss the ephemeral notice.
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 5000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  // Complete / un-complete. Writes go through Legend (offline-safe, auto-retry).
-  // Finishing a repeating task makes its next one, and reopening takes it back.
-  const handleToggleComplete = (task: HouseholdTask) => {
-    setTaskDone(task, !task.done);
-    if (task.done) pendingTracker.cancel(task.id);
-    else pendingTracker.schedule(task.id, () => {});
-  };
-
-  const handleRequestDelete = (task: HouseholdTask) => {
-    softDeleteRow(task.id);
-    deletes.addAndShow(task);
-  };
-
-  // Swipe-left snooze (FLUX-234) — mirrors home/page.tsx's snoozeTask.
-  const handleSnooze = (task: HouseholdTask, dur: TaskSnooze) => {
-    snoozeWithUndo(task, dur, todayISO());
-  };
-
-  // Generate the curated moving template — idempotent (skips template_keys that exist).
-  const handleGenerate = async () => {
-    if (!group?.id) return;
-    setIsGenerating(true);
-    try {
-      const supabase = createClient();
-      // Read existing template keys straight from the DB so a stale client view
-      // can never cause duplicate rows.
-      const existingKeys = await fetchTaskTemplateKeys(supabase, group.id);
-
-      const inserted = await generateMovingTasks({
-        groupId: group.id,
-        region: group.region,
-        moveInDate,
-        existingTemplateKeys: existingKeys,
-        supabase,
-      });
-
-      // Pull the new rows into the Legend store.
-      void syncState(tasks$).sync();
-
-      if (inserted === 0) {
-        setNotice('Moving tasks are already up to date.');
-      } else if (!moveInDate) {
-        setNotice(`Added ${inserted} moving tasks. Set a move-in date in Settings to schedule them.`);
-      } else {
-        setNotice(`Added ${inserted} moving task${inserted === 1 ? '' : 's'}.`);
-      }
-    } catch (error) {
-      reportError('Failed to generate moving tasks:', error);
-      setNotice('Could not generate moving tasks.');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  // Shift pending template tasks to match the current move-in date.
-  const handleSyncDates = async () => {
-    if (!group?.id || !moveInDate) return;
-    setIsSyncing(true);
-    try {
-      const supabase = createClient();
-      const count = await syncMovingTaskDates({ tasks, moveInDate, supabase });
-      void syncState(tasks$).sync();
-      setNotice(`Updated ${count} moving task date${count === 1 ? '' : 's'}.`);
-    } catch (error) {
-      reportError('Failed to sync task dates:', error);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // The one-line add (task-quick-add.tsx); the sheet stays for full details.
-  const handleQuickAdd = (task: HouseholdTask) => {
-    writeRow(task);
-    pinNewTask(task.id);
-  };
-
-  // Client-side filter (mine only) — applied for display only.
-  const mineFiltered = filterTasksByWho(tasks, whoFilter, currentUserId);
-
-  // Fuzzy search narrows the already-filtered set, then feeds the grouping below
-  // (FLUX-110). Empty query returns mineFiltered unchanged.
-  const visibleTasks = useFuzzySearch(mineFiltered, search, ['title', 'notes']);
-
-  // Just-added (this session) float to the top, out of the normal buckets.
-  const newSet = new Set(newTaskIds);
-  const justAdded = newTaskIds
-    .map((id) => visibleTasks.find((t) => t.id === id))
-    .filter((t): t is HouseholdTask => !!t);
-
-  // Bucket by due date (timezone-safe string comparison). HOUP-245: a
-  // just-completed task lingers in its normal bucket (still visible, checked)
-  // until its grace window expires, instead of jumping straight to Completed.
-  const today = useToday();
-  const {
-    waiting,
-    overdue,
-    thisWeek,
-    upcoming: allUpcoming,
-    done,
-  } = bucketTasksByDueDate(
-    visibleTasks.filter((t) => !newSet.has(t.id)), // just added ones show in "Just added"
-    pendingIds,
-    today
-  );
-  // Upcoming reaches the user's window (default 90 days); further-out tasks
-  // wait under a collapsed Later group. A search looks across everything.
-  const { upcoming, later } = search.trim()
-    ? { upcoming: allUpcoming, later: [] as HouseholdTask[] }
-    : splitUpcomingByWindow(allUpcoming, upcomingWindowDays(userSettings), today);
-  // A deep link to a Later task opens the group so the focused row is on screen.
-  const focusIsLater = !!focusId && later.some((t) => t.id === focusId);
-  useEffect(() => {
-    if (focusIsLater) setShowLater(true);
-  }, [focusIsLater]);
-
-  const doneCount = visibleTasks.filter((t) => t.done).length;
-
-  // Out-of-sync template tasks (computed on the full set, not the filtered view).
-  // The move-in date is the switch for the whole moving feature: with no date
-  // set, or once the move is long past, none of the moving affordances render.
-  const movingActive = isMovingActive(moveInDate);
-
-  const outOfSyncCount = findOutOfSyncTasks(tasks, moveInDate).length;
-
-  // Move-in countdown (optional: the page works fine without a date).
-  const countdown = moveInCountdown(moveInDate, today);
-
-  const waitingStickerOf = useWaitingStickers(group?.id, currentUserId, 'household_task');
-  const cardProps = {
-    groupMembers,
-    memberProfiles,
-    currentUserId,
-    onToggleComplete: handleToggleComplete,
-    onUpdate: (updated: HouseholdTask) => writeRow(updated),
-    onSnooze: handleSnooze,
-    onEdit: (t: HouseholdTask) => {
-      setEditingTask(t);
-      setIsModalOpen(true);
-    },
-    onRequestDelete: handleRequestDelete,
-    checklistsById: checklistsMap,
-    checklistItemsByChecklistId: checklistItemsMap,
-    waitingLabelOf: waitingStickerOf,
-  };
-
-  if (cacheLoading || !pageReady(storeLoaded, tasks)) {
+  if (cacheLoading || !pageReady(loaded, tasks)) {
     return <SkeletonPage />;
   }
 
@@ -333,44 +76,56 @@ export default function TasksPage() {
     return <div className="p-6 text-muted-foreground">No group selected</div>;
   }
 
-  const renderSection = (title: string, items: HouseholdTask[], accent: string) =>
-    items.length > 0 && (
-      <div key={title}>
-        <h2 className={`mb-2 text-xs font-semibold uppercase tracking-[0.1em] ${accent}`}>
-          {title} <span className="text-muted-foreground">({items.length})</span>
-        </h2>
-        <ListGroup>
-          {items.map((task) => (
-            <DropIn key={task.id} id={task.id} when={newSet.has(task.id) || wasJustAdded(task.id)}>
-              <TaskRow task={task} focused={task.id === focusId} {...cardProps} />
-            </DropIn>
-          ))}
-        </ListGroup>
-      </div>
-    );
+  // H2: only Overdue is a status, and Completed is the good news; the other headings stay muted.
+  const accentOf = (id: string) =>
+    id === 'overdue' ? 'text-destructive' : id === 'done' ? 'text-success' : id === 'new' && filters.groupBy === 'person' ? 'text-primary' : 'text-muted-foreground';
 
-  // Group tasks by assignee for the "By person" view.
-  const renderPersonView = () => {
-    const personTasks = visibleTasks.filter(
-      (t) => !newSet.has(t.id) && (showDone || !t.done || pendingIds.has(t.id))
+  const renderGroup = ({ id, label, tasks: items, fold }: TaskListGroup) => {
+    const title = (
+      <>
+        {label} <span className="text-muted-foreground">({items.length})</span>
+      </>
     );
-    // You first, then the other members in board order, then anyone else,
-    // Unassigned last (FLUX-142). Open tasks lead each group (FLUX-144).
-    return groupTasksByPerson(personTasks, currentUserId, groupMembers.map((m) => m.user_id)).map(({ key, tasks: items }) => {
-      const label = key === 'unassigned' ? 'Unassigned' : memberLabel(key, memberProfiles);
-      return (
-        <div key={key}>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-            {label} <span className="text-muted-foreground">({items.length})</span>
-          </h2>
+    return (
+      <div key={id}>
+        {fold && !wide ? (
+          <button
+            type="button"
+            onClick={fold.toggle}
+            aria-expanded={fold.open}
+            className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground"
+          >
+            {fold.open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            {title}
+          </button>
+        ) : (
+          <h2 className={cn('mb-2 text-xs font-semibold uppercase tracking-[0.1em]', accentOf(id))}>{title}</h2>
+        )}
+        {(!fold || fold.open || wide) && (
           <ListGroup>
             {items.map((task) => (
-              <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
+              <DropIn key={task.id} id={task.id} when={page.isNew(task.id) || wasJustAdded(task.id)}>
+                <TaskRow
+                  task={task}
+                  focused={task.id === focusId}
+                  groupMembers={groupMembers}
+                  memberProfiles={memberProfiles}
+                  currentUserId={currentUserId}
+                  onToggleComplete={row.toggleDone}
+                  edits={row}
+                  onSnooze={row.snooze}
+                  onEdit={row.edit}
+                  onRequestDelete={row.remove}
+                  checklistsById={row.checklistsById}
+                  checklistItemsByChecklistId={row.checklistItemsByChecklistId}
+                  waitingLabelOf={row.waitingLabelOf}
+                />
+              </DropIn>
             ))}
           </ListGroup>
-        </div>
-      );
-    });
+        )}
+      </div>
+    );
   };
 
   return (
@@ -382,13 +137,13 @@ export default function TasksPage() {
           the ⋯ overflow, search collapses to the icon. */}
       {/* Hearth v2 (Pulse, H1): the open count is the page's Hero lede. */}
       <PageHead
-        value={openTaskCount}
+        value={openCount}
         label="open"
         caption={
-          overdue.length > 0 || doneCount > 0 ? (
+          overdueCount > 0 || doneCount > 0 ? (
             <>
-              {overdue.length > 0 && <span className="font-medium text-destructive">{overdue.length} overdue</span>}
-              {overdue.length > 0 && doneCount > 0 && ' · '}
+              {overdueCount > 0 && <span className="font-medium text-destructive">{overdueCount} overdue</span>}
+              {overdueCount > 0 && doneCount > 0 && ' · '}
               {doneCount > 0 && `${doneCount} done`}
             </>
           ) : undefined
@@ -397,11 +152,11 @@ export default function TasksPage() {
           <>
             {tasks.length > 0 && (
               <button
-                onClick={() => setSearchOpen((v) => !v)}
+                onClick={() => filters.setSearchOpen((v) => !v)}
                 aria-label="Search tasks"
-                aria-pressed={searchOpen || !!search}
+                aria-pressed={searchOn}
                 className={`flex items-center justify-center rounded-lg border p-2 transition-colors active:scale-95 ${
-                  searchOpen || search
+                  searchOn
                     ? 'border-primary/40 bg-primary/15 text-primary'
                     : 'border-border bg-muted text-muted-foreground hover:bg-accent'
                 }`}
@@ -422,20 +177,20 @@ export default function TasksPage() {
                     icon={<RotateCw className="h-3.5 w-3.5" />}
                     onClick={() => {
                       close();
-                      void syncState(tasks$).sync();
+                      page.refresh();
                     }}
                   >
                     Refresh
                   </MenuItem>
-                  {movingActive && (
+                  {moving.active && (
                     <MenuItem
                       icon={<Sparkles className="h-3.5 w-3.5" />}
                       onClick={() => {
                         close();
-                        handleGenerate();
+                        moving.addJobs();
                       }}
                     >
-                      {isGenerating ? 'Generating…' : 'Generate moving tasks'}
+                      {moving.busy === 'jobs' ? 'Generating…' : 'Generate moving tasks'}
                     </MenuItem>
                   )}
                   {settings.available && (
@@ -457,7 +212,7 @@ export default function TasksPage() {
       />
 
       {/* Countdown header (only when a move-in date is set + not dismissed) */}
-      {countdown && !countdownDismissed && (
+      {countdown && (
         // Hearth v2 (H2): a neutral card with the Tasks tile; coral is for controls.
         <div className="flex items-center gap-3 rounded-3xl border border-border/60 bg-card px-4 py-3 shadow-[var(--card-shadow)]">
           <LeadingTile sectionId="household" Icon={CalendarClock} size="md" />
@@ -466,7 +221,7 @@ export default function TasksPage() {
             <div className="text-xs text-muted-foreground">{countdown.sub}</div>
           </div>
           <button
-            onClick={dismissCountdown}
+            onClick={moving.dismissCountdown}
             aria-label="Dismiss"
             className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-95"
           >
@@ -483,27 +238,20 @@ export default function TasksPage() {
             {outOfSyncCount} moving task{outOfSyncCount === 1 ? '' : 's'} {outOfSyncCount === 1 ? 'is' : 'are'} dated for a different move-in date.
           </div>
           <button
-            onClick={handleSyncDates}
-            disabled={isSyncing}
+            onClick={moving.updateDates}
+            disabled={moving.busy === 'dates'}
             className="rounded-lg bg-warning/20 border border-warning/40 px-3 py-1.5 text-sm font-medium text-warning hover:bg-warning/30 disabled:opacity-50 transition-colors"
           >
-            {isSyncing ? 'Updating…' : 'Update dates'}
+            {moving.busy === 'dates' ? 'Updating…' : 'Update dates'}
           </button>
         </div>
       )}
 
-      {/* Ephemeral notice */}
-      {notice && (
-        <div className="rounded-lg border border-border bg-muted px-4 py-2.5 text-sm text-foreground">
-          {notice}
-        </div>
-      )}
-
       {/* Search — revealed from the header search icon (or whenever a query is active) */}
-      {tasks.length > 0 && (searchOpen || search) && (
+      {tasks.length > 0 && searchOn && (
         <SectionSearchBar
-          value={search}
-          onChange={setSearch}
+          value={filters.search}
+          onChange={filters.setSearch}
           placeholder="Search tasks…"
           className="max-w-none"
           autoFocus
@@ -516,8 +264,8 @@ export default function TasksPage() {
             shared tab switch, so it looks the same on every page. */}
         <SegmentedControl
           options={TASK_WHO_FILTERS.map((o) => ({ value: o.value, label: o.label }))}
-          value={whoFilter}
-          onChange={setWhoFilter}
+          value={filters.who}
+          onChange={filters.setWho}
           size="sm"
           ariaLabel="Whose to-dos"
           className="inline-flex p-0.5"
@@ -527,8 +275,8 @@ export default function TasksPage() {
             { value: 'date' as const, label: 'Date', icon: <CalendarDays className="h-3.5 w-3.5" /> },
             { value: 'person' as const, label: 'Person', icon: <Users className="h-3.5 w-3.5" /> },
           ]}
-          value={groupBy}
-          onChange={setGroupBy}
+          value={filters.groupBy}
+          onChange={filters.setGroupBy}
           size="sm"
           ariaLabel="Group by"
           className="inline-flex p-0.5"
@@ -536,9 +284,9 @@ export default function TasksPage() {
 
         {/* Completed toggle chip */}
         <button
-          onClick={() => setShowDone((v) => !v)}
+          onClick={filters.toggleDone}
           className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors active:scale-[0.97] ${
-            showDone
+            filters.showDone
               ? 'bg-success/15 text-success border-success/30'
               : 'bg-muted text-muted-foreground border-border hover:text-foreground'
           }`}
@@ -549,87 +297,34 @@ export default function TasksPage() {
 
       {/* Quick-add */}
       <div className={cn(wide && 'max-w-2xl')}>
-        {group?.id && <TaskQuickAdd groupId={group.id} onAdd={handleQuickAdd} placeholder="Add a to-do" />}
+        {group?.id && <TaskQuickAdd groupId={group.id} onAdd={page.add} placeholder="Add a to-do" />}
       </div>
 
       {/* Sections */}
-      {visibleTasks.length === 0 ? (
+      {page.visible.length === 0 ? (
         tasks.length > 0 ? (
           <p className="px-1 py-8 text-center text-sm text-muted-foreground">No tasks match the current filters.</p>
         ) : (
           <EmptyState icon={ListChecks} title="Nothing to do yet" description="Jobs for the house land here, with who is on them and when they are due. Type one in the box above.">
             <FirstSteps
               moduleId="household"
-              add={movingActive ? { label: isGenerating ? 'Generating…' : 'Add the moving-in jobs', meta: 'A starter list for your move', icon: Sparkles, onClick: handleGenerate, disabled: isGenerating } : undefined}
+              add={moving.active ? { label: moving.busy === 'jobs' ? 'Generating…' : 'Add the moving-in jobs', meta: 'A starter list for your move', icon: Sparkles, onClick: moving.addJobs, disabled: moving.busy === 'jobs' } : undefined}
             />
           </EmptyState>
         )
-      ) : groupBy === 'person' ? (
-        <div className={wide ? 'grid grid-cols-2 items-start gap-5 xl:grid-cols-3' : 'space-y-5'}>
-          {renderSection('Just added', justAdded, 'text-primary')}
-          {renderPersonView()}
-        </div>
       ) : (
-        <div className={wide ? 'grid grid-cols-2 items-start gap-5 xl:grid-cols-3' : 'space-y-5'}>
-          {/* H2: only Overdue is a status; the other headers stay muted. */}
-          {renderSection('Just added', justAdded, 'text-muted-foreground')}
-          {renderSection('Waiting on others', waiting, 'text-muted-foreground')}
-          {renderSection('Overdue', overdue, 'text-destructive')}
-          {renderSection('This week', thisWeek, 'text-muted-foreground')}
-          {renderSection('Upcoming', upcoming, 'text-muted-foreground')}
-          {later.length > 0 && (
-            <div>
-              {wide ? (
-                <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                  Later <span className="text-muted-foreground">({later.length})</span>
-                </h2>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowLater((v) => !v)}
-                  aria-expanded={showLater}
-                  className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground"
-                >
-                  {showLater ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                  Later <span className="text-muted-foreground">({later.length})</span>
-                </button>
-              )}
-              {(showLater || wide) && (
-                <ListGroup>
-                  {later.map((task) => (
-                    <TaskRow key={task.id} task={task} focused={task.id === focusId} {...cardProps} />
-                  ))}
-                </ListGroup>
-              )}
-            </div>
-          )}
-          {showDone && renderSection('Completed', done, 'text-success')}
-        </div>
+        <div className={wide ? 'grid grid-cols-2 items-start gap-5 xl:grid-cols-3' : 'space-y-5'}>{groups.map(renderGroup)}</div>
       )}
 
       {/* Modal */}
       <HouseholdTaskModal
-        key={editingTask?.id ?? 'new'}
-        isOpen={isModalOpen}
-        task={editingTask}
+        key={sheet.key}
+        isOpen={sheet.open}
+        task={sheet.task}
         groupId={group.id}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingTask(undefined);
-        }}
-        onSave={(task) => {
-          writeRow(task);
-          // A new one waits under Just added for a beat and drops in (phone parity).
-          if (!editingTask) pinNewTask(task.id);
-          setIsModalOpen(false);
-          setEditingTask(undefined);
-        }}
-        onDelete={(taskId) => {
-          softDeleteRow(taskId);
-          if (editingTask) deletes.addAndShow(editingTask);
-          setIsModalOpen(false);
-          setEditingTask(undefined);
-        }}
+        onClose={sheet.onClose}
+        onSave={sheet.onSave}
+        onDelete={sheet.onDelete}
       />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setAppToast } from '../../app-toast';
 import type { CostItem } from '../../types';
 import { summariseSpending, type BankTransaction, type BankTransactionView, type CostBankDetail, type UpBankApi } from './up-bank';
 import {
@@ -9,6 +10,7 @@ import {
   moveBankPayment,
   useMoneyTransactions,
   usePaidFromUp,
+  usePayeeSearch,
   usePaymentCategory,
   useShopPayments,
   useTransactionSheet,
@@ -53,7 +55,25 @@ function fakeApi(overrides: Partial<Record<keyof UpBankApi, unknown>> = {}) {
   } as unknown as UpBankApi & Record<string, ReturnType<typeof vi.fn>>;
 }
 
+vi.mock('../../modules-store', async (original) => ({ ...(await original<object>()), useModules: () => ({ server: () => true, feature: () => true, isEnabled: () => true, enabled: new Set(['costs']) }) }));
+
 const line = { id: 'c1', name: 'Groceries', deleted: false } as CostItem;
+
+describe('usePayeeSearch', () => {
+  it('waits for a pause in the typing, and offers what was typed when no payee has that name', async () => {
+    const payees = vi.fn(async ({ query }: { query: string }) => [{ match: 'Netflix', label: 'Netflix' }].filter((p) => p.match.toLowerCase().includes(query.toLowerCase())));
+    const { result } = renderHook(() => usePayeeSearch({ payees } as never, 'subscription'));
+    expect(result.current.payees).toBeNull();
+    await waitFor(() => expect(result.current.payees).toHaveLength(1));
+    act(() => result.current.setQuery('n'));
+    act(() => result.current.setQuery('net '));
+    await waitFor(() => expect(payees).toHaveBeenCalledTimes(2));
+    expect(payees).toHaveBeenLastCalledWith({ category: 'subscription', query: 'net' });
+    expect(result.current.offerTyped).toBe(true);
+    act(() => result.current.setQuery('netflix'));
+    expect(result.current.offerTyped).toBe(false);
+  });
+});
 
 describe('costsSummaryAsk', () => {
   it('names the month', () => {
@@ -75,8 +95,9 @@ describe('useMoneyTransactions', () => {
   it('reads the month, saves a change, and narrows by direction', async () => {
     const rows = [tx(), tx({ id: 't2', description: 'Pay', amountCents: 300000 })];
     const api = fakeApi({ transactions: vi.fn(async () => ({ transactions: rows, next: null })) });
-    const notify = vi.fn();
-    const { result } = renderHook(() => useMoneyTransactions(api, [line], notify));
+    const message = vi.fn();
+    setAppToast({ message, success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() } as never);
+    const { result } = renderHook(() => useMoneyTransactions(api, [line], () => 'Sam'));
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
     expect(result.current.shown).toHaveLength(2);
 
@@ -90,19 +111,34 @@ describe('useMoneyTransactions', () => {
 
     await act(() => result.current.moveTo(rows[1], 'income', true));
     expect(api.changeShop).toHaveBeenCalledWith({ vendor: 'Pay', category: 'income' });
-    expect(notify).toHaveBeenCalledWith('Moved Pay to Income');
+    expect(message).toHaveBeenCalledWith('Moved Pay to Income', undefined);
+  });
+
+  it("a payment's row moves and hides only the person's own spending", async () => {
+    const rows = [tx(), tx({ id: 't2', mine: false, userId: 'u2' }), tx({ id: 't3', amountCents: 500 })];
+    const api = fakeApi({ transactions: vi.fn(async () => ({ transactions: rows, next: null })) });
+    const { result } = renderHook(() => useMoneyTransactions(api, [line], () => 'Sam'));
+    await waitFor(() => expect(result.current.days).toHaveLength(1));
+    const [own, theirs, moneyIn] = result.current.days[0].rows.map((t) => result.current.paymentRow(t));
+    expect([!!own.move, !!own.toggleHidden, !!theirs.move, !!theirs.toggleHidden, !!moneyIn.move, !!moneyIn.toggleHidden]).toEqual([true, true, false, false, false, true]);
+    expect(theirs.meta).toContain('Sam');
+    act(() => own.sheet());
+    expect(result.current.rowSheet).toMatchObject({ amount: '$42', menu: { title: 'Woolworths' } });
+    act(() => own.move!());
+    await act(async () => result.current.pick!.onPick('outing', false));
+    expect(api.updateTransaction).toHaveBeenCalledWith('t1', { costCategory: 'outing' });
   });
 
   it('says when the read fails', async () => {
     const api = fakeApi({ transactions: vi.fn(async () => Promise.reject(new Error('offline'))) });
-    const { result } = renderHook(() => useMoneyTransactions(api, [], vi.fn()));
+    const { result } = renderHook(() => useMoneyTransactions(api, [], () => ''));
     await waitFor(() => expect(result.current.error).toBe('offline'));
     expect(result.current.shown).toBeNull();
   });
 });
 
 describe('useTransactionSheet', () => {
-  const base = { items: [line], quickMove: true, onPatch: vi.fn(), onMadeCost: vi.fn(), notify: vi.fn() };
+  const base = { items: [line], quickMove: true, onPatch: vi.fn(), onMadeCost: vi.fn() };
 
   it('makes a cost with the typed name, or the suggested one', async () => {
     const made = tx({ costItemId: 'c9' });

@@ -24,7 +24,6 @@ import {
   type ModuleId,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { readSnoozePick, saveSnoozePick } from '@/lib/notification-snooze';
 import { TOKEN_KEY, enablePush } from '@/lib/push-registration';
 import { api } from '@/lib/api-client';
@@ -146,7 +145,7 @@ function KindRow({ title, description }: { title: string; description: string })
 export function NotificationKinds() {
   const modules = useModules();
   const { userSettings, isOnline } = useDataCache();
-  const priceAlert = usePriceAlertSwitch(userSettings, useSettingsApp());
+  const priceAlert = usePriceAlertSwitch(userSettings);
   const has = (id: ModuleId) => modules.enabled.has(id);
   const assistant = has('assistant') && modules.server('assistant.reply-notifications');
   if (!has('household') && !has('calendar') && !assistant && !has('shopper')) return null;
@@ -239,7 +238,7 @@ export function SnoozeSettings() {
 function LeaveAlertSetting() {
   const { userSettings } = useDataCache();
   const modules = useModules();
-  const [minutes, setMinutes] = useUserSetting('leave_alert_minutes', leaveAlertMinutes(userSettings), useSettingsApp());
+  const [minutes, setMinutes] = useUserSetting('leave_alert_minutes', leaveAlertMinutes(userSettings));
   if (!modules.enabled.has('calendar')) return null;
 
   // The control sits under the text at full width: beside the label it ran

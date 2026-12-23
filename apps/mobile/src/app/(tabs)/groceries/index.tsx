@@ -55,7 +55,7 @@ import {
   X,
 } from '@homeup/ui/src/icons';
 import { Text, type ActionMenuAnchor, type ActionMenuItem, Button, cn, FloatingBar, GroceryGlyph, haptics, PopIn, ReorderableList, ScreenBackground, SpectrumSweep, toast, useArrivals, SkeletonPage } from '@homeup/ui';
-import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, useGroceryTrip, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, useLoyaltyWallet, learnItemPrice, MOTION_DURATIONS_MS, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog, grocerySearchEnter, GROCERY_SEARCH_CARD, useGrocerySearchCard } from '@homeup/core';
+import { GRAPHITE_GROUP, AISLE_ORDER, CUSTOM_AISLE_COLOR_KEYS, countHave, countNeeded, createPendingActionTracker, getAisleMeta, getRegionProvider, resolveItemDefaults, suggestReAdd, groceryQuickAddMatches, groceryBuyableItems, groceryEstimate, sortGroceriesFlat, DEFAULT_GROCERY_SORT_MODE, parseGroceryShow, type GroceryShowFilter, todayStr, isBoughtToday, ensureSession, useGroceryTrip, uploadReceipt, applyReceiptLearning, formatMoney, groceryItems$, useLoyaltyWallet, learnItemPrice, useSheetValue, usePendingIds, useReconnectSync, useStoreHelpers, useStoreLoaded, type GroceryItem, type GrocerySession, type GrocerySortMode, POP_IN_HOLD_MS, type DocumentUploadInput, dialog, grocerySearchEnter, GROCERY_SEARCH_CARD, useGrocerySearchCard } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { useSaveSettings } from '@/lib/use-save-settings';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -265,9 +265,9 @@ export default function GroceriesSectionScreen() {
   const searching = search.trim().length > 0;
   const [sortMode, setSortMode] = React.useState<GrocerySortMode>(DEFAULT_GROCERY_SORT_MODE);
   const [collapsedAisles, setCollapsedAisles] = React.useState<Set<string>>(new Set());
-  const [formOpen, setFormOpen] = React.useState(false);
-  const [editingItem, setEditingItem] = React.useState<GroceryItem | undefined>();
-  const [defaultAisle, setDefaultAisle] = React.useState<string | undefined>();
+  // The item sheet: one item, or a new one in an aisle.
+  const itemSheet = useSheetValue<{ item?: GroceryItem; aisle?: string }>();
+  const { show: showItemSheet, hide: hideItemSheet } = itemSheet;
   const [selectMode, setSelectMode] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   // HOUP-175 (HOUP-95 deferral): drag-to-reorder within an aisle, mutually
@@ -464,10 +464,8 @@ export default function GroceriesSectionScreen() {
   );
 
   const openAdd = React.useCallback((aisle?: string) => {
-    setEditingItem(undefined);
-    setDefaultAisle(aisle);
-    setFormOpen(true);
-  }, []);
+    showItemSheet({ aisle });
+  }, [showItemSheet]);
 
   // HOUP-110: the widget's Groceries "+" deep-links here with ?add=1
   // (RemoteViews has no text input, so it can only hand off to this screen's
@@ -485,10 +483,7 @@ export default function GroceriesSectionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addRequested]);
 
-  const openEdit = (item: GroceryItem) => {
-    setEditingItem(item);
-    setFormOpen(true);
-  };
+  const openEdit = (item: GroceryItem) => showItemSheet({ item });
 
   // HOUP-139/HOUP-245: no blocking confirm — remove immediately (soft-delete,
   // so it's a clean local un-hide) and offer a coalescing Undo pill instead.
@@ -499,10 +494,10 @@ export default function GroceriesSectionScreen() {
   // "Archive" item (HOUP-224) — both learn-to-library, neither confirms.
   const handleArchive = React.useCallback(
     (item: GroceryItem) => {
-      setFormOpen(false);
+      hideItemSheet();
       archiveItem(item);
     },
-    [archiveItem]
+    [archiveItem, hideItemSheet]
   );
   const groceryUndo = useGroceryUndo(patchRow);
   // Hearth §8 "Pop out, pop in": a re-added suggestion's row pops into its aisle.
@@ -535,10 +530,10 @@ export default function GroceriesSectionScreen() {
   const handleRequestDelete = React.useCallback(
     (item: GroceryItem) => {
       softDeleteRow(item.id);
-      setFormOpen(false);
+      hideItemSheet();
       groceryTrueDeleteUndo.addAndShow(item);
     },
-    [softDeleteRow, groceryTrueDeleteUndo]
+    [softDeleteRow, groceryTrueDeleteUndo, hideItemSheet]
   );
 
   // HOUP-224: row-level price chip's "teach the shared library" side effect
@@ -1612,20 +1607,13 @@ export default function GroceriesSectionScreen() {
       )}
 
       <GroceryItemFormSheet
-        key={editingItem?.id ?? 'new'}
-        open={formOpen}
-        onOpenChange={(open) => {
-          // HOUP-191: `key={editingItem?.id ?? 'new'}` remounts the sheet
-          // the instant `editingItem` clears — doing that in the same tick
-          // as `formOpen=false` used to skip the 250ms exit animation
-          // entirely (the remounted instance started already-closed).
-          setFormOpen(open);
-          if (!open) setTimeout(() => setEditingItem(undefined), MOTION_DURATIONS_MS.exit);
-        }}
-        item={editingItem}
+        key={itemSheet.key}
+        open={itemSheet.open}
+        onOpenChange={(open) => !open && itemSheet.hide()}
+        item={itemSheet.value?.item}
         groupId={group.id}
         currentUserId={currentUserId}
-        defaultAisle={defaultAisle}
+        defaultAisle={itemSheet.value?.aisle}
         customAisles={customAisles}
         aisleUnits={userSettings?.grocery_aisle_units ?? undefined}
         libMap={libMap}

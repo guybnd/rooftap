@@ -9,8 +9,7 @@
 // person has Up connected on a server that links (core up-overview.ts).
 // Native twin: apps/mobile/src/features/costs/cost-bank-link.tsx.
 
-import { useEffect, useState } from 'react';
-import { formatMoney, timeAgo, useCostMergeTargets, useUpConnected, useUpOverview, usePaidFromUp, bankMatchLabel, type BankPayee, type CostCategory, type CostItem } from '@homeup/core';
+import { formatMoney, timeAgo, useCostMergeTargets, useUpConnected, useUpOverview, usePaidFromUp, usePayeeSearch, bankMatchLabel, type CostCategory, type CostItem } from '@homeup/core';
 import { upBankApi } from '@/lib/up-bank-client';
 import { FieldRow, FormSection } from '@/components/ui/item-form-sheet';
 import { Input } from '@/components/ui/input';
@@ -155,28 +154,7 @@ function PayeePicker({
   onPick: (match: string) => void;
   onCancel: () => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [payees, setPayees] = useState<BankPayee[] | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    const timer = setTimeout(() => {
-      upBankApi
-        .payees({ category, query: query.trim() })
-        .then((p) => {
-          if (live) setPayees(p);
-        })
-        .catch(() => {
-          if (live) setPayees([]);
-        });
-    }, 200);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [category, query]);
-
-  const typed = query.trim();
+  const { query, setQuery, typed, payees, offerTyped } = usePayeeSearch(upBankApi, category);
   return (
     <div className="space-y-2">
       <FieldRow hint="Pick who you pay, or type part of their name. Start with # for an Up tag.">
@@ -188,7 +166,7 @@ function PayeePicker({
         </div>
       </FieldRow>
       <div className="max-h-72 divide-y divide-border/60 overflow-y-auto rounded-2xl bg-muted/40">
-        {typed.length >= 2 && !payees?.some((p) => p.match.toLowerCase() === typed.toLowerCase()) && (
+        {offerTyped && (
           <PayeeRow title={typed.startsWith('#') ? `Tagged ${typed}` : `Payments containing "${typed}"`} meta="Use what you typed" busy={busy} onPick={() => onPick(typed)} />
         )}
         {payees === null ? (

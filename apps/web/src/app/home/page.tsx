@@ -19,7 +19,6 @@ import { useRouter } from 'next/navigation';
 import { useDataCache } from '@/lib/data-cache';
 import { cn } from '@/lib/utils';
 import { toastItemAdded } from '@/lib/added-toast';
-import { useTaskSnoozeUndo } from '@/app/tasks/use-task-snooze-undo';
 import { useSectionSettings } from '@/lib/use-section';
 import { useHomeData, useStoreHelpers, useEventSave, useToday, type HomeSpaceProps } from '@homeup/core';
 import type {
@@ -31,13 +30,12 @@ import { homeFeedGates, nextUpAfter, useHomeAgenda } from '@homeup/core';
 import { upcomingWindowDays, hasVisibleReminders, hiddenWithDisabledModules, useModules, type TaskSnooze } from '@homeup/core';
 import { HOME_LENS_META, earnedAllClear, heroItemOpenTarget, type HomeLensKey } from '@homeup/core';
 import { setGlowOverride } from '@/lib/glow-override';
-import { createUndoToastPresenter, deletedLabel, toastUndoAction } from '@/lib/undo-toast';
+import { toastUndoAction } from '@/lib/undo-toast';
 import { EventModal } from '@/app/calendar/event-modal';
 import { LoadingPage } from '@/components/ui/page-loading';
 import { Moment } from '@/components/ui/moment';
 import { HouseholdTaskModal } from '@/app/tasks/household-task-modal';
-import { todayISO, addDaysISO } from '@/app/tasks/moving-tasks';
-import { noteJustAdded, setTaskDone } from '@homeup/core';
+import { noteJustAdded, setTaskDone, useTaskRowActions } from '@homeup/core';
 import { HOUSEHOLD_TASKS_CHANGED_EVENT } from '@/hooks/use-overdue-task-count';
 import { buildHeroItems, buildTodayItems, heroRangeWindow, parseLocalISODate, type HeroItem, type HeroRange } from './hub-shared';
 import { TodayHero, type AddOnDayKind } from './today-hero';
@@ -64,6 +62,9 @@ export default function HomeHubPage() {
   );
 }
 
+/** Tells the Tasks tab's badge to count again. */
+const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
+
 function HomeHub() {
   const { group, memberProfiles, groupMembers, currentUserId, userSettings, loading: cacheLoading } =
     useDataCache();
@@ -89,17 +90,10 @@ function HomeHub() {
   const groceryNames = useMemo(() => home.groceries.filter((g) => g.status === 'needed').map((g) => g.name), [home.groceries]);
   const apartments = home.apartmentsWithScore;
   const { writeRow: writeTask, patchRow: patchTask, softDeleteRow: softDeleteTask } = useStoreHelpers(home.stores.tasks$, currentUserId);
-  const snoozeWithUndo = useTaskSnoozeUndo(patchTask);
+  // A row's snooze and delete, as on the Tasks page. No tick-off linger here:
+  // the feed keeps a to-do done today in view until midnight (hero.ts).
+  const taskActions = useTaskRowActions({ patchRow: patchTask, softDeleteRow: softDeleteTask, currentUserId, onChanged: bumpBadge });
   const { writeRow: writeCost } = useStoreHelpers(home.stores.costs$, currentUserId);
-
-  // HOUP-245: delete-undo pill for the hero task list. No tick-off "linger"
-  // tracker needed here — buildHeroItems (packages/core/src/hero.ts) already
-  // keeps a task completed today visible (sunk to the bottom) rather than
-  // hiding it immediately, so there's no hide-on-complete filter to delay.
-  const deletes = useMemo(
-    () => createUndoToastPresenter<HouseholdTask>({ message: deletedLabel, restore: (t) => patchTask(t.id, { deleted: false }) }),
-    [patchTask],
-  );
 
   // ── Section visibility ────────────────────────────────────────────────────
   // A switched-off module counts as hidden for everyone (.docs/modules.md).
@@ -379,8 +373,6 @@ function HomeHub() {
   );
   const todayCount = useMemo(() => todayHeroItems.filter((i) => !i.done).length, [todayHeroItems]);
 
-  const bumpBadge = () => window.dispatchEvent(new Event(HOUSEHOLD_TASKS_CHANGED_EVENT));
-
   // ── Hearth v2 moment: finishing today's last open item shows All clear,
   // once a day (core earnedAllClear; the day it last showed stays on device).
   const [allClearOpen, setAllClearOpen] = useState(false);
@@ -413,8 +405,7 @@ function HomeHub() {
   };
 
   const snoozeTask = (task: HouseholdTask, dur: TaskSnooze) => {
-    snoozeWithUndo(task, dur, today);
-    bumpBadge();
+    taskActions.snooze(task, dur, today);
   };
 
   // ── Task modal state ──────────────────────────────────────────────────────
@@ -506,17 +497,10 @@ function HomeHub() {
     setNewTaskTitle('');
     setIsTaskModalOpen(true);
   };
-  // FLUX-239: persist an inline field edit (due date) from the hero row's hold
-  // quick-edit menu, mirroring the /tasks list's own quick-edit menu.
-  const onHeroUpdate = (item: HeroItem, patch: Partial<HouseholdTask>) => {
-    if (item.task) patchTask(item.task.id, patch);
-  };
   // FLUX-245: soft-delete from the hero row's quick-edit menu, matching the
   // Tasks page's handleRequestDelete (no confirm dialog).
   const onHeroDelete = (item: HeroItem) => {
-    if (!item.task) return;
-    softDeleteTask(item.task.id);
-    deletes.addAndShow(item.task);
+    if (item.task) taskActions.remove(item.task);
   };
 
   // ── Guard: loading / no group ─────────────────────────────────────────────
@@ -605,7 +589,7 @@ function HomeHub() {
                 onToggle={onHeroToggle}
                 onSnooze={onHeroSnooze}
                 onEdit={onHeroEdit}
-                onUpdate={onHeroUpdate}
+                edits={taskActions}
                 groupMembers={groupMembers}
                 onRequestDelete={onHeroDelete}
                 onDismissCalendar={dismissCalendarEvent}
@@ -680,7 +664,7 @@ function HomeHub() {
               onToggle={onHeroToggle}
               onSnooze={onHeroSnooze}
               onEdit={onHeroEdit}
-              onUpdate={onHeroUpdate}
+              edits={taskActions}
               groupMembers={groupMembers}
               onRequestDelete={onHeroDelete}
               onDismissCalendar={dismissCalendarEvent}
@@ -742,9 +726,8 @@ function HomeHub() {
           bumpBadge();
           if (isNew) toastItemAdded(task.title, () => { setEditingTask(task); setIsTaskModalOpen(true); });
         }}
-        onDelete={(taskId) => {
-          softDeleteTask(taskId);
-          if (editingTask) deletes.addAndShow(editingTask);
+        onDelete={() => {
+          if (editingTask) taskActions.remove(editingTask);
           setIsTaskModalOpen(false);
           setEditingTask(undefined);
           setNewTaskTitle('');

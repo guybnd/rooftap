@@ -7,14 +7,13 @@ import type { ScreenPanel } from './screen-panels';
 
 const { save, server } = vi.hoisted(() => ({ save: vi.fn(), server: vi.fn() }));
 vi.mock('./modules-store', () => ({ useModules: () => ({ server }) }));
-vi.mock('./use-user-setting', () => ({ useSaveUserSettings: () => save }));
+vi.mock('./use-user-setting', () => ({ useSaveSettings: () => ({ save }) }));
 
 const { useSavedScreenPanels } = await import('./use-screen-panels');
 
 const panels = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] as unknown as readonly ScreenPanel[];
-const saver = { client: vi.fn(), refresh: vi.fn() };
 const hideA = async () => {
-  const { result } = renderHook(() => useSavedScreenPanels('care', panels, null, saver));
+  const { result } = renderHook(() => useSavedScreenPanels('care', panels, null));
   await act(async () => result.current.panels.toggle('a'));
   return result.current.panels.shown('a');
 };

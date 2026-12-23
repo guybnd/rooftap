@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { assistantConversationFromUrl, onAssistantPopup, openAssistantPopup, snapBubble, bubbleMenuBelow, bubbleMenuChoices } from './assistant-popup';
+import { askAssistant, onAssistantPopup, openAssistantPopup } from '../../assistant-door';
+import { assistantConversationFromUrl, snapBubble, bubbleMenuBelow, bubbleMenuChoices } from './assistant-popup';
 
 describe('assistant popup', () => {
   it('opens only with a host listening', () => {
@@ -10,6 +11,20 @@ describe('assistant popup', () => {
     expect(host).toHaveBeenCalledWith({ ask: 'Who cooks tonight?' });
     stop();
     expect(openAssistantPopup()).toBe(false);
+  });
+
+  it('asks on the chat page when no pop-up is mounted', () => {
+    const go = vi.fn();
+    askAssistant(go, { ask: 'Milk & eggs?' });
+    expect(go).toHaveBeenLastCalledWith('/assistant/new?kind=quick&ask=Milk%20%26%20eggs%3F');
+    askAssistant(go);
+    expect(go).toHaveBeenLastCalledWith('/assistant/new?kind=quick');
+    const host = vi.fn();
+    const stop = onAssistantPopup(host);
+    askAssistant(go, { ask: 'Hi' });
+    expect(host).toHaveBeenCalledWith({ ask: 'Hi' });
+    expect(go).toHaveBeenCalledTimes(2);
+    stop();
   });
 
   it('reads the conversation out of a push link', () => {

@@ -7,6 +7,7 @@
 // (isBillSpend) left out when the person asked. Each app keeps its own rendering.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { feel } from '../../feel';
 import type { CostItem } from '../../types';
 import { useUpOverview } from './up-overview';
 import { isBillSpend, localDayOf, readRecentSpendPrefs, recentBarCount, recentBars, recentSpend, recentWindowStart, type RecentBar, type RecentSpendPrefs, type RecentSpendWindow } from './recent-spend';
@@ -72,13 +73,17 @@ export function useRecentSpend(api: UpBankApi, items: readonly CostItem[], prefs
     windows,
     open: shown,
     toggle: (d) => {
+      feel('select');
       setDay(null);
       setOpen((cur) => (cur === d ? null : d));
     },
     bars,
     payments,
     day,
-    pickDay: (d) => setDay((cur) => (cur === d ? null : d)),
+    pickDay: (d) => {
+      feel('select');
+      setDay((cur) => (cur === d ? null : d));
+    },
     error,
   };
 }

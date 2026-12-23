@@ -60,10 +60,8 @@ import {
   haptics,
   Card,
   HeroLede,
-  POP_FACE,
   POP_LABEL_FACE,
   TodayBar,
-  type NowCardPagerHandle,
   useNowCardLink,
   PopSkyFold,
   LeadingTile,
@@ -78,7 +76,8 @@ import {
   Moment,
   NowCardPager,
   PulseTile,
-  LoadingPage, ScreenBackground,
+  LoadingPage,
+  ScreenBackground,
   TaskChecklistPanel,
   toast,
   ActionMenu,
@@ -122,16 +121,12 @@ import {
   type HeroTypeFilter,
   buildHeroItems,
   buildTodayItems,
-  completion,
   computeAllClearStreak,
   countdownDisplay,
   daysUntilLabel,
   formatMoney,
   goalTone,
   useCurrentCostMonth,
-  buildDayRibbon,
-  skyHeadline,
-  MOTION_DURATIONS_MS,
   hiddenWithDisabledModules,
   useModules,
   useHomeAgenda,
@@ -140,9 +135,9 @@ import {
   UpOverviewProvider,
   useEventSave,
   useStoreHelpers,
-  type TaskSnooze,
   setTaskDone,
-  taskFieldPatch,
+  useTaskRowActions,
+  useSheetValue,
   type HeroItem,
   type HeroRange,
   type HouseholdTask,
@@ -157,11 +152,8 @@ import {
   showMoreLabel,
   heroItemOpenTarget,
   heroItemSectionId,
-  pickNowQueue,
   useMinuteClock,
-  nowCardTiming,
   useHomeData,
-  todayProgress,
   heroItemEnded,
   countPendingDone,
   notePendingDone,
@@ -175,10 +167,8 @@ import {
   whosOnHookBuckets,
   BILLS_DUE_MAX_ROWS,
   type HeroTipGlyph,
-  type TaskRepeatFields,
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
-  weatherWaiting,
   todayBarCardFill,
   type MemberProfiles,
   type HomeSpaceProps,
@@ -193,8 +183,6 @@ import { useDataCache } from '@/lib/data-cache';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { createUndoToastPresenter } from '@/lib/undo-toast';
-import { useTaskSnoozeUndo } from '@/features/tasks/use-task-snooze-undo';
-import { useTaskPrivacy } from '@/features/tasks/use-task-privacy';
 import { useWeather } from '@/features/home/use-weather';
 import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from '@/features/home/sky';
 import { iconAndLabelForCode } from '@/features/home/weather-icons';
@@ -207,7 +195,7 @@ import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowConte
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace } from '@/features/home/home-spaces';
-import { addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, todayBarSegments, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, memberColors } from '@homeup/core';
+import { nextUpCard, nowCardWords, useHomeSky, useNowStack, addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -504,23 +492,9 @@ function HomeSectionBody() {
   const { writeRow: writeCost } = useStoreHelpers(home.stores.costs$, currentUserId);
 
   const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(tasks$, currentUserId);
-  const snoozeWithUndo = useTaskSnoozeUndo(patchRow);
-  const taskPrivacy = useTaskPrivacy(patchRow, currentUserId);
-
-  // HOUP-245: delete-undo pill (no tick-off linger on this screen — the
-  // agenda already keeps a task completed today visible until midnight, see
-  // buildHeroItems' "keep visible only if completed today" gate in hero.ts,
-  // so there's no immediate hide-on-complete for a grace window to cover).
-  const patchRowRef = React.useRef(patchRow);
-  patchRowRef.current = patchRow;
-  const taskDeleteUndo = React.useMemo(
-    () =>
-      createUndoToastPresenter<HouseholdTask>({
-        message: (count) => (count === 1 ? 'Task deleted' : `${count} tasks deleted`),
-        restore: (task) => patchRowRef.current(task.id, { deleted: false }),
-      }),
-    []
-  );
+  // A row's snooze, delete and field changes, as on the Tasks page. No tick-off
+  // linger here: the feed keeps a to-do done today in view until midnight (hero.ts).
+  const taskActions = useTaskRowActions({ patchRow, softDeleteRow, currentUserId });
 
   // ── HOUP-150 (was HOUP-65/FLUX-65): hiddenSections contract — one read, one
   // section-id map, applied everywhere a section can appear on the hub. ──────
@@ -538,8 +512,8 @@ function HomeSectionBody() {
   const { linkedCostOf, saveEvent, deleteEvent } = useEventSave(eventsVisible ? group?.id : undefined, currentUserId, modules.feature('calendar.budget'));
   // Other modules' feed items (bin night): the Home agenda slot, each on its hub feature and section.
   const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden);
-  const [eventModalOpen, setEventModalOpen] = React.useState(false);
-  const [editingEvent, setEditingEvent] = React.useState<GroupEvent | null>(null);
+  // The event sheet: one event, or a new one on a day.
+  const eventSheet = useSheetValue<{ event?: GroupEvent; on?: string }>();
   const unhideEventRef = React.useRef(unhideEvent);
   unhideEventRef.current = unhideEvent;
   const eventHideUndo = React.useMemo(
@@ -650,47 +624,28 @@ function HomeSectionBody() {
       }),
     [pageScrollY]
   );
-  const progress = React.useMemo(() => todayProgress(todayItems, clock), [todayItems, clock]);
   // The open ones, by id: the count takes off those already finished on screen (PendingProgress).
   const openTodayIds = React.useMemo(() => todayItems.filter((i) => !i.done && !heroItemEnded(i, clock)).map((i) => i.id), [todayItems, clock]);
 
   // Hearth v2 (day ribbon): the sky block beside the Hero and its hourly
   // ribbon (features/home/sky.tsx); open/closed is remembered per device.
   const [ribbonOpen, toggleRibbon] = useSkyRibbonOpen();
-  const sky = heroOn('weather') ? weather : null;
-  // The weather is on and has a place but has not loaded yet (it is fetched afresh on every start).
-  const skyWaiting = weatherWaiting(heroOn('weather'), weather, !!weatherError, group?.home_lat, group?.home_lng);
-  // The pill grows out of its waiting place only when that place was on screen (HOUP-764); a pill that is there from the start just arrives.
-  const [skyGrow, setSkyGrow] = React.useState(false);
-  // Only the number head draws the place; once the pill has mounted it has read `grow`, so the latch clears for a later mount.
-  if (numberHead && skyWaiting && !sky && !skyGrow) setSkyGrow(true);
-  React.useEffect(() => {
-    if (sky && skyGrow) setSkyGrow(false);
-  }, [sky, skyGrow]);
-  const skyLine = sky ? skyHeadline(sky, now).text : '';
-  // Weather on but nothing to show: say why instead of leaving the spot empty.
-  const skyNote: 'noLocation' | 'unavailable' | null =
-    !heroOn('weather') || weather
-      ? null
-      : group?.home_lat == null || group?.home_lng == null
-        ? 'noLocation'
-        : weatherError
-          ? 'unavailable'
-          : null;
-  const ribbon = React.useMemo(
-    () =>
-      sky
-        ? buildDayRibbon(
-            sky,
-            todayItems.filter((i) => i.dueTime && !i.done).map((i) => `${todayISOStr}T${i.dueTime}`),
-          )
-        : [],
-    [sky, todayItems, todayISOStr],
-  );
-  const nowQueue = React.useMemo(
-    () => (nextUpEnabled ? pickNowQueue(todayItems, todayISOStr, undefined, clock) : []),
-    [nextUpEnabled, todayItems, todayISOStr, clock]
-  );
+  // Only the number head draws a waiting place for the weather.
+  const { sky, waiting: skyWaiting, grow: skyGrow, headline: skyLine, hours: ribbon, note: skyNote } = useHomeSky({
+    on: heroOn('weather'),
+    weather,
+    failed: !!weatherError,
+    lat: group?.home_lat,
+    lng: group?.home_lng,
+    now,
+    today: todayISOStr,
+    items: todayItems,
+    hasWaitingPlace: numberHead,
+  });
+  // The Now card's queue, and the today bar's mark that follows the card on top (HOUP-884).
+  const { progress, allClear, queue: nowQueue, pager, onTop, bar } = useNowStack({ items: todayItems, today: todayISOStr, now: clock, on: nextUpEnabled });
+  // The mark rides the stack (HOUP-932).
+  const nowLink = useNowCardLink();
 
   // Hearth v2 moment: finishing today's last open item shows All clear,
   // once a day (core earnedAllClear; the day it last showed is kept on device).
@@ -745,28 +700,26 @@ function HomeSectionBody() {
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>('all');
   const [mineOnly, setMineOnly] = React.useState(false);
   const [privateOnly, setPrivateOnly] = React.useState(false);
-  const [modalOpen, setModalOpen] = React.useState(false);
+  // The to-do sheet: one to-do, or a new one due on a day.
+  const taskSheet = useSheetValue<{ task?: HouseholdTask; due?: string }>();
   // Add to a day (the + on a feed day header): a to-do, event, dated
   // checklist or cost, each opened already set to that day.
   const [addOn, setAddOn] = React.useState<{ anchor: ActionMenuAnchor; date: string } | null>(null);
-  const [newTaskDue, setNewTaskDue] = React.useState<string | undefined>();
-  const [newEventOn, setNewEventOn] = React.useState<string | undefined>();
   const [newCostOn, setNewCostOn] = React.useState<string | null>(null);
   // The + on a day heading opens a one-line to-do add under it (1B).
   const [quickDay, setQuickDay] = React.useState<string | null>(null);
   const addOnDayItems = (date: string) => [
     ...(householdVisible
-      ? [{ key: 'todo', label: 'To-do with details', Icon: ListChecks, onPress: () => { setQuickDay(null); setEditingTask(undefined); setNewTaskDue(date); setModalOpen(true); } }]
+      ? [{ key: 'todo', label: 'To-do with details', Icon: ListChecks, onPress: () => { setQuickDay(null); taskSheet.show({ due: date }); } }]
       : []),
     ...(eventsVisible
-      ? [{ key: 'event', label: 'Calendar event', Icon: CalendarDays, onPress: () => { setEditingEvent(null); setNewEventOn(date); setEventModalOpen(true); } }]
+      ? [{ key: 'event', label: 'Calendar event', Icon: CalendarDays, onPress: () => eventSheet.show({ on: date }) }]
       : []),
     ...(gates.checklists
       ? [{ key: 'checklist', label: 'Checklist', Icon: ListTodo, onPress: () => router.push(`/checklists/new?date=${date}` as Href) }]
       : []),
     ...(costsVisible ? [{ key: 'cost', label: 'Cost', Icon: Wallet, onPress: () => setNewCostOn(date) }] : []),
   ];
-  const [editingTask, setEditingTask] = React.useState<HouseholdTask | undefined>();
   // Hearth v2: the shortcut Home is filtered to (its Space, expanded; tap again for the dashboard).
   const [lensKey, setLens] = React.useState<HomeLensKey | null>(null);
 
@@ -1104,8 +1057,7 @@ function HomeSectionBody() {
         openRoute(item.opensAt);
         return;
       }
-      setEditingTask(item.task);
-      setModalOpen(true);
+      taskSheet.show({ task: item.task });
       return;
     }
     if (item.appointment) {
@@ -1124,8 +1076,7 @@ function HomeSectionBody() {
     const target = heroItemOpenTarget(item);
     if (!target) return;
     if (target.kind === 'task') {
-      setEditingTask(target.task);
-      setModalOpen(true);
+      taskSheet.show({ task: target.task });
       return;
     }
     if (target.kind === 'external') {
@@ -1133,26 +1084,6 @@ function HomeSectionBody() {
       return;
     }
     openRoute(target.href);
-  };
-
-  const handleSnooze = (task: HouseholdTask, dur: TaskSnooze) => {
-    snoozeWithUndo(task, dur);
-  };
-
-  // A private to-do moved to someone else becomes shared (private-todo.ts).
-  const handleReassign = taskPrivacy.reassign;
-
-  const handlePriorityChange = (task: HouseholdTask, priority: HouseholdTask['priority']) => {
-    patchRow(task.id, { priority });
-  };
-
-  const handleRecurrenceChange = (task: HouseholdTask, repeat: TaskRepeatFields) => {
-    patchRow(task.id, repeat);
-  };
-
-  const handleFieldChange = (task: HouseholdTask, field: 'title' | 'due_date' | 'notes', value: string) => {
-    const patch = taskFieldPatch(task, field, value);
-    if (patch) patchRow(task.id, patch);
   };
 
   const renderHeroRow = (item: HeroItem) => {
@@ -1166,13 +1097,13 @@ function HomeSectionBody() {
           currentUserId={currentUserId}
           onToggleComplete={handleToggleComplete}
           onEdit={() => openHeroItem(item)}
-          onDelete={(t) => { softDeleteRow(t.id); taskDeleteUndo.addAndShow(t); }}
-          onSnooze={handleSnooze}
-          onReassign={handleReassign}
-          onTogglePrivate={taskPrivacy.togglePrivate}
-          onPriorityChange={handlePriorityChange}
-          onRecurrenceChange={handleRecurrenceChange}
-          onFieldChange={handleFieldChange}
+          onDelete={taskActions.remove}
+          onSnooze={taskActions.snooze}
+          onReassign={taskActions.reassign}
+          onTogglePrivate={taskActions.togglePrivate}
+          onPriorityChange={taskActions.setPriority}
+          onRecurrenceChange={taskActions.setRepeat}
+          onFieldChange={taskActions.setField}
           checklistsById={taskChecklistsVisible ? checklistsById : undefined}
           checklistItemsByChecklistId={taskChecklistsVisible ? checklistItemsByChecklistId : undefined}
         />
@@ -1252,10 +1183,7 @@ function HomeSectionBody() {
         <EventRowGestures
           key={item.id}
           event={event}
-          onEdit={() => {
-            setEditingEvent(event);
-            setEventModalOpen(true);
-          }}
+          onEdit={() => eventSheet.show({ event })}
           onHide={() => {
             hideEvent(event.id);
             eventHideUndo.addAndShow(event.id);
@@ -1269,20 +1197,6 @@ function HomeSectionBody() {
     return <PopStickerRow key={item.id}>{row()}</PopStickerRow>;
   };
 
-  // Round 4 G (HOUP-884): the Now card's place, for the today bar and the Back / Next row. Hooks stay above the early returns.
-  const pager = React.useRef<NowCardPagerHandle>(null);
-  // The today bar's mark rides the stack (HOUP-932).
-  const nowLink = useNowCardLink();
-  const [cardTop, setCardTop] = React.useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
-  // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
-  const [pickedId, setPickedId] = React.useState<string | null>(null);
-  // The last mark's let-go timer: a newer move replaces it, so an old one never clears a newer pick.
-  const markTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onCardTop = React.useCallback((id: string | null, index: number, count: number) => {
-    // While a finished card leaves, the stack reports no top card: the bar's mark stays on it until the next one lands, then slides (HOUP-916).
-    setCardTop((was) => ({ id: id ?? (count > 0 ? was.id : null), index, count }));
-    setPickedId((picked) => (picked === id ? null : picked));
-  }, []);
   if (cacheLoading) {
     return <LoadingPage />;
   }
@@ -1307,31 +1221,22 @@ function HomeSectionBody() {
   // timed items (an overdue item's time is a past day's). A dated
   // checklist's to-do opens its list in place, with its own meter.
   const toNowCard = (item: HeroItem): NowCardPagerItem => {
-    const { countdown, dueSoon, eyebrow } = nowCardTiming(item, now);
-    const section = heroItemSectionId(item);
-    const linkedId = taskChecklistsVisible && item.checklistHref ? item.task?.linked_checklist_id : null;
-    const checklist = linkedId ? checklistsById[linkedId] : undefined;
-    const checklistItems = checklist ? (checklistItemsByChecklistId[checklist.id] ?? []) : [];
+    const { glyph, time, source, checklist, checklistItems, opens, ...words } = nowCardWords(item, now, taskChecklistsVisible ? { byId: checklistsById, itemsById: checklistItemsByChecklistId } : null);
+    const onOpen = opens ? () => openNowItem(item) : undefined;
     return {
-      id: item.id,
-      sectionId: section,
-      Icon: item.type === 'appointment' ? CalendarClock : section === 'household' && item.type === 'reminder' ? Bell : sectionIconFor(section),
-      eyebrow: eyebrow.text,
-      eyebrowTone: eyebrow.tone,
-      title: item.title,
+      ...words,
+      Icon: glyph === 'viewing' ? CalendarClock : glyph === 'reminder' ? Bell : sectionIconFor(words.sectionId),
       meta: (
         <>
-          {item.dueTime && !item.overdue && (
-            <Text className={`text-data-fragment ${dueSoon ? 'text-warning' : 'text-muted-foreground'}`} style={{ fontVariant: ['tabular-nums'] }}>
-              {formatTime12h(item.dueTime)}
-              {countdown && countdown !== 'now' ? ` · ${countdown}` : ''}
+          {time && (
+            <Text className={`text-data-fragment ${time.soon ? 'text-warning' : 'text-muted-foreground'}`} style={{ fontVariant: ['tabular-nums'] }}>
+              {time.text}
             </Text>
           )}
-          {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
+          {source ? <Text className="text-caption text-muted-foreground">{source}</Text> : null}
           {item.module ? moduleRowTrailing(item.module.id, item.module.detail) : null}
         </>
       ),
-      progress: checklist ? completion(checklistItems) : null,
       body: checklist ? (
         <TaskChecklistPanel
           checklist={checklist}
@@ -1340,37 +1245,18 @@ function HomeSectionBody() {
           onOpenFull={() => openNowItem(item)}
         />
       ) : undefined,
-      onOpen: heroItemOpenTarget(item) ? () => openNowItem(item) : undefined,
+      onOpen,
       onComplete: item.task && !item.task.done
         ? () => finishFromNowCard(item.task!)
         : item.module?.completable && !item.done
           ? () => finishModuleItem(item)
           : undefined,
-      footer: item.task ? undefined : (
-        <EventCardFooter item={item} onOpen={heroItemOpenTarget(item) ? () => openNowItem(item) : undefined} />
-      ),
+      footer: item.task ? undefined : <EventCardFooter item={item} onOpen={onOpen} />,
     };
   };
-  const nowCards: NowCardPagerItem[] = nowQueue.map(toNowCard);
-  // Round 4 G (HOUP-884): under Pop the today bar marks the card's item, and the card wears that segment's colour.
-  const queueIds = nowQueue.map((i) => i.id);
-  // The bar's mark sets off with a move the stack takes (a tap, Back or Next), not when the card lands (pick M1, HOUP-916).
-  // It lets go once the move would have landed, in case the stack's own report never names it.
-  const steerMark = (to: string | null | undefined) => {
-    if (!to) return;
-    setPickedId(to);
-    if (markTimer.current) clearTimeout(markTimer.current);
-    markTimer.current = setTimeout(() => setPickedId((picked) => (picked === to ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(to)));
-  };
-  const allClear = progress.left === 0;
-  // A day with nothing left: one full segment (the mock's empty day).
-  // Plain values, not hooks: this runs after the screen's early return for a missing household.
-  const barSegments = allClear ? [{ id: TODAY_BAR_ALL_CLEAR, state: 'done' as const }] : todayBarSegments(todayItems, queueIds, clock);
   // The empty day's card: the next thing coming, on a white card with no slider.
-  const nextUpItem = popSide && allClear && nextUpEnabled ? nextUpAfter(heroItemsFor('upcoming'), todayISOStr) : null;
-  const nextUpCards: NowCardPagerItem[] = nextUpItem
-    ? [{ ...toNowCard(nextUpItem), id: `next:${nextUpItem.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUpItem.dueDate!, todayISOStr) }]
-    : [];
+  const nextUp = popSide && allClear && nextUpEnabled ? nextUpAfter(heroItemsFor('upcoming'), todayISOStr) : null;
+  const pagerCards: NowCardPagerItem[] = nextUp ? [nextUpCard(toNowCard(nextUp), nextUp, todayISOStr)] : nowQueue.map(toNowCard);
   // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
   const cardFill = popSide ? todayBarCardFill(material.look, allClear) : undefined;
   const tomorrowIds = feedGroups.find((g) => g.key === tomorrowISO)?.items.map((i) => i.id);
@@ -1607,17 +1493,7 @@ function HomeSectionBody() {
               {countEnabled && (
                 <PopShrinkPart part="meter" pointerEvents="box-none" style={{ marginTop: POP_TODAY_BAR.topGap - 12, zIndex: 5 /* the hold key draws over what follows */ }}>
                   <ArriveView>
-                    <TodayBar
-                      segments={barSegments}
-                      currentId={allClear ? null : pickedId ?? cardTop.id}
-                      pickable={queueIds}
-                      onPick={(id) => {
-                        const to = pager.current?.goTo(id) ?? null;
-                        steerMark(to);
-                        return to;
-                      }}
-                      link={nowLink}
-                    />
+                    <TodayBar {...bar} link={nowLink} />
                   </ArriveView>
                 </PopShrinkPart>
               )}
@@ -1731,11 +1607,11 @@ function HomeSectionBody() {
             stamped and peels off, after its item has left the queue. With
             nothing to show it renders nothing. */}
         <NowCardPager
-          items={nextUpCards.length ? nextUpCards : nowCards}
+          items={pagerCards}
           style={showIf(popSide || !shownLens)}
           gap={COLUMN_GAP}
           fill={cardFill}
-          onTop={popSide ? onCardTop : undefined}
+          onTop={popSide ? onTop : undefined}
           handle={pager}
           link={nowLink}
         />
@@ -1944,78 +1820,36 @@ function HomeSectionBody() {
         )}
 
         <HouseholdTaskModal
-          key={editingTask?.id ?? `new-${newTaskDue ?? ''}`}
-          initialDueDate={editingTask ? undefined : newTaskDue}
-          open={modalOpen}
-          task={editingTask}
+          key={`task-${taskSheet.key}`}
+          initialDueDate={taskSheet.value?.due}
+          open={taskSheet.open}
+          task={taskSheet.value?.task}
           groupId={group.id}
           currentUserId={currentUserId}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}
-          // HOUP-191: `key={editingTask?.id ?? 'new'}` remounts the sheet
-          // the instant `editingTask` clears — clearing it in the same tick
-          // as `setModalOpen(false)` used to skip the 250ms exit animation
-          // entirely (remounted instance starts already-closed), and on Save
-          // let the store write reorder/remove the row while the old sheet
-          // was still visible above it. Every path below closes immediately
-          // and defers clearing `editingTask` (plus any write) until the
-          // exit animation finishes.
-          onClose={() => {
-            setModalOpen(false);
-            setTimeout(() => {
-              setEditingTask(undefined);
-              setNewTaskDue(undefined);
-            }, MOTION_DURATIONS_MS.exit);
-          }}
-          onSave={(saved) => {
-            setModalOpen(false);
-            setTimeout(() => {
-              writeRow(saved);
-              setEditingTask(undefined);
-              setNewTaskDue(undefined);
-            }, MOTION_DURATIONS_MS.exit);
-          }}
-          onDelete={(taskId) => {
-            setModalOpen(false);
-            const deleted = editingTask;
-            setTimeout(() => {
-              softDeleteRow(taskId);
-              if (deleted) taskDeleteUndo.addAndShow(deleted);
-              setEditingTask(undefined);
-            }, MOTION_DURATIONS_MS.exit);
+          onClose={() => taskSheet.hide()}
+          onSave={(saved) => taskSheet.save(() => writeRow(saved))}
+          onDelete={() => {
+            const deleted = taskSheet.value?.task;
+            taskSheet.save(() => deleted && taskActions.remove(deleted));
           }}
         />
 
         {eventsVisible && (
           <EventModal
-            key={editingEvent?.id ?? `no-event-${newEventOn ?? ''}`}
-            defaultDate={editingEvent ? undefined : newEventOn}
-            open={eventModalOpen}
-            event={editingEvent ?? undefined}
+            key={`event-${eventSheet.key}`}
+            defaultDate={eventSheet.value?.on}
+            open={eventSheet.open}
+            event={eventSheet.value?.event}
             groupId={group.id}
             showBudget={modules.feature('calendar.budget')}
-            costCents={linkedCostOf(editingEvent)?.amount ?? null}
-            onClose={() => {
-              setEventModalOpen(false);
-              setTimeout(() => {
-                setEditingEvent(null);
-                setNewEventOn(undefined);
-              }, MOTION_DURATIONS_MS.exit);
-            }}
-            onSave={(saved, costCents) => {
-              setEventModalOpen(false);
-              setTimeout(() => {
-                saveEvent(saved, costCents);
-                setEditingEvent(null);
-              }, MOTION_DURATIONS_MS.exit);
-            }}
+            costCents={linkedCostOf(eventSheet.value?.event ?? null)?.amount ?? null}
+            onClose={() => eventSheet.hide()}
+            onSave={(saved, costCents) => eventSheet.save(() => saveEvent(saved, costCents))}
             onDelete={() => {
-              setEventModalOpen(false);
-              const deleted = editingEvent;
-              setTimeout(() => {
-                if (deleted) deleteEvent(deleted);
-                setEditingEvent(null);
-              }, MOTION_DURATIONS_MS.exit);
+              const deleted = eventSheet.value?.event;
+              eventSheet.save(() => deleted && deleteEvent(deleted));
             }}
           />
         )}

@@ -5,9 +5,8 @@
 // Native twin: apps/mobile/src/app/shopper/scout/archived.tsx.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { use$ } from '@legendapp/state/react';
 import { ArrowLeft } from "@/components/ui/icons";
-import { scoutRunLists, shopperSearches$, syncStoreNow, useReconnectSync, useScoutOverrides } from '@homeup/core';
+import { useScoutRuns } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { navLinkClickHandler } from '@/lib/view-transitions';
 import { ListGroup } from '@/components/ui/list-item';
@@ -16,11 +15,7 @@ import { ScoutRunRow } from '../../scout-run-row';
 export default function ArchivedScoutPage() {
   const router = useRouter();
   const { group } = useDataCache();
-  const searches$ = shopperSearches$(group?.id);
-  useReconnectSync(searches$);
-  useScoutOverrides();
-  const runs = use$(() => Object.values(searches$.get() ?? {}));
-  const { archived } = scoutRunLists(runs);
+  const { archived, refresh } = useScoutRuns(group?.id);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4 pb-24 md:p-6">
@@ -40,7 +35,7 @@ export default function ArchivedScoutPage() {
       ) : (
         <ListGroup>
           {archived.map((run) => (
-            <ScoutRunRow key={run.id} run={run} onChanged={() => syncStoreNow(searches$)} />
+            <ScoutRunRow key={run.id} run={run} onChanged={refresh} />
           ))}
         </ListGroup>
       )}

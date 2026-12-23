@@ -10,7 +10,7 @@ import { use$ } from '@legendapp/state/react';
 import { CalendarPlus, Sparkles } from '@homeup/ui/src/icons';
 import {
   groupEvents$,
-  MOTION_DURATIONS_MS,
+  useSheetValue,
   linkableEvents,
   storedDocumentOf,
   linkEventTicket,
@@ -61,10 +61,9 @@ export function DocumentCalendarFlow({
   const { saveEvent } = useEventSave(groupId, currentUserId, showBudget);
 
   const [reading, setReading] = React.useState(false);
-  const [form, setForm] = React.useState<{ details: ParsedEventDetails | null; ticket: Document } | null>(null);
-  const [formOpen, setFormOpen] = React.useState(false);
+  const form = useSheetValue<{ details: ParsedEventDetails | null; ticket: Document }>();
 
-  const sheetOpen = !!doc && !formOpen;
+  const sheetOpen = !!doc && !form.open;
   const name = doc ? doc.title || doc.filename : '';
 
   const link = async (event: GroupEvent) => {
@@ -89,14 +88,12 @@ export function DocumentCalendarFlow({
     // The form links the document when the event saves (event-tickets.tsx).
     const ticket = storedDocumentOf(doc);
     if (!ticket) return;
-    setForm({ details: result.ok ? result.details : null, ticket });
-    setFormOpen(true);
+    form.show({ details: result.ok ? result.details : null, ticket });
   };
 
   const closeForm = () => {
-    setFormOpen(false);
+    form.hide();
     onClose();
-    setTimeout(() => setForm(null), MOTION_DURATIONS_MS.exit);
   };
 
   return (
@@ -141,13 +138,13 @@ export function DocumentCalendarFlow({
         </BottomSheetScrollView>
       </BottomSheet>
 
-      {form && groupId && (
+      {form.value && groupId && (
         <EventModal
-          key={form.ticket.id}
-          open={formOpen}
+          key={form.value.ticket.id}
+          open={form.open}
           groupId={groupId}
-          initialDetails={form.details}
-          initialTickets={[form.ticket]}
+          initialDetails={form.value.details}
+          initialTickets={[form.value.ticket]}
           showBudget={showBudget}
           onClose={closeForm}
           onSave={(saved, costCents) => {

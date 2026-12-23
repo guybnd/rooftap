@@ -22,43 +22,33 @@
 // below it, which slides to finish and pages through the next few things.
 // A dated checklist's card opens its list in place, with its own meter.
 
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { usePopLook } from '@/hooks/use-pop-look';
 import { ArrowUpRight, Bell, CalendarClock, MapPin, Navigation, Settings } from "@/components/ui/icons";
 import type { Checklist, ChecklistTaskItem, CostItem, HomeLensKey, HouseholdTask } from '@homeup/core';
 import {
-  buildDayRibbon,
+  nextUpCard,
+  nowCardWords,
+  useHomeSky,
+  useNowStack,
   heroTips,
   isPopTheme,
   themeKit,
-  completion,
   heroItemEventDetails,
-  heroItemOpenTarget,
-  heroItemSectionId,
   mapsDirectionsUrl,
-  pickNowQueue,
-  skyHeadline,
-  todayProgress,
   useModules,
   useCurrentCostMonth,
   isModuleShown,
-  nowCardTiming,
-  rowSourceLabel,
   unassignedCount,
   whosOnHookBuckets,
   type HeroModuleGroup,
   useMinuteClock,
   GRAPHITE_COLORS,
   GRAPHITE_SKY_CHART,
-  weatherWaiting,
   POP_SKY_BAND,
   POP_TODAY_BAR,
   todayBarCardFill,
-  todayBarSegments,
-  feedDayLabel,
-  type TodayBarSegment,
   memberLabel,
-  type NowCardPagerHandle,
   type MemberProfiles,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
@@ -85,7 +75,7 @@ import { PopShrinkHeader, PopShrinkPart } from '@/components/ui/pop-shrink-heade
 import { PopSkyFold } from '@/components/ui/pop-sky-fold';
 import { DESKTOP_MIN_WIDTH, useMediaQuery } from '@/lib/desktop-layout';
 import { DayRibbon, PopHeaderDate, PopSkyBand, SkyBlock, SkyNote, useSkyRibbonOpen } from './sky';
-import { displayLocale, POP_HOME_CHIP, TODAY_BAR_ALL_CLEAR, todayBarPickHoldMs } from '@homeup/core';
+import { displayLocale, POP_HOME_CHIP } from '@homeup/core';
 
 const TIPS_CAP = 2;
 /** Shortcuts (the `home` group) show one compact row of at most three. */
@@ -236,41 +226,33 @@ export function SummaryHero({
 
   const [ribbonPref, toggleRibbon] = useSkyRibbonOpen();
   const ribbonOpen = wide || ribbonPref;
-  const sky = isOn('weather') ? weather : null;
-  // The weather is on and has a place but has not loaded yet.
-  const skyWaiting = weatherWaiting(isOn('weather'), weather, !!weatherError, lat, lng);
-  // The pill grows out of its waiting place only when that place was on screen (HOUP-764).
-  const [skyGrow, setSkyGrow] = useState(false);
-  // Round 4 G (HOUP-884): which card is on top, so the today bar can mark it, and a handle to steer the stack.
-  const pager = useRef<NowCardPagerHandle>(null);
-  // The today bar's mark rides the stack (HOUP-932).
-  const nowLink = useNowCardLink();
-  const [cardTop, setCardTop] = useState<{ id: string | null; index: number; count: number }>({ id: null, index: 0, count: 0 });
-  // A tapped segment shows as the card's at once; the card's own report takes over once it has paged there.
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  // The last mark's let-go timer: a newer move replaces it, so an old one never clears a newer pick.
-  const markTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onCardTop = useCallback((id: string | null, index: number, count: number) => {
-    // While a finished card leaves, the stack reports no top card: the bar's mark stays on it until the next one lands, then slides (HOUP-916).
-    setCardTop((was) => ({ id: id ?? (count > 0 ? was.id : null), index, count }));
-    setPickedId((picked) => (picked === id ? null : picked));
-  }, []);
+  // Graphite (kit head "number", mock .hd/.hn): the weather pill and a round gear in the top row,
+  // the done count and yours under the label beside the number. Only this head draws a waiting place for the weather.
+  const numberHead = themeKit(theme).head === 'number';
+  const { sky, waiting: skyWaiting, grow: skyGrow, headline, hours: ribbon, note: skyNote } = useHomeSky({
+    on: isOn('weather'),
+    weather,
+    failed: !!weatherError,
+    lat,
+    lng,
+    now,
+    today,
+    items: todayItems,
+    long: wide,
+    hasWaitingPlace: numberHead,
+  });
   const showSky = sky != null;
-  const ribbon = sky ? buildDayRibbon(sky, todayItems.filter((i) => i.dueTime && !i.done).map((i) => `${today}T${i.dueTime}`), { long: wide }) : [];
-  const headline = sky ? skyHeadline(sky, ctx.now).text : '';
-  // Weather on but nothing to show: say why instead of leaving the spot empty.
-  const skyNote: 'noLocation' | 'unavailable' | null =
-    !isOn('weather') || weather ? null : lat == null || lng == null ? 'noLocation' : weatherError ? 'unavailable' : null;
 
   // FLUX-269 (Hearth H1/H6): the day group fuses into one whisper + one lede +
   // one people line — each fragment gated on its own module's enabled flag so
   // disabling e.g. just `unassignedNudge` only drops its chip, not the row.
   // Hearth v2: the lede is the Hero count (core todayProgress); the Now card
-  // pages through the next few things (core pickNowQueue).
+  // pages through the next few things.
   const countEnabled = isOn('count');
-  // A finished event counts as done and leaves the Now card (core heroItemEnded).
-  const progress = todayProgress(ctx.todayItems, ctx.now);
-  const nowQueue = isOn('nextUp') ? pickNowQueue(ctx.todayItems, today, undefined, ctx.now) : [];
+  // A finished event counts as done and leaves the Now card. The today bar's mark follows the card on top (core useNowStack).
+  const { progress, allClear, queue: nowQueue, pager, onTop, bar } = useNowStack({ items: todayItems, today, now, on: isOn('nextUp') });
+  // The mark rides the stack (HOUP-932).
+  const nowLink = useNowCardLink();
 
   const { assigneeIds, countFor } = whosOnHookBuckets(ctx.todayItems, ctx.currentUserId, ctx.memberProfiles);
   const showWhosOnHook = isOn('whosOnHook') && assigneeIds.length > 0;
@@ -290,14 +272,6 @@ export function SummaryHero({
   // The header folds on a phone-width page only (the mock is a phone): a narrow desktop window keeps it still.
   const phoneWidth = useMediaQuery(`(max-width: ${DESKTOP_MIN_WIDTH - 1}px)`);
 
-  // Graphite (kit head "number", mock .hd/.hn): the weather pill and a round gear in the top row,
-  // the done count and yours under the label beside the number.
-  const numberHead = themeKit(theme).head === 'number';
-  // Only the number head draws the place; once the pill has mounted it has read `grow`, so the latch clears for a later mount.
-  if (numberHead && skyWaiting && !sky && !skyGrow) setSkyGrow(true);
-  useEffect(() => {
-    if (sky && skyGrow) setSkyGrow(false);
-  }, [sky, skyGrow]);
   const mine = ctx.currentUserId ? countFor(ctx.currentUserId) : 0;
   const lede = !countEnabled ? null : progress.left === 0 ? (
     <HeroLede value="All clear" caption={progress.done > 0 ? `${progress.done} done today` : 'Nothing on today'} />
@@ -330,60 +304,29 @@ export function SummaryHero({
 
   // One page per queued item: its section tile, what kind of "now" it is, and
   // a coarse countdown on a timed item, warning-tinted within the hour.
+  const lists = checklistsById ? { byId: checklistsById, itemsById: checklistItemsByChecklistId ?? {} } : null;
   const toNowCard = (item: HeroItem): NowCardPagerItem => {
-    const { countdown, dueSoon, eyebrow } = nowCardTiming(item, ctx.now);
-    const section = heroItemSectionId(item);
-    const linkedId = item.checklistHref ? item.task?.linked_checklist_id : null;
-    const checklist = linkedId ? checklistsById?.[linkedId] : undefined;
-    const checklistItems = checklist ? (checklistItemsByChecklistId?.[checklist.id] ?? []) : [];
+    const { glyph, time, source, checklist, checklistItems, opens, ...words } = nowCardWords(item, now, lists);
+    const onOpen = opens ? () => onOpenItem(item) : undefined;
     return {
-      id: item.id,
-      sectionId: section,
-      Icon: item.type === 'appointment' ? CalendarClock : section === 'household' && item.type === 'reminder' ? Bell : sectionIconFor(section),
-      eyebrow: eyebrow.text,
-      eyebrowTone: eyebrow.tone,
-      title: item.title,
+      ...words,
+      Icon: glyph === 'viewing' ? CalendarClock : glyph === 'reminder' ? Bell : sectionIconFor(words.sectionId),
       meta: (
         <>
-          {item.dueTime && !item.overdue && (
-            <span className={cn('font-mono text-xs font-medium tabular-nums', dueSoon ? 'text-warning' : 'text-muted-foreground')}>
-              {formatTime12h(item.dueTime)}
-              {countdown && countdown !== 'now' ? ` · ${countdown}` : ''}
-            </span>
-          )}
+          {time && <span className={cn('font-mono text-xs font-medium tabular-nums', time.soon ? 'text-warning' : 'text-muted-foreground')}>{time.text}</span>}
           {item.module && <ModuleRowTrailing moduleId={item.module.id} detail={item.module.detail} />}
-          {rowSourceLabel(item) && <span className="text-xs text-muted-foreground">{rowSourceLabel(item)}</span>}
+          {source && <span className="text-xs text-muted-foreground">{source}</span>}
         </>
       ),
-      progress: checklist ? completion(checklistItems) : null,
       body: checklist ? <TaskChecklistPanel checklist={checklist} items={checklistItems} currentUserId={currentUserId} /> : undefined,
-      onOpen: heroItemOpenTarget(item) ? () => onOpenItem(item) : undefined,
+      onOpen,
       onComplete: (item.task && !item.task.done) || (item.module?.completable && !item.done) ? () => onCompleteItem(item) : undefined,
-      footer: item.task || item.module ? undefined : (
-        <EventCardFooter item={item} onOpen={heroItemOpenTarget(item) ? () => onOpenItem(item) : undefined} />
-      ),
+      footer: item.task || item.module ? undefined : <EventCardFooter item={item} onOpen={onOpen} />,
     };
   };
-  const nowCards: NowCardPagerItem[] = nowQueue.map(toNowCard);
-  // Round 4 G (HOUP-884): under Pop the today bar marks the card's item, and the card wears that segment's colour.
-  const allClear = progress.left === 0;
-  const queueIds = nowQueue.map((i) => i.id);
-  // The bar's mark sets off with a move the stack takes (a tap, Back or Next), not when the card lands (pick M1, HOUP-916).
-  // It lets go once the move would have landed, in case the stack's own report never names it.
-  const steerMark = (to: string | null | undefined) => {
-    if (!to) return;
-    setPickedId(to);
-    if (markTimer.current) clearTimeout(markTimer.current);
-    markTimer.current = setTimeout(() => setPickedId((picked) => (picked === to ? null : picked)), todayBarPickHoldMs(cardTop.index, queueIds.indexOf(to)));
-  };
-  const barSegments: TodayBarSegment[] = allClear ? [{ id: TODAY_BAR_ALL_CLEAR, state: 'done' }] : todayBarSegments(ctx.todayItems, queueIds, ctx.now);
-  const nextUpCards: NowCardPagerItem[] =
-    popSide && allClear && nextUp && isOn('nextUp')
-      ? [{ ...toNowCard(nextUp), id: `next:${nextUp.id}`, eyebrow: 'Next up', eyebrowTone: 'muted', onComplete: undefined, footer: undefined, meta: feedDayLabel(nextUp.dueDate!, today) }]
-      : [];
+  const pagerCards: NowCardPagerItem[] = popSide && allClear && nextUp && isOn('nextUp') ? [nextUpCard(toNowCard(nextUp), nextUp, today)] : nowQueue.map(toNowCard);
   // At night the empty day's card keeps its own colour: a white card would be the brightest thing on a dark page.
   const cardFill = popSide ? todayBarCardFill(look, allClear) : undefined;
-  const pagerCards = nextUpCards.length ? nextUpCards : nowCards;
 
   const ribbonNode =
     showSky && ribbonOpen && ribbon.length > 0 ? (
@@ -394,7 +337,7 @@ export function SummaryHero({
   const nowNode =
     (popSide || !lens) && pagerCards.length > 0 ? (
       <div>
-        <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onCardTop : undefined} handle={pager} link={nowLink} />
+        <NowCardPager items={pagerCards} finishAs={wide ? 'button' : 'slide'} fitActive fill={cardFill} onTop={popSide ? onTop : undefined} handle={pager} link={nowLink} />
       </div>
     ) : null;
   const aside = wide && (ribbonNode || nowNode || (band && beside));
@@ -561,17 +504,7 @@ export function SummaryHero({
                 Click a segment for its card; hold for the key. A day with nothing left is one full segment. */}
             {countEnabled && (
               <PopShrinkPart part="meter" className="relative z-10" style={{ marginTop: POP_TODAY_BAR.topGap - 12 }}>
-                <TodayBar
-                  segments={barSegments}
-                  currentId={allClear ? null : pickedId ?? cardTop.id}
-                  pickable={queueIds}
-                  onPick={(id) => {
-                    const to = pager.current?.goTo(id) ?? null;
-                    steerMark(to);
-                    return to;
-                  }}
-                  link={nowLink}
-                />
+                <TodayBar {...bar} link={nowLink} />
               </PopShrinkPart>
             )}
           </>

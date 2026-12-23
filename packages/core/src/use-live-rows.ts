@@ -4,9 +4,9 @@
 // search results, the changes under an Assistant reply), for both apps: each
 // row's record and what its buttons do. The apps draw the rows.
 
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { setTaskDone } from './modules/household/set-task-done';
-import { createTaskSnoozeUndo } from './modules/household/task-list-view';
+import { useTaskRowActions } from './modules/household/use-task-row-actions';
 import { deleteCostReminders } from './modules/costs/cost-reminders';
 import { finishesSetupRoom } from './modules/setup/setup-list-view';
 import { groceryMatchIndex } from './modules/groceries/grocery-match';
@@ -23,7 +23,7 @@ import { useToday } from './hooks/use-today';
 import { useModules } from './modules-store';
 import { syncedGroupId } from './store-modules';
 import type { Checklist, ChecklistTaskItem, CostItem, HouseholdTask, Recipe, RecipeIngredient, SetupItem } from './types';
-import { createUndoPatchPresenter, createUndoToastPresenter, undoToast } from './undo-toast';
+import { undoToast } from './undo-toast';
 
 /** Rows by id, the first row winning for an id (as `find` does). */
 function byId<T extends { id: string }>(rows: readonly T[]): Map<string, T> {
@@ -43,8 +43,8 @@ const NO_ITEMS: ChecklistTaskItem[] = [];
 const NO_INGREDIENTS: RecipeIngredient[] = [];
 
 /** `onTasksChanged` runs after a to-do was ticked, deleted or brought back (the web's tab badge listens). */
-export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
-  const { groupId, tasks, groceries, costItems, setupItems, recipes, checklists, shopperWants } = stores;
+export function useLiveRows(stores: LiveStores & { currentUserId: string | null }, onTasksChanged?: () => void) {
+  const { groupId, currentUserId, tasks, groceries, costItems, setupItems, recipes, checklists, shopperWants } = stores;
   const { patchTask, softDeleteTask, patchCost, softDeleteCost, patchSetup, softDeleteSetup } = stores;
   const modules = useModules();
   const today = useToday();
@@ -73,21 +73,7 @@ export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
   }, [checklistItems]);
   const ingredientsByRecipe = useMemo(() => gather(ingredients, (i) => i.recipe_id), [ingredients]);
 
-  const latest = useRef({ patchTask, onTasksChanged });
-  latest.current = { patchTask, onTasksChanged };
-  const snooze = useMemo(() => createTaskSnoozeUndo(createUndoPatchPresenter<HouseholdTask>, patchTask), [patchTask]);
-  // Quick deletes share one message with a count, and one Undo.
-  const deletedTasks = useMemo(
-    () =>
-      createUndoToastPresenter<HouseholdTask>({
-        message: (count) => (count === 1 ? 'Task deleted' : `${count} tasks deleted`),
-        restore: (task) => {
-          latest.current.patchTask(task.id, { deleted: false });
-          latest.current.onTasksChanged?.();
-        },
-      }),
-    [],
-  );
+  const taskActions = useTaskRowActions({ patchRow: patchTask, softDeleteRow: softDeleteTask, currentUserId, onChanged: onTasksChanged });
 
   return {
     task: (id: string) => tasksById.get(id),
@@ -114,12 +100,8 @@ export function useLiveRows(stores: LiveStores, onTasksChanged?: () => void) {
       setTaskDone(task, !task.done);
       onTasksChanged?.();
     },
-    snoozeTask: snooze,
-    deleteTask: (task: HouseholdTask) => {
-      softDeleteTask(task.id);
-      onTasksChanged?.();
-      deletedTasks.addAndShow(task);
-    },
+    /** A to-do row's snooze, delete and field changes, as on the Tasks page. */
+    taskActions,
     /** Deletes a cost and its reminders, with Undo for the cost. */
     deleteCost: (item: CostItem) => {
       feel('remove');

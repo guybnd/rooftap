@@ -74,8 +74,6 @@ export const COST_LINE_SHADES = ['opacity-100', 'opacity-70', 'opacity-50', 'opa
 
 export const GOAL_STATUS_DOT_CLASS: Record<GoalStatusLine['tone'], string> = { success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', neutral: 'bg-muted-foreground' };
 
-export type CostsView = 'plan' | 'money';
-
 export const MAKE_COST_CADENCE_WORD: Record<MakeCostPreview['cadence'], string> = {
   weekly: 'a week',
   fortnightly: 'a fortnight',

@@ -4,11 +4,10 @@
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { use$ } from '@legendapp/state/react';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowLeft } from '@homeup/ui/src/icons';
 import { ListGroup, ScreenBackground, Text } from '@homeup/ui';
-import { scoutRunLists, shopperSearches$, syncStoreNow, useReconnectSync, useScoutOverrides } from '@homeup/core';
+import { useScoutRuns } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { ScoutRunRow } from '@/features/shopper/scout-run-row';
 
@@ -16,11 +15,7 @@ export default function ArchivedScoutScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group } = useDataCache();
-  const searches$ = shopperSearches$(group?.id);
-  useReconnectSync(searches$);
-  useScoutOverrides();
-  const runs = use$(() => Object.values(searches$.get() ?? {}));
-  const { archived } = scoutRunLists(runs);
+  const { archived, refresh } = useScoutRuns(group?.id);
 
   return (
     <ScreenBackground>
@@ -46,7 +41,7 @@ export default function ArchivedScoutScreen() {
                 key={run.id}
                 run={run}
                 onPress={() => router.push(`/shopper/scout/${run.id}` as Href)}
-                onChanged={() => syncStoreNow(searches$)}
+                onChanged={refresh}
               />
             ))}
           </ListGroup>

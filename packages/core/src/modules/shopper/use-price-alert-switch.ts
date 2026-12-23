@@ -4,13 +4,13 @@
 
 import { useModules } from '../../modules-store';
 import type { UserSettings } from '../../types';
-import { useUserSetting, type UserSettingSaver } from '../../use-user-setting';
+import { useUserSetting } from '../../use-user-setting';
 import { priceAlertsOn } from './price-alert';
 
 /** What the switch shows and does, or null where there is no Shopper or the server can't send it. */
-export function usePriceAlertSwitch(settings: UserSettings | null | undefined, saver: UserSettingSaver) {
+export function usePriceAlertSwitch(settings: UserSettings | null | undefined) {
   const modules = useModules();
-  const [on, setOn] = useUserSetting('price_alerts', priceAlertsOn(settings), saver);
+  const [on, setOn] = useUserSetting('price_alerts', priceAlertsOn(settings));
   if (!modules.enabled.has('shopper') || !modules.server('shopper.price-alerts')) return null;
   return {
     title: 'Price drops to your target',

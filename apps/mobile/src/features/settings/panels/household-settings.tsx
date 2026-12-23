@@ -8,7 +8,6 @@ import { View } from 'react-native';
 import { BellRing } from '@homeup/ui/src/icons';
 import { Text, FieldRow, FormSection, Input } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { DEFAULT_UPCOMING_WINDOW_DAYS, useDaysSetting, useModules, useUserSetting } from '@homeup/core';
 import { SavingHint, SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
@@ -19,7 +18,7 @@ export function HouseholdSettings() {
   const lead = useDaysSetting(userSettings, 'reminder_lead_days', { fallback: DEFAULT_LEAD_DAYS, min: 0 });
   const upcoming = useDaysSetting(userSettings, 'tasks_upcoming_days', { fallback: DEFAULT_UPCOMING_WINDOW_DAYS, min: 1 });
   const canStartPrivate = useModules().server('tasks.default-private');
-  const [startPrivate, setStartPrivate] = useUserSetting('tasks_default_private', userSettings?.tasks_default_private, useSettingsApp());
+  const [startPrivate, setStartPrivate] = useUserSetting('tasks_default_private', userSettings?.tasks_default_private);
 
   return (
     <SettingsPanel icon={BellRing} title="Task defaults">

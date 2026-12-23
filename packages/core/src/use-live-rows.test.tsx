@@ -22,9 +22,9 @@ vi.mock('./modules/costs/cost-reminders', () => ({ deleteCostReminders: state.re
 const message = vi.fn();
 const task = (id: string) => ({ id, title: id, done: false, deleted: false }) as unknown as HouseholdTask;
 
-function stores(over: Partial<LiveStores> = {}): LiveStores {
+function stores(over: Partial<LiveStores> = {}): LiveStores & { currentUserId: string | null } {
   const writes = Object.fromEntries(['writeTask', 'patchTask', 'softDeleteTask', 'patchCost', 'softDeleteCost', 'patchSetup', 'softDeleteSetup'].map((k) => [k, vi.fn()]));
-  return { groupId: 'g', tasks: [], groceries: [], costItems: [], setupItems: [], recipes: [], checklists: [], shopperWants: [], ...writes, ...over } as unknown as LiveStores;
+  return { groupId: 'g', currentUserId: 'me', tasks: [], groceries: [], costItems: [], setupItems: [], recipes: [], checklists: [], shopperWants: [], ...writes, ...over } as unknown as LiveStores & { currentUserId: string | null };
 }
 
 describe('useLiveRows', () => {
@@ -39,8 +39,8 @@ describe('useLiveRows', () => {
     const s = stores({ tasks: [task('a'), task('b')] });
     const changed = vi.fn();
     const { result } = renderHook(() => useLiveRows(s, changed));
-    act(() => result.current.deleteTask(task('a')));
-    act(() => result.current.deleteTask(task('b')));
+    act(() => result.current.taskActions.remove(task('a')));
+    act(() => result.current.taskActions.remove(task('b')));
     expect(message.mock.calls.map(([m]) => m)).toEqual(['Task deleted', '2 tasks deleted']);
     act(() => message.mock.calls[1][1].action.run());
     expect(s.patchTask).toHaveBeenCalledWith('a', { deleted: false });

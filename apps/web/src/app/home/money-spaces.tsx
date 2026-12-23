@@ -13,36 +13,15 @@
 // from core home-lens.ts. Category hues key those bars only (a chart series,
 // as on the Costs page); bill rows lead with a neutral glyph chip (H2).
 
-import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Receipt, Wallet } from "@/components/ui/icons";
-import type { CostInsightMarks, CostItem, Group } from '@homeup/core';
-import {
-  CATEGORY_COLOR,
-  SPACE_COLLAPSED_ROWS,
-  buildBillsLens,
-  buildBudgetLens,
-  costItems$,
-  daysUntilLabel,
-  formatMoney,
-  goalStatus,
-  goalTone,
-  monthLongName,
-  readRecentSpendPrefs,
-  useCurrentCostMonth,
-  useInsightMarks,
-  useModules,
-  useMonthTotals,
-  useStoreHelpers,
-  MONEY_SPACE_FILL_CLASS,
-} from '@homeup/core';
+import { CATEGORY_COLOR, billsSpace, useBudgetSpace, type CostItem, type Group } from '@homeup/core';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { CostModal } from '@/app/costs/cost-modal';
 import { CategoryGlyph } from '@/app/costs/category-glyph';
 import { CostsGlanceCard } from '@/app/costs/costs-glance';
 import { GoalStatusLines } from '@/app/costs/goal-status';
 import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings } from '@/lib/use-save-settings';
 import { HubTile, TileHeader, stopNav } from './hub-shared';
 
 export function BudgetSpace({
@@ -61,52 +40,36 @@ export function BudgetSpace({
   now: Date;
 }) {
   const router = useRouter();
-  const modules = useModules();
   const { userSettings } = useDataCache();
-  const { writeRow } = useStoreHelpers(costItems$(group.id), currentUserId);
-  const [modalOpen, setModalOpen] = useState(false);
-  const month = useCurrentCostMonth(costItems);
-  const lens = buildBudgetLens(costItems, budgetCents, now, useMonthTotals(costItems));
-  // Before the bank's payments are in (month null) no total shows: one without them jumps once they land.
-  const status = month ? goalStatus(month, budgetCents, now) : [];
-  const tone = month ? goalTone(month, budgetCents, now) : 'neutral';
-  const discount = lens.endingDiscounts[0];
-  const bars = expanded && month ? lens.categories : [];
-  const openCosts = () => router.push('/costs');
-
-  // Worth a look keeps the marks Costs keeps (user_settings.money_insight_marks).
-  const insightsOn = modules.feature('hub.money-insights');
-  const { save } = useSaveSettings();
-  const saveMarks = useCallback((marks: CostInsightMarks) => save({ money_insight_marks: marks }), [save]);
-  const [marks, onMarks] = useInsightMarks(userSettings?.money_insight_marks, modules.server('costs.insight-marks') ? saveMarks : null);
+  const { figure, meter, askForGoal, status, discountNote, bars, glance, addCost, sheet } = useBudgetSpace({
+    group,
+    currentUserId,
+    costItems,
+    budgetCents,
+    expanded,
+    now,
+    settings: userSettings,
+    openCosts: () => router.push('/costs'),
+    exitMs: 0,
+  });
 
   return (
     <HubTile href="/costs" ariaLabel="Budget" sectionId="costs">
       <TileHeader sectionId="costs" Icon={Wallet} title="Budget" />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          {month ? (
+          {figure ? (
             <p className="tabular-nums">
-              <span className="font-heading text-2xl font-bold tracking-tight text-foreground">{formatMoney(month.paidCents)}</span>{' '}
-              <span className="text-xs text-muted-foreground">
-                {budgetCents != null ? `of ${formatMoney(budgetCents)}` : `spent in ${monthLongName(month.month)}`}
-              </span>
+              <span className="font-heading text-2xl font-bold tracking-tight text-foreground">{figure.paid}</span>{' '}
+              <span className="text-xs text-muted-foreground">{figure.of}</span>
             </p>
           ) : (
             <span className="block h-8 w-36 animate-pulse rounded-md bg-muted" aria-label="Reading your bank payments" />
           )}
-          {!month ? null : budgetCents != null ? (
-            // Solid: paid so far. Faint: what is still to come this month.
-            <ProgressBar value={month.paidCents} expected={month.expectedCents} total={budgetCents} fillClassName={MONEY_SPACE_FILL_CLASS[tone]} status={tone === "success" ? "fine" : undefined} className="h-[3px]" />
-          ) : (
-            <p className="text-xs text-muted-foreground">Set a monthly budget in Costs to track spend against it.</p>
-          )}
+          {meter && <ProgressBar {...meter} className="h-[3px]" />}
+          {askForGoal && <p className="text-xs text-muted-foreground">Set a monthly budget in Costs to track spend against it.</p>}
           <GoalStatusLines lines={status} />
-          {discount && (
-            <p className="text-xs text-warning">
-              {discount.label} discount ends {daysUntilLabel(discount.days)}.
-            </p>
-          )}
+          {discountNote && <p className="text-xs text-warning">{discountNote}</p>}
         </div>
         {bars.length > 0 && (
           <ul className="flex flex-col gap-3" aria-label="By category">
@@ -114,11 +77,11 @@ export function BudgetSpace({
               <li key={c.key} className="flex flex-col gap-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="truncate text-foreground">{c.label}</span>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatMoney(c.cents)}</span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{c.amount}</span>
                 </div>
                 <ProgressBar
-                  value={c.cents}
-                  total={lens.spentCents}
+                  value={c.value}
+                  total={c.total}
                   fillClassName={c.key === 'rest' ? 'bg-foreground/45' : CATEGORY_COLOR[c.key].fill}
                   className="h-[3px]"
                 />
@@ -127,22 +90,12 @@ export function BudgetSpace({
           </ul>
         )}
         <div className="-mx-4 cursor-auto" {...stopNav} onKeyDown={(e) => e.stopPropagation()}>
-          <CostsGlanceCard
-            bare
-            items={costItems}
-            goalCents={budgetCents}
-            current
-            recentPrefs={readRecentSpendPrefs(userSettings?.costs_recent_spend)}
-            insights={insightsOn ? { marks, onMarks, onRemind: null } : null}
-            onOpenPayments={openCosts}
-            onOpenItem={openCosts}
-            onOpenCategory={openCosts}
-          />
+          <CostsGlanceCard {...glance} />
         </div>
         <button
           onClick={(e) => {
             e.stopPropagation();
-            setModalOpen(true);
+            addCost();
           }}
           className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full bg-muted px-3.5 text-xs font-medium text-foreground hover:bg-muted/70"
         >
@@ -150,26 +103,14 @@ export function BudgetSpace({
         </button>
       </div>
       <div {...stopNav}>
-        <CostModal
-          key={modalOpen ? 'open' : 'closed'}
-          isOpen={modalOpen}
-          groupId={group.id}
-          onClose={() => setModalOpen(false)}
-          onSave={(saved) => {
-            writeRow(saved);
-            setModalOpen(false);
-          }}
-        />
+        <CostModal key={sheet.key} isOpen={sheet.open} groupId={group.id} onClose={sheet.close} onSave={sheet.onSave} />
       </div>
     </HubTile>
   );
 }
 
 export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]; expanded: boolean; now: Date }) {
-  const lens = buildBillsLens(costItems, now);
-  const rows = expanded ? lens.rows : lens.rows.slice(0, SPACE_COLLAPSED_ROWS);
-  const byId = new Map(costItems.map((c) => [c.id, c]));
-  const hidden = lens.rows.length - rows.length;
+  const { empty, due, rows, hidden } = billsSpace(costItems, expanded, now);
 
   return (
     <HubTile href="/costs" ariaLabel="Bills" sectionId="costs">
@@ -179,39 +120,30 @@ export function BillsSpace({ costItems, expanded, now }: { costItems: CostItem[]
         title="Bills"
         right={<span className="text-xs text-muted-foreground">Next 30 days</span>}
       />
-      {lens.rows.length === 0 ? (
+      {empty ? (
         <p className="text-sm text-muted-foreground">No bills due in the next 30 days.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {lens.dueCount > 0 && (
+          {due && (
             <p className="tabular-nums">
-              <span className="font-heading text-2xl font-bold tracking-tight text-foreground">{formatMoney(lens.totalCents)}</span>{' '}
-              <span className="text-xs text-muted-foreground">
-                due across {lens.dueCount} {lens.dueCount === 1 ? 'bill' : 'bills'}
-              </span>
+              <span className="font-heading text-2xl font-bold tracking-tight text-foreground">{due.total}</span>{' '}
+              <span className="text-xs text-muted-foreground">{due.across}</span>
             </p>
           )}
           <ul className="flex flex-col divide-y divide-border">
-            {rows.map((row) => {
-              const cost = byId.get(row.costId);
-              return (
-                <li key={row.key} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                  {cost && <CategoryGlyph category={cost.category} />}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm font-medium text-foreground">{row.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      <span className={row.discountEnding ? 'text-warning' : undefined}>
-                        {row.discountEnding ? `Discount ends ${daysUntilLabel(row.days)}` : daysUntilLabel(row.days)}
-                      </span>
-                      {row.provider && <> · {row.provider}</>}
-                    </span>
-                  </div>
-                  {row.cents != null && (
-                    <span className="shrink-0 font-mono text-sm tabular-nums text-foreground">{formatMoney(row.cents)}</span>
-                  )}
-                </li>
-              );
-            })}
+            {rows.map((row) => (
+              <li key={row.key} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                {row.category && <CategoryGlyph category={row.category} />}
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-sm font-medium text-foreground">{row.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    <span className={row.warn ? 'text-warning' : undefined}>{row.when}</span>
+                    {row.provider && <> · {row.provider}</>}
+                  </span>
+                </div>
+                {row.amount && <span className="shrink-0 font-mono text-sm tabular-nums text-foreground">{row.amount}</span>}
+              </li>
+            ))}
           </ul>
           {hidden > 0 && <p className="text-xs text-muted-foreground tabular-nums">+{hidden} more</p>}
         </div>

@@ -309,3 +309,41 @@ export function foldBarCategories(
     }),
   };
 }
+
+/** Where a line comes from, said by its small icon. */
+export const COST_SOURCE_LABEL: Record<string, string> = { up: 'From your bank', csv: 'From a file', manual: 'Added by hand' };
+
+/** A line that comes back: a recurring cost, or one added by hand with a cadence. */
+export function costLineRepeats(l: Pick<CostMonthLine, 'kind' | 'item'>): boolean {
+  return l.kind === 'recurring' || (!!l.item && l.kind === 'cost' && l.item.cadence !== 'one_off');
+}
+
+/** The month bar's scale: how far along it `cents` sits, against the goal or what the month should end at. */
+export function monthMeterShare(month: Pick<CostMonth, 'expectedCents'>, goalCents: number | null): (cents: number) => `${number}%` {
+  const max = Math.max(goalCents ?? 0, month.expectedCents, 1);
+  return (cents) => `${Math.min(100, (cents / max) * 100)}%`;
+}
+
+export interface MonthChartInput {
+  months: CostMonth[];
+  goalCents: number | null;
+  /** Show this category alone (costCategoryKey). */
+  focus: string | null;
+  height: number;
+  /** Pop: at most three colours, named in a legend. */
+  fold: boolean;
+}
+
+/** The chart of the months on both apps: the bars, their heights and what the legend names. */
+export function monthChart({ months, goalCents, focus, height, fold }: MonthChartInput) {
+  const ranks = lineRanks(months, focus);
+  const bars = months.map((m) => monthBar(m, focus, ranks));
+  const max = Math.max(focus ? 0 : goalCents ?? 0, ...bars.map((b) => Math.max(b.paid, b.drawn) + b.toCome), 1);
+  return {
+    bars,
+    heightOf: (cents: number) => Math.round((cents / max) * height),
+    /** The name of the category shown alone. */
+    focusLabel: focus ? costCategoryLabel(focus === 'none' ? null : (focus as CostCategory)) : null,
+    folded: fold && !focus ? foldBarCategories(bars) : null,
+  };
+}

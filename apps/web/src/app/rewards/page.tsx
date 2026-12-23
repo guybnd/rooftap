@@ -31,7 +31,6 @@ import {
   MICRO_LABEL_CLASS,
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { useSettingsApp } from "@/lib/use-save-settings";
 import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { OpenLink } from '@/components/open-link';
 import { PageHead } from '@/components/ui/page-head';
@@ -54,7 +53,7 @@ import { SkeletonPage } from "@/components/ui/skeleton";
 
 export default function RewardsPage() {
   const { group, currentUserId, loading: cacheLoading, userSettings } = useDataCache();
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('rewards', REWARDS_PANELS, userSettings?.screen_panels);
   const currency = useHouseholdCurrency();
   const symbol = currencySymbol(currency);
   const rewards = useRewards(group?.id, currentUserId);

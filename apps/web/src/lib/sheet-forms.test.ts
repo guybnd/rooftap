@@ -31,6 +31,7 @@ const SAVES_SAFELY: Record<string, string> = {
   'packages/core/src/modules/documents/use-document-form.ts': 'documentEditPatch compares with the document as it opened',
   'packages/core/src/modules/recipes/use-ingredient-form.ts': 'hands up a patch of its three fields, not a row',
   'packages/core/src/modules/shopper/use-scout-form.ts': 'only starts a new search, never edits one',
+  'packages/core/src/modules/shopper/use-shopper-item.ts': 'its form only adds a price, never edits one',
 };
 
 /** The state one file keeps itself. */

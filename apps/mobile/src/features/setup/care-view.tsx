@@ -44,7 +44,6 @@ import {
   type GroupMember,
   type MemberProfiles,
   CARE_MODES,
-  useToday,
 } from '@homeup/core';
 import { PageScroll } from '@/components/page-scroll';
 import { sectionIconFor } from '@/lib/section-icons';
@@ -52,7 +51,6 @@ import { CareJobSheet } from './care-job-sheet';
 import { CareKpiGrid, CareYearStrip, WearBar } from './care-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
-import { useSettingsApp } from '@/lib/use-save-settings';
 import { FocusScroll, FocusTarget, useFocusId } from '@/components/focus-flash';
 
 const DUE_TONE = { overdue: 'text-destructive', soon: 'text-warning', later: 'text-muted-foreground' } as const;
@@ -140,7 +138,7 @@ export function CareView({
   const page = useCarePage({ groupId, currentUserId, region, memberProfiles, setupRooms });
   const { care, southern, today, mode, setMode, overview, due, seasons, rooms, starter } = page;
   const { userSettings } = useDataCache();
-  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('care', CARE_PANELS, userSettings?.screen_panels, useSettingsApp());
+  const { panels, sheet: panelsSheet, choose: choosePanels } = useSavedScreenPanels('care', CARE_PANELS, userSettings?.screen_panels);
   const { onClose: closeJobSheet, ...jobSheet } = page.jobSheet;
   const [menu, setMenu] = React.useState<{ job: CareJob; anchor: ActionMenuAnchor } | null>(null);
   const sheetPicker = useCarePicker(page.jobs, region, false);

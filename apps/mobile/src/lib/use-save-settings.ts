@@ -6,7 +6,7 @@ import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 configureSettingNotSaved((message) => toast.error(message));
 
 /** What core's settings hooks need from this app. */
-export function useSettingsApp() {
+function useSettingsApp() {
   const { refresh } = useDataCache();
   return { client: getCurrentSupabaseClient, refresh };
 }

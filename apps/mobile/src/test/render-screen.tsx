@@ -7,6 +7,7 @@ import { fakeSupabase, type Tables } from './fake-supabase';
 import { screenState } from './screen-state';
 // Configures the store environment (mocked in screen-setup.tsx) before any store is read.
 import '@/lib/legend/environment';
+import '@/lib/use-save-settings';
 
 let groups = 0;
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useDataCache } from "@/lib/data-cache";
-import { useSettingsApp } from "@/lib/use-save-settings";
 import { upBankApi } from "@/lib/up-bank-client";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -72,7 +71,6 @@ export function CostsRecentSettings() {
   const [stored, setStored] = useUserSetting(
     "costs_recent_spend",
     userSettings?.costs_recent_spend,
-    useSettingsApp(),
     modules.server("costs.recent-spend"),
   );
   if (!modules.server("connectors.up-bank")) return null;
@@ -121,7 +119,7 @@ export function CostsSubscriptionsSettings() {
   const { userSettings } = useDataCache();
   const modules = useModules();
   const on = modules.isEnabled("money-insights") && modules.server("costs.insight-marks");
-  const [marks, setMarks] = useUserSetting("money_insight_marks", userSettings?.money_insight_marks, useSettingsApp());
+  const [marks, setMarks] = useUserSetting("money_insight_marks", userSettings?.money_insight_marks);
   if (!on) return null;
 
   return (
@@ -143,7 +141,7 @@ export function CostsSummariesSettings() {
   const modules = useModules();
   const on = modules.isEnabled("money-insights") && modules.isEnabled("assistant") && modules.server("costs.money-summaries");
   const upBank = modules.server("connectors.up-bank");
-  const [stored, setStored] = useUserSetting("money_summaries", userSettings?.money_summaries, useSettingsApp());
+  const [stored, setStored] = useUserSetting("money_summaries", userSettings?.money_summaries);
   const [status, setStatus] = useState<UpBankStatus | null>(null);
   useEffect(() => {
     if (on && upBank) upBankApi.status().then(setStatus, () => {});

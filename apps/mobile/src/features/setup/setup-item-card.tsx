@@ -6,7 +6,7 @@
 // (Checklists/Costs idiom); priority and store show as plain meta text here.
 // The overflow "More actions" trigger replaces PopMenu with a BottomSheet
 // action sheet (Set status / Edit / Open link / Move up-down / Delete).
-import { closeThenCommit } from '@/features/tasks/deferred-sheet-close';
+import { closeSheetThen } from '@homeup/core';
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -365,7 +365,7 @@ function SetupItemCardView({
           ))}
           {/* HOUP-895 (add B): Add a comment right under the status verbs. Open
               once the menu sheet has gone, so two sheets never overlap. */}
-          <RowMenuItem action={commentRowAction(commentCount, openComments)} onPress={() => closeThenCommit(setMenuOpen, openComments)} />
+          <RowMenuItem action={commentRowAction(commentCount, openComments)} onPress={() => closeSheetThen(setMenuOpen, openComments)} />
           <ListItem
             onPress={() => {
               onEdit(item);

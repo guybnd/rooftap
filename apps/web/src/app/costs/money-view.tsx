@@ -17,43 +17,31 @@
 // the sheet opens the line to edit it.
 // Native twin: apps/mobile/src/features/costs/money-view.tsx.
 
-import { useState } from 'react';
-import { toast } from '@/lib/toast';
 import { OfflineNote } from '@/components/ui/offline-note';
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import {
   CATEGORY_META,
   formatMoney,
-  groupByDay,
   bankDayLabel,
   monthLabel,
-  paymentCategoryLabel,
   shiftMonth,
-  useUpConnected,
   bankDataOn,
   useUpOverview,
+  signedAmount,
   useMoneyTransactions,
+  type MoneyPaymentRow,
   useTransactionSheet,
-  bankRowMeta,
   type BankTransactionPatch,
   type BankTransactionView,
   type CostItem,
-  costPaymentMenu,
-  likelyCostCategories,
   useCostCategoryChoices,
   useModules,
-  type CostCategory,
-  type RowMenu,
-  type CostsView,
   MAKE_COST_CADENCE_WORD,
-  type CategoryPick,
-  type CostRowSheetState,
   useToday,
   useReachable,
 } from '@homeup/core';
 import { CategoryGrid, CategoryPickerSheet } from './category-picker';
 import { CostRowShell, CostRowSheet } from './cost-row-sheet';
-import { commit, tick } from '@/lib/haptics';
 import { upBankApi } from '@/lib/up-bank-client';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -63,39 +51,6 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-
-export function CostsViewSwitch({ value, onChange }: { value: CostsView; onChange: (v: CostsView) => void }) {
-  const connected = useUpConnected();
-  const { linking, scope, setScope } = useUpOverview();
-  if (!connected || !linking) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <SegmentedControl
-        ariaLabel="Costs view"
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: 'plan', label: 'Plan' },
-          { value: 'money', label: 'Money' },
-        ]}
-        className="flex-1 sm:max-w-xs"
-      />
-      {/* Household (joint, shared) or Mine (personal accounts) for the Up card and Money. */}
-      {scope && (
-        <SegmentedControl
-          ariaLabel="Whose money"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'household', label: 'Household' },
-            { value: 'mine', label: 'Mine' },
-          ]}
-          size="sm"
-        />
-      )}
-    </div>
-  );
-}
 
 export function MoneyView({
   items,
@@ -112,6 +67,7 @@ export function MoneyView({
 }) {
   const reachable = useReachable();
   const { status, data, month, setMonth, error: readError, connected } = useUpOverview();
+  const money = useMoneyTransactions(upBankApi, items, nameOf);
   const {
     rows,
     error,
@@ -124,54 +80,16 @@ export function MoneyView({
     setCategory,
     direction,
     setDirection,
-    itemById,
-    categoryOf,
     load,
     apply,
-    moveTo,
     madeCost,
     accounts,
     total,
     open,
     shown,
     income,
-  } = useMoneyTransactions(upBankApi, items, (m) => toast(m));
-  const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
-  const [pick, setPick] = useState<CategoryPick | null>(null);
-  const quickMove = useModules().server('costs.quick-move');
-  const choices = useCostCategoryChoices();
+  } = money;
   const thisMonth = `${useToday().slice(0, 7)}-01`;
-
-  const canMove = (t: BankTransactionView) => t.mine && quickMove && t.amountCents < 0 && !t.isTransfer;
-  const pickFor = (t: BankTransactionView) => {
-    const current = categoryOf(t);
-    setPick({
-      title: `Move ${t.description}`,
-      current,
-      likely: likelyCostCategories({ sourceCategory: t.category }, current, null, choices),
-      scope: { label: `Every payment at ${t.description}`, hint: 'Off moves this payment only' },
-      onPick: (c, whole) => void moveTo(t, c, whole),
-    });
-  };
-  const menuFor = (t: BankTransactionView) =>
-    costPaymentMenu({
-      t,
-      category: categoryOf(t),
-      choices,
-      quickMove,
-      onMove: (c) => void moveTo(t, c, false),
-      onOpen: () => setOpenId(t.id),
-      onHide: t.mine ? () => void apply(t.id, { hidden: !t.hidden }) : null,
-    });
-  const sheetFor = (t: BankTransactionView) => {
-    commit();
-    setRowSheet({
-      category: categoryOf(t),
-      amount: `${t.amountCents > 0 ? '+' : ''}${formatMoney(Math.abs(t.amountCents))}`,
-      meta: bankRowMeta(t, t.costItemId ? itemById.get(t.costItemId) ?? null : null, paymentCategoryLabel(t, categoryOf(t)), t.mine ? null : nameOf(t.userId)),
-      menu: menuFor(t),
-    });
-  };
 
   if (status && !bankDataOn(status)) return <p className="text-sm text-muted-foreground">Connect your bank or import a statement in Settings, Connectors to see your money here.</p>;
   if (!data && !reachable) return connected ? <OfflineNote about="bank" /> : null;
@@ -307,23 +225,12 @@ export function MoneyView({
         </p>
       ) : (
         <div className="rounded-3xl border border-border/60 bg-card shadow-[var(--card-shadow)]">
-          {groupByDay(shown).map((g) => (
+          {money.days.map((g) => (
             <div key={g.label}>
               <p className="px-4 pb-1 pt-3 text-xs text-muted-foreground">{g.label}</p>
               <div className="divide-y divide-border/60">
                 {g.rows.map((t) => (
-                  <MoneyRow
-                    key={t.id}
-                    t={t}
-                    line={t.costItemId ? itemById.get(t.costItemId) ?? null : null}
-                    categoryLabel={paymentCategoryLabel(t, categoryOf(t))}
-                    owner={t.mine ? null : nameOf(t.userId)}
-                    onOpen={() => setOpenId(t.id)}
-                    onToggleHidden={t.mine ? () => apply(t.id, { hidden: !t.hidden }) : undefined}
-                    onMove={canMove(t) ? () => pickFor(t) : undefined}
-                    menu={() => menuFor(t)}
-                    onSheet={() => sheetFor(t)}
-                  />
+                  <MoneyRow key={t.id} t={t} row={money.paymentRow(t)} />
                 ))}
               </div>
             </div>
@@ -332,7 +239,7 @@ export function MoneyView({
       )}
       {!showHidden && rows && rows.length > 0 && (
         <p className="text-center text-xs text-muted-foreground">
-          {quickMove ? 'Swipe right to move a payment, left to hide it. Right-click or hold one for more.' : 'Swipe left to hide a payment. Tap one to file it under a cost.'}
+          {money.quickMove ? 'Swipe right to move a payment, left to hide it. Right-click or hold one for more.' : 'Swipe left to hide a payment. Tap one to file it under a cost.'}
         </p>
       )}
 
@@ -343,56 +250,38 @@ export function MoneyView({
         onClose={() => setOpenId(null)}
         onPatch={(patch) => open && apply(open.id, patch)}
         onMadeCost={madeCost}
-        onOpenItem={onOpenItem}
+        onOpenItem={(item) => {
+          setOpenId(null);
+          onOpenItem(item);
+        }}
         onSetAmount={onSetAmount}
         onShopMoved={() => void load()}
       />
-      <CostRowSheet state={rowSheet} choices={choices} onClose={() => setRowSheet(null)} />
-      <CategoryPickerSheet pick={pick} choices={choices} onClose={() => setPick(null)} />
+      <CostRowSheet state={money.rowSheet} choices={money.choices} onClose={money.closeRowSheet} />
+      <CategoryPickerSheet pick={money.pick} choices={money.choices} onClose={money.closePick} />
     </div>
   );
 }
 
-function MoneyRow({
-  t,
-  line,
-  categoryLabel,
-  owner,
-  onOpen,
-  onToggleHidden,
-  onMove,
-  menu,
-  onSheet,
-}: {
-  t: BankTransactionView;
-  line: CostItem | null;
-  categoryLabel: string | null;
-  owner: string | null;
-  onOpen: () => void;
-  onToggleHidden?: () => void;
-  onMove?: () => void;
-  menu: () => RowMenu;
-  onSheet: () => void;
-}) {
+function MoneyRow({ t, row }: { t: BankTransactionView; row: MoneyPaymentRow }) {
   return (
     <CostRowShell
       label={t.description}
       className="hover:bg-muted/40"
-      onOpen={onOpen}
-      menu={menu}
-      onSheet={onSheet}
-      onMove={onMove}
-      away={onToggleHidden ? { label: t.hidden ? 'Show' : 'Hide', kind: 'hide' } : null}
-      onAway={onToggleHidden}
+      onOpen={row.open}
+      menu={row.menu}
+      onSheet={row.sheet}
+      onMove={row.move}
+      away={row.toggleHidden ? { label: t.hidden ? 'Show' : 'Hide', kind: 'hide' } : null}
+      onAway={row.toggleHidden}
     >
     <div className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">{t.description}</p>
-        <p className="truncate text-xs text-muted-foreground">{bankRowMeta(t, line, categoryLabel, owner)}</p>
+        <p className="truncate text-xs text-muted-foreground">{row.meta}</p>
       </div>
       <span className={cn('text-sm tabular-nums', t.amountCents > 0 ? 'text-success' : 'text-foreground')}>
-        {t.amountCents > 0 ? '+' : ''}
-        {formatMoney(Math.abs(t.amountCents))}
+        {signedAmount(t.amountCents)}
       </span>
     </div>
     </CostRowShell>
@@ -423,7 +312,7 @@ export function TransactionSheet({
 }) {
   const quickMove = useModules().server('costs.quick-move');
   const choices = useCostCategoryChoices();
-  const sheet = useTransactionSheet(upBankApi, { t, items, quickMove, onPatch, onMadeCost, onShopMoved, notify: (m) => toast(m) });
+  const sheet = useTransactionSheet(upBankApi, { t, items, quickMove, onPatch, onMadeCost, onShopMoved });
   const {
     note,
     setNote,
@@ -449,10 +338,6 @@ export function TransactionSheet({
     paid,
     setAlways,
   } = sheet;
-  const moveTo = (c: CostCategory) => {
-    tick();
-    void sheet.moveTo(c);
-  };
 
   return (
     <BottomSheet
@@ -467,8 +352,7 @@ export function TransactionSheet({
         <div className="space-y-3 pb-2 pt-1">
           <div>
             <p className={cn('text-4xl font-extrabold tabular-nums', t.amountCents > 0 ? 'text-success' : 'text-foreground')}>
-              {t.amountCents > 0 ? '+' : ''}
-              {formatMoney(Math.abs(t.amountCents))}
+              {signedAmount(t.amountCents)}
             </p>
             <p className="text-base font-semibold text-foreground">{t.description}</p>
             <p className="text-xs text-muted-foreground">
@@ -504,7 +388,7 @@ export function TransactionSheet({
                 </button>
                 {moving && (
                   <div className="space-y-2 px-3 pb-3">
-                    <CategoryGrid choices={choices} current={category} onPick={(c) => void moveTo(c)} />
+                    <CategoryGrid choices={choices} current={category} onPick={(c) => void sheet.moveTo(c)} />
                     <div className="flex min-h-12 items-center gap-3 px-1">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-foreground">Every payment at {t.description}</p>

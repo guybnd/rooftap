@@ -31,62 +31,20 @@ import {
   SkeletonPage,
   PageHead,
 } from '@homeup/ui';
-import {
-  checklists$,
-  checklistItems$,
-  householdTasks$,
-  useReconnectSync,
-  useStoreLoaded,
-  useModules,
-  startChecklistAgain,
-  type Checklist,
-  type ChecklistTaskItem,
-  pageReady,
-} from '@homeup/core';
+import { useChecklistsPage, type Checklist } from '@homeup/core';
 import { PageList, PageListTop } from '@/components/page-scroll';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { ChecklistRow } from '@/features/checklists/checklist-row';
 import { FirstSteps } from '@/components/first-steps';
-import { useRows } from '@homeup/core';
 
 export default function ChecklistsSectionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
-  // Modules: "Start again" re-links a dashboard to-do only with Tasks and
-  // Checklists on (module-features.ts). Off: no task is read or written.
-  const syncTask = useModules().feature('tasks.checklists');
-
-  const lists$ = checklists$(group?.id);
-  const items$ = checklistItems$(group?.id);
-  const tasks$ = householdTasks$(syncTask ? group?.id : undefined);
-  useReconnectSync(lists$);
-  useReconnectSync(items$);
-  useReconnectSync(tasks$);
-
-  const storeLoaded = useStoreLoaded(lists$, items$);
-
-  // useRows: the same rows until one really changes, so the memos below hold.
-  const listRows = useRows(lists$);
-  const lists = React.useMemo(
-    () => [...listRows].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
-    [listRows]
-  );
-  const allItems = useRows(items$);
-
-  const itemsByList = React.useMemo(() => {
-    const m = new Map<string, ChecklistTaskItem[]>();
-    for (const it of allItems) {
-      const arr = m.get(it.checklist_id) ?? [];
-      arr.push(it);
-      m.set(it.checklist_id, arr);
-    }
-    return m;
-  }, [allItems]);
-
-  const active = React.useMemo(() => lists.filter((l) => !l.completed_at), [lists]);
-  const completed = React.useMemo(() => lists.filter((l) => l.completed_at), [lists]);
+  const openList = React.useCallback((id: string) => router.push(`/checklists/${id}` as Href), [router]);
+  const page = useChecklistsPage({ groupId: group?.id, currentUserId, openList });
+  const { active, completed, itemsOf, startAgain } = page;
 
   // HOUP-208: flatten active/completed groups into one FlashList data array
   // (the HOUP-205/206 pattern).
@@ -104,14 +62,6 @@ export default function ChecklistsSectionScreen() {
   // Each row's card, so a card moves as one in the page's arrive (HOUP-783).
   const cards = useListCards(flatData);
 
-  // "Start again": clone a completed list into a fresh unchecked run, archive
-  // the source, re-link a dashboard to-do if it had one, and open the new run.
-  const startAgain = React.useCallback(
-    (source: Checklist) =>
-      router.push(`/checklists/${startChecklistAgain(source, { linkTasks: syncTask, userId: currentUserId }).id}` as Href),
-    [currentUserId, syncTask, router],
-  );
-
   // Stable between renders that change no row: FlashList then skips the rows.
   const renderItem = React.useCallback<ListRenderItem<SectionRow<Checklist>>>(({ item: row, index }) => {
     const prev = index > 0 ? flatData[index - 1] : undefined;
@@ -128,15 +78,15 @@ export default function ChecklistsSectionScreen() {
       <ListSlice card={cards.get(row.id) ?? row.id} pos={row.pos} className={spacing}>
         <ChecklistRow
           list={list}
-          items={itemsByList.get(list.id) ?? []}
-          onPress={() => router.push(`/checklists/${list.id}` as Href)}
+          items={itemsOf(list.id)}
+          onPress={() => openList(list.id)}
           onStartAgain={list.completed_at ? () => startAgain(list) : undefined}
         />
       </ListSlice>
     );
-  }, [flatData, cards, itemsByList, router, startAgain]);
+  }, [flatData, cards, itemsOf, openList, startAgain]);
 
-  if (cacheLoading || !pageReady(storeLoaded, lists)) {
+  if (cacheLoading || !page.ready) {
     return (
       <SkeletonPage />
     );
@@ -150,15 +100,13 @@ export default function ChecklistsSectionScreen() {
     <PageHead
       title="Checklists"
       actions={<AddButton onPress={() => router.push('/checklists/new' as Href)} accessibilityLabel="New checklist" />}
-      value={active.length}
-      label="active"
-      caption={completed.length > 0 ? `${completed.length} done` : undefined}
+      {...page.hero}
     />
   );
 
   const listHeader = (
     <PageListTop>
-      {lists.length === 0 && (
+      {page.empty && (
         <EmptyState
           icon={ListChecks}
           title="No checklists yet"

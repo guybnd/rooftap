@@ -2,12 +2,13 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onAssistantPopup } from './assistant-door';
 import type { GlobalHit } from './hooks/use-global-search-index';
 import { buildLibraryMap } from './modules/groceries/item-library';
 import { useGroceryItemForm } from './modules/groceries/use-grocery-item-form';
 import { useCaptureSheet } from './use-capture-sheet';
 
-const state = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, on: ['groceries'], popup: true, ask: true, opened: vi.fn(), storesFor: vi.fn(), auxFor: vi.fn(), refreshAux: vi.fn(), libMap: new Map() }));
+const state = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, on: ['groceries'], ask: true, opened: vi.fn(), storesFor: vi.fn(), auxFor: vi.fn(), refreshAux: vi.fn(), libMap: new Map() }));
 vi.mock('./data/stores', () => {
   const store = (name: string) => () => ({ peek: () => Object.fromEntries((state.rows[name] ?? []).map((r) => [(r as { id: string }).id, r])) });
   return { householdTasks$: store('tasks'), groceryItems$: store('groceries'), costItems$: store('costs'), setupItems$: store('setup') };
@@ -18,7 +19,8 @@ vi.mock('./modules-store', () => ({ useModules: () => ({ feature: () => state.as
 vi.mock('./store-modules', () => ({ syncedGroupId: () => 'g' }));
 vi.mock('./modules/setup/use-setup-list', () => ({ useSetupStores: (id: string | null) => (state.storesFor(id), { stores: [], addStore: vi.fn() }) }));
 vi.mock('./modules/groceries/use-grocery-aux', () => ({ useGroceryAux: (id: string | null) => (state.auxFor(id), { customAisles: [{ name: 'Pets' }], libMap: state.libMap, refresh: state.refreshAux }) }));
-vi.mock('./modules/assistant/assistant-popup', () => ({ openAssistantPopup: (r: unknown) => (state.opened(r), state.popup) }));
+
+let popupHost: (() => void) | null = null;
 
 function render(query = '') {
   const close = vi.fn();
@@ -29,7 +31,9 @@ function render(query = '') {
 describe('useCaptureSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.assign(state, { popup: true, ask: true });
+    state.ask = true;
+    popupHost?.();
+    popupHost = onAssistantPopup(state.opened);
     state.rows = {
       tasks: [{ id: 't1', title: 'Fix tap', deleted: false }],
       groceries: [{ id: 'g1', name: 'Milk', deleted: false }, { id: 'g2', name: 'Eggs', deleted: true }],
@@ -67,7 +71,7 @@ describe('useCaptureSheet', () => {
     expect(state.opened).toHaveBeenCalledWith({ ask: 'what is for dinner?' });
     expect(close).toHaveBeenCalledOnce();
     expect(go).not.toHaveBeenCalled();
-    state.popup = false;
+    popupHost?.();
     act(() => result.current.ask('a & b'));
     expect(go).toHaveBeenLastCalledWith('/assistant/new?kind=quick&ask=a%20%26%20b');
     act(() => result.current.openChat());

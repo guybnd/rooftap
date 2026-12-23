@@ -2,7 +2,8 @@
 // month (features/costs/costs-overview.tsx): spent out of the goal and what
 // the month should end at, income, a chart of the months that picks the
 // month for the whole page, and the categories opening into their shops,
-// recurring costs and costs added by hand. Every figure comes from core
+// recurring costs and costs added by hand. What it holds and does is
+// core useCostsPage, shared with the web. Every figure comes from core
 // costMonth, so Home, the digest and the assistant agree with it. With Up
 // connected, "All payments" in the ⋯ menu shows every payment as a list
 // (money-view.tsx). Web twin: apps/web/src/app/costs/page.tsx.
@@ -11,57 +12,18 @@ import { Pressable, View, type ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { ChevronLeft, X } from '@homeup/ui/src/icons';
-import { Text, Button, Card, LeadingTile, ScreenBackground, haptics, toast, GroupLabel, SkeletonPage } from '@homeup/ui';
-import {
-  apartments$,
-  costItems$,
-  costSectionSuggestions,
-  formatMoney,
-  setupItems$,
-  useReconnectSync,
-  useStoreHelpers,
-  useStoreLoaded,
-  useModules,
-  useUpConnected,
-  useUpOverview,
-  UpOverviewProvider,
-  CostCategoriesProvider,
-  createManualReminder,
-  reminderKey,
-  toISODate,
-  type Apartment,
-  type CostInsightMarks,
-  readRecentSpendPrefs,
-  COSTS_PANELS,
-  useScreenPanels,
-  type ScreenPanelsPrefs,
-  type SubscriptionLine,
-  type CostCategory,
-  type CostItem,
-  newCostLine,
-  rentCostLine,
-  setupCostLine,
-  type NewCostLine,
-  useInsightMarks,
-  useCostItems,
-  pageReady,
-  memberLabel,
-  useCostArchive
-} from '@homeup/core';
-import { useDataCache } from '@/lib/data-cache';
-import { useSaveSettings } from '@/lib/use-save-settings';
-import { NoGroupScreen } from '@/components/no-group-screen';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { randomUUID } from '@/lib/uuid';
-import { CostModal } from '@/features/costs/cost-modal';
-import { CostsOverview } from '@/features/costs/costs-overview';
-import { upBankApi } from '@/features/costs/up-bank-api';
-import { MoneyView } from '@/features/costs/money-view';
-import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
-import { sectionIconFor } from '@/lib/section-icons';
-import { useRows } from '@homeup/core';
+import { Text, Button, Card, LeadingTile, ScreenBackground, GroupLabel, SkeletonPage } from '@homeup/ui';
+import { type CostsPage, CostCategoriesProvider, UpOverviewProvider, useCostsPage, useModules, useUpConnected, useUpOverview } from '@homeup/core';
 import { CommentLink } from '@/components/comment-link';
 import { FocusScroll, useFocusId } from '@/components/focus-flash';
+import { NoGroupScreen } from '@/components/no-group-screen';
+import { CostModal } from '@/features/costs/cost-modal';
+import { CostsOverview } from '@/features/costs/costs-overview';
+import { MoneyView } from '@/features/costs/money-view';
+import { upBankApi } from '@/features/costs/up-bank-api';
+import { useModuleSettingsSheet } from '@/features/settings/module-settings-sheet';
+import { useDataCache } from '@/lib/data-cache';
+import { sectionIconFor } from '@/lib/section-icons';
 
 // The bank overview wraps the whole screen so every figure can read the payments.
 export default function CostsSectionScreen() {
@@ -82,222 +44,39 @@ function CostsScreenBody() {
   // A link to one cost line (?focus=<id>, the Assistant's rows): open its category, scroll to it and flash it.
   const focusId = useFocusId();
   const scrollRef = React.useRef<ScrollView>(null);
-  const { group, currentUserId, userSettings, memberProfiles, loading: cacheLoading } = useDataCache();
-
-  const items$ = costItems$(group?.id);
-  useReconnectSync(items$);
-  const { writeRow, patchRow } = useStoreHelpers(items$, currentUserId);
-
-  // The same array while the lines stay, so the chart's twelve months are
-  // not worked out again when a sheet opens or the data cache moves (HOUP-967).
-  const items = useCostItems(items$);
-  const storeLoaded = useStoreLoaded(items$);
-
-  // "From your other sections" data sources (HOUP-174).
-  const modules = useModules();
-  const suggestRent = modules.feature('costs.suggest-rent');
-  const suggestSetup = modules.feature('costs.suggest-setup');
-  const apts$ = apartments$(suggestRent ? group?.id : undefined);
-  const apartments = useRows(apts$);
-  const setup$ = setupItems$(suggestSetup ? group?.id : undefined);
-  const setupRows = useRows(setup$);
-  const setupTotalCents = React.useMemo(() => setupRows.reduce((sum, i) => sum + (i.est_price ?? 0), 0) * 100, [setupRows]);
-
-  // The monthly goal in cents, set in Costs settings (module-settings.ts).
-  const goal = userSettings?.costs_budget_monthly ?? null;
+  const { group, currentUserId, userSettings, memberProfiles, loading } = useDataCache();
   const settings = useModuleSettingsSheet('costs');
-  const [hideSectionSuggestions, setHideSectionSuggestions] = React.useState(false);
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [editingItem, setEditingItem] = React.useState<CostItem | undefined>();
-  const [newCategory, setNewCategory] = React.useState<CostCategory | undefined>();
-  const [payments, setPayments] = React.useState(false);
-  // Two "Add" opens in a row both key to 'new': this nonce remounts the form each time.
-  const [addNonce, setAddNonce] = React.useState(0);
+  const page = useCostsPage({ group, currentUserId, memberProfiles, userSettings, loading });
 
-  // Hydrate once.
-  const hydrated = React.useRef(false);
-  React.useEffect(() => {
-    if (cacheLoading || hydrated.current) return;
-    hydrated.current = true;
-    if (userSettings?.costs_hide_section_suggestions != null) setHideSectionSuggestions(userSettings.costs_hide_section_suggestions);
-  }, [cacheLoading, userSettings]);
-
-  const { save: persistSettings } = useSaveSettings();
-
-  // Money insights: what this person hid and the subscriptions they kept
-  // (user_settings.money_insight_marks). Older servers lack the column: the
-  // marks then last until the screen closes.
-  const insightsOn = modules.isEnabled('money-insights');
-  const canSaveMarks = modules.server('costs.insight-marks');
-  const canSavePanels = modules.server('screen-panels');
-  const savePanels = React.useCallback((next: ScreenPanelsPrefs) => persistSettings({ screen_panels: next }), [persistSettings]);
-  const panels = useScreenPanels('costs', COSTS_PANELS, userSettings?.screen_panels, canSavePanels ? savePanels : null);
-  const saveMarks = React.useCallback((marks: CostInsightMarks) => persistSettings({ money_insight_marks: marks }), [persistSettings]);
-  const [insightMarks, updateMarks] = useInsightMarks(userSettings?.money_insight_marks, canSaveMarks ? saveMarks : null);
-  // Assistant summaries (money-summary.ts) and recent spending (recent-spend.ts) are set in Costs settings.
-  const canSummarise = insightsOn && modules.isEnabled('assistant');
-  const recentPrefs = readRecentSpendPrefs(userSettings?.costs_recent_spend);
-  const remindToCancel = React.useCallback(
-    async (sub: SubscriptionLine) => {
-      if (!group?.id || !sub.item) return;
-      const due = new Date();
-      due.setDate(due.getDate() + 3);
-      try {
-        await createManualReminder(getCurrentSupabaseClient(), {
-          groupId: group.id,
-          templateKey: reminderKey('cost', sub.item.id, 'cancel'),
-          title: `Cancel ${sub.name}?`,
-          dueDate: toISODate(due),
-          assignedTo: currentUserId ?? null,
-          notes: 'From Worth a look on Costs.',
-        });
-        haptics.success();
-        toast.success(`Reminder added for ${sub.name}`);
-      } catch {
-        toast.error("Couldn't add the reminder.");
-      }
-    },
-    [group?.id, currentUserId],
-  );
-
-  const dismissSectionSuggestions = () => {
-    setHideSectionSuggestions(true);
-    void persistSettings({ costs_hide_section_suggestions: true }).then((saved) => {
-      if (!saved) setHideSectionSuggestions(false);
-    });
-  };
-
-  const openItem = (it: CostItem) => {
-    setEditingItem(it);
-    setModalOpen(true);
-  };
-  const openNew = (category?: CostCategory) => {
-    setEditingItem(undefined);
-    setNewCategory(category);
-    setAddNonce((n) => n + 1);
-    setModalOpen(true);
-  };
-  const { canArchive, archive: archiveCost, archived } = useCostArchive(items, patchRow);
-  const archive = (item: CostItem, away: boolean) => {
-    if (away) haptics.remove();
-    else haptics.success();
-    archiveCost(item, away);
-  };
-
-  const chosenApt = apartments.find((a) => a.id === group?.chosen_apartment_id);
-  const rentWeeklyCents = chosenApt?.rent_per_week ? Math.round(chosenApt.rent_per_week * 100) : 0;
-  const { rent: showRentSuggestion, setup: showSetupSuggestion } = costSectionSuggestions({
-    items,
-    rentWeeklyCents,
-    setupTotalCents,
-    rentEnabled: suggestRent,
-    setupEnabled: suggestSetup,
-  });
-
-  const addLine = (line: NewCostLine) => {
-    if (!group?.id) return;
-    writeRow(newCostLine(line, { id: randomUUID(), groupId: group.id, createdBy: currentUserId }));
-  };
-
-  const addRentLine = () => {
-    if (!rentWeeklyCents) return;
-    addLine(rentCostLine(rentWeeklyCents));
-  };
-
-  const addSetupLine = () => {
-    if (!setupTotalCents) return;
-    addLine(setupCostLine(setupTotalCents));
-  };
-
-  if (cacheLoading || !pageReady(storeLoaded, items)) {
-    return (
-      <SkeletonPage />
-    );
-  }
-
-  if (!group) {
-    return <NoGroupScreen />;
-  }
-
-  const suggestions = !hideSectionSuggestions && (showRentSuggestion || showSetupSuggestion) ? (
-    <Card size="sm" className="rounded-3xl">
-      <View className="flex-row items-center justify-between gap-2 px-4">
-        <GroupLabel>From your other sections</GroupLabel>
-        <Pressable onPress={dismissSectionSuggestions} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss">
-          <X size={16} className="text-muted-foreground" />
-        </Pressable>
-      </View>
-      {showRentSuggestion && (
-        <View className="flex-row items-center gap-3 px-4">
-          <LeadingTile sectionId="search" Icon={sectionIconFor('search')} size="sm" />
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm font-medium text-foreground" numberOfLines={1}>Rent</Text>
-            <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-              {formatMoney(rentWeeklyCents)}/wk · chosen home
-            </Text>
-          </View>
-          <Button size="sm" variant="outline" onPress={addRentLine}>
-            Add as rent
-          </Button>
-        </View>
-      )}
-      {showSetupSuggestion && (
-        <View className="flex-row items-center gap-3 px-4">
-          <LeadingTile sectionId="setup" Icon={sectionIconFor('setup')} size="sm" />
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm font-medium text-foreground" numberOfLines={1}>Home setup</Text>
-            <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-              {formatMoney(setupTotalCents)} estimated
-            </Text>
-          </View>
-          <Button size="sm" variant="outline" onPress={addSetupLine}>
-            Add as one-off
-          </Button>
-        </View>
-      )}
-    </Card>
-  ) : null;
-
-  const nameOf = (uid: string) => memberLabel(uid, memberProfiles);
+  if (!page.ready) return <SkeletonPage />;
+  if (!group) return <NoGroupScreen />;
+  const { items, nameOf, payments, sheet } = page;
 
   return (
     <CostCategoriesProvider items={items}>
       <ScreenBackground>
         <CommentLink kind="cost" items={items} />
         <FocusScroll scrollRef={scrollRef}>
-        {payments ? (
+        {payments.open ? (
           <KeyboardAwareScrollView
             ref={scrollRef as never}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96, gap: 16 }}
           >
-            <Pressable accessibilityRole="button" onPress={() => setPayments(false)} className="min-h-10 flex-row items-center gap-1 self-start">
+            <Pressable accessibilityRole="button" onPress={payments.hide} className="min-h-10 flex-row items-center gap-1 self-start">
               <ChevronLeft size={16} className="text-foreground" />
               <Text className="text-sm font-medium text-foreground">Costs</Text>
             </Pressable>
-            <MoneyView items={items} currentUserId={currentUserId ?? null} nameOf={nameOf} onOpenItem={openItem} onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })} />
+            <MoneyView items={items} currentUserId={currentUserId ?? null} nameOf={nameOf} onOpenItem={page.openItem} onSetAmount={page.setAmount} />
           </KeyboardAwareScrollView>
         ) : (
           <CostsOverview
+            page={page}
             scrollRef={scrollRef}
-            items={items}
-            panels={panels}
-            goalCents={goal}
-            onOpenSettings={settings.available ? settings : null}
-            onOpenItem={openItem}
             focusId={focusId}
-            onAdd={openNew}
-            onArchive={archive}
-            onOpenPayments={upConnected && linking ? () => setPayments(true) : null}
-            canArchive={canArchive}
-            archived={archived}
-            nameOf={nameOf}
-            onSetAmount={(item, cents) => patchRow(item.id, { amount: cents })}
-            onPatchItem={(item, patch) => patchRow(item.id, patch)}
-            footer={suggestions}
-            recentPrefs={recentPrefs}
-            canSummarise={canSummarise}
-            insights={insightsOn ? { marks: insightMarks, onMarks: updateMarks, onRemind: modules.feature('insights.reminders') ? remindToCancel : null } : null}
+            onOpenSettings={settings.available ? settings : null}
+            onOpenPayments={upConnected && linking ? payments.show : null}
+            footer={page.suggestions.length > 0 ? <Suggestions page={page} /> : null}
           />
         )}
         </FocusScroll>
@@ -305,24 +84,45 @@ function CostsScreenBody() {
         {settings.sheet}
 
         <CostModal
-          key={editingItem?.id ?? `new-${addNonce}`}
-          open={modalOpen}
-          item={editingItem}
+          key={sheet.key}
+          open={sheet.open}
+          item={sheet.item}
           groupId={group.id}
           currentUserId={currentUserId}
-          defaultCategory={newCategory}
-          onArchive={canArchive ? archive : undefined}
-          onClose={() => {
-            setModalOpen(false);
-            setEditingItem(undefined);
-          }}
-          onSave={(saved) => {
-            writeRow(saved);
-            setModalOpen(false);
-            setEditingItem(undefined);
-          }}
+          defaultCategory={sheet.category}
+          onArchive={sheet.archive}
+          onClose={sheet.close}
+          onSave={sheet.save}
         />
       </ScreenBackground>
     </CostCategoriesProvider>
+  );
+}
+
+/** From your other sections: the chosen home's rent and what Home setup adds up to. */
+function Suggestions({ page }: { page: CostsPage }) {
+  return (
+    <Card size="sm" className="rounded-3xl">
+      <View className="flex-row items-center justify-between gap-2 px-4">
+        <GroupLabel>From your other sections</GroupLabel>
+        <Pressable onPress={page.dismissSuggestions} hitSlop={12} accessibilityRole="button" accessibilityLabel="Dismiss">
+          <X size={16} className="text-muted-foreground" />
+        </Pressable>
+      </View>
+      {page.suggestions.map((s) => (
+        <View key={s.id} className="flex-row items-center gap-3 px-4">
+          <LeadingTile sectionId={s.sectionId} Icon={sectionIconFor(s.sectionId)} size="sm" />
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-medium text-foreground" numberOfLines={1}>{s.label}</Text>
+            <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+              {s.detail}
+            </Text>
+          </View>
+          <Button size="sm" variant="outline" onPress={s.add}>
+            {s.addLabel}
+          </Button>
+        </View>
+      ))}
+    </Card>
   );
 }

@@ -11,7 +11,6 @@
 import * as React from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  taskFieldPatch,
   useEntityCommentCounts,
   useHouseholdCurrency,
   useLiveRows,
@@ -23,8 +22,6 @@ import {
   type GroupMember,
   type HouseholdTask,
   type SetupItem,
-  type TaskSnooze,
-  reassignTaskPatch,
   type MemberProfiles,
   type LiveRowRef,
 } from '@homeup/core';
@@ -107,15 +104,13 @@ export function useLiveRowRenderer(sources: LiveRowSources, hits: readonly LiveR
             currentUserId={currentUserId}
             onToggleComplete={rows.toggleTask}
             onEdit={onEditTask}
-            onDelete={rows.deleteTask}
-            onSnooze={(t, dur: TaskSnooze) => rows.snoozeTask(t, dur)}
-            onReassign={(t, userId) => patchTask(t.id, reassignTaskPatch(t, userId, currentUserId))}
-            onPriorityChange={(t, priority) => patchTask(t.id, { priority })}
-            onRecurrenceChange={(t, repeat) => patchTask(t.id, repeat)}
-            onFieldChange={(t, field, value) => {
-              const patch = taskFieldPatch(t, field, value);
-              if (patch) patchTask(t.id, patch);
-            }}
+            onDelete={rows.taskActions.remove}
+            onSnooze={rows.taskActions.snooze}
+            onReassign={rows.taskActions.reassign}
+            onTogglePrivate={rows.taskActions.togglePrivate}
+            onPriorityChange={rows.taskActions.setPriority}
+            onRecurrenceChange={rows.taskActions.setRepeat}
+            onFieldChange={rows.taskActions.setField}
             checklistsById={rows.checklistsById}
             checklistItemsByChecklistId={rows.checklistItemsByChecklistId}
             commentCount={taskCommentCounts.counts[task.id] ?? 0}
@@ -152,8 +147,7 @@ export function useLiveRowRenderer(sources: LiveRowSources, hits: readonly LiveR
             memberProfiles={memberProfiles}
             onEdit={onEditCost}
             onDelete={rows.deleteCost}
-            onUpdate={(updated) => patchCost(updated.id, updated)}
-            onAssign={(id, userId) => patchCost(id, { assigned_to: userId || null })}
+            onPatch={patchCost}
           />
         );
       }

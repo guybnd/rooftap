@@ -11,7 +11,7 @@ import { useAwakeInterval } from '../../hooks/use-awake-interval';
 import { useModules } from '../../modules-store';
 import { announceAnswer } from './assistant-answers';
 import type { AssistantConversation } from './assistant-api';
-import { openAssistantPopup } from './assistant-popup';
+import { openAssistantPopup } from '../../assistant-door';
 import { useAssistantThread, type ThreadHost, type ThreadOptions, type ThreadTarget } from './assistant-thread';
 import { popupStatus, popupTitle } from './assistant-view';
 import { chatChoices, moduleHelper, type ChatChoice } from '../../module-helpers';

@@ -3,7 +3,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AssistantApiError, type AssistantApi, type AssistantConversation, type AssistantStatus } from './assistant-api';
-import { openAssistantPopup } from './assistant-popup';
+import { openAssistantPopup } from '../../assistant-door';
 import { useArchivedConversations, useAssistantPopupState, useAssistantSpace, usePopupThreadLifecycle } from './use-assistant-screens';
 
 const status = (over: Partial<AssistantStatus> = {}): AssistantStatus => ({

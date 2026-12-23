@@ -1,7 +1,7 @@
 // Haptics door. A hook in core that does something the person should feel (a
-// recipe put on the list, a step turned) says so here, and the phone plays it
-// through its own haptics (apps/mobile lib/feel-door.ts plugs them in once,
-// where the app starts). The web has none, so there it does nothing.
+// recipe put on the list, a step turned) says so here, and each app plays it
+// through its own haptics (lib/feel-door.ts in the phone and the web app plugs
+// them in once, where the app starts). A browser with none does nothing.
 
 /** The named pulses of packages/ui lib/haptics (Hearth HA). */
 export type Feel = 'select' | 'tick' | 'commit' | 'success' | 'warn' | 'error' | 'remove' | 'celebrate';

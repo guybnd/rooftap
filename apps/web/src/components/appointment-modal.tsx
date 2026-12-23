@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+// Booking or editing a viewing, in a dialog. Its fields and what it writes are
+// core useViewingForm, the same as the calendar's booking dialog and the
+// phone's sheet.
+
 import { CalendarDays, Trash2, Download } from "@/components/ui/icons";
-import { DatePicker } from "@/components/date-picker";
-import { TimePicker } from "@/components/time-picker";
+import { ViewingWhen } from "@/components/viewing-when";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,148 +15,47 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { createClient } from "@/lib/supabase/client";
 import { useDataCache } from "@/lib/data-cache";
-import { appointments$, apartments$, agents$, useReconnectSync, useStoreHelpers, saveUserSettings } from "@homeup/core";
+import { useViewingForm, VIEWING_MINUTES, VIEWING_STATUSES, type Appointment } from "@homeup/core";
 import { downloadIcs } from "@/lib/ics";
-import type { Agent, Apartment, Appointment } from '@homeup/core';
-import { useRows } from '@homeup/core';
-import { displayLocale } from "@homeup/core";
-
-
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate();
-}
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
 
 interface AppointmentModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   appointment?: Appointment | null;
   apartmentId: string;
-  apartmentAddress?: string;
-  apartmentSuburb?: string | null;
-  listingUrl?: string | null;
 }
 
-export function AppointmentModal({
-  open,
-  onOpenChange,
-  appointment,
-  apartmentId,
-  apartmentAddress,
-  apartmentSuburb,
-  listingUrl,
-}: AppointmentModalProps) {
+export function AppointmentModal({ open, onOpenChange, ...viewing }: AppointmentModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onClick={(e) => e.stopPropagation()} className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        {/* Mounted with the dialog's content, so each opening starts from the viewing as it is now. */}
+        <AppointmentForm {...viewing} onClose={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AppointmentForm({ appointment, apartmentId, onClose }: Pick<AppointmentModalProps, "appointment" | "apartmentId"> & { onClose: () => void }) {
   const { userSettings, group, currentUserId } = useDataCache();
-
-  const appts$ = appointments$(group?.id);
-  useReconnectSync(appts$);
-  const { writeRow, patchRow, softDeleteRow } = useStoreHelpers(appts$, currentUserId);
-
-  const apartmentsStore$ = apartments$(group?.id);
-  useReconnectSync(apartmentsStore$);
-  const agentsStore$ = agents$(group?.id);
-  useReconnectSync(agentsStore$);
-
-  const apartments = useRows(apartmentsStore$);
-  const agents = useRows(agentsStore$);
-
-  const initDate = appointment ? new Date(appointment.scheduled_at) : new Date();
-  const [year, setYear] = useState(initDate.getFullYear());
-  const [month, setMonth] = useState(initDate.getMonth());
-  const [day, setDay] = useState(initDate.getDate());
-  const [hour, setHour] = useState(initDate.getHours());
-  const [minute, setMinute] = useState(appointment ? initDate.getMinutes() : 0);
-  const [notes, setNotes] = useState(appointment?.notes || "");
-  const [status, setStatus] = useState<Appointment["status"]>(appointment?.status || "scheduled");
-  const [duration, setDuration] = useState(userSettings?.appointment_duration_minutes ?? 20);
-  const [loading, setLoading] = useState(false);
-
-  const resetFields = (appt?: Appointment | null) => {
-    const d = appt ? new Date(appt.scheduled_at) : new Date();
-    setYear(d.getFullYear());
-    setMonth(d.getMonth());
-    setDay(d.getDate());
-    setHour(d.getHours());
-    setMinute(appt ? d.getMinutes() : 0);
-    setNotes(appt?.notes || "");
-    setStatus(appt?.status || "scheduled");
-    setDuration(userSettings?.appointment_duration_minutes ?? 20);
-  };
-
-  const handleOpenChange = (newOpen: boolean) => {
-    if (newOpen) {
-      resetFields(appointment);
-    }
-    onOpenChange(newOpen);
-  };
-
-  const maxDay = getDaysInMonth(year, month);
-  const clampedDay = Math.min(day, maxDay);
-
-  const apt = apartments.find((a) => a.id === apartmentId);
-  const agent = apt?.agent_id ? agents.find((a) => a.id === apt.agent_id) : null;
-  const address = apartmentAddress || apt?.address || "Appointment";
-  const suburb = apartmentSuburb ?? apt?.suburb;
-
-  const handleSave = async () => {
-    setLoading(true);
-
-    if (duration !== (userSettings?.appointment_duration_minutes ?? 20) && currentUserId) {
-      await saveUserSettings(createClient(), { appointment_duration_minutes: duration }, { userId: currentUserId });
-    }
-
-    if (!currentUserId || !group?.id) {
-      setLoading(false);
-      return;
-    }
-
-    const scheduledAt = new Date(year, month, clampedDay, hour, minute);
-
-    if (appointment) {
-      patchRow(appointment.id, {
-        scheduled_at: scheduledAt.toISOString(),
-        notes: notes || null,
-        status,
-      });
-    } else {
-      writeRow({
-        id: crypto.randomUUID(),
-        user_id: currentUserId,
-        group_id: group.id,
-        apartment_id: apartmentId,
-        scheduled_at: scheduledAt.toISOString(),
-        notes: notes || null,
-        status: "scheduled",
-        deleted: false,
-        created_at: null as unknown as string,
-        updated_at: null as unknown as string,
-      });
-    }
-
-    onOpenChange(false);
-    setLoading(false);
-  };
-
-  const handleDelete = () => {
-    if (!appointment) return;
-    setLoading(true);
-    softDeleteRow(appointment.id);
-    onOpenChange(false);
-    setLoading(false);
+  const form = useViewingForm({ groupId: group?.id, currentUserId, userSettings, appointment, apartmentId });
+  const { home, agent, remove } = form;
+  const address = home?.address || "Appointment";
+  const close = (write: (() => void) | null) => {
+    if (!write) return;
+    write();
+    onClose();
   };
 
   const handleExport = async () => {
-    const scheduledAt = new Date(year, month, clampedDay, hour, minute);
     try {
       await downloadIcs(
         {
           summary: `Viewing: ${address}`,
-          dtstart: scheduledAt,
-          location: [address, suburb].filter(Boolean).join(", "),
-          description: [notes, listingUrl ?? apt?.listing_url].filter(Boolean).join("\n"),
+          dtstart: form.when,
+          location: [address, home?.suburb].filter(Boolean).join(", "),
+          description: [form.notes, home?.listing_url].filter(Boolean).join("\n"),
         },
         address
       );
@@ -162,15 +63,14 @@ export function AppointmentModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent onClick={(e) => e.stopPropagation()} className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
+    <>
         <DialogHeader>
           <DialogTitle>{appointment ? "Edit Appointment" : "Book Appointment"}</DialogTitle>
           {address && (
             <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-1">
               <CalendarDays className="h-3.5 w-3.5" />
               {address}
-              {suburb && <span className="text-muted-foreground/60">({suburb})</span>}
+              {home?.suburb && <span className="text-muted-foreground/60">({home.suburb})</span>}
             </p>
           )}
         </DialogHeader>
@@ -188,54 +88,18 @@ export function AppointmentModal({
             </div>
           )}
 
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">Date & Time</label>
-            {/* HOUP-728: the shared Pop pickers (DatePicker + TimePicker), as on the phone. */}
-            <DatePicker
-              className="w-full"
-              value={`${year}-${pad2(month + 1)}-${pad2(clampedDay)}`}
-              onChange={(iso) => {
-                const [y, m, d] = iso.split("-").map(Number);
-                if (!y || !m || !d) return;
-                setYear(y);
-                setMonth(m - 1);
-                setDay(d);
-              }}
-            />
-            <TimePicker
-              value={`${pad2(hour)}:${pad2(minute)}`}
-              onChange={(hm) => {
-                const [h, mi] = hm.split(":").map(Number);
-                if (Number.isNaN(h) || Number.isNaN(mi)) return;
-                setHour(h);
-                setMinute(mi);
-              }}
-            />
-            <div className="text-center text-xs text-muted-foreground">
-              {new Date(year, month, clampedDay, hour, minute).toLocaleDateString(displayLocale(), {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}{" "}
-              at{" "}
-              {new Date(year, month, clampedDay, hour, minute).toLocaleTimeString(displayLocale(), {
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </div>
-          </div>
+          <ViewingWhen form={form} label="Date & Time" />
 
           <div className="grid gap-2">
             <label className="text-sm font-medium">Duration</label>
             <div className="flex rounded-lg border border-border overflow-hidden">
-              {([15, 30, 45, 60] as const).map((d) => (
+              {VIEWING_MINUTES.map((d) => (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setDuration(d)}
+                  onClick={() => form.setMinutes(d)}
                   className={`flex-1 px-3 py-1.5 text-xs font-medium transition-colors ${
-                    duration === d
+                    form.minutes === d
                       ? "bg-primary text-primary-foreground"
                       : "bg-card hover:bg-muted"
                   }`}
@@ -249,20 +113,20 @@ export function AppointmentModal({
             <div className="grid gap-2">
               <label className="text-sm font-medium">Status</label>
               <div className="flex rounded-lg border border-border overflow-hidden">
-                {(["scheduled", "optional", "skipped", "rebook"] as const).map((s) => (
+                {VIEWING_STATUSES.map(({ value: s, label }) => (
                   <button
                     key={s}
                     type="button"
-                    onClick={() => setStatus(s)}
+                    onClick={() => form.setStatus(s)}
                     className={`flex-1 px-3 py-1.5 text-xs font-medium transition-colors ${
-                      status === s
+                      form.status === s
                         ? s === "skipped" || s === "rebook" ? "bg-secondary text-secondary-foreground"
                           : s === "optional" ? "bg-warning text-warning-foreground"
                           : "bg-primary text-primary-foreground"
                         : "bg-card hover:bg-muted"
                     }`}
                   >
-                    {s === "scheduled" ? "Active" : s === "optional" ? "Optional" : s === "skipped" ? "Skipped" : "Rebook"}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -275,19 +139,18 @@ export function AppointmentModal({
             <Input
               id="appt-notes"
               placeholder="e.g. Bring tape measure"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              value={form.notes}
+              onChange={(e) => form.setNotes(e.target.value)}
             />
           </div>
         </div>
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <div className="flex gap-1">
-            {appointment && (
+            {remove && (
               <Button
                 variant="ghost"
                 className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={handleDelete}
-                disabled={loading}
+                onClick={() => close(remove)}
               >
                 <Trash2 className="h-4 w-4 mr-1.5" />
                 Remove
@@ -299,24 +162,21 @@ export function AppointmentModal({
               variant="outline"
               size="icon"
               onClick={handleExport}
-              disabled={loading}
               title="Add to Calendar"
             >
               <Download className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={loading}
+              onClick={onClose}
             >
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={loading}>
-              {loading ? "Saving..." : "Save"}
+            <Button onClick={() => close(form.submit())}>
+              Save
             </Button>
           </div>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

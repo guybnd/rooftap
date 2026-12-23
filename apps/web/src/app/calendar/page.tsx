@@ -15,7 +15,6 @@ import {
   CalendarDays,
   MapPin,
   Search,
-  X,
   Clock,
   ExternalLink,
   Share2,
@@ -25,7 +24,6 @@ import {
   EyeOff,
   Check,
 } from "@/components/ui/icons";
-import { toast } from "@/lib/toast";
 import { useDataCache } from "@/lib/data-cache";
 import { commit } from "@/lib/haptics";
 import { Button } from "@/components/ui/button";
@@ -38,8 +36,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { AppointmentModal } from "@/components/appointment-modal";
-import { DatePicker } from "@/components/date-picker";
-import { TimePicker } from "@/components/time-picker";
+import { BookViewingDialog } from "@/app/calendar/book-viewing-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useLongPress } from "@/hooks/use-long-press";
 import { HouseholdTaskModal } from "@/app/tasks/household-task-modal";
@@ -47,35 +44,19 @@ import { EventModal } from "@/app/calendar/event-modal";
 import { ModuleRowTrailing } from "@/components/module-row-parts";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
 import {
+  useCalendarPage,
+  calendarAgendaLine,
+  viewingMinutes,
   eventCategoryClasses,
   calendarEntriesOn,
-  calendarRangeOf,
-  useCalendarEntries,
-  householdTasks$,
-  groupEvents$,
-  costItems$,
-  useEventSave,
-  eventTravelLegs,
   legText,
   type EventLeg,
-  apartments$,
-  agents$,
-  appointments$,
-  useViewings,
-  useStoreHelpers,
-  useReconnectSync,
   computeDayOverlapLayout,
   getEventsForDay as getEventsForDayCore,
   isAllDayOn,
   calendarEventWhen,
-  pickAgentColor,
-  compareStrings,
-  isTaskOwnerEnabled,
-  useModules,
   calendarAddPhrase,
-  calendarAgenda,
   calendarDayCount,
-  calendarDayHasItems,
   calendarOpenHour,
   filterApartments,
   formatClockTime,
@@ -83,8 +64,6 @@ import {
   heroDayLabel,
   isSameLocalDay,
   toISODate,
-  useCalendarOverlay,
-  eventDetailLabel,
   mapsDirectionsUrl,
   dialog,
   type RowMenu,
@@ -92,16 +71,15 @@ import {
   useDayTurn,
 } from '@homeup/core';
 import { MonthDatePicker } from "@/components/month-date-picker";
-import type { Agent, Apartment, Appointment, CalendarAgendaItem, CalendarEntry, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '@homeup/core';
+import type { Apartment, Appointment, CalendarAgendaItem, CalendarEntry, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '@homeup/core';
 import { useEventForecast } from "@/lib/use-event-forecast";
 import { useLegTravel } from "@/lib/use-event-travel";
 import { calendarApi } from "@/lib/calendar-client";
-import { setTaskDone, useRows } from '@homeup/core';
+import { setTaskDone } from '@homeup/core';
 import { useFirstUseHint } from '@/hooks/use-first-use-hint';
 import { FocusFlash } from '@/components/focus-flash';
 import { SkeletonPage } from "@/components/ui/skeleton";
 import { displayLocale } from '@homeup/core';
-import { visibleTo } from "@homeup/core";
 
 // Full 24h grid — was 7am-9pm, which silently dropped events starting outside
 // that window from the Day/Week grid entirely (FLUX-1562).
@@ -112,9 +90,6 @@ const DESKTOP_SLOT_HEIGHT = 80;
 // Fits ~10-11h of a mobile viewport at once (was 90 — only ~6-7h visible; FLUX-257).
 const MOBILE_SLOT_HEIGHT = 56;
 const SLOTS_PER_HOUR = 4; // 15-min increments
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
-}
 
 // The week range for the desktop header: "Oct 18 – 24", or "Oct 28 – Nov 3"
 // across a month boundary.
@@ -144,51 +119,6 @@ export default function CalendarPageWrapper() {
 
 function CalendarPage() {
   const { group, loading, userSettings, memberProfiles, currentUserId } = useDataCache();
-  const modules = useModules();
-  // Modules: tasks on the calendar need calendar and household; viewings need
-  // calendar and search (module-features.ts). Off, their stores aren't read
-  // (an undefined group id gives the inert empty store), so nothing renders.
-  const showTasks = modules.feature("calendar.tasks");
-  const showViewings = modules.feature("calendar.viewings");
-  // Pulled Google events need calendar and google-calendar; off, nothing is fetched.
-  const showGoogleEvents = modules.feature("calendar.google-events");
-  const viewingsGroupId = showViewings ? group?.id : undefined;
-
-  const apts$ = apartments$(viewingsGroupId);
-  const agentsStore$ = agents$(viewingsGroupId);
-  const appts$ = appointments$(viewingsGroupId);
-  useReconnectSync(apts$);
-  useReconnectSync(agentsStore$);
-  useReconnectSync(appts$);
-
-  const apartments = useRows(apts$);
-  const agents = useRows(agentsStore$);
-  const appointments = useViewings(useRows(appts$), apartments);
-  const { patchRow: patchApartment } = useStoreHelpers(apts$, currentUserId);
-  const { writeRow: writeAgent, patchRow: patchAgent } = useStoreHelpers(agentsStore$, currentUserId);
-  const { writeRow: writeAppointment } = useStoreHelpers(appts$, currentUserId);
-
-  const tasks$ = householdTasks$(showTasks ? group?.id : undefined);
-  const { writeRow: writeTask, softDeleteRow: deleteTask } = useStoreHelpers(tasks$, currentUserId);
-  const allTasks = useRows(tasks$);
-  // Modules: a bill or document reminder whose module is off stays off the
-  // calendar, even while Tasks is on (task-modules.ts).
-  const tasks = useMemo(() => allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled)), [allTasks, modules.enabled]);
-  const events$ = groupEvents$(group?.id);
-  useReconnectSync(events$);
-  // An event's ticket cost as a Budget line needs calendar and costs.
-  const showBudget = modules.feature("calendar.budget");
-  const costs$ = costItems$(showBudget ? group?.id : undefined);
-  // Saving an event also creates, updates or removes its Budget line (event-budget.ts).
-  const { linkedCostOf, saveEvent: saveEventWithCost, deleteEvent: deleteEventWithCost } = useEventSave(group?.id, currentUserId, showBudget);
-  const allGroupEvents = useRows(events$);
-  const groupEvents = useMemo(
-    () => allGroupEvents.filter(visibleTo("events", currentUserId)),
-    [allGroupEvents, currentUserId]
-  );
-  // Travel between back-to-back events with places, on the later one's agenda line (core event-legs.ts).
-  const eventLegs = useMemo(() => eventTravelLegs(groupEvents), [groupEvents]);
-  const legOf = (eventId: string) => eventLegs.find((l) => l.toId === eventId);
   const searchParams = useSearchParams();
   const [currentDate, setCurrentDate] = useState(() => {
     const d = searchParams.get("date");
@@ -214,36 +144,9 @@ function CalendarPage() {
     setCurrentDate(new Date());
     setMobileDayOffset(new Date().getDay());
   });
-  const [chooserOpen, setChooserOpen] = useState(false);
   const [chooserAnchor, setChooserAnchor] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [chooserSlot, setChooserSlot] = useState<{
-    year: number;
-    month: number;
-    day: number;
-    hour: number;
-    minute: number;
-  } | null>(null);
-  const [todoModalOpen, setTodoModalOpen] = useState(false);
-  const [editTask, setEditTask] = useState<HouseholdTask | null>(null);
-  const [eventModalOpen, setEventModalOpen] = useState(false);
-  const [editEvent, setEditEvent] = useState<GroupEvent | null>(null);
   const [mobileView, setMobileView] = useState<"day" | "agenda">("day");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [bookingOpen, setBookingOpen] = useState(false);
-  const [bookingYear, setBookingYear] = useState(new Date().getFullYear());
-  const [bookingMonth, setBookingMonth] = useState(new Date().getMonth());
-  const [bookingDay, setBookingDay] = useState(new Date().getDate());
-  const [bookingHour, setBookingHour] = useState(9);
-  const [bookingMinute, setBookingMinute] = useState(0);
-  const [bookingDuration, setBookingDuration] = useState(20);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedApartmentId, setSelectedApartmentId] = useState<string | null>(null);
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [agentName, setAgentName] = useState("");
-  const [agentPhone, setAgentPhone] = useState("");
-  const [editAppointment, setEditAppointment] = useState<Appointment | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
   const [calendarDetailOpen, setCalendarDetailOpen] = useState(false);
   const [importApartmentPickerOpen, setImportApartmentPickerOpen] = useState(false);
   const [importSearchQuery, setImportSearchQuery] = useState("");
@@ -273,35 +176,20 @@ function CalendarPage() {
     return d;
   }, [startOfWeek, mobileDayOffset]);
 
-  // Google Calendar overlay: core's useCalendarOverlay, shared with native.
-  // Best-effort: a failed call keeps what's shown, never blocks.
-  const overlayTo = useMemo(() => {
-    const to = new Date(startOfWeek);
-    to.setDate(to.getDate() + 7);
-    return to;
-  }, [startOfWeek]);
-  const overlay = useCalendarOverlay({
+  const page = useCalendarPage({
+    group,
+    currentUserId,
+    loading,
+    exitMs: 0,
     api: calendarApi,
-    enabled: showGoogleEvents,
-    showViewings,
-    from: startOfWeek,
-    to: overlayTo,
-    notifyError: (message) => toast.error(message),
-    onClosed: () => {
+    days,
+    onEventClosed: () => {
       setCalendarDetailOpen(false);
       setImportApartmentPickerOpen(false);
     },
   });
-  // Other modules' entries (bin night, occasions): the calendar slot, each gated on its own feature.
-  const slotRange = useMemo(() => calendarRangeOf(days), [days]);
-  const slotEntries = useCalendarEntries(group?.id, currentUserId, slotRange);
-  const {
-    connected: calendarConnected,
-    events: calendarEvents,
-    selected: selectedCalendarEvent,
-    setSelected: setSelectedCalendarEvent,
-    busy: calendarActionBusy,
-  } = overlay;
+  const { ready, shows, apartments, appointments, groupEvents, calendarEvents, entries, legOf, sources, dayHasItems, overlay, chooser, eventSheet, taskSheet, viewingSheet, bookingSheet } = page;
+  const { selected: selectedCalendarEvent, setSelected: setSelectedCalendarEvent, busy: calendarActionBusy } = overlay;
 
   useEffect(() => {
     const dateStr = toISODate(mobileDay);
@@ -318,14 +206,10 @@ function CalendarPage() {
   useEffect(() => {
     const el = columnRef.current;
     if (!el) return;
-    const openHour = calendarOpenHour([mobileDay], {
-      appointments,
-      groupEvents,
-      calendarEvents: calendarConnected ? calendarEvents : [],
-    });
+    const openHour = calendarOpenHour([mobileDay], sources);
     el.scrollTop = (openHour - START_HOUR) * MOBILE_SLOT_HEIGHT;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobileDay, appointments, calendarEvents, calendarConnected, groupEvents]);
+  }, [ready, mobileDay, appointments, calendarEvents, groupEvents]);
 
   // The desktop week grid opens the same way as the phone day view: on the
   // current time when the week holds today, else an hour before the week's
@@ -339,13 +223,13 @@ function CalendarPage() {
     if (!el) return;
     const now = new Date();
     const weekHasToday = days.some((d) => isSameLocalDay(d, now));
-    const targetHour = calendarOpenHour(days, { appointments, groupEvents, calendarEvents: calendarConnected ? calendarEvents : [] }, now);
+    const targetHour = calendarOpenHour(days, sources, now);
     const key = `${toISODate(days[0])}@${weekHasToday ? "now" : targetHour}`;
     if (desktopScrollKeyRef.current === key) return;
     desktopScrollKeyRef.current = key;
     el.scrollTop = (targetHour - START_HOUR) * DESKTOP_SLOT_HEIGHT;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, appointments, calendarEvents, calendarConnected, groupEvents]);
+  }, [ready, days, appointments, calendarEvents, groupEvents]);
 
   const prevWeek = () => {
     const d = new Date(currentDate);
@@ -387,28 +271,6 @@ function CalendarPage() {
     return Math.max(0, Math.min(HOURS.length * SLOTS_PER_HOUR - 1, Math.floor(y / (slotHeight / SLOTS_PER_HOUR))));
   }, []);
 
-  const triggerHaptic = useCallback(() => {
-    commit();
-  }, []);
-
-  const openBookingDialogAt = useCallback(
-    (year: number, month: number, day: number, hour: number, minute: number) => {
-      setBookingYear(year);
-      setBookingMonth(month);
-      setBookingDay(day);
-      setBookingHour(hour);
-      setBookingMinute(minute);
-      setBookingDuration(userSettings?.appointment_duration_minutes ?? 20);
-      setSearchQuery("");
-      setSelectedApartmentId(null);
-      setNotes("");
-      setAgentName("");
-      setAgentPhone("");
-      setBookingOpen(true);
-    },
-    [userSettings]
-  );
-
   // Background long-press → "New appointment" / "New to-do" chooser (FLUX-233 #2).
   // Dragging the grid never creates anything anymore — it's native overflow-y-auto
   // panning. `pendingPressRef` carries which slot was pressed from onPointerDown
@@ -430,29 +292,15 @@ function CalendarPage() {
     const hour = START_HOUR + slot / SLOTS_PER_HOUR;
     const d = pending.isMobile ? mobileDay : days[pending.dayIndex];
 
-    triggerHaptic();
+    commit();
     const CHOOSER_W = 176;
     const CHOOSER_H = 96;
     setChooserAnchor({
       x: Math.min(Math.max(pending.clientX, CHOOSER_W / 2 + 8), window.innerWidth - CHOOSER_W / 2 - 8),
       y: Math.min(Math.max(pending.clientY, 8), window.innerHeight - CHOOSER_H - 8),
     });
-    setChooserSlot({
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      day: d.getDate(),
-      hour: Math.floor(hour),
-      minute: Math.round((hour % 1) * 60),
-    });
-    // Modules: with tasks and viewings both off, "New event" is the only
-    // choice, so open it directly instead of a one-item chooser.
-    if (!showTasks && !showViewings) {
-      setEditEvent(null);
-      setEventModalOpen(true);
-      return;
-    }
-    setChooserOpen(true);
-  }, [days, mobileDay, getSlotFromY, triggerHaptic, showTasks, showViewings]);
+    chooser.show(new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(hour), Math.round((hour % 1) * 60)));
+  }, [days, mobileDay, getSlotFromY, chooser]);
 
   const { handlers: longPressHandlers } = useLongPress(handleSlotLongPress);
 
@@ -491,21 +339,9 @@ function CalendarPage() {
     [handleSlotLongPress]
   );
 
-  const chooseNewEvent = () => {
-    setChooserOpen(false);
-    setEditEvent(null);
-    setEventModalOpen(true);
-  };
-
   const chooseNewAppointment = () => {
-    if (!chooserSlot) return;
-    openBookingDialogAt(chooserSlot.year, chooserSlot.month, chooserSlot.day, chooserSlot.hour, chooserSlot.minute);
-    setChooserOpen(false);
-  };
-
-  const chooseNewTodo = () => {
-    setChooserOpen(false);
-    setTodoModalOpen(true);
+    chooser.setOpen(false);
+    bookingSheet.show({ apartmentId: null, at: chooser.at });
   };
 
   const columnRef = useRef<HTMLDivElement>(null);
@@ -523,20 +359,7 @@ function CalendarPage() {
       x: window.innerWidth / 2,
       y: window.innerHeight - CHOOSER_H - 88,
     });
-    setChooserSlot({
-      year: mobileDay.getFullYear(),
-      month: mobileDay.getMonth(),
-      day: mobileDay.getDate(),
-      hour: now.getHours(),
-      minute: Math.round(now.getMinutes() / 15) * 15,
-    });
-    // Modules: same one-choice shortcut as the long-press above.
-    if (!showTasks && !showViewings) {
-      setEditEvent(null);
-      setEventModalOpen(true);
-      return;
-    }
-    setChooserOpen(true);
+    chooser.show(new Date(mobileDay.getFullYear(), mobileDay.getMonth(), mobileDay.getDate(), now.getHours(), Math.round(now.getMinutes() / 15) * 15));
   };
 
   // Capture launcher's "Calendar event" tile navigates to ?compose=event; open
@@ -554,82 +377,6 @@ function CalendarPage() {
     window.history.replaceState({}, "", url.toString());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
-
-const filteredApartments = useMemo(() => filterApartments(apartments, searchQuery), [apartments, searchQuery]);
-
-  const selectedApartment = apartments.find((a) => a.id === selectedApartmentId);
-  const selectedAgent = selectedApartment?.agent_id
-    ? agents.find((a) => a.id === selectedApartment.agent_id)
-    : null;
-
-  const handleSelectApartment = (aptId: string) => {
-    setSelectedApartmentId(aptId);
-    const apt = apartments.find((a) => a.id === aptId);
-    const aptAgent = apt?.agent_id ? agents.find((a) => a.id === apt.agent_id) : null;
-    if (aptAgent) {
-      setAgentName(aptAgent.name);
-      setAgentPhone(aptAgent.phone || "");
-    } else {
-      setAgentName("");
-      setAgentPhone("");
-    }
-  };
-
-  const handleSaveBooking = async () => {
-    if (!selectedApartmentId || !group?.id || !currentUserId) return;
-    setSaving(true);
-
-    // If user entered agent details and apartment has no agent, create/assign
-    if (agentName.trim() && !selectedAgent) {
-      const existingAgent = agents.find(
-        (a) => (a.name ?? '').toLowerCase() === agentName.trim().toLowerCase()
-      );
-      let assignAgentId: string;
-
-      if (existingAgent) {
-        assignAgentId = existingAgent.id;
-        if (agentPhone.trim() && agentPhone.trim() !== existingAgent.phone) {
-          patchAgent(existingAgent.id, { phone: agentPhone.trim() });
-        }
-      } else {
-        const color = pickAgentColor(agents);
-        const newAgentId = crypto.randomUUID();
-        writeAgent({
-          id: newAgentId,
-          user_id: currentUserId,
-          group_id: group.id,
-          name: agentName.trim(),
-          phone: agentPhone.trim() || null,
-          color,
-          notes: null,
-          deleted: false,
-          created_at: null as unknown as string,
-          updated_at: null as unknown as string,
-        });
-        assignAgentId = newAgentId;
-      }
-
-      patchApartment(selectedApartmentId, { agent_id: assignAgentId });
-    }
-
-    const scheduledAt = new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute, 0, 0);
-
-    writeAppointment({
-      id: crypto.randomUUID(),
-      user_id: currentUserId,
-      group_id: group.id,
-      apartment_id: selectedApartmentId,
-      scheduled_at: scheduledAt.toISOString(),
-      notes: notes || null,
-      status: "scheduled",
-      deleted: false,
-      created_at: null as unknown as string,
-      updated_at: null as unknown as string,
-    });
-
-    setBookingOpen(false);
-    setSaving(false);
-  };
 
   const getAppointmentsForDay = (date: Date) => appointments.filter((app) => isSameLocalDay(new Date(app.scheduled_at), date));
 
@@ -679,7 +426,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         icon: "delete",
         danger: true,
         run: async () => {
-          if (await dialog.confirm({ title: `Delete "${ev.title}"?`, destructive: true })) deleteEventWithCost(ev);
+          if (await dialog.confirm({ title: `Delete "${ev.title}"?`, destructive: true })) page.deleteEvent(ev);
         },
       },
     ],
@@ -704,10 +451,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         label: "Edit viewing",
         group: "edit",
         icon: "edit",
-        run: () => {
-          setEditAppointment(app);
-          setEditModalOpen(true);
-        },
+        run: () => viewingSheet.show(app),
       },
     ],
   });
@@ -730,15 +474,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   const getEventsForDay = (date: Date) => getEventsForDayCore(groupEvents, date);
 
 
-  const openEventDetail = (ev: GroupEvent) => {
-    setEditEvent(ev);
-    setEventModalOpen(true);
-  };
-
-  // Week-strip presence dot (FLUX-257): does this day have anything at all —
-  // appointment, calendar overlay event, group event, or a to-do due that day?
-  const dayHasItems = (date: Date) =>
-    calendarDayHasItems(date, { appointments, groupEvents, tasks, calendarEvents: calendarConnected ? calendarEvents : [] });
+  const openEventDetail = page.openEvent;
 
   /** One row in the mobile Agenda view (FLUX-257): appointments, calendar/group
    *  events, and to-dos due that day, merged into a single time-sorted list.
@@ -746,15 +482,14 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
    *  to-do), the meta line is time · one fact. */
   type AgendaItem = {
     key: string;
-    sortMinutes: number;
     timeLabel: string;
     /** A clock time (set in mono, T3), as opposed to "All day". */
     timed: boolean;
     title: string;
-    subtitle?: string;
-    subtitleTone?: "warning";
-    /** The owner section's tile: "search" for a viewing, a slot entry's module, else the calendar's. Omitted for tasks (checkbox). */
-    sectionId?: string;
+    subtitle: string | null;
+    warn: boolean;
+    /** The owner section's tile; null for a to-do, which leads with its checkbox. */
+    sectionId: string | null;
     /** A slot entry, for its module's own trailing part (bin lids). */
     entry?: CalendarEntry;
     onClick: () => void;
@@ -765,81 +500,37 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
 
   // The day's items come from core's calendarAgenda (shared with native); each maps onto a web row.
   const toAgendaRow = (item: CalendarAgendaItem): AgendaItem => {
-    const base = { key: item.key, sortMinutes: item.sortMinutes, timeLabel: item.timeLabel, timed: item.sortMinutes >= 0 };
-    switch (item.kind) {
-      case "appointment": {
-        const { appointment: app, apartment: apt } = item;
-        const skipped = app.status === "skipped" || app.status === "rebook";
-        return {
-          ...base,
-          title: apt?.address ?? "Apartment viewing",
-          subtitle: skipped ? "Skipped" : app.status === "optional" ? "Optional" : apt?.suburb ?? undefined,
-          sectionId: "search",
-          onClick: () => router.push(`/apartment/${app.apartment_id}`),
-        };
-      }
-      case "calendarEvent": {
-        const ev = item.calendarEvent;
-        return {
-          ...base,
-          title: ev.title || "Untitled event",
-          subtitle: ev.state === "suggested" ? "Looks like a viewing" : ev.sharedByUserId ? `Shared by ${memberLabel(ev.sharedByUserId, memberProfiles)}` : undefined,
-          subtitleTone: ev.state === "suggested" ? "warning" : undefined,
-          sectionId: "calendar",
-          onClick: () => openCalendarEventDetail(ev),
-        };
-      }
-      case "event":
-        return {
-          ...base,
-          title: item.event.title,
-          subtitle: eventDetailLabel(item.event),
-          sectionId: "calendar",
-          event: item.event,
-          onClick: () => openEventDetail(item.event),
-        };
-      case "entry":
-        return {
-          ...base,
-          title: item.entry.title,
-          subtitle: item.entry.subtitle,
-          sectionId: item.entry.moduleId,
-          entry: item.entry,
-          onClick: () => router.push(item.entry.href),
-        };
-      case "task":
-        return {
-          ...base,
-          title: item.task.title,
-          onClick: () => {
-            setEditTask(item.task);
-            setTodoModalOpen(true);
-          },
-          task: item.task,
-        };
-    }
+    const { title, subtitle, warn, sectionId } = calendarAgendaLine(item, memberProfiles);
+    return {
+      key: item.key,
+      timeLabel: item.timeLabel,
+      timed: item.sortMinutes >= 0,
+      title,
+      subtitle,
+      warn,
+      sectionId,
+      entry: item.kind === "entry" ? item.entry : undefined,
+      task: item.kind === "task" ? item.task : undefined,
+      event: item.kind === "event" ? item.event : undefined,
+      onClick: () => {
+        if (item.kind === "appointment") router.push(`/apartment/${item.appointment.apartment_id}`);
+        else if (item.kind === "calendarEvent") openCalendarEventDetail(item.calendarEvent);
+        else if (item.kind === "event") openEventDetail(item.event);
+        else if (item.kind === "entry") router.push(item.entry.href);
+        else page.openTask(item.task);
+      },
+    };
   };
 
-  const getAgendaItems = (date: Date): AgendaItem[] =>
-    calendarAgenda(date, {
-      appointments,
-      apartments,
-      groupEvents,
-      tasks,
-      calendarEvents: calendarConnected ? calendarEvents : [],
-      entries: slotEntries,
-    })
-      .map(toAgendaRow)
-      .sort((a, b) => a.sortMinutes - b.sortMinutes || compareStrings(a.title, b.title));
+  const getAgendaItems = (date: Date): AgendaItem[] => page.agendaOn(date).map(toAgendaRow);
 
   const importFilteredApartments = useMemo(() => filterApartments(apartments, importSearchQuery), [apartments, importSearchQuery]);
 
-  const durationMinutes = userSettings?.appointment_duration_minutes ?? 20;
+  const durationMinutes = viewingMinutes(userSettings);
 
   // Hearth v2 (Pulse): the lede counts what's on a day. On a phone that is the
   // selected day (like native); the desktop week counts today.
-  const countForDay = (day: Date) =>
-    calendarDayCount(day, { appointments, groupEvents, calendarEvents: calendarConnected ? calendarEvents : [] });
+  const countForDay = (day: Date) => calendarDayCount(day, sources);
   const todayCount = countForDay(new Date());
   const mobileDayCount = countForDay(mobileDay);
   // The how-to-add line shows on a first visit or an empty week, not every time.
@@ -853,7 +544,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
   // `block`: the Pop sticker colour (data-cal-block), none for a nudge or a section entry.
   type AllDayChip = { key: string; title: string; classes: string; block?: string; onClick: () => void };
   const getAllDayChips = (day: Date): AllDayChip[] => [
-    ...calendarEntriesOn(slotEntries, toISODate(day))
+    ...calendarEntriesOn(entries, toISODate(day))
       .filter((entry) => entry.time === null)
       .map((entry) => ({
         key: entry.key,
@@ -861,7 +552,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
         classes: "border border-border bg-muted text-foreground",
         onClick: () => router.push(entry.href),
       })),
-    ...(calendarConnected ? getCalendarEventsForDay(day) : []).filter((ev) => isAllDayOn(ev, day)).map((ev) => ({
+    ...getCalendarEventsForDay(day).filter((ev) => isAllDayOn(ev, day)).map((ev) => ({
       key: `gcal-${ev.id}`,
       title: ev.title || "Untitled event",
       classes: getCalendarEventClasses(ev),
@@ -897,7 +588,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
     const dayAppointments = getAppointmentsForDay(day);
     const slotH = isMobile ? MOBILE_SLOT_HEIGHT : DESKTOP_SLOT_HEIGHT;
 
-    const dayCalendarEvents = calendarConnected ? getCalendarEventsForDay(day).filter((ev) => !isAllDayOn(ev, day)) : [];
+    const dayCalendarEvents = getCalendarEventsForDay(day).filter((ev) => !isAllDayOn(ev, day));
     const dayGroupEvents = getEventsForDay(day).filter((ev) => !isAllDayOn(ev, day));
     // One packing across kinds, so a viewing and an event never overlap (audit bugs A).
     const dayLayout = computeDayOverlapLayout({
@@ -1055,8 +746,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                   timer: setTimeout(() => {
                     if (cardTouchRef.current && !cardTouchRef.current.moved) {
                       commit();
-                      setEditAppointment(app);
-                      setEditModalOpen(true);
+                      viewingSheet.show(app);
                       cardTouchRef.current = null;
                     }
                   }, 600),
@@ -1116,9 +806,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
     );
   };
 
-  if (loading) {
-    return <SkeletonPage />;
-  }
+  if (!ready) return <SkeletonPage />;
 
   const weekAllDay = days.map((day) => getAllDayChips(day));
   const weekHasAllDay = weekAllDay.some((chips) => chips.length > 0);
@@ -1137,7 +825,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
           <p className="text-muted-foreground text-sm mt-1 hidden md:block">
             <span className="pointer-fine:hidden">Long-press</span>
             <span className="hidden pointer-fine:inline">Double-click or right-click</span>
-            {" "}a time slot to add {calendarAddPhrase({ tasks: showTasks, viewings: showViewings })}
+            {" "}a time slot to add {calendarAddPhrase({ tasks: shows.tasks, viewings: shows.viewings })}
           </p>
           )}
         </div>
@@ -1358,7 +1046,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                     </div>
                     <h2 className="text-base font-semibold mb-1">Nothing scheduled</h2>
                     <p className="text-sm text-muted-foreground max-w-xs mb-5">
-                      Long-press a time in Day view, or add {calendarAddPhrase({ tasks: showTasks, viewings: showViewings })}.
+                      Long-press a time in Day view, or add {calendarAddPhrase({ tasks: shows.tasks, viewings: shows.viewings })}.
                     </p>
                     <button
                       type="button"
@@ -1418,7 +1106,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                             {item.subtitle ? (
                               <>
                                 {" · "}
-                                <span className={item.subtitleTone === "warning" ? "text-warning" : undefined}>{item.subtitle}</span>
+                                <span className={item.warn ? "text-warning" : undefined}>{item.subtitle}</span>
                               </>
                             ) : null}
                             {item.event ? <EventForecastSuffix event={item.event} /> : null}
@@ -1439,22 +1127,22 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
       {/* Long-press/FAB chooser: "New event" default, "Apartment viewing" / "New
           to-do" as alternates (FLUX-249 rev-2 mockup; was appointment/to-do only
           in FLUX-233 #2). */}
-      {chooserOpen && chooserSlot && (
-        <FullScreenLayer onClick={() => setChooserOpen(false)}>
+      {chooser.open && (
+        <FullScreenLayer onClick={() => chooser.setOpen(false)}>
           <div
             className="fixed w-44 -translate-x-1/2 rounded-lg border bg-card shadow-lg overflow-hidden"
             style={{ left: chooserAnchor.x, top: chooserAnchor.y }}
           >
             <button
               type="button"
-              onClick={chooseNewEvent}
+              onClick={chooser.newEvent}
               className="w-full min-h-11 text-left px-3 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2"
             >
               <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
               New event
             </button>
             {/* Modules: calendar.viewings / calendar.tasks (module-features.ts). */}
-            {showViewings && (
+            {shows.viewings && (
               <button
                 type="button"
                 onClick={chooseNewAppointment}
@@ -1464,10 +1152,10 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                 Apartment viewing
               </button>
             )}
-            {showTasks && (
+            {shows.tasks && (
               <button
                 type="button"
-                onClick={chooseNewTodo}
+                onClick={chooser.newTask}
                 className="w-full min-h-11 text-left px-3 py-2 text-sm hover:bg-muted transition-colors flex items-center gap-2 border-t"
               >
                 <ListPlus className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1479,58 +1167,33 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
       )}
 
       {/* Modules: adding a to-do from the calendar needs calendar and household (module-features.ts). */}
-      {showTasks && todoModalOpen && group && (
+      {shows.tasks && taskSheet.shown && group && (
         <HouseholdTaskModal
-          isOpen={todoModalOpen}
-          task={editTask ?? undefined}
+          key={taskSheet.key}
+          isOpen
+          task={taskSheet.task}
           groupId={group.id}
-          defaultDueDate={
-            !editTask && chooserSlot ? `${chooserSlot.year}-${pad2(chooserSlot.month + 1)}-${pad2(chooserSlot.day)}` : undefined
-          }
-          defaultDueTime={!editTask && chooserSlot ? `${pad2(chooserSlot.hour)}:${pad2(chooserSlot.minute)}` : undefined}
-          onClose={() => {
-            setTodoModalOpen(false);
-            setEditTask(null);
-          }}
-          onSave={(task) => {
-            writeTask(task);
-            setTodoModalOpen(false);
-            setEditTask(null);
-          }}
-          onDelete={(taskId) => {
-            deleteTask(taskId);
-            setTodoModalOpen(false);
-            setEditTask(null);
-          }}
+          defaultDueDate={taskSheet.date}
+          defaultDueTime={taskSheet.time}
+          onClose={taskSheet.close}
+          onSave={taskSheet.save}
+          onDelete={taskSheet.remove}
         />
       )}
 
-      {eventModalOpen && group && (
+      {eventSheet.shown && group && (
         <EventModal
-          isOpen={eventModalOpen}
-          event={editEvent ?? undefined}
+          key={eventSheet.key}
+          isOpen
+          event={eventSheet.event}
           groupId={group.id}
-          defaultDate={
-            !editEvent && chooserSlot ? `${chooserSlot.year}-${pad2(chooserSlot.month + 1)}-${pad2(chooserSlot.day)}` : undefined
-          }
-          defaultTime={!editEvent && chooserSlot ? `${pad2(chooserSlot.hour)}:${pad2(chooserSlot.minute)}` : undefined}
-          onClose={() => {
-            setEventModalOpen(false);
-            setEditEvent(null);
-          }}
-          showBudget={showBudget}
-          costCents={linkedCostOf(editEvent)?.amount ?? null}
-          onSave={(ev, costCents) => {
-            saveEventWithCost(ev, costCents);
-            setEventModalOpen(false);
-            setEditEvent(null);
-          }}
-          onDelete={(eventId) => {
-            // The event's Budget line goes with it.
-            if (editEvent?.id === eventId) deleteEventWithCost(editEvent);
-            setEventModalOpen(false);
-            setEditEvent(null);
-          }}
+          defaultDate={eventSheet.date}
+          defaultTime={eventSheet.time}
+          onClose={eventSheet.close}
+          showBudget={shows.budget}
+          costCents={eventSheet.costCents}
+          onSave={eventSheet.save}
+          onDelete={eventSheet.remove}
         />
       )}
 
@@ -1553,185 +1216,20 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
 
       {blockMenu.menu}
 
-      {/* Booking dialog. Modules: booking a viewing needs calendar and search (module-features.ts). */}
-      <Dialog open={showViewings && bookingOpen} onOpenChange={setBookingOpen}>
-        <DialogContent className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Book viewing</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Date and time</label>
-              {/* HOUP-728: the shared Pop pickers (DatePicker + TimePicker), as on the phone. */}
-              <DatePicker
-                className="w-full"
-                value={`${bookingYear}-${pad2(bookingMonth + 1)}-${pad2(bookingDay)}`}
-                onChange={(iso) => {
-                  const [y, m, d] = iso.split("-").map(Number);
-                  if (!y || !m || !d) return;
-                  setBookingYear(y);
-                  setBookingMonth(m - 1);
-                  setBookingDay(d);
-                }}
-              />
-              <TimePicker
-                value={`${pad2(bookingHour)}:${pad2(bookingMinute)}`}
-                onChange={(hm) => {
-                  const [h, mi] = hm.split(":").map(Number);
-                  if (Number.isNaN(h) || Number.isNaN(mi)) return;
-                  setBookingHour(h);
-                  setBookingMinute(mi);
-                }}
-              />
-              <div className="text-center text-xs text-muted-foreground">
-                {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleDateString(displayLocale(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {new Date(bookingYear, bookingMonth, bookingDay, bookingHour, bookingMinute).toLocaleTimeString(displayLocale(), { hour: "numeric", minute: "2-digit" })}
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Duration</label>
-              <SegmentedControl
-                ariaLabel="Duration"
-                size="sm"
-                value={String(bookingDuration)}
-                onChange={(v) => setBookingDuration(Number(v))}
-                options={([15, 30, 45, 60] as const).map((d) => ({ value: String(d), label: d < 60 ? `${d}m` : "1h" }))}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Apartment</label>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by address or suburb…"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <div className="max-h-48 overflow-y-auto border rounded-lg divide-y">
-                {filteredApartments.length === 0 ? (
-                  <div className="p-3 text-sm text-muted-foreground text-center">
-                    No apartments found
-                  </div>
-                ) : (
-                  filteredApartments.map((apt) => {
-                    const aptAgent = apt.agent_id
-                      ? agents.find((a) => a.id === apt.agent_id)
-                      : null;
-                    return (
-                      <button
-                        key={apt.id}
-                        onClick={() => handleSelectApartment(apt.id)}
-                        aria-pressed={selectedApartmentId === apt.id}
-                        className={`w-full text-left p-2.5 hover:bg-muted/50 transition-colors flex items-start gap-2 ${
-                          selectedApartmentId === apt.id ? "bg-muted" : ""
-                        }`}
-                      >
-                        <MapPin className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium truncate">{apt.address}</div>
-                          <div className="text-xs text-muted-foreground flex items-center gap-2">
-                            {apt.suburb && <span>{apt.suburb}</span>}
-                            {aptAgent && (
-                              <span className="flex items-center gap-1">
-                                <span
-                                  className="w-1.5 h-1.5 rounded-full"
-                                  style={{ backgroundColor: aptAgent.color }}
-                                />
-                                {aptAgent.name}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {selectedApartmentId === apt.id && <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* Agent section */}
-            {selectedApartmentId && (
-              <div className="grid gap-2">
-                <label className="text-sm font-medium">
-                  Agent{selectedAgent ? " (from listing)" : ""}
-                </label>
-                {selectedAgent ? (
-                  <div className="flex items-center gap-2 text-sm bg-muted/50 rounded-lg p-2.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: selectedAgent.color }}
-                    />
-                    <span className="font-medium">{selectedAgent.name}</span>
-                    {selectedAgent.phone && (
-                      <span className="text-muted-foreground">{selectedAgent.phone}</span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid gap-2">
-                    <Input
-                      placeholder="Agent name"
-                      value={agentName}
-                      onChange={(e) => setAgentName(e.target.value)}
-                      className="h-9 text-sm"
-                    />
-                    <Input
-                      placeholder="Agent phone (optional)"
-                      value={agentPhone}
-                      onChange={(e) => setAgentPhone(e.target.value)}
-                      className="h-9 text-sm"
-                    />
-                    {agentName.trim() && (
-                      <p className="text-xs text-muted-foreground">
-                        Agent will be saved to this listing and your settings
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">Notes (optional)</label>
-              <Input
-                placeholder="e.g. Bring tape measure"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBookingOpen(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveBooking} disabled={saving || !selectedApartmentId}>
-              {saving ? "Saving…" : "Book"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {showViewings && editAppointment && (
-        <AppointmentModal
-          open={editModalOpen}
-          onOpenChange={(open) => {
-            setEditModalOpen(open);
-            if (!open) setEditAppointment(null);
-          }}
-          appointment={editAppointment}
-          apartmentId={editAppointment.apartment_id}
-        />
+      {/* Modules: viewings and booking one need calendar and search (module-features.ts). */}
+      {shows.viewings && (
+        <>
+          <BookViewingDialog open={bookingSheet.open} at={bookingSheet.value?.at ?? null} apartments={apartments} agents={page.agents} onClose={() => bookingSheet.hide()} />
+          {viewingSheet.value && (
+            <AppointmentModal
+              key={viewingSheet.key}
+              open={viewingSheet.open}
+              onOpenChange={(open) => !open && viewingSheet.hide()}
+              appointment={viewingSheet.value}
+              apartmentId={viewingSheet.value.apartment_id}
+            />
+          )}
+        </>
       )}
 
       {/* Google Calendar overlay event detail */}
@@ -1780,7 +1278,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                     <div className="text-xs text-muted-foreground">Shared with your group</div>
                   ) : null}
 
-                  {showViewings && importApartmentPickerOpen && (
+                  {shows.viewings && importApartmentPickerOpen && (
                     <div className="grid gap-2 border rounded-lg p-2">
                       <label className="text-xs font-medium text-muted-foreground">Choose an apartment</label>
                       <div className="relative">
@@ -1834,7 +1332,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                           {ev.visibility === "group" ? "Unshare" : "Share to group"}
                         </Button>
                         {/* Modules: importing writes a viewing (calendar.viewings) or a to-do (calendar.tasks). */}
-                        {showViewings && (
+                        {shows.viewings && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -1845,7 +1343,7 @@ const filteredApartments = useMemo(() => filterApartments(apartments, searchQuer
                             Import as appointment
                           </Button>
                         )}
-                        {showTasks && (
+                        {shows.tasks && (
                           <Button
                             variant="outline"
                             size="sm"

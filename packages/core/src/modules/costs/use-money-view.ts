@@ -3,21 +3,32 @@
 // The Up Bank state behind Costs, shared by both apps' screens: the Money
 // view's transaction list, the transaction sheet, a shop's payments sheet and
 // the cost editor's "Paid from your bank" section. Each app passes its own
-// createUpBankApi client and keeps its own rendering, toasts and haptics;
-// `notify` is the app's plain toast.
+// createUpBankApi client and keeps its own rendering.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { appToast } from '../../app-toast';
+import { errorText } from '../../error-text';
+import { feel } from '../../feel';
+import { useToday } from '../../hooks/use-today';
+import { useModules } from '../../modules-store';
+import { formatMoney } from '../../money-format';
 import type { CostCategory, CostItem } from '../../types';
 import { CATEGORY_META } from './costs';
+import { useCostCategoryChoices } from './cost-categories';
 import { costItemsToOptions } from './cost-items';
+import { bankRowMeta } from './cost-month-view';
+import type { CategoryPick, CostRowSheetState } from './cost-parts';
+import { costPaymentMenu, likelyCostCategories } from './cost-row-actions';
 import { paymentOnShopRow, type CostMonthLine } from './cost-month';
-import { paymentCategory, paymentGoes, shopCategories, type PaymentDirection, type PaymentForCategory } from './month-spending';
+import { paymentCategory, paymentCategoryLabel, paymentGoes, shopCategories, type PaymentDirection, type PaymentForCategory } from './month-spending';
 import { useUpOverview } from './up-overview';
 import {
   bankLineAmount,
   bankMatchParts,
   filterBankTransactions,
+  groupByDay,
   moneyIn,
+  type BankPayee,
   type BankTransactionPatch,
   type BankTransactionView,
   type CostBankDetail,
@@ -26,7 +37,11 @@ import {
   type UpBankApi,
 } from './up-bank';
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
+/** "+$20" for money in, "$20" for money out. */
+export const signedAmount = (cents: number) => `${cents > 0 ? '+' : ''}${formatMoney(Math.abs(cents))}`;
+
+/** A payment someone may file elsewhere: their own money out, on a server that can. */
+const canMovePayment = (t: Pick<BankTransactionView, 'mine' | 'amountCents' | 'isTransfer'>, quickMove: boolean) => t.mine && quickMove && t.amountCents < 0 && !t.isTransfer;
 
 /** The Assistant ask behind Costs' "Summarise this month". */
 export function costsSummaryAsk(month: string): string {
@@ -59,7 +74,7 @@ export async function moveBankPayment(
 }
 
 /** The Money view: a month of transactions, its filters, and the changes made from the list. */
-export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: (message: string) => void) {
+export function useMoneyTransactions(api: UpBankApi, items: CostItem[], nameOf: (userId: string) => string) {
   const { status, data, reload, month, scope } = useUpOverview();
   const [showHidden, setShowHidden] = useState(false);
   const [rows, setRows] = useState<BankTransactionView[] | null>(null);
@@ -77,7 +92,7 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
       setRows(page.transactions);
       setError(null);
     } catch (err) {
-      setError(messageOf(err, "Couldn't read your transactions."));
+      setError(errorText(err, "Couldn't read your transactions."));
     }
   }, [api, month, scope, showHidden]);
 
@@ -93,7 +108,7 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
       setRows((cur) => (cur ?? []).map((r) => (r.id === id ? saved : r)).filter((r) => r.hidden === showHidden));
       reload();
     } catch (err) {
-      setError(messageOf(err, "Couldn't save."));
+      setError(errorText(err, "Couldn't save."));
     }
   };
 
@@ -104,9 +119,9 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
       await api.changeShop({ vendor: t.description, category: c });
       reload();
       await load();
-      notify(`Moved ${t.description} to ${CATEGORY_META[c].label}`);
+      appToast.message(`Moved ${t.description} to ${CATEGORY_META[c].label}`);
     } catch (err) {
-      setError(messageOf(err, "Couldn't move the shop."));
+      setError(errorText(err, "Couldn't move the shop."));
     }
   };
 
@@ -116,16 +131,68 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
     reload();
   };
 
+  // A payment's row: tap opens it, a hold or a right-click its menu, a swipe moves or hides it.
+  const quickMove = useModules().server('costs.quick-move');
+  const choices = useCostCategoryChoices();
+  const [rowSheet, setRowSheet] = useState<CostRowSheetState | null>(null);
+  const [pick, setPick] = useState<CategoryPick | null>(null);
+  const paymentRow = (t: BankTransactionView) => {
+    const current = categoryOf(t);
+    const line = t.costItemId ? itemById.get(t.costItemId) ?? null : null;
+    const meta = bankRowMeta(t, line, paymentCategoryLabel(t, current), t.mine ? null : nameOf(t.userId));
+    const toggleHidden = t.mine ? () => void apply(t.id, { hidden: !t.hidden }) : undefined;
+    const menu = () =>
+      costPaymentMenu({ t, category: current, choices, quickMove, onMove: (c) => void moveTo(t, c, false), onOpen: () => setOpenId(t.id), onHide: toggleHidden ?? null });
+    return {
+      meta,
+      open: () => setOpenId(t.id),
+      menu,
+      /** A hold: the same menu as a sheet. */
+      sheet: () => {
+        feel('commit');
+        setRowSheet({ category: current, amount: signedAmount(t.amountCents), meta, menu: menu() });
+      },
+      /** Swipe left. Missing on someone else's payment. */
+      toggleHidden,
+      /** Swipe right. Missing when the payment cannot move. */
+      move: canMovePayment(t, quickMove)
+        ? () => {
+            feel('select');
+            setPick({
+              title: `Move ${t.description}`,
+              current,
+              likely: likelyCostCategories({ sourceCategory: t.category }, current, null, choices),
+              scope: { label: `Every payment at ${t.description}`, hint: 'Off moves this payment only' },
+              onPick: (c, whole) => void moveTo(t, c, whole),
+            });
+          }
+        : undefined,
+    };
+  };
+
   const accounts = data?.accounts ?? [];
   const open = rows?.find((r) => r.id === openId) ?? null;
-  const shown = rows ? filterBankTransactions(rows, { query, category }).filter((r) => paymentGoes(r, direction)) : null;
+  const shown = useMemo(() => (rows ? filterBankTransactions(rows, { query, category }).filter((r) => paymentGoes(r, direction)) : null), [rows, query, category, direction]);
   // Household only: what came into the joint accounts this month.
   const income =
     scope === 'household' && rows && !showHidden
       ? moneyIn(rows, accounts.filter((a) => a.joint).map((a) => a.name))
       : null;
 
+  // The day headings, worked out when the list or the day changes, not on every render.
+  const today = useToday();
+  const days = useMemo(() => (shown ? groupByDay(shown) : []), [shown, today]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
+    quickMove,
+    choices,
+    paymentRow,
+    rowSheet,
+    closeRowSheet: () => setRowSheet(null),
+    pick,
+    closePick: () => setPick(null),
+    /** The list under its day headings. */
+    days,
     rows,
     error,
     showHidden,
@@ -153,6 +220,9 @@ export function useMoneyTransactions(api: UpBankApi, items: CostItem[], notify: 
   };
 }
 
+/** What a payment's row in the list says and does. */
+export type MoneyPaymentRow = ReturnType<ReturnType<typeof useMoneyTransactions>['paymentRow']>;
+
 /** One transaction's sheet: its note, its category, "always link" for its payee, and "Make it a cost". */
 export function useTransactionSheet(
   api: UpBankApi,
@@ -164,7 +234,6 @@ export function useTransactionSheet(
     onMadeCost: (saved: BankTransactionView) => void;
     /** A whole shop moved: read the payments again. */
     onShopMoved?: () => void;
-    notify: (message: string) => void;
   }
 ) {
   const { t, items } = opts;
@@ -185,11 +254,12 @@ export function useTransactionSheet(
     setMoving(false);
     setWholeShop(false);
   }, [t?.id]);
-  const canMove = !!t && t.mine && t.amountCents < 0 && !t.isTransfer && opts.quickMove;
+  const canMove = !!t && canMovePayment(t, opts.quickMove);
 
   // One payment moves on its own; with the switch on, its whole shop does.
   const moveTo = async (c: CostCategory) => {
     if (!t) return;
+    feel('tick');
     setMoving(false);
     if (!wholeShop) {
       opts.onPatch({ costCategory: c });
@@ -199,9 +269,9 @@ export function useTransactionSheet(
       await api.changeShop({ vendor: t.description, category: c });
       reload();
       opts.onShopMoved?.();
-      opts.notify(`Moved ${t.description} to ${CATEGORY_META[c].label}`);
+      appToast.message(`Moved ${t.description} to ${CATEGORY_META[c].label}`);
     } catch (err) {
-      setSheetError(messageOf(err, "Couldn't move the shop."));
+      setSheetError(errorText(err, "Couldn't move the shop."));
     }
   };
 
@@ -215,7 +285,7 @@ export function useTransactionSheet(
       setCostName(plan.name);
       setLinkPayee(plan.seen > 1);
     } catch (err) {
-      setSheetError(messageOf(err, "Couldn't read that payment."));
+      setSheetError(errorText(err, "Couldn't read that payment."));
     } finally {
       setBusy(false);
     }
@@ -229,7 +299,7 @@ export function useTransactionSheet(
       setMaking(null);
       opts.onMadeCost(made.transaction);
     } catch (err) {
-      setSheetError(messageOf(err, "Couldn't make the cost."));
+      setSheetError(errorText(err, "Couldn't make the cost."));
     } finally {
       setBusy(false);
     }
@@ -313,7 +383,7 @@ export function useShopPayments(
         const shops = shopCategories(filing.current.ledger ?? [], itemById);
         setRows(page.transactions.filter((t) => paymentOnShopRow(line, t, itemById, shops)));
       })
-      .catch((err) => live && setError(messageOf(err, "Couldn't read the payments.")));
+      .catch((err) => live && setError(errorText(err, "Couldn't read the payments.")));
     return () => {
       live = false;
     };
@@ -325,7 +395,7 @@ export function useShopPayments(
       setRows((cur) => (cur ?? []).map((r) => (r.id === id ? saved : r)));
       reload();
     } catch (err) {
-      setError(messageOf(err, "Couldn't save."));
+      setError(errorText(err, "Couldn't save."));
     }
   };
 
@@ -375,7 +445,7 @@ export function usePaidFromUp(
         if (live) setDetail(d);
       })
       .catch((err: unknown) => {
-        if (live) setError(messageOf(err, "Couldn't read your bank payments."));
+        if (live) setError(errorText(err, "Couldn't read your bank payments."));
       });
     return () => {
       live = false;
@@ -402,7 +472,7 @@ export function usePaidFromUp(
       setPicking(false);
       reload();
     } catch (err) {
-      setError(messageOf(err, "Couldn't save the link."));
+      setError(errorText(err, "Couldn't save the link."));
     } finally {
       setBusy(false);
     }
@@ -416,10 +486,38 @@ export function usePaidFromUp(
       reload();
       opts.onMerged?.();
     } catch (err) {
-      setError(messageOf(err, "Couldn't merge the lines."));
+      setError(errorText(err, "Couldn't merge the lines."));
       setBusy(false);
     }
   };
 
   return { detail, picking, setPicking, busy, error, change, merge, rule: detail?.rule ?? null };
+}
+
+/** The cost editor's payee search: the person's bank payees for a category, narrowed as they type. Null while it looks. */
+export function usePayeeSearch(api: Pick<UpBankApi, 'payees'>, category: CostCategory) {
+  const [query, setQuery] = useState('');
+  const [payees, setPayees] = useState<BankPayee[] | null>(null);
+  const typed = query.trim();
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      api
+        .payees({ category, query: typed })
+        .then((found) => live && setPayees(found))
+        .catch(() => live && setPayees([]));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [api, category, typed]);
+  return {
+    query,
+    setQuery,
+    typed,
+    payees,
+    /** What they typed is worth using as it is: long enough, and not a payee in the list. */
+    offerTyped: typed.length >= 2 && !payees?.some((p) => p.match.toLowerCase() === typed.toLowerCase()),
+  };
 }

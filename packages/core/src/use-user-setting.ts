@@ -127,11 +127,6 @@ export function useSettingsSave(saver: UserSettingSaver): SettingsSave {
   return { save, cancel, saving: sending > 0, failed };
 }
 
-/** Saves a patch to user_settings and reloads the cache: useSettingsSave for a screen with nothing to put back itself. */
-export function useSaveUserSettings(saver: UserSettingSaver): SettingsSave['save'] {
-  return useSettingsSave(saver).save;
-}
-
 /**
  * A user_settings column as local state: `stored` is what the cache holds,
  * `set` shows the new value now and saves it. `canSave` false (an older
@@ -140,11 +135,10 @@ export function useSaveUserSettings(saver: UserSettingSaver): SettingsSave['save
 export function useUserSetting<K extends keyof UserSettings>(
   key: K,
   stored: UserSettings[K] | undefined,
-  saver: UserSettingSaver,
   canSave = true,
 ): [UserSettings[K] | undefined, (next: UserSettings[K]) => void] {
   const [value, setValue] = useState(stored);
-  const { save, failed } = useSettingsSave(saver);
+  const { save, failed } = useSaveSettings();
   useEffect(() => setValue(stored), [stored, failed]);
   const set = useCallback(
     (next: UserSettings[K]) => {

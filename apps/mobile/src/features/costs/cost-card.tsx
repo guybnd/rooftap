@@ -1,31 +1,11 @@
-// HOUP-82: native cost row. SwipeActions (swipe left reveals delete) wraps a
-// ListItem — the same per-row combo apps/web/src/app/setup/setup-item-card.tsx
-// already uses. Deferred vs. the web CostCard (apps/web/src/app/costs/cost-card.tsx):
-// attachments/comments portals, who-pays avatar, the hold-menu quick-editors —
-// see index.tsx's follow-up note; those stay web-only for this pass.
-// HOUP-174: leading dot promoted to a 28px category-icon square, neutral since
-// Hearth v2 (mirrors
-// apps/mobile/src/app/(tabs)/home/index.tsx's `h-7 w-7` icon-square pattern) and the
-// meta date fragment ported from an absolute "2 Aug" to a relative label (H6),
-// mirroring apps/web/src/app/tasks/task-row.tsx's `dueMeta` grammar adapted for
-// a cost occurrence that can land in the past (one-off already happened /
-// added-at fallback) or the future (this month's still-upcoming recurring
-// occurrence). Select mode (HOUP-174) swaps the leading icon for a checkbox and
-// suppresses swipe, mirroring apps/mobile/src/features/groceries/grocery-item-card.tsx.
-// HOUP-218: Docs/Comments portal chips (PC1-6) + a single inline expand panel
-// (web's `expanded: 'docs' | 'comments' | null`), and a per-row who-pays
-// AssigneePicker + payer avatar in the trailing slot — ported from web's
-// cost-card.tsx. Suppressed in select mode (mirrors web's `leading` bulk
-// checkbox not changing the row's portal/assignee affordances, but native's
-// select mode already swaps the whole leading slot and disables swipe, so the
-// simplest-consistent choice is to hide the row's secondary content there too).
-import { closeThenCommit } from '@/features/tasks/deferred-sheet-close';
+// A cost's row on the phone: the category sticker, name, one note, amount and payer, with swipe to delete and
+// a hold menu of quick changes. What it says and writes is core useCostRow, shared with the web's CostCard.
+import { closeSheetThen } from '@homeup/core';
 import * as React from 'react';
 import { View } from 'react-native';
 import {
   Banknote,
   Car,
-  Check,
   FileText,
   HeartPulse,
   Landmark,
@@ -73,27 +53,14 @@ import {
   memoRow,
 } from '@homeup/ui';
 import {
+  useCostRow,
+  type CostRowNote,
   CADENCE_LABEL,
   CATEGORY_META,
   formatMoney,
   listDocumentsForEntity,
-  timeAgo,
-  useToday,
-  syncCostReminders,
-  type StepBackResult,
-  useEntityCommentCount,
-  openCommentsSheet,
-  commentLineParts,
   commentRowAction,
-  useCommentsUnread,
   useModules,
-  useCostBankLink,
-  costRowDateLabel,
-  expiryLabel,
-  soonestCostExpiry,
-  useCostActual,
-  useCostCategoryChoices,
-  monthLabel,
   type CostCategory,
   type CostItem,
   type HueScheme,
@@ -115,16 +82,7 @@ interface CostRowProps {
   memberProfiles: MemberProfiles;
   onEdit: (item: CostItem) => void;
   onDelete: (item: CostItem) => void;
-  onUpdate: (item: CostItem) => void;
-  onAssign: (id: string, userId: string) => void;
-  estimateStepBack?: StepBackResult;
-  /** A hand-made estimate that became its category's target: out of the totals (core costTargets). */
-  target?: boolean;
-  /** The month the list shows, YYYY-MM: a line linked to the bank says what was paid in it. */
-  month?: string;
-  selectMode?: boolean;
-  selected?: boolean;
-  onToggleSelect?: (id: string) => void;
+  onPatch: (id: string, change: Partial<CostItem>) => void;
 }
 
 // HOUP-219: matches task/setup long-press timing (Hearth E1-E4/M3) and drives
@@ -246,6 +204,8 @@ export function CategoryChip({ category, keyword }: { category: CostCategory | n
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const CostRow = memoRow(CostRowView);
 
+const NOTE_TONE: Record<CostRowNote['tone'], string> = { muted: 'text-muted-foreground', success: 'text-success', warning: 'text-warning', danger: 'text-destructive' };
+
 function CostRowView({
   item,
   groupId,
@@ -254,21 +214,9 @@ function CostRowView({
   memberProfiles,
   onEdit,
   onDelete,
-  onUpdate,
-  onAssign,
-  estimateStepBack,
-  target,
-  month,
-  selectMode,
-  selected,
-  onToggleSelect,
+  onPatch,
 }: CostRowProps) {
-  // Up Bank: a line linked to payments says when it was last paid instead of its date.
-  const bankLink = useCostBankLink(item.id);
-  // The shared day clock (core useToday): this memoised row's dates, "ends in" and "paid 3d ago" move on at midnight.
-  useToday();
-  const paidInMonth = useCostActual(item.id, month);
-  const categoryChoices = useCostCategoryChoices(item.category);
+  const { note, categoryChoices, patch, setCadence, comments } = useCostRow({ item, currentUserId, memberProfiles, onPatch });
   const categoryPickerOptions = React.useMemo<PickerOption[]>(
     () => categoryChoices.map((c) => ({ value: c, primary: CATEGORY_META[c].label })),
     [categoryChoices]
@@ -283,21 +231,6 @@ function CostRowView({
   const docsLinked = modules.feature('documents.costs');
   // A docs panel left open when Documents is switched off closes with it.
   const panel = expanded === 'docs' && !docsLinked ? null : expanded;
-
-  const patch = React.useCallback(
-    (payload: Partial<CostItem>) => {
-      const updated = { ...item, ...payload } as CostItem;
-      onUpdate(updated);
-      if (updated.end_date || updated.discount_end_date || item.end_date || item.discount_end_date) {
-        try {
-          void syncCostReminders(updated, getCurrentSupabaseClient(), item).catch(() => {});
-        } catch {
-          // Client not bound yet; the local edit still went through.
-        }
-      }
-    },
-    [item, onUpdate]
-  );
 
   // FLUX-109 parity: eagerly compute the attachment count so the collapsed
   // chip shows it without expanding the panel.
@@ -314,28 +247,6 @@ function CostRowView({
       cancelled = true;
     };
   }, [item.id, docsLinked]);
-
-  const commentCount = useEntityCommentCount(getCurrentSupabaseClient(), {
-    table: 'cost_item_comments',
-    fkColumn: 'cost_item_id',
-    entityId: item.id,
-  });
-  // HOUP-892 (peek A): comments open in the one sheet over the list.
-  const openComments = () =>
-    openCommentsSheet({ kind: 'cost', entityId: item.id, title: item.name, onChanged: commentCount.refresh });
-  const commentsUnread = useCommentsUnread(getCurrentSupabaseClient(), item.group_id, 'cost', item.id, commentCount.latest?.created_at);
-  const commentLine = commentLineParts(commentCount, currentUserId, memberProfiles, commentsUnread);
-
-  // Mirrors apps/web/src/app/costs/cost-card.tsx's dateLabel: a one-off shows
-  // its own start_date; a recurring cost shows this month's cadence-derived
-  // occurrence; falling back to "added {relative}" from created_at when there's
-  // no start_date (or an ended recurring cost's occurrence resolves to null).
-  // Both null-guarded — local-first inserts can lack a date.
-  const dateLabel = costRowDateLabel(item);
-  const soonest = soonestCostExpiry(item);
-  // A contract or discount ending within 30 days (or already ended).
-  const expiry = soonest && soonest.days <= 30 ? { text: expiryLabel(soonest.kind, soonest.days), overdue: soonest.days < 0 } : null;
-  const paidAgo = bankLink?.lastPaidAt ? timeAgo(bankLink.lastPaidAt) : null;
 
   // Portals (PC1-7): attachments + comments both "open in place" (neutral
   // tone), rendered as the row's second content line via PortalChipRow —
@@ -355,23 +266,12 @@ function CostRowView({
 
   const row = (
     <ListItem
-      expanded={!selectMode && !!panel}
-      holdProgress={!selectMode ? holdFill.progress : undefined}
-      onPress={() => (selectMode ? onToggleSelect?.(item.id) : onEdit(item))}
+      expanded={!!panel}
+      holdProgress={holdFill.progress}
+      onPress={() => onEdit(item)}
     >
       <ListItemLeading>
-        {selectMode ? (
-          <View
-            className={cn(
-              'h-5 w-5 items-center justify-center rounded-full border-2',
-              selected ? 'border-primary bg-primary' : 'border-border'
-            )}
-          >
-            {selected && <Check size={12} className="text-primary-foreground" />}
-          </View>
-        ) : (
-          <CategoryChip category={item.category} />
-        )}
+        <CategoryChip category={item.category} />
       </ListItemLeading>
 
       <ListItemContent>
@@ -384,51 +284,17 @@ function CostRowView({
               <Landmark size={12} className="text-muted-foreground" />
             </View>
           )}
-          {item.is_estimate && (
-            <Text
-              className={cn(
-                'shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground',
-                estimateStepBack && estimateStepBack.est > 0 && estimateStepBack.act >= estimateStepBack.est && 'bg-muted/50 text-muted-foreground/60'
-              )}
-            >
-              {estimateStepBack && estimateStepBack.est > 0 && estimateStepBack.act >= estimateStepBack.est
-                ? 'covered'
-                : estimateStepBack && estimateStepBack.act > 0
-                  ? `${formatMoney(estimateStepBack.remaining)} left`
-                  : 'est'}
-            </Text>
-          )}
+          {item.is_estimate && <Text className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted-foreground">est</Text>}
         </ListItemTitle>
         {/* Meta (H6): at most two fragments. A contract or discount ending
             within 30 days is the status fragment and takes the date's place. */}
-        {(target || paidInMonth != null || expiry || paidAgo || dateLabel || item.provider) && (
+        {(note || item.provider) && (
           <ListItemMeta>
-            {target ? (
-              // Out of the totals: the vendor lines the bank files carry the spend.
-              <Text className="text-caption text-muted-foreground" numberOfLines={1}>
-                Target for the category
+            {note && (
+              <Text className={cn('text-caption', NOTE_TONE[note.tone])} style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                {note.text}
               </Text>
-            ) : paidInMonth != null && month ? (
-              <Text className="text-caption text-success" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-                Paid {formatMoney(paidInMonth)} in {monthLabel(`${month}-01`)}
-              </Text>
-            ) : expiry ? (
-              <Text
-                className={cn('text-caption', expiry.overdue ? 'text-destructive' : 'text-warning')}
-                style={{ fontVariant: ['tabular-nums'] }}
-                numberOfLines={1}
-              >
-                {expiry.text}
-              </Text>
-            ) : paidAgo ? (
-              <Text className="text-caption text-success" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-                Paid {paidAgo.toLowerCase()}
-              </Text>
-            ) : dateLabel ? (
-              <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                {dateLabel}
-              </Text>
-            ) : null}
+            )}
             {item.provider && (
               <Text className="text-caption text-muted-foreground" numberOfLines={1}>
                 {item.provider}
@@ -437,11 +303,11 @@ function CostRowView({
           </ListItemMeta>
         )}
 
-        {!selectMode && portalChips.length > 0 && (
+        {portalChips.length > 0 && (
           <PortalChipRow rowId={item.id} chips={portalChips} className="mt-1.5" overflowTitle="More" />
         )}
         {/* HOUP-894 (badge B): the newest comment under the row; a tap opens the comments sheet. */}
-        {!selectMode && commentLine && <CommentLine {...commentLine} onOpen={openComments} />}
+        {comments.line && <CommentLine {...comments.line} onOpen={comments.open} />}
       </ListItemContent>
 
       {/* Trailing: amount + cadence read as one value, the payer avatar as the
@@ -455,46 +321,40 @@ function CostRowView({
           </Text>
           <Text className="text-caption text-muted-foreground">{CADENCE_LABEL[item.cadence]}</Text>
         </View>
-        {!selectMode && (
-          <AssigneePicker
-            rowId={item.id}
-            value={item.assigned_to}
-            groupMembers={groupMembers}
-            memberProfiles={memberProfiles}
-            currentUserId={currentUserId}
-            onChange={(userId) => onAssign(item.id, userId)}
-          />
-        )}
+        <AssigneePicker
+          rowId={item.id}
+          value={item.assigned_to}
+          groupMembers={groupMembers}
+          memberProfiles={memberProfiles}
+          currentUserId={currentUserId}
+          onChange={(userId) => patch({ assigned_to: userId || null })}
+        />
       </ListItemTrailing>
     </ListItem>
   );
 
   return (
     <View>
-      {selectMode ? (
-        row
-      ) : (
-        <SwipeActions
-          onSwipeLeft={() => onDelete(item)}
-          longPressMs={LONG_PRESS_MS}
-          onLongPress={() => {
-            haptics.commit();
-            setQuickSheetOpen(true);
-          }}
-          onHoldStart={holdFill.start}
-          onHoldEnd={holdFill.stop}
-          left={{
-            bg: 'bg-destructive/15',
-            activeBg: 'bg-destructive',
-            icon: <Trash2 size={18} className="text-destructive" />,
-            label: 'Delete',
-          }}
-        >
-          {row}
-        </SwipeActions>
-      )}
+      <SwipeActions
+        onSwipeLeft={() => onDelete(item)}
+        longPressMs={LONG_PRESS_MS}
+        onLongPress={() => {
+          haptics.commit();
+          setQuickSheetOpen(true);
+        }}
+        onHoldStart={holdFill.start}
+        onHoldEnd={holdFill.stop}
+        left={{
+          bg: 'bg-destructive/15',
+          activeBg: 'bg-destructive',
+          icon: <Trash2 size={18} className="text-destructive" />,
+          label: 'Delete',
+        }}
+      >
+        {row}
+      </SwipeActions>
 
-      {!selectMode && panel && (
+      {panel && (
         <ListItemBody expanded={!!panel}>
           <CostDocuments costItemId={item.id} groupId={groupId} onCountChange={setDocCount} />
         </ListItemBody>
@@ -513,7 +373,7 @@ function CostRowView({
           </View>
           {/* HOUP-895 (add B): Add a comment first, right under the header. Open
               once the hold sheet has gone, so two sheets never overlap. */}
-          <RowMenuItem action={commentRowAction(commentCount.count, openComments)} onPress={() => closeThenCommit(setQuickSheetOpen, openComments)} />
+          <RowMenuItem action={commentRowAction(comments.count, comments.open)} onPress={() => closeSheetThen(setQuickSheetOpen, comments.open)} />
 
           <View className="gap-1.5">
             <Text className="text-caption font-medium text-muted-foreground">Amount</Text>
@@ -534,13 +394,7 @@ function CostRowView({
             <SegmentedControl
               options={CADENCE_SEGMENTS}
               value={item.cadence}
-              onChange={(cadence) =>
-                patch({
-                  cadence,
-                  end_date: cadence === 'one_off' ? null : item.end_date,
-                  discount_end_date: cadence === 'one_off' ? null : item.discount_end_date,
-                })
-              }
+              onChange={setCadence}
               wrap
               size="sm"
               accessibilityLabel="Frequency"

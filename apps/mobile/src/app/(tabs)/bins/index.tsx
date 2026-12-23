@@ -22,7 +22,6 @@ import {
   ScreenBackground,
   Text,
   cn,
-  toast,
   Hop,
   CardBox,
   GroupLabel,
@@ -41,7 +40,7 @@ import {
   binShortDate,
   binCollectionTurn,
   dialog,
-  MOTION_DURATIONS_MS,
+  useSheetValue,
   useBins,
   useBinsScreen,
   weekdayOfISO,
@@ -69,8 +68,7 @@ function MicroLabel({ children }: { children: React.ReactNode }) {
 export default function BinsScreen() {
   const { group, currentUserId, groupMembers, memberProfiles, loading: cacheLoading } = useDataCache();
   const bins = useBins(group?.id, currentUserId);
-  const [setupOpen, setSetupOpen] = React.useState(false);
-  const [setupMounted, setSetupMounted] = React.useState(false);
+  const setupSheet = useSheetValue<true>();
 
   const { streams, changes, plan, night } = bins;
   const screen = useBinsScreen(bins, currentUserId, (id) => memberName(id, memberProfiles));
@@ -83,16 +81,7 @@ export default function BinsScreen() {
   }
   if (!group) return <NoGroupScreen />;
 
-  const openSetup = () => {
-    setSetupMounted(true);
-    setSetupOpen(true);
-  };
-  const closeSetup = (open: boolean) => {
-    if (open) return;
-    setSetupOpen(false);
-    setTimeout(() => setSetupMounted(false), MOTION_DURATIONS_MS.exit);
-  };
-
+  const openSetup = () => setupSheet.show(true);
 
   const { collection, goesOut } = night;
   const markOut = () => screen.markOut((undo) => undoToast('Bins out', undo));
@@ -281,10 +270,10 @@ export default function BinsScreen() {
         )}
       </PageScroll>
 
-      {setupMounted && (
+      {setupSheet.value && (
         <BinSetupSheet
-          open={setupOpen}
-          onOpenChange={closeSetup}
+          open={setupSheet.open}
+          onOpenChange={(open) => !open && setupSheet.hide()}
           bins={bins}
           groupMembers={groupMembers}
           memberProfiles={memberProfiles}

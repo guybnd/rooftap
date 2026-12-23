@@ -1,13 +1,11 @@
 // HOUP-79: native Checklists — New checklist flow. Faithful port of
 // apps/web/src/app/checklists/new/page.tsx: create from scratch (title + type
 // + optional date) or from a group template (seeded starters + user-authored).
-// Creating a dated checklist links a dashboard to-do. Instantiation reuses
-// @homeup/core's buildChecklist/instantiateTemplate so this and the templates
-// manager stay in lockstep.
+// Creating a dated checklist links a dashboard to-do. What it does
+// lives in core useNewChecklist, shared with the web.
 import * as React from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { use$ } from '@legendapp/state/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ArrowLeft, CalendarDays, ChevronRight, Plus } from '@homeup/ui/src/icons';
 import {
@@ -21,30 +19,8 @@ import {
   SegmentedControl,
   Switch,
 } from '@homeup/ui';
-import {
-  checklists$,
-  checklistTemplates$,
-  checklistTemplateItems$,
-  householdTasks$,
-  useReconnectSync,
-  useStoreLoaded,
-  useModules,
-  CHECKLIST_TYPES,
-  typeMeta,
-  typeDescription,
-  buildChecklist,
-  saveNewChecklist,
-  instantiateTemplate,
-  useStarterTemplates,
-  liveItems,
-  compareStrings,
-  type ChecklistTemplate,
-  type ChecklistType,
-  pageReady,
-  useRows,
-} from '@homeup/core';
+import { CHECKLIST_TYPES, typeMeta, useNewChecklist } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
-import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { checklistTypeIcon } from '@/features/checklists/checklist-ui';
 
@@ -52,71 +28,16 @@ export default function NewChecklistScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { group, currentUserId, loading: cacheLoading } = useDataCache();
-  const modules = useModules();
-  // Modules: a dated checklist writes its linked dashboard to-do only with
-  // Tasks and Checklists on (module-features.ts). Off: the date stays on the list.
-  const syncTask = modules.feature('tasks.checklists');
-  // Modules: the Shopping type's "log a purchase" line needs Costs and Checklists (module-features.ts).
-  const logCostsOn = modules.feature('costs.from-checklists');
+  const page = useNewChecklist({
+    groupId: group?.id,
+    currentUserId,
+    // Home's "add to this day".
+    linkDate: useLocalSearchParams<{ date?: string }>().date,
+    openList: (id) => router.push(`/checklists/${id}` as Href),
+  });
+  const { type, templates } = page;
 
-  const lists$ = checklists$(group?.id);
-  const templates$ = checklistTemplates$(group?.id);
-  const templateItems$ = checklistTemplateItems$(group?.id);
-  const tasks$ = householdTasks$(syncTask ? group?.id : undefined);
-  useReconnectSync(lists$);
-  useReconnectSync(templates$);
-  useReconnectSync(templateItems$);
-  useReconnectSync(tasks$);
-
-  const storeLoaded = useStoreLoaded(templates$);
-
-  const templates = use$(() =>
-    Object.values(templates$.get() ?? {})
-      .filter((t): t is ChecklistTemplate => !!t && !t.deleted)
-      .sort((a, b) => compareStrings(a.title, b.title))
-  );
-  const templateItems = useRows(templateItems$);
-
-  // The starters are offered here too, before anyone has opened the templates page.
-  useStarterTemplates(group?.id, currentUserId);
-
-  const [title, setTitle] = React.useState('');
-  const [type, setType] = React.useState<ChecklistType>('plain');
-  // ?date=YYYY-MM-DD (Home's "add to this day") starts it dated.
-  const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
-  const presetDate = typeof dateParam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : '';
-  const [dated, setDated] = React.useState(!!presetDate);
-  const [date, setDate] = React.useState(presetDate);
-
-  const createFromScratch = () => {
-    if (!group?.id || !title.trim()) return;
-    const checklist = buildChecklist({
-      groupId: group.id,
-      title,
-      type,
-      scheduledDate: dated && date ? date : null,
-      createdBy: currentUserId,
-    });
-    saveNewChecklist(checklist, [], { linkTasks: syncTask });
-    router.push(`/checklists/${checklist.id}` as Href);
-  };
-
-  const createFromTemplate = (template: ChecklistTemplate) => {
-    if (!group?.id) return;
-    const tItems = liveItems(templateItems).filter((i) => i.template_id === template.id);
-    const { checklist, items } = instantiateTemplate({
-      template,
-      items: tItems,
-      scheduledDate: dated && date ? date : null,
-      createdBy: currentUserId,
-    });
-    saveNewChecklist(checklist, items, { linkTasks: syncTask });
-    router.push(`/checklists/${checklist.id}` as Href);
-  };
-
-  const templateItemCount = (id: string) => liveItems(templateItems).filter((i) => i.template_id === id).length;
-
-  if (cacheLoading || !pageReady(storeLoaded, templates)) {
+  if (cacheLoading || !page.ready) {
     return <LoadingPage />;
   }
 
@@ -150,7 +71,7 @@ export default function NewChecklistScreen() {
 
             <View className="gap-1.5">
               <Text className="text-caption font-medium text-muted-foreground">Title</Text>
-              <Input value={title} onChangeText={setTitle} placeholder="e.g. Weekend camping trip" />
+              <Input value={page.title} onChangeText={page.setTitle} placeholder="e.g. Weekend camping trip" />
             </View>
 
             {/* Type: one segmented control (Lucide glyphs, not emoji) with the
@@ -166,12 +87,12 @@ export default function NewChecklistScreen() {
                     icon: <Icon size={14} className={type === t ? 'text-foreground' : 'text-muted-foreground'} />,
                   };
                 })}
-                value={type}
-                onChange={setType}
+                value={page.type}
+                onChange={page.setType}
                 accessibilityLabel="Checklist type"
               />
               <Text className="text-xs text-muted-foreground">
-                {typeDescription(type, { linkedTask: syncTask, logCosts: logCostsOn })}
+                {page.typeHint}
               </Text>
             </View>
 
@@ -180,18 +101,18 @@ export default function NewChecklistScreen() {
                 <CalendarDays size={16} className="text-muted-foreground" />
                 <View className="min-w-0 flex-1">
                   <Text className="text-body text-foreground">Add a date</Text>
-                  {syncTask && <Text className="text-caption text-muted-foreground">Shows on Home</Text>}
+                  {page.showsOnHome && <Text className="text-caption text-muted-foreground">Shows on Home</Text>}
                 </View>
-                <Switch checked={dated} onChange={setDated} label="Add a date" />
+                <Switch checked={page.dated} onChange={page.setDated} label="Add a date" />
               </View>
-              {dated && (
+              {page.dated && (
                 <View className="rounded-2xl bg-muted/40 py-2">
-                  <DatePicker value={date} onChange={setDate} emptyLabel="No date" />
+                  <DatePicker value={page.date} onChange={page.setDate} emptyLabel="No date" />
                 </View>
               )}
             </View>
 
-            <Button onPress={createFromScratch} disabled={!title.trim() || (dated && !date)} className="h-11">
+            <Button onPress={page.create} disabled={!page.canCreate} className="h-11">
               <Plus size={14} className="text-primary-foreground" />
               <Text className="text-sm font-medium text-primary-foreground">Create checklist</Text>
             </Button>
@@ -215,13 +136,10 @@ export default function NewChecklistScreen() {
             <Text className="px-1 text-sm text-muted-foreground">No templates yet.</Text>
           ) : (
             <Card className="gap-0 rounded-3xl py-0">
-              {templates.map((tpl, idx) => {
-                const meta = typeMeta(tpl.default_type ?? 'plain');
-                const count = templateItemCount(tpl.id);
-                return (
+              {templates.map(({ template: tpl, meta }, idx) => (
                   <Pressable
                     key={tpl.id}
-                    onPress={() => createFromTemplate(tpl)}
+                    onPress={() => page.createFrom(tpl)}
                     accessibilityRole="button"
                     className={`min-h-[55px] flex-row items-center gap-3 px-4 py-3 active:bg-accent/30 ${idx > 0 ? 'border-t border-border/60' : ''}`}
                   >
@@ -231,18 +149,17 @@ export default function NewChecklistScreen() {
                         {tpl.title}
                       </Text>
                       <Text className="text-caption text-muted-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                        {meta.label} · {count} {count === 1 ? 'item' : 'items'}
+                        {meta}
                       </Text>
                     </View>
                     <ChevronRight size={16} className="text-muted-foreground" />
                   </Pressable>
-                );
-              })}
+              ))}
             </Card>
           )}
           <Text className="px-1 text-xs text-muted-foreground">
             A template copies its items, type and cadence.
-            {syncTask && ' Turn on a date above to show it on Home.'}
+            {page.showsOnHome && ' Turn on a date above to show it on Home.'}
           </Text>
         </View>
       </ScrollView>
