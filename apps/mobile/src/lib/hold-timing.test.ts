@@ -47,4 +47,9 @@ describe('hold timing', () => {
     expect(bar).toContain('<HoldGesture');
     expect(bar).not.toMatch(/\bonLongPress=|\bdelayLongPress=/);
   });
+
+  it('a sticker that sinks away from the finger does not end its hold', () => {
+    const hold = readFileSync(path.resolve(__dirname, '../../../../packages/ui/src/components/hold-gesture.tsx'), 'utf8');
+    expect(hold).toContain('.shouldCancelWhenOutside(false)');
+  });
 });

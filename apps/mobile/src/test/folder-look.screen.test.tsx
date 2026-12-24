@@ -5,26 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { FOLDER_COLOURS, FOLDER_ICONS, FOLDER_ICON_LABELS, FOLDER_TONES, folderCards, folderFace, type DocumentFolder, type ThemeId } from '@homeup/core';
 
-/** The holds on screen. Gesture Handler times them on the UI thread, which jsdom has not. */
-const holds = vi.hoisted(() => [] as (() => void)[]);
-vi.mock('react-native-gesture-handler', async () => {
-  const longPress = () => {
-    const g: Record<string, unknown> = {};
-    for (const k of ['enabled', 'minDuration', 'maxDistance', 'runOnJS']) g[k] = () => g;
-    g.onStart = (run: () => void) => (holds.push(run), g);
-    return g;
-  };
-  const { chain, stubModule } = await import('./stub-module');
-  const Gesture = new Proxy({}, { get: (_t, kind) => (kind === 'LongPress' ? longPress : chain) });
-  return stubModule({ GestureDetector: ({ children }: { children: React.ReactNode }) => <>{children}</>, Gesture });
-});
-
 const { FolderCard, FolderLookSheet, ThemeProvider } = await import('@homeup/ui');
 
-afterEach(() => {
-  cleanup();
-  holds.length = 0;
-});
+afterEach(cleanup);
 
 const themes: ThemeId[] = ['pop-day', 'pop-night', 'graphite', 'ember-day'];
 
@@ -33,7 +16,7 @@ describe('the folder card', () => {
     const onPress = vi.fn();
     const r = render(
       <ThemeProvider themeId={themeId}>
-        <FolderCard name="Car" line="4 files" filled {...folderFace({ name: 'Car' })} onPress={onPress} />
+        <FolderCard id="car" name="Car" line="4 files" filled {...folderFace({ name: 'Car' })} onPress={onPress} />
       </ThemeProvider>
     );
     fireEvent.click(r.getByLabelText('Car, folder, 4 files'));
@@ -42,7 +25,7 @@ describe('the folder card', () => {
 });
 
 describe('two cards on the page', () => {
-  it('open on a tap and give the menu on a hold, but My files has none', async () => {
+  it('open on a tap', async () => {
     const { FolderCardPair } = await import('@/components/documents/folder-ui');
     const onOpen = vi.fn();
     const onMenu = vi.fn();
@@ -54,18 +37,14 @@ describe('two cards on the page', () => {
     );
     fireEvent.click(r.getByLabelText('Car, folder, Empty'));
     expect(onOpen).toHaveBeenCalledWith('car');
-    expect(r.getByLabelText(/^My files, only you/)).toBeTruthy();
-    expect(holds).toHaveLength(1);
-    act(() => holds[0]());
-    expect(onMenu).toHaveBeenCalledWith('car');
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onMenu).not.toHaveBeenCalled();
   });
 
-  it('never time the hold in JS, where a busy app takes a hold for a tap', async () => {
+  it('leave the hold to the list: timed in JS, a busy app takes it for a tap', async () => {
     const onMenu = vi.fn();
     const r = render(
       <ThemeProvider themeId="pop-night">
-        <FolderCard name="Car" line="Empty" filled={false} {...folderFace({ name: 'Car' })} onPress={() => {}} onLongPress={onMenu} />
+        <FolderCard id="car" name="Car" line="Empty" filled={false} {...folderFace({ name: 'Car' })} onPress={() => {}} onLongPress={onMenu} />
       </ThemeProvider>
     );
     vi.useFakeTimers();
@@ -73,8 +52,6 @@ describe('two cards on the page', () => {
     await act(async () => void vi.advanceTimersByTime(1200));
     vi.useRealTimers();
     expect(onMenu).not.toHaveBeenCalled();
-    act(() => holds.at(-1)!());
-    expect(onMenu).toHaveBeenCalledTimes(1);
   });
 });
 

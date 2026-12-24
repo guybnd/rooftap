@@ -35,6 +35,8 @@ export function HoldGesture({
         .enabled(enabled)
         .minDuration(minDuration)
         .maxDistance(maxDistance)
+        // A pressed sticker sinks away from a finger near its edge. Only the finger's own drift ends a hold.
+        .shouldCancelWhenOutside(false)
         .runOnJS(true)
         .onStart(() => onHoldRef.current()),
     [enabled, minDuration, maxDistance],

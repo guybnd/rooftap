@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps } from 'react-native-keyboard-controller';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import { useFoldedBarClearance } from '@/components/folded-bar';
+import { ReflowCell, ReflowProvider, type ListReflow } from '@/components/list-reflow';
 import { PAGE_HEAD_MARGIN, PageFoldContext, cn, useSectionId, type PageFold } from '@homeup/ui';
 
 /** The room between the head and the page's first block. */
@@ -77,6 +78,8 @@ interface HeadedProps {
 
 export interface PageListProps<T> extends Omit<FlashListProps<T>, 'renderScrollComponent'>, HeadedProps {
   ref?: React.Ref<FlashListRef<T>>;
+  /** The list closes and opens gaps instead of jumping (`useListReflow`, whose `rows` are the `data`). */
+  reflow?: ListReflow<T>;
 }
 
 /**
@@ -110,7 +113,7 @@ export function bringRowIntoView<T>(list: FlashListRef<T>, index: number, bar: n
 }
 
 /** A page that is one long list, under its folding header. */
-export function PageList<T>({ head, headGap = HEAD_GAP, keyboard = false, contentContainerStyle, ref, ...props }: PageListProps<T>) {
+export function PageList<T>({ head, headGap = HEAD_GAP, keyboard = false, contentContainerStyle, ref, reflow, ...props }: PageListProps<T>) {
   const { fold, scroller, height } = usePageFold(headGap);
   const list = React.useRef<FlashListRef<T>>(null);
   const both = React.useCallback(
@@ -123,19 +126,23 @@ export function PageList<T>({ head, headGap = HEAD_GAP, keyboard = false, conten
     [ref],
   );
   const room = typeof keyboard === 'number' ? ({ bottomOffset: keyboard } as object) : null;
+  const foot = reflow?.foot ? { paddingBottom: Number((contentContainerStyle as ViewStyle | undefined)?.paddingBottom ?? 0) + reflow.foot } : null;
   return (
     <PageFoldContext.Provider value={fold}>
       {head}
       <ScrollerContext.Provider value={scroller}>
         <StayAtTop list={list as React.RefObject<FlashListRef<never> | null>} data={props.data} />
-        <FlashList
-          ref={both}
-          keyboardShouldPersistTaps="handled"
-          {...props}
-          {...room}
-          renderScrollComponent={(keyboard === false ? PlainScroller : KeyboardScroller) as FlashListProps<T>['renderScrollComponent']}
-          contentContainerStyle={{ paddingHorizontal: PAGE_HEAD_MARGIN, ...(contentContainerStyle as object), paddingTop: height + headGap }}
-        />
+        <ReflowProvider value={reflow?.cells ?? null}>
+          <FlashList
+            ref={both}
+            keyboardShouldPersistTaps="handled"
+            CellRendererComponent={reflow ? ReflowCell : undefined}
+            {...props}
+            {...room}
+            renderScrollComponent={(keyboard === false ? PlainScroller : KeyboardScroller) as FlashListProps<T>['renderScrollComponent']}
+            contentContainerStyle={{ paddingHorizontal: PAGE_HEAD_MARGIN, ...(contentContainerStyle as object), paddingTop: height + headGap, ...foot }}
+          />
+        </ReflowProvider>
       </ScrollerContext.Provider>
     </PageFoldContext.Provider>
   );

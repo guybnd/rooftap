@@ -18,7 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { checkBaseline } from '../../../../scripts/guard-baseline.mjs';
 
 const repoRoot = path.resolve(__dirname, '../../../..');
@@ -78,6 +78,7 @@ function keysIn(text: string, call: string): number {
 
 describe('animated styles move with transforms', () => {
   const counts = new Map<string, number>();
+  const native: string[] = [];
   for (const file of sourceFiles()) {
     let text: string;
     try {
@@ -85,11 +86,19 @@ describe('animated styles move with transforms', () => {
     } catch {
       continue; // deleted in the working tree
     }
+    if (/\bLayoutAnimation\.\w+\(/.test(text)) native.push(file);
     const n = animatedLayoutKeys(text);
     if (n > 0) counts.set(file, n);
   }
 
   it('adds no layout prop to an animated style', () => {
     checkBaseline({ name: 'animated-layout BASELINE', counts, baseline: BASELINE, fix: 'Move it with translateX/translateY or scale, or clip a full-size view and slide it' });
+  });
+
+  // React Native's LayoutAnimation does nothing on Android in the new architecture (its enableLayoutAnimationsOnAndroid
+  // flag is off), so the Documents list jumped where the code said it slid (HOUP-1129).
+  // A list slides with `useListReflow` (apps/mobile/src/components/list-reflow.tsx).
+  it('never counts on LayoutAnimation', () => {
+    expect(native).toEqual([]);
   });
 });

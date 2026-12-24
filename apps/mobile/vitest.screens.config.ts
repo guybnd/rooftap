@@ -17,6 +17,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.screen.test.tsx'],
     setupFiles: ['@homeup/config/vitest-unmount.mjs', 'src/test/screen-setup.tsx'],
+    // The real list part, for a test that unmocks it (list-reflow-real).
+    server: { deps: { inline: [/@shopify\/flash-list/] } },
     ...testLimits,
   },
 });

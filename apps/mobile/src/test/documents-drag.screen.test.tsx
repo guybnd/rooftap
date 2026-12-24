@@ -1,0 +1,467 @@
+// HOUP-1129, HOUP-1130: a file held on the Documents page. Let go in place it
+// opens its menu, over a folder it flies in and is filed, and with the folders
+// off the screen they come up as a dock. The gesture's own callbacks and the
+// frame loop are driven here by hand, with the page and the layer over the app
+// drawn for real.
+import * as React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackHandler, Keyboard } from 'react-native';
+import { act, screen, waitFor } from '@testing-library/react';
+import type { ThemeId } from '@homeup/core';
+import { stubModule } from './stub-module';
+import { ME } from './screen-state';
+
+type Call = (...args: unknown[]) => unknown;
+const hand = vi.hoisted(() => ({ pan: {} as Record<string, (...args: unknown[]) => unknown>, frame: null as null | ((info: { timeSincePreviousFrame: number }) => void), still: false, passed: [] as unknown[], styles: new Set<() => object>(), wrote: new Set<object>(), read: new Set<object>() }));
+
+vi.mock('react-native-gesture-handler', async () => {
+  const { View } = await import('react-native');
+  const build = (made: Record<string, Call>) => {
+    const proxy: Record<string, unknown> = new Proxy({}, {
+      get: (_t, key: string) => (...args: unknown[]) => {
+        if (key.startsWith('on') && typeof args[0] === 'function') made[key] = args[0] as Call;
+        if (key === 'activateAfterLongPress') hand.pan = made;
+        return proxy;
+      },
+    });
+    return proxy;
+  };
+  const any = () => build({});
+  return stubModule(
+    { State: { FAILED: 1 }, GestureHandlerRootView: View, GestureDetector: ({ children }: { children: React.ReactNode }) => <>{children}</>, Gesture: { Pan: any, Tap: any, LongPress: any, Native: any, Race: any, Simultaneous: any, Exclusive: any } },
+    { capitalised: 'chain' }
+  );
+});
+vi.mock('react-native-reanimated', async () =>
+  (await import('./reanimated-stub')).reanimatedStub({
+    useReducedMotion: () => hand.still,
+    // Which values were set and read, and every style on the page, so a test can ask if a set value reaches a style.
+    useSharedValue: (initial: unknown) => React.useState(() => {
+      let value = initial;
+      const box = { get value() { hand.read.add(box); return value; }, set value(next) { hand.wrote.add(box); value = next; }, get: () => box.value, set: (next: unknown) => void (box.value = next) };
+      return box;
+    })[0],
+    useAnimatedStyle: (fn: () => object) => {
+      React.useEffect(() => {
+        hand.styles.add(fn);
+        return () => void hand.styles.delete(fn);
+      });
+      return fn();
+    },
+    setGestureState: (...args: unknown[]) => void hand.passed.push(args),
+    useFrameCallback: (fn: NonNullable<typeof hand.frame>) => {
+      hand.frame = fn;
+      return { setActive: () => {} };
+    },
+  })
+);
+
+// A phone's window: jsdom has none.
+const PHONE = { width: 392, height: 800 };
+Object.defineProperty(document.documentElement, 'clientWidth', { value: PHONE.width });
+Object.defineProperty(document.documentElement, 'clientHeight', { value: PHONE.height });
+
+const { renderScreen } = await import('./render-screen');
+const { LIST_STUB } = await import('./flash-list-stub');
+const { FolderDragHost, ThemeProvider, flyFiles, flyFilesBack } = await import('@homeup/ui');
+const { folderSession, folderStage, setSession } = await import('@homeup/ui/src/lib/folder-stage');
+const { default: Documents } = await import('../app/(tabs)/documents/index');
+
+let redraw = () => {};
+const Page = () => {
+  const [, draw] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => void (redraw = draw), []);
+  return (
+    <>
+      <Documents />
+      <FolderDragHost />
+    </>
+  );
+};
+const file = (id: string, title: string) => ({ id, title, filename: `${id}.pdf`, doc_type: 'vehicle', source: 'upload', storage_path: `g/${id}.pdf`, uploaded_by: ME, mime_type: 'application/pdf' });
+const folder = (id: string, name: string, parent_id: string | null = null) => ({ id, name, parent_id, created_by: ME });
+const open = (folders: object[], themeId?: ThemeId) => renderScreen(themeId ? () => <ThemeProvider themeId={themeId}><Page /></ThemeProvider> : Page, { tables: { documents: [file('rego', 'Rego'), file('service', 'Service log')], document_folders: folders as never }, modules: ['household', 'documents'] });
+
+// Back on the phone asks the listeners newest first, until one takes it.
+const backs: (() => boolean | null | undefined)[] = [];
+BackHandler.addEventListener = ((_: string, fn: (typeof backs)[number]) => {
+  backs.push(fn);
+  return { remove: () => void backs.splice(backs.indexOf(fn), 1) };
+}) as typeof BackHandler.addEventListener;
+const back = () => [...backs].reverse().some((fn) => fn() === true);
+
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+const event = (x: number, y: number) => ({ handlerTag: 7, absoluteX: x, absoluteY: y, translationX: 0, translationY: 0 });
+async function hold(x: number, y: number, ms = 120) {
+  act(() => void hand.pan.onBegin(event(x, y)));
+  await wait(ms);
+  act(() => void hand.pan.onStart(event(x, y)));
+}
+const move = (x: number, y: number) => act(() => void hand.pan.onUpdate({ ...event(x, y), translationX: 200, translationY: 200 }));
+const frames = (n: number) => act(() => { for (let i = 0; i < n; i += 1) hand.frame?.({ timeSincePreviousFrame: 16 }); });
+const letGo = () => act(() => void hand.pan.onFinalize({}, true));
+
+// Rows: Folders label, one pair of cards, Files label, then the files.
+const rowY = (index: number) => LIST_STUB.head - LIST_STUB.scrolled + index * LIST_STUB.row + 30;
+const names = () => folderSession()?.dock?.folders.map((f) => f.name);
+
+beforeEach(() => {
+  LIST_STUB.scrolled = 0;
+  LIST_STUB.cells = true;
+  hand.frame = null;
+  hand.still = false;
+  hand.passed = [];
+});
+let page: Awaited<ReturnType<typeof open>> | null = null;
+afterEach(() => page?.unmount());
+
+describe('a file held on the Documents page', () => {
+  it('opens its menu when it is let go in place, with the likely folder in it', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    expect(folderSession()?.files.map((f) => f.title)).toHaveLength(1);
+    letGo();
+    expect(screen.getByText('Move to Car')).toBeTruthy();
+    expect(screen.getByText('Share')).toBeTruthy();
+    frames(60);
+    expect(folderSession()).toBeNull();
+  });
+
+  it('flies into the folder card it is let go over, and is filed there', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    expect(page.text()).toContain('Car');
+    await hold(60, rowY(3));
+    // The page's own folders are in view, so no dock comes up.
+    expect(folderSession()?.dock).toBeNull();
+    const title = folderSession()!.files[0].title;
+    move(60, rowY(1) + 12);
+    frames(3);
+    letGo();
+    // The count waits for the file.
+    expect(page.text()).toContain('CarEmpty');
+    frames(60);
+    await wait(450);
+    expect(folderSession()).toBeNull();
+    expect(page.text()).toContain('Car1 document');
+    await waitFor(() => expect(page!.text()).not.toContain(title));
+  });
+
+  // A busy phone draws the first frame of a carry after the finger is gone (seen on the emulator, Dec 23).
+  it('files it where a quick finger let go, before the first frame of the carry', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    move(60, rowY(1) + 12);
+    letGo();
+    frames(60);
+    await wait(450);
+    expect(page.text()).toContain('Car1 document');
+  });
+
+  it('closes the gap over the row it left', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    const { title } = folderSession()!.files[0];
+    /** The file's name: in its row, and on the card in hand. */
+    const all = () => [...document.querySelectorAll('*')].filter((el) => el.children.length === 0 && el.textContent === title).length;
+    move(60, rowY(1) + 12);
+    frames(3);
+    letGo();
+    // The file is on its way in, and its row still shows while the rows under it close up.
+    expect(all()).toBe(2);
+    frames(60);
+    await waitFor(() => expect(all()).toBe(0));
+  });
+
+  // The card is the slice's own: only what is in the row pales, or a hole opens in the card.
+  it('pales the row and leaves its card whole', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')], 'pop-day');
+    await hold(60, rowY(3));
+    const { title } = folderSession()!.files[0];
+    // From the file's name out: Pop's card draws a hard shadow, so that is the box to look for.
+    const boxes: string[] = [];
+    const name = [...document.querySelectorAll<HTMLElement>('*')].find((el) => el.children.length === 0 && el.textContent === title)!;
+    for (let el: HTMLElement | null = name; el; el = el.parentElement) {
+      const kind = [el.style.opacity === '0.28' && 'pale', el.style.boxShadow.startsWith('5px') && 'card'].filter(Boolean).join(' ');
+      if (kind) boxes.push(kind);
+    }
+    expect(boxes).toEqual(['pale', 'card']);
+  });
+
+  // The value that pales a row is set as React draws it. Android can apply React's own update after
+  // that, with the old value, so the row sends its style once more when that update is on the screen.
+  it('sends the row again after it pales and after it comes back', async () => {
+    const queued: (() => void)[] = [];
+    const later = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((fn) => queued.push(() => fn(0)));
+    /** Runs what waits for a frame, and counts the values it set that a style on the page reads. */
+    const redrawn = () => {
+      hand.wrote.clear();
+      while (queued.length) queued.shift()!();
+      hand.read.clear();
+      hand.styles.forEach((style) => style());
+      return [...hand.wrote].filter((value) => hand.read.has(value)).length;
+    };
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    redrawn();
+    await hold(60, rowY(3));
+    expect(redrawn()).toBeGreaterThanOrEqual(1);
+    letGo();
+    frames(60);
+    expect(folderSession()).toBeNull();
+    expect(redrawn()).toBeGreaterThanOrEqual(1);
+    later.mockRestore();
+  });
+
+  it('brings the folders up as a dock when they are off the screen, the likely one first', async () => {
+    page = await open([folder('home', 'Home'), folder('tax', 'Tax'), folder('car', 'Car'), folder('old', 'Old cars', 'car')]);
+    LIST_STUB.scrolled = 420;
+    await hold(60, rowY(4));
+    expect(names()).toEqual(['Car', 'Home', 'Tax']);
+    // Rest on the likely folder: the ones in it take the dock over.
+    const { width, height } = PHONE;
+    move((width - 4) / 2 - 54, height - 50);
+    frames(45);
+    expect(names()).toEqual(['Car', 'Old cars']);
+    move(width / 2, 300);
+    frames(3);
+    letGo();
+    frames(60);
+    expect(folderSession()).toBeNull();
+    expect(page.text()).toContain('Rego');
+  });
+
+  it('carries every ticked file at once', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    letGo();
+    frames(60);
+    act(() => screen.getByText('Select').click());
+    await wait(20);
+    // The menu's Select ticked the held one.
+    const held = page.text().indexOf('Rego') < page.text().indexOf('Service log') ? 'Service log' : 'Rego';
+    act(() => screen.getByText(held).click());
+    await hold(60, rowY(3));
+    expect(folderSession()?.files.map((f) => f.title).sort()).toEqual(['Rego', 'Service log']);
+    letGo();
+    frames(60);
+  });
+
+  it('shows a move that no finger made, and its Undo, on the same way', async () => {
+    page = await open([folder('car', 'Car')]);
+    let landed: Promise<void> | null = null;
+    act(() => { landed = flyFiles(['store:rego'], 'car'); });
+    expect(landed).not.toBeNull();
+    frames(60);
+    await act(async () => { await landed; });
+    await wait(450);
+    act(() => flyFilesBack(['store:rego'], 'car'));
+    expect(folderSession()).toBeNull();
+    await wait(80);
+    expect(folderSession()?.files[0].title).toBe('Rego');
+    frames(60);
+    await wait(450);
+    expect(folderSession()).toBeNull();
+    // Off the screen there is nothing to show, so the page moves it its own way.
+    LIST_STUB.scrolled = 420;
+    act(() => { landed = flyFiles(['store:rego'], 'car'); });
+    expect(landed).toBeNull();
+  });
+
+  it('does nothing for a hold on a label', async () => {
+    page = await open([folder('tax', 'Tax')]);
+    await hold(60, rowY(2), 400);
+    expect(folderSession()).toBeNull();
+    // The list's gesture let the touch go, so the page's own presses and its scroll keep it.
+    expect(hand.passed).toHaveLength(1);
+    expect(hand.passed[0]).toEqual([7, 1]);
+    letGo();
+  });
+
+  // The tab bar steps out of the dock's way, and only a file let go used to bring it back.
+  describe('the tab bar comes back', () => {
+    const many = [folder('home', 'Home'), folder('tax', 'Tax'), folder('car', 'Car')];
+    const away = () => folderStage().barAway.value;
+    async function carryToDock() {
+      page = await open(many);
+      LIST_STUB.scrolled = 420;
+      await hold(60, rowY(4));
+      expect(names()).toEqual(['Car', 'Home', 'Tax']);
+      expect(away()).toBe(1);
+    }
+
+    it('with motion off, when the file drops at once', async () => {
+      hand.still = true;
+      await carryToDock();
+      move(PHONE.width / 2, PHONE.height - 50);
+      frames(3);
+      letGo();
+      expect(folderSession()).toBeNull();
+      expect(away()).toBe(0);
+    });
+
+    it('as the dock goes, before the page draws again', async () => {
+      await carryToDock();
+      const { dockAway } = folderStage();
+      expect(dockAway.value).toBe(0);
+      move(PHONE.width / 2, 300);
+      frames(3);
+      // Both are on their way at once: the dock does not wait for React to take it out.
+      act(() => {
+        hand.pan.onFinalize({}, true);
+        expect([dockAway.value, away()]).toEqual([1, 0]);
+      });
+      frames(60);
+      // The next dock comes up from the start.
+      await wait(800);
+      await hold(60, rowY(4));
+      expect(folderSession()?.dock).toBeTruthy();
+      expect(dockAway.value).toBe(0);
+      letGo();
+      frames(60);
+    });
+
+    it('and the dock goes, when the file is let go just as another dock opens', async () => {
+      await carryToDock();
+      const { dockAway } = folderStage();
+      const scope = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+      scope.IS_REACT_ACT_ENVIRONMENT = false;
+      try {
+        // Told as soon as the new dock is on the screen, before React runs its effects.
+        const drawn = new Promise<void>((resolve) => {
+          const eye = new MutationObserver(() => {
+            if (!document.body.textContent?.includes('Inner folder')) return;
+            eye.disconnect();
+            hand.pan.onFinalize({}, true);
+            resolve();
+          });
+          eye.observe(document.body, { childList: true, subtree: true });
+        });
+        const session = folderSession()!;
+        setSession({ ...session, dock: { ...session.dock!, key: 'another', folders: [{ ...session.dock!.folders[0], id: 'inner', name: 'Inner folder' }] } });
+        await drawn;
+        await new Promise((r) => setTimeout(r, 100));
+        expect(folderSession()?.dock).toBeNull();
+        expect([dockAway.value, away()]).toEqual([1, 0]);
+      } finally {
+        scope.IS_REACT_ACT_ENVIRONMENT = true;
+      }
+      frames(60);
+    });
+
+    it('when the page closes with a file in hand', async () => {
+      await carryToDock();
+      page!.unmount();
+      page = null;
+      expect(folderSession()).toBeNull();
+      expect(away()).toBe(0);
+    });
+
+    it('when a new hold starts before the last one is home', async () => {
+      await carryToDock();
+      move(PHONE.width / 2, 300);
+      frames(3);
+      letGo();
+      const before = folderSession()?.id;
+      LIST_STUB.scrolled = 0;
+      await hold(60, rowY(4));
+      expect(folderSession()?.id).not.toBe(before);
+      expect(away()).toBe(0);
+      letGo();
+      frames(60);
+    });
+  });
+
+  it('puts the file back on Back, and leaves the page where it is', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    move(60, rowY(1) + 12);
+    frames(3);
+    let taken = false;
+    act(() => { taken = back(); });
+    expect(taken).toBe(true);
+    // The finger is still down over a folder: letting go there files nothing now.
+    letGo();
+    frames(60);
+    expect(folderSession()).toBeNull();
+    expect(page.text()).not.toContain('Car1 document');
+    expect(back()).toBe(false);
+  });
+
+  it('takes Back before the page does, also when the page listened again after the lift', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    const pages = vi.fn(() => true);
+    const added = BackHandler.addEventListener('hardwareBackPress', pages);
+    act(() => redraw());
+    await wait(90);
+    act(() => void back());
+    expect(pages).not.toHaveBeenCalled();
+    added.remove();
+    letGo();
+    frames(60);
+    expect(folderSession()).toBeNull();
+  });
+
+  it('closes the keyboard when a folder opens in the dock', async () => {
+    const dismiss = vi.spyOn(Keyboard, 'dismiss');
+    page = await open([folder('car', 'Car'), folder('old', 'Old cars', 'car'), folder('tax', 'Tax')]);
+    // The page's own folders are in view, so the lift brings no dock.
+    await hold(60, rowY(3));
+    expect(folderSession()?.dock).toBeNull();
+    expect(dismiss).not.toHaveBeenCalled();
+    move(60, rowY(1) + 12);
+    frames(45);
+    expect(names()).toEqual(['Car', 'Old cars']);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    letGo();
+    frames(60);
+    await wait(450);
+  });
+
+  it('drops on the folders where they are now, when the page changes under a carried file', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    // Somebody else adds folders: these cards are one row lower.
+    LIST_STUB.scrolled = -LIST_STUB.row;
+    act(() => redraw());
+    await wait(90);
+    move(60, rowY(1) + 12);
+    frames(3);
+    letGo();
+    frames(60);
+    await wait(450);
+    expect(page.text()).toContain('Car1 document');
+  });
+
+  it('opens a file for a screen reader, whose tap has no press before it', async () => {
+    page = await open([]);
+    const before = page.text();
+    // A press that turned into a scroll leaves nothing behind for it.
+    const row = screen.getByText('Rego');
+    act(() => { row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); });
+    await wait(420);
+    act(() => { document.dispatchEvent(new Event('selectionchange')); row.dispatchEvent(new MouseEvent('dragstart', { bubbles: true })); });
+    await wait(200);
+    act(() => row.click());
+    await wait(20);
+    expect(page.text().length).toBeGreaterThan(before.length);
+  });
+
+  it('keeps the ticks when another file is carried', async () => {
+    page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
+    await hold(60, rowY(3));
+    letGo();
+    frames(60);
+    act(() => screen.getByText('Select').click());
+    await wait(20);
+    expect(page.text()).toContain('1 selected');
+    await hold(60, rowY(4));
+    expect(folderSession()?.files).toHaveLength(1);
+    move(60, rowY(1) + 12);
+    frames(3);
+    letGo();
+    frames(60);
+    await wait(450);
+    expect(page.text()).toContain('Car1 document');
+    expect(page.text()).toContain('1 selected');
+  });
+});

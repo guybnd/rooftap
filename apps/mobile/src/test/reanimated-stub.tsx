@@ -45,7 +45,8 @@ function useAnimatedRef() {
   return ref;
 }
 
-export function reanimatedStub() {
+/** `over` replaces parts of it, for a test that runs the frame loop by hand. */
+export function reanimatedStub(over: Record<string, unknown> = {}) {
   return stubModule({
     default: animated,
     ...animated,
@@ -84,5 +85,6 @@ export function reanimatedStub() {
     interpolateColor: (_v: number, _i: number[], out: string[]) => out[0],
     measure: () => null,
     scrollTo: () => {},
+    ...over,
   }, { capitalised: 'chain' });
 }

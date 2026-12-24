@@ -4,7 +4,8 @@
 // hold menu acted on the wrong grocery, and text typed under one room showed
 // under the next. State that belongs to the item goes through `useRowState(id,
 // ...)`, an exit through `useRowExit(id, ...)` (both @homeup/ui), and typed
-// text into a Map the screen holds.
+// text into a Map the screen holds. A part that only some rows mount (a tick, a
+// name that changes) takes `key={item.id}` instead: another item mounts its own.
 //
 // This test starts at each FlashList's renderItem, follows the components its
 // rows draw through the app, down to the packages/ui parts they use, and counts
@@ -24,7 +25,7 @@ const APP = path.resolve(__dirname, '..');
 const UI = path.resolve(__dirname, '../../../../packages/ui/src');
 
 const BASELINE: Record<string, number> = {
-  'apps/mobile/src/components/documents/document-row.tsx DocumentRowView': 2,
+  'apps/mobile/src/components/documents/document-row.tsx DocumentRowView': 1,
   'apps/mobile/src/components/documents/folder-ui.tsx MoveMotion': 4,
   'apps/mobile/src/components/focus-flash.tsx FocusedTarget': 2,
   'apps/mobile/src/features/groceries/grocery-item-card.tsx GroceryItemCardView': 1,
@@ -38,7 +39,6 @@ const BASELINE: Record<string, number> = {
   'packages/ui/src/components/pop.tsx PopIn': 2,
   'packages/ui/src/components/popover-number-field.tsx PopoverNumberField': 1,
   'packages/ui/src/components/row-host.tsx RowHost': 2,
-  'packages/ui/src/primitives/hold-fill-overlay.tsx HoldFillOverlay': 1,
 };
 
 /** The long list, and the page that is one (components/page-scroll.tsx). */
@@ -99,6 +99,10 @@ function walk(node: ts.Node, visit: (n: ts.Node) => void): void {
 const calleeName = (call: ts.CallExpression) =>
   ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : ts.isIdentifier(call.expression) ? call.expression.text : '';
 
+/** The tag carries its item's id as its key, so another item in the cell mounts it anew. */
+const keyedByItem = (tag: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
+  tag.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'key' && !!a.initializer && ts.isJsxExpression(a.initializer) && /^\w+\.(id|key)$/.test(a.initializer.expression?.getText() ?? ''));
+
 /** Plain state in every part that list rows draw, by "file Part". */
 function plainRowState(): { counts: Map<string, number>; lists: number } {
   const counts = new Map<string, number>();
@@ -107,7 +111,7 @@ function plainRowState(): { counts: Map<string, number>; lists: number } {
 
   function followTags(node: ts.Node, file: File): void {
     walk(node, (n) => {
-      if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) follow(n.tagName.text, file);
+      if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName) && !keyedByItem(n)) follow(n.tagName.text, file);
     });
   }
   function follow(name: string, from: File): void {
@@ -156,7 +160,7 @@ describe('rows of a long list', () => {
       name: 'recycled-rows BASELINE',
       counts,
       baseline: BASELINE,
-      fix: 'The cell is reused for another item: use useRowState(id, ...) or useRowExit(id, ...) from @homeup/ui, or keep typed text in a Map the screen holds.',
+      fix: 'The cell is reused for another item: use useRowState(id, ...) or useRowExit(id, ...) from @homeup/ui, give a part that only some rows mount key={item.id}, or keep typed text in a Map the screen holds.',
     });
   });
 });

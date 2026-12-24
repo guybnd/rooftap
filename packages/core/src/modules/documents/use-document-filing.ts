@@ -32,6 +32,7 @@ import {
 import { documentCostIds, documentLinksByDoc } from './document-list-view';
 import type { DocumentMoveTarget } from './document-parts';
 import { deleteDocument, deleteLegacyDocument, setDocumentJustMe, visibleDocumentLinks, type UnifiedDocument } from './documents';
+import { FOLDER_FLIGHT } from './folder-drag';
 import type { FolderLookDraft } from './folder-look';
 import { documentName, useAdoptDocument } from './use-document-actions';
 import type { FolderLookSheetProps } from './use-folder-look-sheet';
@@ -42,6 +43,16 @@ import type { DocumentsPage } from './use-documents-page';
 export const ROW_LEAVE_MS = MOTION_DURATIONS_MS.settle;
 /** How long the way back stays on screen after a move. */
 const MOVE_UNDO_MS = 5000;
+/** The message comes this long after the last file is in its folder. */
+const LANDED_REST_MS = 120;
+
+/** How a page shows files on their way into a folder card and, on Undo, back out (HOUP-1130). Keys are the list's own. */
+export interface FolderFlight {
+  /** Starts them off. Ends when the last one is in; null when the page can't show it (the row or the folder is off the screen, or motion is still). */
+  out: (keys: readonly string[], folderId: string) => Promise<void> | null;
+  /** Undo, called right before the rows come back to the list. */
+  back: (keys: readonly string[], folderId: string) => void;
+}
 
 export interface DocumentFilingOptions {
   groupId: string | null;
@@ -64,6 +75,8 @@ export interface DocumentFilingOptions {
   receiveMs: number;
   /** Runs right before rows change place, so a list can animate the gap. */
   beforeReflow?: () => void;
+  /** Files fly into a folder that is in view. Without it a filed row plays its exit. */
+  flight?: FolderFlight;
 }
 
 /** The files' links by file, the cost each file is paired with and the costs' names. Links into a switched-off module don't show (and don't pair by cost). */
@@ -127,6 +140,7 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
   /** Files leave the list at once; the storage removal, reminder cleanup and reload run behind it. */
   const dropDocuments = (picked: UnifiedDocument[]) => {
     const keys = new Set(picked.map((d) => d.key));
+    opts.beforeReflow?.();
     setDocs((prev) => prev.filter((d) => !keys.has(d.key)));
     void deleteDocuments(picked);
   };
@@ -259,6 +273,20 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
       { inStore: true }
     );
 
+  /** Says where files went and offers the way back, once they are in their folder. */
+  const sayMoved = (words: string, undo: () => void, flight: { keys: readonly string[]; folderId: string | null; landed: Promise<void> | null }) => {
+    const { keys, folderId: into, landed } = flight;
+    if (!landed || !into) {
+      undoToast(words, undo, { ms: MOVE_UNDO_MS });
+      return;
+    }
+    const back = () => {
+      opts.flight?.back(keys, into);
+      undo();
+    };
+    void landed.then(() => setTimeout(() => undoToast(words, back, { ms: FOLDER_FLIGHT.toastMs }), LANDED_REST_MS));
+  };
+
   const applyMove = (target: DocumentMoveTarget, destination: string | null) => {
     opts.beforeReflow?.();
     if (target.kind === 'document') {
@@ -277,6 +305,15 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
   // way back.
   const moveTo = (target: DocumentMoveTarget, destination: string | null, destinationName: string) => {
     const rowKey = target.kind === 'folder' ? `folder:${target.id}` : docs.find((d) => d.storeId === target.id)?.key;
+    const words = `Moved to ${destinationName}`;
+    const undo = () => applyMove(target, target.from);
+    // A file whose row and folder are both in view flies there instead.
+    const landed = target.kind === 'document' && rowKey && destination ? (opts.flight?.out([rowKey], destination) ?? null) : null;
+    if (landed && rowKey) {
+      applyMove(target, destination);
+      sayMoved(words, undo, { keys: [rowKey], folderId: destination, landed });
+      return;
+    }
     const onScreen =
       target.kind === 'folder'
         ? view.childFolders.some((f) => f.id === target.id)
@@ -296,7 +333,7 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     } else {
       land();
     }
-    undoToast(`Moved to ${destinationName}`, () => applyMove(target, target.from), { ms: MOVE_UNDO_MS });
+    undoToast(words, undo, { ms: MOVE_UNDO_MS });
   };
 
   // What the move sheet is filing, and where it sits now. Kept after the
@@ -321,8 +358,11 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
   // Files every picked document into one folder. Store rows move at once; old
   // files are taken into the store first, then filed, same as a single move.
   // One toast covers the lot, and its Undo puts each back where it was.
-  const fileDocuments = async (picked: UnifiedDocument[], destination: string | null, destinationName = folderName(destination)) => {
+  // `landed`: they are on their way in already, let go over the folder by hand.
+  const fileDocuments = async (picked: UnifiedDocument[], destination: string | null, destinationName = folderName(destination), landed: Promise<void> | null = null) => {
     if (picked.length === 0) return;
+    const keys = picked.map((d) => d.key);
+    if (!landed && destination) landed = opts.flight?.out(keys, destination) ?? null;
     const from = new Map<string, string | null>();
     const file = (id: string, was: string | null) => {
       from.set(id, was);
@@ -331,32 +371,39 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     opts.beforeReflow?.();
     for (const d of picked) if (d.storeId) file(d.storeId, d.folderId ?? null);
     showFiled(new Map([...from.keys()].map((id) => [id, destination])));
-    feel.commit();
-    receive(destination);
+    // A flight has its own buzz and its own folder that opens.
+    if (!landed) {
+      feel.commit();
+      receive(destination);
+    }
     const old = picked.filter((d) => !d.storeId);
     if (old.length > 0) {
       const rows = await Promise.all(old.map((d) => adopt(d, { quiet: true })));
+      // They leave the list only now: the rows close up once more.
+      if (rows.some(Boolean)) opts.beforeReflow?.();
       for (const row of rows) if (row) file(row.id, null);
       if (rows.some((row) => !row)) appToast.error("Couldn't move some files from bills and receipts");
     }
     if (from.size === 0) return;
-    undoToast(
-      `Moved ${documentCountLabel(from.size)} to ${destinationName}`,
+    sayMoved(
+      from.size === 1 ? `Moved to ${destinationName}` : `Moved ${documentCountLabel(from.size)} to ${destinationName}`,
       () => {
         opts.beforeReflow?.();
         for (const [id, was] of from) patchRow(id, { folder_id: was });
         showFiled(from);
       },
-      { ms: MOVE_UNDO_MS }
+      { keys, folderId: destination, landed }
     );
   };
 
-  /** A file dragged onto a folder is filed there, the same as Move to folder. */
-  const dropOnFolder = (docKey: string, destination: string | null) => {
-    const doc = docs.find((d) => d.key === docKey);
-    if (!doc || (doc.folderId ?? null) === destination) return;
-    void fileDocuments([doc], destination);
+  /** Files dragged onto a folder are filed there, the same as Move to folder. Ones already in it stay. `landed` when the page shows them on their way in. */
+  const dropOnFolder = (docKeys: string | readonly string[], destination: string | null, landed?: Promise<void>) => {
+    const keys = new Set(typeof docKeys === 'string' ? [docKeys] : docKeys);
+    void fileDocuments(docs.filter((d) => keys.has(d.key) && (d.folderId ?? null) !== destination), destination, undefined, landed);
   };
+
+  /** One tap to a folder the page named itself (the likely one), with no sheet. */
+  const fileInto = (doc: UnifiedDocument, destination: string) => dropOnFolder(doc.key, destination);
 
   // ── Select mode ────────────────────────────────────────────────────────
 
@@ -412,7 +459,6 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     });
     if (!confirmed) return;
     exitSelect();
-    opts.beforeReflow?.();
     dropDocuments(picked);
   };
 
@@ -466,6 +512,7 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     startMoveFolder,
     startMoveDocument,
     dropOnFolder,
+    fileInto,
     dropDocuments,
     justMeSwitch,
     leavingKey,

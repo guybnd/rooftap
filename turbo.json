@@ -41,6 +41,10 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**", "$TURBO_ROOT$/scripts/**"]
     },
+    "@homeup/ui#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/mobile/src/**", "$TURBO_ROOT$/packages/core/src/**"]
+    },
     "smoke": {
       "dependsOn": ["build"]
     },

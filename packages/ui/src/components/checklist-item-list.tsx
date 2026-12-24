@@ -32,6 +32,7 @@ import {
 } from '@homeup/core';
 import { cn } from '../lib/cn';
 import { commit, tick } from '../lib/haptics';
+import { layoutSlide } from '../lib/layout-slide';
 import { Text } from './text';
 import { Button } from './button';
 import { Input } from './input';
@@ -40,7 +41,7 @@ import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, Li
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
 import { ScratchOff } from './scratch-off';
 import { DoneStamp } from './done-stamp';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { PopPressable } from '../primitives/pop-press';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { stickerStyle } from '../lib/sticker-style';
@@ -77,6 +78,8 @@ function usePopCheckbox(): ((done: boolean) => object) | undefined {
   }, [pop, page]);
 }
 
+/** How an item goes to its new place in the list. */
+const ITEM_SLIDE = layoutSlide(260);
 const DONE_CFG: SwipeConfig = { bg: 'bg-success/15', activeBg: 'bg-success', icon: <Check size={18} className="text-success-foreground" />, label: 'Done' };
 const UNCHECK_CFG: SwipeConfig = { bg: 'bg-muted-foreground/15', activeBg: 'bg-muted-foreground', icon: <RotateCcw size={18} className="text-background" />, label: 'Uncheck' };
 const DELETE_CFG: SwipeConfig = { bg: 'bg-destructive/15', activeBg: 'bg-destructive', icon: <Trash2 size={18} className="text-white" />, label: 'Delete' };
@@ -246,7 +249,7 @@ export function ChecklistItemList({
   const popBox = usePopCheckbox();
   const popInk = usePopInk();
   const renderItemRow = (item: ChecklistTaskItem) => (
-    <Animated.View key={item.id} layout={LinearTransition.duration(260)} entering={scratch.fresh.has(item.id) ? FadeIn.duration(220) : undefined}>
+    <Animated.View key={item.id} layout={ITEM_SLIDE} entering={scratch.fresh.has(item.id) ? FadeIn.duration(220) : undefined}>
     <SwipeActions
       key={item.id}
       onSwipeRight={() => toggle(item)}

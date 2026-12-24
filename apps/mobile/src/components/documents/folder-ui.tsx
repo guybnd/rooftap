@@ -58,7 +58,11 @@ import {
   withSheetPresence,
   HeadText,
   HeadView,
+  folderRowOpacity,
+  useFolderRowStyle,
+  useRedrawOnScreen,
 } from '@homeup/ui';
+import { ClosingGap } from '@/components/list-reflow';
 
 /**
  * The screen's head label (Hearth §11 section screen head): "Documents" at
@@ -161,6 +165,7 @@ export function FolderCardPair({
   /** The folder a file was just put in. */
   receivingId: string | null;
   onOpen: (id: string) => void;
+  /** For a screen reader; a finger's hold is the list's (FolderDragArea). */
   onMenu: (id: string) => void;
 }) {
   return (
@@ -169,6 +174,7 @@ export function FolderCardPair({
         <MoveMotion key={id} wash={false} leaving={leavingKey === `folder:${id}`} receiving={receivingId === id} className="flex-1 overflow-visible">
           <FolderCard
             {...card}
+            id={id}
             accessibilityLabel={label}
             accessibilityHint={id === MY_FILES_VIEW ? undefined : 'Opens the folder. Hold for folder actions.'}
             onPress={() => onOpen(id)}
@@ -311,6 +317,7 @@ function DestinationRow({ row, onPress }: { row: FolderDestination; onPress: () 
 export function MoveMotion({
   leaving,
   receiving,
+  fileId,
   wash: washes = true,
   className,
   style,
@@ -318,18 +325,23 @@ export function MoveMotion({
 }: {
   leaving: boolean;
   receiving: boolean;
+  /** A file's row: it also trembles, pales and hides as its file is carried (ui folder drag). */
+  fileId?: string;
   /** A neutral wash behind the row as it receives; a card with its own fill has none. */
   wash?: boolean;
-  /** The row's card-frame classes: the whole slice of the card moves, border included. */
+  /** Classes for the box that moves. A list row's card stays still around it, so its frame goes on the ListSlice. */
   className?: string;
   /** Static style under the motion (a folder tile's card shadow). */
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const opacity = useSharedValue(1);
+  const carried = useFolderRowStyle(fileId);
+  const shows = folderRowOpacity(carried);
+  const opacity = useSharedValue(shows);
   const scale = useSharedValue(1);
   const lift = useSharedValue(0);
   const wash = useSharedValue(0);
+  const { drawn, onScreen } = useRedrawOnScreen();
 
   React.useEffect(() => {
     const exit = { duration: ROW_LEAVE_MS, easing: Easing.in(Easing.quad) };
@@ -340,11 +352,16 @@ export function MoveMotion({
     } else {
       // FlashList recycles cells, so a cell that last played an exit must
       // come back whole for whatever row it shows next.
-      opacity.value = 1;
+      opacity.value = shows;
       scale.value = 1;
       lift.value = 0;
     }
-  }, [leaving, opacity, scale, lift]);
+    // Each later change sets these as React draws the row, so the row's style
+    // is sent once more after that. A cleanup, so a row's first draw costs nothing.
+    return () => onScreen();
+    // onScreen only ticks a shared value, so it is not a reason to run again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, shows, opacity, scale, lift]);
 
   React.useEffect(() => {
     if (!receiving) return;
@@ -359,20 +376,29 @@ export function MoveMotion({
     );
   }, [receiving, scale, wash]);
 
-  const rowStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: lift.value }, { scale: scale.value }],
-  }));
+  const rowStyle = useAnimatedStyle(() => {
+    // Always true. Reading "drawn" makes a redraw send the row as it is now.
+    const show = drawn.value >= 0 ? opacity.value : 1;
+    return { opacity: show, transform: [{ translateY: lift.value }, { scale: scale.value }] };
+  });
   const washStyle = useAnimatedStyle(() => ({ opacity: wash.value }));
 
   return (
-    <Animated.View style={[style, rowStyle]} className={cn('overflow-hidden', className)}>
+    <Animated.View style={[style, rowStyle, carried]} className={cn('overflow-hidden', className)}>
       {/* Behind the row's content and above the frame's fill, so the wash
           tints the row without veiling its text. */}
       {washes && <Animated.View pointerEvents="none" style={washStyle} className="absolute inset-0 bg-accent/60" />}
       {children}
     </Animated.View>
   );
+}
+
+/** A file's row that left the list: the gap closes over it. It starts as pale as it was when it left. Give it `key={item.id}`. */
+export function ClosingFileGap({ fileId, exited, ...box }: { fileId: string; /** The row that has just played its own exit (`leavingKey`). */ exited: React.RefObject<string | null> } & Omit<React.ComponentProps<typeof ClosingGap>, 'opacity'>) {
+  const shows = folderRowOpacity(useFolderRowStyle(fileId));
+  // Kept: its file may land before the gap is closed.
+  const [opacity] = React.useState(() => (exited.current === fileId ? 0 : shows));
+  return <ClosingGap {...box} opacity={opacity} />;
 }
 
 /**

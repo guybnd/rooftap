@@ -145,4 +145,8 @@ export * from './components/pop-sky-fold';
 export * from './components/cached-image';
 export * from './components/folder-picture';
 export * from './components/folder-card';
+export * from './components/folder-motion';
+export * from './components/folder-drag';
+export { useRedrawOnScreen } from './lib/redraw-on-screen';
+export { layoutSlide } from './lib/layout-slide';
 export * from './components/folder-look-sheet';

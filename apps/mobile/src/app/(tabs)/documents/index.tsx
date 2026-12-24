@@ -25,7 +25,9 @@ import {
   cappedFolderCards,
   folderCards,
   folderRowMenu,
-  type FolderCardFacts,
+  documentRowMenu,
+  fileSuggestions,
+  likelyFolder,
   type DocumentSort,
   signedDocumentUrl,
   documentBucket,
@@ -43,10 +45,11 @@ import {
   documentName,
   confirmDeleteDocument,
   remindAboutDocument,
-  ROW_LEAVE_MS,
+  isLeaving,
 } from '@homeup/core';
 import * as React from 'react';
-import { BackHandler, LayoutAnimation, Pressable, Share as RNShare, View } from 'react-native';
+import { BackHandler, Pressable, Share as RNShare, View } from 'react-native';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { bringRowIntoView, PageList } from '@/components/page-scroll';
 import { useFoldedBarClearance } from '@/components/folded-bar';
@@ -54,8 +57,10 @@ import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet } from '@homeup/ui';
-import { DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, ShowAllFolders } from '@/components/documents/folder-ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet, FolderDragArea, flyFiles, flyFilesBack } from '@homeup/ui';
+import { ClosingFileGap, DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, ShowAllFolders } from '@/components/documents/folder-ui';
+import { LIST_PAD, useFileDrag, type DocRow } from '@/components/documents/use-file-drag';
+import { useListReflow } from '@/components/list-reflow';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
@@ -80,17 +85,6 @@ const SORT_OPTIONS: { value: DocumentSort; label: string }[] = [
 ];
 const SORT_LABEL: Record<DocumentSort, string> = { recent: 'Newest', expiry: 'Soonest', name: 'A–Z' };
 
-// Folders and documents share one FlashList, so the row type is a union
-// rather than a second list stacked above the first. Each section opens with
-// its own label row, and each folder or document row draws its slice of its
-// section's card.
-type DocRow =
-  | { kind: 'label'; id: string; label: string; count: number; first: boolean }
-  // Folder cards, two across (HOUP-1128): one row of the list per pair, so a long set stays virtual.
-  | { kind: 'cards'; id: string; pair: FolderCardFacts[] }
-  | { kind: 'more'; id: string; total: number }
-  | { kind: 'doc'; id: string; doc: UnifiedDocument; pos: RowPos };
-
 function rowPos(index: number, length: number): RowPos {
   if (length === 1) return 'only';
   if (index === 0) return 'first';
@@ -105,12 +99,29 @@ function rowPos(index: number, length: number): RowPos {
  */
 function docFrameClass(pos: RowPos): string {
   return cn(
+    docCornerClass(pos),
     'border-x border-border/60 bg-card',
-    (pos === 'first' || pos === 'only') && 'rounded-t-3xl border-t',
-    (pos === 'last' || pos === 'only') && 'rounded-b-3xl border-b',
+    (pos === 'first' || pos === 'only') && 'border-t',
+    (pos === 'last' || pos === 'only') && 'border-b',
     (pos === 'middle' || pos === 'last') && 'border-t'
   );
 }
+
+/** The card's corners at a row's place, for the frame and for the row that is cut to it. */
+function docCornerClass(pos: RowPos): string {
+  return cn((pos === 'first' || pos === 'only') && 'rounded-t-3xl', (pos === 'last' || pos === 'only') && 'rounded-b-3xl');
+}
+
+const isFileRow = (row: DocRow) => row.kind === 'doc';
+/** The row is the first of its card. */
+const headsCard = (row: DocRow | undefined) => row?.kind === 'doc' && !isLeaving(row) && (row.pos === 'first' || row.pos === 'only');
+/** `rounded-3xl`, the corners of `docCornerClass`. */
+const CARD_CORNER = 24;
+
+/** Files fly into a folder card that is in view, however they are moved (HOUP-1130). */
+const FLIGHT = { out: flyFiles, back: flyFilesBack };
+/** A tap left of here is on a row's type tile: the list's padding, the row's own, the tile and a little more. */
+const TILE_END = LIST_PAD + 12 + 36 + 8;
 
 export default function DocumentsSectionScreen() {
   // Pop: each card slice casts its share of the card's hard ink drop.
@@ -188,6 +199,7 @@ export default function DocumentsSectionScreen() {
     inMyFiles,
   } = view;
   const listRef = React.useRef<FlashListRef<DocRow>>(null);
+  const beforeReflow = React.useRef(() => {});
   // Folders, moves, select mode, deletes and Just me (shared with web's documents page).
   const filing = useDocumentFiling({
     groupId,
@@ -200,16 +212,14 @@ export default function DocumentsSectionScreen() {
     justMe: justMeOn,
     feel: haptics,
     receiveMs: 700,
-    // The list closes (or reopens) the gap at settle instead of jumping.
-    beforeReflow: () => {
-      listRef.current?.prepareForLayoutAnimationRender();
-      LayoutAnimation.configureNext(LayoutAnimation.create(ROW_LEAVE_MS, 'easeInEaseOut', 'opacity'));
-    },
+    flight: FLIGHT,
+    // The list closes (or opens) the gap instead of jumping.
+    beforeReflow: () => beforeReflow.current(),
   });
   const { adopt, askDeleteFolder, startMoveFolder, startMoveDocument, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
-  // One menu sheet for every folder card, not one per card.
-  const folderMenu = useRowMenuSheet();
+  // One menu sheet for every folder card and file, not one per row.
+  const rowMenu = useRowMenuSheet();
   // "Show all" folders, for the level it was tapped on.
   const [allCardsOf, setAllCardsOf] = React.useState<string | null | undefined>(undefined);
 
@@ -315,7 +325,7 @@ export default function DocumentsSectionScreen() {
   // "Folders" is one card of folder rows, then "Expiring soon" and "Files"
   // are each one card of document rows. Inside a section docs sharing a cost
   // sit next to each other; the order is the pairing (no rail, §3).
-  const flatData = React.useMemo<DocRow[]>(() => {
+  const listRows = React.useMemo<DocRow[]>(() => {
     const rows: DocRow[] = [];
     // HOUP-851: "My files" leads the cards at the top level while you have a
     // Just me file. The header counts every card.
@@ -333,6 +343,23 @@ export default function DocumentsSectionScreen() {
     }
     return rows;
   }, [childFolders, folders, docs, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length, allCardsOf, newFolderId]);
+  // PrimaryTabBar sits in flow under this screen and pads the safe
+  // area itself, so the list only clears the capture button's raised
+  // lip (~20px). `insets.bottom + 96` (sized for a floating bar)
+  // left a ~120-150px empty band under the last card on every phone.
+  // Select mode's bar floats over the foot of the list; the last
+  // row must be able to scroll clear of it.
+  const underList = select.on ? FLOATING_BAR_CLEARANCE : 32;
+  // A file's row that leaves stays while the gap closes over it.
+  const reflow = useListReflow(listRef, listRows, { leaves: isFileRow, under: underList, page: folderId });
+  const flatData = reflow.rows;
+  React.useEffect(() => {
+    beforeReflow.current = reflow.before;
+  }, [reflow.before]);
+  const exited = React.useRef(leavingKey);
+  React.useEffect(() => {
+    exited.current = leavingKey;
+  }, [leavingKey]);
   // Each row's card, so a section's label and rows move as one in the page's arrive (HOUP-783).
   // The rows draw their own frame slice (they move on their own when filed away), so the slice around them draws none.
   const cards = useListCards(flatData);
@@ -340,10 +367,32 @@ export default function DocumentsSectionScreen() {
   const openFolderMenu = (id: string) => {
     const folder = folders.find((f) => f.id === id);
     if (!folder) return;
-    folderMenu.open(
+    rowMenu.open(
       folderRowMenu(folder, { open: id === folderId ? undefined : () => setFolderId(id), edit: () => filing.editFolder(folder), move: () => startMoveFolder(folder), remove: () => askDeleteFolder(id) })
     );
   };
+
+  const openDocumentMenu = (doc: UnifiedDocument) => {
+    const reminderTaskId = doc.storeId ? (reminderByDoc[doc.storeId] ?? null) : null;
+    const likely = folders.find((f) => f.id === likelyFolder(doc, folders, docs));
+    rowMenu.open(
+      documentRowMenu(doc, {
+        suggested: fileSuggestions(doc, modules),
+        preview: () => void preview(doc),
+        likely: likely ? { name: likely.name, move: () => filing.fileInto(doc, likely.id) } : null,
+        openReminder: reminderTaskId && reminderLinkOn ? () => router.push(`/tasks?focus=${reminderTaskId}`) : null,
+        setReminder: reminderTaskId ? null : () => void setReminder(doc),
+        move: () => void startMoveDocument(doc),
+        addToCalendar: calendarOn && doc.storeId ? () => setCalendarDoc(doc) : null,
+        share: () => void share(doc),
+        select: () => select.start(doc),
+        edit: () => openEdit(doc),
+        remove: () => remove(doc),
+      })
+    );
+  };
+  const listHead = useAnimatedRef<Animated.View>();
+  const drag = useFileDrag({ list: listRef, head: listHead, rows: flatData, docs, folders, openId: browsing ? folderId : null, filing, onMenu: openDocumentMenu, onFolder: openFolderMenu });
 
   const renderItem = React.useCallback<ListRenderItem<DocRow>>(
     ({ item, index }) => {
@@ -369,36 +418,44 @@ export default function DocumentsSectionScreen() {
         );
       }
       const { doc: d } = item;
+      const row = (
+        <DocumentRow
+          doc={d}
+          costLinks={d.storeId ? (linksByDoc.get(d.storeId) ?? []) : []}
+          costNames={costNames}
+          memberProfiles={memberProfiles}
+          reminderTaskId={d.storeId ? (reminderByDoc[d.storeId] ?? null) : null}
+          onPreview={preview}
+          onDetails={(doc) => setSheetKey(doc.key)}
+          opening={openingKey === d.key}
+          onMenu={openDocumentMenu}
+          onToggleTag={toggleTagFilter}
+          onOpenReminder={reminderLinkOn ? (taskId) => router.push(`/tasks?focus=${taskId}`) : null}
+          onOpenLink={openLink}
+          tickLeftOf={TILE_END}
+          onSelect={select.start}
+          selecting={select.on}
+          selected={select.keys.has(d.key)}
+          onToggleSelect={select.toggle}
+        />
+      );
+      if (isLeaving(item)) {
+        return (
+          <ClosingFileGap key={item.id} fileId={item.id} exited={exited} height={item.leaving.height} foot={item.pos === 'last' || item.pos === 'only'} tuck={(item.pos === 'first' || item.pos === 'middle') && headsCard(flatData[index + 1]) ? CARD_CORNER : 0} className={docFrameClass(item.pos)} style={popFrame(item.pos)}>
+            {row}
+          </ClosingFileGap>
+        );
+      }
       return (
-        // Android does not re-clip an overflow-hidden view when only its
-        // corner radii change, so a row that went from "only" to "first" in
-        // its card (a search adding a row under it) drew blank. A new slice
-        // gets a fresh view.
-        <ListSlice card={cards.get(item.id) ?? item.id} pos={item.pos} frame={false}>
-        <MoveMotion key={item.pos} className={docFrameClass(item.pos)} style={popFrame(item.pos)} leaving={leavingKey === item.id} receiving={false}>
-          <DocumentRow
-            doc={d}
-            costLinks={d.storeId ? (linksByDoc.get(d.storeId) ?? []) : []}
-            costNames={costNames}
-            memberProfiles={memberProfiles}
-            reminderTaskId={d.storeId ? (reminderByDoc[d.storeId] ?? null) : null}
-            onPreview={preview}
-            onDetails={(doc) => setSheetKey(doc.key)}
-            opening={openingKey === d.key}
-            onEdit={openEdit}
-            onDelete={remove}
-            onSetReminder={setReminder}
-            onShare={share}
-            onToggleTag={toggleTagFilter}
-            onMoveToFolder={() => void startMoveDocument(d)}
-            onAddToCalendar={calendarOn && d.storeId ? () => setCalendarDoc(d) : null}
-            onOpenReminder={reminderLinkOn ? (taskId) => router.push(`/tasks?focus=${taskId}`) : null}
-            onOpenLink={openLink}
-            onSelect={select.start}
-            selecting={select.on}
-            selected={select.keys.has(d.key)}
-            onToggleSelect={select.toggle}
-          />
+        // The slice draws the card, so the card stays whole while the row in it
+        // pales, moves or is out. Android does not re-clip an overflow-hidden
+        // view when only its corner radii change, so a row that went from
+        // "only" to "first" in its card (a search adding a row under it) drew
+        // blank. A new place gives the row a fresh view; the slice stays, or it
+        // would arrive with its page a second time.
+        <ListSlice card={cards.get(item.id) ?? item.id} frame={false} className={docFrameClass(item.pos)} style={popFrame(item.pos)}>
+        <MoveMotion key={item.pos} fileId={item.id} className={docCornerClass(item.pos)} leaving={leavingKey === item.id} receiving={false} wash={false}>
+          {row}
         </MoveMotion>
         </ListSlice>
       );
@@ -524,6 +581,7 @@ export default function DocumentsSectionScreen() {
 
   return (
     <ScreenBackground>
+      <FolderDragArea source={drag}>
       <PageList
         head={
           <DocumentsHead
@@ -553,32 +611,29 @@ export default function DocumentsSectionScreen() {
         headGap={20}
         ref={listRef}
         data={flatData}
+        reflow={reflow}
         keyExtractor={(row) => row.id}
         getItemType={(row) => row.kind}
         renderItem={renderItem}
         ListHeaderComponent={
-          <>
+          // A hold in here is the search field's or a filter's, never a file's.
+          <Animated.View ref={listHead} collapsable={false}>
             {listHeader}
             {filedCard.open && (
               <View ref={filedBox} collapsable={false} className="pb-3 pt-1">
                 <FiledCard card={filedCard} onChip={onFiledChip} />
               </View>
             )}
-          </>
+          </Animated.View>
         }
         ListEmptyComponent={emptyComponent}
         // The Filed card's Tell line sits low on the page: the list scrolls it clear of the keyboard.
         keyboard
         contentContainerStyle={{
-          // PrimaryTabBar sits in flow under this screen and pads the safe
-          // area itself, so the list only clears the capture button's raised
-          // lip (~20px). `insets.bottom + 96` (sized for a floating bar)
-          // left a ~120-150px empty band under the last card on every phone.
-          // Select mode's bar floats over the foot of the list; the last
-          // row must be able to scroll clear of it.
-          paddingBottom: select.on ? FLOATING_BAR_CLEARANCE : 32,
+          paddingBottom: underList,
         }}
       />
+      </FolderDragArea>
       {filedCard.open && <View ref={listFoot} collapsable={false} />}
 
       {select.on && (
@@ -662,7 +717,7 @@ export default function DocumentsSectionScreen() {
       />
 
       <FolderLookSheet {...filing.folderSheet} />
-      {folderMenu.sheet}
+      {rowMenu.sheet}
 
       <FolderMoveSheet {...filing.moveSheet} />
       <FolderMoveSheet {...filing.bulkMoveSheet} />

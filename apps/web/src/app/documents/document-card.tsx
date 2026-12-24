@@ -9,6 +9,7 @@ import {
   useFileSuggestions,
   documentMetadataValue,
   documentExpiryLabel,
+  documentRowMenu,
   expiryDaysOf,
   documentExpiryBand,
   documentTypeHue,
@@ -148,30 +149,19 @@ export function DocumentCard({
   const rowMenu = useRowContextMenu(() =>
     selecting
       ? null
-      : {
-          title: doc.title || doc.filename,
-          kind: 'Document',
-          actions: [
-            !!suggested && { id: 'suggestions', label: suggested.label, group: 'open', icon: 'open', run: suggested.open },
-            { id: 'preview', label: 'Preview', group: 'open', icon: 'open', run: () => setPreviewing(true) },
-            !!reminderTaskId && !!onOpenReminder && { id: 'reminder', label: 'Open reminder', group: 'open', icon: 'due', run: () => onOpenReminder(reminderTaskId) },
-            !reminderTaskId && { id: 'remind', label: 'Set reminder', group: 'set', icon: 'due', run: () => void createReminder() },
-            { id: 'move', label: 'Move to folder', group: 'set', icon: 'move', run: () => void ensureStored().then((id) => id && onMoveToFolder(id)) },
-            !!onAddToCalendar && { id: 'calendar', label: 'Add to calendar', group: 'set', icon: 'calendar', run: () => void ensureStored().then((id) => id && onAddToCalendar(id)) },
-            { id: 'share', label: 'Share', group: 'share', icon: 'share', run: () => void share() },
-            { id: 'select', label: 'Select', group: 'edit', icon: 'select', run: onSelect },
-            { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: () => void ensureStored().then((id) => id && setEditing(true)) },
-            {
-              id: 'delete',
-              label: 'Delete',
-              group: 'danger',
-              icon: 'delete',
-              danger: true,
-              disabled: busy,
-              run: remove,
-            },
-          ],
-        }
+      : documentRowMenu(doc, {
+          suggested,
+          preview: () => setPreviewing(true),
+          openReminder: reminderTaskId && onOpenReminder ? () => onOpenReminder(reminderTaskId) : null,
+          setReminder: reminderTaskId ? null : () => void createReminder(),
+          move: () => void ensureStored().then((id) => id && onMoveToFolder(id)),
+          addToCalendar: onAddToCalendar ? () => void ensureStored().then((id) => id && onAddToCalendar(id)) : null,
+          share: () => void share(),
+          select: onSelect,
+          edit: () => void ensureStored().then((id) => id && setEditing(true)),
+          remove,
+          busy,
+        })
   );
 
   // Meta (FLUX-125, Hearth §6 Document row): type, then one fact. A

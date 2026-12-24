@@ -12,9 +12,10 @@ import * as React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { use$ } from '@legendapp/state/react';
 import { Paperclip } from '@homeup/ui/src/icons';
-import { Text, Button, LoadFailed, toast } from '@homeup/ui';
+import { Text, Button, LoadFailed, toast, useRowMenuSheet } from '@homeup/ui';
 import {
   deleteDocument,
+  documentRowMenu,
   documentBucket,
   documents$,
   getEnabledModules,
@@ -38,7 +39,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { DocumentRow } from '@/components/documents/document-row';
+import { DocumentRow, useDocumentRowHold } from '@/components/documents/document-row';
 import { CaptureFlow } from '@/components/documents/capture-flow';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
 import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/components/documents/document-preview';
@@ -63,6 +64,11 @@ function toUnified(d: Document): UnifiedDocument {
     uploadedBy: d.uploaded_by,
     private: d.private === true,
   };
+}
+
+/** A cost's file: this list reads no holds, so the row does. */
+function CostDocumentRow(props: React.ComponentProps<typeof DocumentRow>) {
+  return <DocumentRow {...props} hold={useDocumentRowHold(() => props.onMenu(props.doc))} />;
 }
 
 export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocumentsProps) {
@@ -173,6 +179,10 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
     });
   };
 
+  const rowMenu = useRowMenuSheet();
+  // Filing, sharing and reminders are the Documents page's: this list is one cost's files.
+  const openMenu = (doc: UnifiedDocument) => rowMenu.open(documentRowMenu(doc, { preview: () => void preview(doc), edit: () => openEdit(doc), remove: () => remove(doc) }));
+
   if (!linksLoaded) {
     if (linksFailed) return <LoadFailed message="Couldn't load files" onRetry={() => void loadLinks()} />;
     return (
@@ -194,7 +204,7 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
       ) : (
         <View className="gap-1.5">
           {docs.map((d) => (
-            <DocumentRow
+            <CostDocumentRow
               key={d.id}
               doc={toUnified(d)}
               costLinks={linksByDoc.get(d.id) ?? []}
@@ -202,14 +212,8 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
               memberProfiles={memberProfiles}
               reminderTaskId={null}
               onPreview={preview}
-              onEdit={openEdit}
-              onDelete={remove}
-              onSetReminder={() => {}}
-              onShare={() => {}}
+              onMenu={openMenu}
               onToggleTag={() => {}}
-              // Filing is a Documents-section concern; this list is scoped to
-              // one cost item, where a folder move would have no visible effect.
-              onMoveToFolder={null}
               onOpenReminder={() => {}}
               onOpenLink={() => {}}
             />
@@ -241,6 +245,8 @@ export function CostDocuments({ costItemId, groupId, onCountChange }: CostDocume
           });
         }}
       />
+
+      {rowMenu.sheet}
 
       <DocumentEditSheet
         key={editingDoc?.id ?? 'none'}

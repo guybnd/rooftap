@@ -244,11 +244,14 @@ export interface FolderPaint {
 export function folderPaint(colour: FolderColour, theme: { look: PopLook | null; scheme: HueScheme }): FolderPaint {
   const tone = FOLDER_TONES[colour];
   if (theme.look) {
-    return { fill: popPick(theme.look, tone.fill), drop: popPick(theme.look, tone.drop), ink: theme.look.ink, text: theme.look.ink, paper: '#FFFFFF' };
+    return { fill: popPick(theme.look, tone.fill), drop: popPick(theme.look, tone.drop), ink: theme.look.ink, text: theme.look.ink, paper: FOLDER_PAPER };
   }
   const swatch = hueSwatch(tone.hue, theme.scheme);
   return { fill: swatch.tile, drop: swatch.tile, ink: swatch.glyph, text: null, paper: 'none' };
 }
+
+/** A sheet of paper, in a folder or on its way there. */
+export const FOLDER_PAPER = '#FFFFFF';
 
 /** The drawing's own size. A folder is always drawn at this shape. */
 export const FOLDER_PICTURE = { width: 76, height: 62 } as const;

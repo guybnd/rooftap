@@ -43,7 +43,6 @@ export const MODULE_BASELINE: Partial<Record<ModuleId, ModuleBaseline>> = {
   household: { duplicated: ["dueMeta", "formatTime", "heroRowIcon"] },
   calendar: { gaps: ["web-no-list-item"] },
   checklists: { gaps: ["mobile-skips-core-hook", "mobile-no-row-menu"], duplicated: ["checklistTypeIcon"] },
-  documents: { gaps: ["mobile-no-row-menu"] },
   groceries: { duplicated: ["useGroceryAux", "useGroceryUndo", "useSuggestDismiss"] },
   costs: { duplicated: ["fillOf"] },
   search: { gaps: ["web-skips-core-hook", "mobile-skips-core-hook", "web-no-list-item", "web-no-row-menu", "mobile-no-row-menu"], localModals: 1 },

@@ -47,7 +47,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import type { GestureResponderEvent } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { clearPopGrowSource, DialogHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost, toast } from '@homeup/ui';
+import { clearPopGrowSource, DialogHost, FolderDockAside, FolderDragHost, HoldTrayHost, PopLiftHost, PopStage, ToastHost, toast } from '@homeup/ui';
 // Core's hooks say things to the person through this app's toast (core app-toast.ts).
 import '@/lib/app-toast-door';
 import '@/lib/feel-door';
@@ -143,7 +143,12 @@ function PopGrowNoteReset() {
 }
 
 function RouteTabBar() {
-  return useShowTabBar() ? <PrimaryTabBar /> : null;
+  // It steps aside while a file is carried to the dock of folders (HOUP-1129).
+  return useShowTabBar() ? (
+    <FolderDockAside>
+      <PrimaryTabBar />
+    </FolderDockAside>
+  ) : null;
 }
 
 // Recipes v2 R3: cooking heads float over every signed-in screen.
@@ -280,6 +285,8 @@ function AppShell() {
                 <PopLiftHost />
                 {/* Graphite: a held row lifts into the tray (HOUP-730). */}
                 <HoldTrayHost />
+                {/* Documents: a file in hand, the dock of folders and the way in (HOUP-1129, HOUP-1130). */}
+                <FolderDragHost />
                 <RouteToastHost />
                 <DialogHost />
               </CaptureProvider>

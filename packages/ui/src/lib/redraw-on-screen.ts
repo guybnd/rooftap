@@ -6,6 +6,10 @@
 // `useRedrawOnScreen` gives a shared value to read inside the view's animated style or props, and
 // an `onLayout` handler. Once the view is laid out, two UI frames later, the value ticks, so the
 // style is worked out again from the values as they are now and drawn on the real view.
+//
+// A value that an effect sets right after React drew has the same fault: React's own update can
+// reach the view after the value did, with the value from before, and that one stays (a row that
+// stayed pale after its file was carried). Call `onScreen` after such a set too.
 import { runOnUI, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { LayoutChangeEvent } from 'react-native';
 

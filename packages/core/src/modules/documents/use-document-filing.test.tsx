@@ -43,6 +43,7 @@ vi.mock('./documents', async (real) => ({
   setDocumentJustMe: server.setDocumentJustMe,
 }));
 
+type FolderFlight = import('./use-document-filing').FolderFlight;
 const { useDocumentFiling } = await import('./use-document-filing');
 
 const toasts: { text: string; undo?: () => void }[] = [];
@@ -54,7 +55,7 @@ const bill = { ...doc('bill'), key: 'bill', storeId: null, legacy: true, source:
 const folder = (id: string, parent_id: string | null = null) => ({ id, name: `Folder ${id}`, parent_id }) as DocumentFolder;
 
 const leaveFolder = vi.fn();
-function open(start: { docs: UnifiedDocument[]; folders: DocumentFolder[]; folderId?: string | null }) {
+function open(start: { docs: UnifiedDocument[]; folders: DocumentFolder[]; folderId?: string | null; flight?: FolderFlight }) {
   const load = vi.fn(async () => {});
   const r = renderHook(() => {
     const [docs, setDocs] = useState(start.docs);
@@ -76,6 +77,7 @@ function open(start: { docs: UnifiedDocument[]; folders: DocumentFolder[]; folde
       justMe: true,
       feel: { commit: () => {}, warn: () => {} },
       receiveMs: 450,
+      flight: start.flight,
     });
     return { filing, docs, folders };
   });
@@ -138,6 +140,52 @@ describe('moves', () => {
     expect(toasts.map((t) => t.text)).toEqual(['Moved 3 documents to Folder tax']);
     act(() => toasts[0].undo!());
     expect(places()).toMatchObject({ 'store:a': null, 'store:b': 'old' });
+  });
+});
+
+describe('files that fly into a folder in view (HOUP-1130)', () => {
+  function flight() {
+    let land = () => {};
+    const out = vi.fn((): Promise<void> | null => new Promise<void>((ok) => (land = ok)));
+    const back = vi.fn();
+    return { out, back, land: () => act(async () => { land(); await vi.runAllTimersAsync(); }) };
+  }
+
+  it('the data moves as the file sets off, and the message waits until it is in', async () => {
+    const f = flight();
+    const { r, places, filing } = open({ docs: [doc('a')], folders: [folder('tax')], flight: f });
+    await act(() => filing().startMoveDocument(r.result.current.docs[0]));
+    act(() => filing().moveSheet.onSelect('tax'));
+    expect(f.out).toHaveBeenCalledWith(['store:a'], 'tax');
+    expect(filing().leavingKey).toBeNull();
+    expect(places()).toEqual({ 'store:a': 'tax' });
+    expect(toasts).toEqual([]);
+    await f.land();
+    expect(toasts.map((t) => t.text)).toEqual(['Moved to Folder tax']);
+    act(() => toasts[0].undo!());
+    expect(f.back).toHaveBeenCalledWith(['store:a'], 'tax');
+    expect(places()).toEqual({ 'store:a': null });
+  });
+
+  it('files let go over a folder by hand use the flight that already runs', async () => {
+    const f = flight();
+    const { places, filing } = open({ docs: [doc('a'), doc('b'), doc('c', { folderId: 'tax' })], folders: [folder('tax')], flight: f });
+    act(() => filing().dropOnFolder(['store:a', 'store:b', 'store:c'], 'tax', Promise.resolve()));
+    expect(places()).toEqual({ 'store:a': 'tax', 'store:b': 'tax', 'store:c': 'tax' });
+    await settle();
+    expect(f.out).not.toHaveBeenCalled();
+    expect(toasts.map((t) => t.text)).toEqual(['Moved 2 documents to Folder tax']);
+  });
+
+  it('a page that cannot show it plays the exit as before', async () => {
+    const f = { out: vi.fn(() => null), back: vi.fn() };
+    const { r, filing } = open({ docs: [doc('a')], folders: [folder('tax')], flight: f });
+    await act(() => filing().startMoveDocument(r.result.current.docs[0]));
+    act(() => filing().moveSheet.onSelect('tax'));
+    expect(filing().leavingKey).toBe('store:a');
+    await settle();
+    act(() => toasts[0].undo!());
+    expect(f.back).not.toHaveBeenCalled();
   });
 });
 
