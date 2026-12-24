@@ -6,48 +6,13 @@
 // - Someone can choose the picture, the colour, or both. The choice is stored
 //   by name (`document_folders.icon` and `.color`). A name this app does not
 //   know, from a newer app, reads as automatic.
-// - `folderPaint` gives the colours for the theme on screen, and
+// - `tilePaint` gives the colours for the theme on screen, and
 //   `folderPictureShapes` the drawing. The numbers come from the pick page
 //   (Guy's picks look C and icon A, Dec 23 2026).
 
-import { hueSwatch, type HueScheme, type NamedHue } from '../../section-hues';
-import { popPick, type PopLook, type PopPair } from '../../pop-look';
+import { isTileColour, type TileColour, type TilePaint } from '../../tile-colours';
 import type { DocumentFolder } from '../../types';
 import { FOLDER_GLYPHS, type FolderIcon } from './folder-glyphs';
-
-// ── Colours ─────────────────────────────────────────────────────────────────
-
-/** The ten colours, in the order the picker shows them. */
-export const FOLDER_COLOURS = ['pink', 'red', 'orange', 'lemon', 'lime', 'mint', 'cyan', 'blue', 'lavender', 'grey'] as const;
-export type FolderColour = (typeof FOLDER_COLOURS)[number];
-
-interface FolderTone {
-  /** What a screen reader calls it. */
-  label: string;
-  /** The folder's front and its card. */
-  fill: PopPair;
-  /** The folder's back and its card's drop. */
-  drop: PopPair;
-  /** The shared hue a theme without a Pop look draws it in. */
-  hue: NamedHue;
-}
-
-/**
- * A folder's own colours. They stay out of a look's `blocks`: every section
- * wears the nearest block, so five more there would repaint the whole app.
- */
-export const FOLDER_TONES: Readonly<Record<FolderColour, FolderTone>> = {
-  pink: { label: 'Pink', fill: { day: '#FFBAD6', night: 'pink' }, drop: { day: '#865067', night: '#851958' }, hue: 'rose' },
-  red: { label: 'Red', fill: { day: '#FF939F', night: '#FF6F83' }, drop: { day: '#7A2F38', night: '#7E1B30' }, hue: 'cherry' },
-  orange: { label: 'Orange', fill: { day: '#FFC0A9', night: '#FFA45C' }, drop: { day: '#865A48', night: '#8A4310' }, hue: 'peach' },
-  lemon: { label: 'Yellow', fill: { day: '#FCEA7F', night: 'lemon' }, drop: { day: '#8A7C12', night: '#8E8420' }, hue: 'sun' },
-  lime: { label: 'Lime', fill: { day: '#D0F898', night: '#B4F25A' }, drop: { day: '#516F19', night: '#4B7312' }, hue: 'olive' },
-  mint: { label: 'Mint', fill: { day: '#8EE6C2', night: 'mint' }, drop: { day: '#227357', night: '#007654' }, hue: 'mint' },
-  cyan: { label: 'Light blue', fill: { day: '#B1D4FF', night: 'cyan' }, drop: { day: '#496587', night: '#006C7F' }, hue: 'sky' },
-  blue: { label: 'Blue', fill: { day: '#A1B2FF', night: '#7F9BFF' }, drop: { day: '#4A5687', night: '#2A3F99' }, hue: 'indigo' },
-  lavender: { label: 'Lavender', fill: { day: '#CECAFF', night: 'lavender' }, drop: { day: '#615D87', night: '#593788' }, hue: 'lilac' },
-  grey: { label: 'Grey', fill: { day: '#D9DCE6', night: '#CFC4E8' }, drop: { day: '#5F6475', night: '#5B4C7C' }, hue: 'slate' },
-};
 
 // ── Pictures ────────────────────────────────────────────────────────────────
 
@@ -67,9 +32,12 @@ export const FOLDER_ICON_LABELS: Readonly<Record<FolderIcon, string>> = {
   water: 'Water', book: 'Book', lock: 'Lock',
 };
 
+/** The set that the picker shows (ui and web `IconPicker`). */
+export const FOLDER_PICTURES = FOLDER_ICONS.map((id) => ({ id, label: FOLDER_ICON_LABELS[id] }));
+
 export interface FolderFace {
   icon: FolderIcon;
-  colour: FolderColour;
+  colour: TileColour;
 }
 
 const PLAIN: FolderFace = { icon: 'folder', colour: 'cyan' };
@@ -84,7 +52,7 @@ const PLAIN: FolderFace = { icon: 'folder', colour: 'cyan' };
  * "power") has its clearer partner in a rule before it, so
  * "power of attorney" is work and "birth registration" is ID.
  */
-const RULES: ReadonlyArray<readonly [FolderIcon, FolderColour, string]> = [
+const RULES: ReadonlyArray<readonly [FolderIcon, TileColour, string]> = [
   ['work', 'grey', 'attorney will wills probate legal lawyer business'],
   ['money', 'mint', 'credit debit'],
   ['car', 'pink', 'car rego vehicle motorbike motorcycle parking toll garage'],
@@ -157,20 +125,16 @@ export function isFolderIcon(value: string | null | undefined): value is FolderI
   return !!value && Object.prototype.hasOwnProperty.call(FOLDER_GLYPHS, value);
 }
 
-export function isFolderColour(value: string | null | undefined): value is FolderColour {
-  return !!value && (FOLDER_COLOURS as readonly string[]).includes(value);
-}
-
 /** What someone chose for a folder; null is automatic. */
 export interface FolderChoice {
   icon: FolderIcon | null;
-  colour: FolderColour | null;
+  colour: TileColour | null;
 }
 
 /** A folder's face: what someone chose, and the name's own for the rest. */
 export function folderFace(folder: Pick<DocumentFolder, 'name' | 'icon' | 'color'>): FolderFace {
   const icon = isFolderIcon(folder.icon) ? folder.icon : null;
-  const colour = isFolderColour(folder.color) ? folder.color : null;
+  const colour = isTileColour(folder.color) ? folder.color : null;
   if (icon && colour) return { icon, colour };
   const auto = autoFolderLook(folder.name);
   return { icon: icon ?? auto.icon, colour: colour ?? auto.colour };
@@ -188,7 +152,7 @@ export interface FolderLookDraft extends FolderChoice {
 export type FolderLookChange =
   | { type: 'name'; name: string }
   | { type: 'icon'; icon: FolderIcon }
-  | { type: 'colour'; colour: FolderColour }
+  | { type: 'colour'; colour: TileColour }
   | { type: 'expiry'; on: boolean }
   | { type: 'automatic' };
 
@@ -197,7 +161,7 @@ export function folderLookDraft(folder: Pick<DocumentFolder, 'name' | 'icon' | '
   return {
     name: folder.name,
     icon: isFolderIcon(folder.icon) ? folder.icon : null,
-    colour: isFolderColour(folder.color) ? folder.color : null,
+    colour: isTileColour(folder.color) ? folder.color : null,
     showsExpiry: folder.shows_expiry !== false,
   };
 }
@@ -234,31 +198,6 @@ export function isAutomaticLook(choice: FolderChoice): boolean {
 
 // ── The drawing ─────────────────────────────────────────────────────────────
 
-export interface FolderPaint {
-  /** The front, and the card. */
-  fill: string;
-  /** The back, and the card's drop. */
-  drop: string;
-  /** Outlines and the picture. Too light for small text on some themes: use `text`. */
-  ink: string;
-  /** Text on the card, or null for the theme's own text colour. */
-  text: string | null;
-  paper: string;
-}
-
-/** A folder colour in the theme on screen: its Pop look, or the shared hue where the theme has none. */
-export function folderPaint(colour: FolderColour, theme: { look: PopLook | null; scheme: HueScheme }): FolderPaint {
-  const tone = FOLDER_TONES[colour];
-  if (theme.look) {
-    return { fill: popPick(theme.look, tone.fill), drop: popPick(theme.look, tone.drop), ink: theme.look.ink, text: theme.look.ink, paper: FOLDER_PAPER };
-  }
-  const swatch = hueSwatch(tone.hue, theme.scheme);
-  return { fill: swatch.tile, drop: swatch.tile, ink: swatch.glyph, text: null, paper: 'none' };
-}
-
-/** A sheet of paper, in a folder or on its way there. */
-export const FOLDER_PAPER = '#FFFFFF';
-
 /** The drawing's own size. A folder is always drawn at this shape. */
 export const FOLDER_PICTURE = { width: 76, height: 62 } as const;
 
@@ -282,7 +221,7 @@ export const isFolderFront = (shape: FolderShape) => shape.key === 'front' || sh
  * A folder as shapes to draw in order in a 76 x 62 box. `size` is the drawn
  * width, which sets how heavy the lines and how large the picture are.
  */
-export function folderPictureShapes(face: FolderFace, paint: FolderPaint, opts: { filled: boolean; size: number }): FolderShape[] {
+export function folderPictureShapes(face: FolderFace, paint: TilePaint, opts: { filled: boolean; size: number }): FolderShape[] {
   // The tree's 32 px folder needs heavier outlines to read.
   const line = opts.size <= 34 ? 4 : 2.6;
   // The picture sits in the front, below the middle of the box, and takes more of a small folder.

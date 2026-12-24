@@ -57,7 +57,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useOpenLink } from '@/lib/use-open-link';
 import { toast } from '@/lib/toast';
 import { useFileDropTarget } from '@/components/documents/file-drop-host';
-import { FolderDragArea, folderDragRest, flyFiles, flyFilesBack, LASSO_AREA, useRowsClose } from '@/components/ui/folder-drag';
+import { CarryArea, carryRest, flyInto, flyBackOut, LASSO_AREA, useRowsClose } from '@/components/ui/carry';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { PageHead } from '@/components/ui/page-head';
@@ -242,7 +242,7 @@ function DocumentsView() {
     feel: { commit: hapticCommit, warn: hapticWarn },
     receiveMs: 450,
     beforeReflow: rows.before,
-    flight: { out: flyFiles, rest: folderDragRest, back: flyFilesBack },
+    flight: { out: flyInto, rest: carryRest, back: flyBackOut },
   });
   const { newFolder, editFolder, askDeleteFolder, startMove, startMoveFolder, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
   const strip = useDropStrip({ page, filing, getClient: createClient, remind: reminderLinkOn, share: shareDroppedDocument });
@@ -913,8 +913,8 @@ function DocumentsView() {
   );
 
   return (
-    <FolderDragArea source={drag}>
+    <CarryArea source={drag}>
       <div ref={rows.root} className="relative">{wide ? explorer() : list()}</div>
-    </FolderDragArea>
+    </CarryArea>
   );
 }

@@ -1,93 +1,107 @@
 "use client";
 
-// Moving files into folders by hand on the web (HOUP-1131, HOUP-1130, Guy's
-// picks web A and fly A of Dec 23 2026). Press a file and move: it lifts
-// beside the mouse. Folders open as it passes over them, on the page and in
-// the side list; rest on one in the list and it unfolds. Let go and the file
-// turns to paper, flies in and the folder swallows it. A box drawn round
-// files ticks them, shift and ctrl do too, and a ticked file carries them
-// all. A folder goes into a folder the same way. While files are in hand,
-// Share, Remind me, Just me and Bin come down at the top (HOUP-1136). A
-// folder's card that is held shows what is inside (HOUP-1135, folder-peek.tsx). The numbers and sums are
-// core's folder-drag.ts and folder-drag-frames.ts, shared with the phone.
+// Carrying things by hand into something else on the web (HOUP-1131, HOUP-1130,
+// HOUP-1196, Guy's picks web A and fly A of Dec 23 2026). Press a thing and
+// move: it lifts beside the mouse. Targets open as it passes over them, on the
+// page and in a side list; rest on one in the list and it unfolds. Let go and
+// the thing turns to paper, flies in and the target swallows it. A box drawn
+// round things ticks them, shift and ctrl do too, and a ticked one carries them
+// all. A target goes into a target the same way. While something is in hand, the
+// page's places come down at the top (HOUP-1136). A target that is held shows
+// what is inside (HOUP-1135, look-inside.tsx). The numbers and sums are core's
+// carry.ts and carry-frames.ts, shared with the phone.
 //
-// - `FolderDragArea` wraps a page. Rows, cards and folders only wear data
-//   attributes (`dragItem`, `dropPlace`), so at rest a page has one press
-//   listener and nothing more. Places are measured when a press becomes a drag.
+// Nothing here knows what is carried. A page's `source` says what its things and
+// targets are, draws them and does the move (Documents: files into folders).
+//
+// - `CarryArea` wraps a page. Rows, cards and targets only wear data
+//   attributes (`dragItem`, `dragTarget`, `dropPlace`), so at rest a page has one
+//   press listener and nothing more. Places are measured when a press becomes a drag.
 // - The carried cards are drawn by one frame loop, which runs only while
 //   something moves, and writes transforms and opacity straight to the
 //   elements: React does not draw a frame of it.
-// - `flyFiles` and `flyFilesBack` play the same flight for a move from a menu
+// - `flyInto` and `flyBackOut` play the same flight for a move from a menu
 //   and for its Undo.
-// Phone twin: folder-drag.tsx in @homeup/ui.
+// Phone twin: carry.tsx in @homeup/ui.
 import { startTransition, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   cubicBezierEase,
-  dropActionOf,
   dropStrip,
+  dropTileOf,
   edgeScroll,
-  FOLDER_CARRY,
-  FOLDER_FLIGHT,
-  FOLDER_FLIGHT_BACK,
-  FOLDER_OPEN,
-  FOLDER_PHASE,
+  CARRY_HAND,
+  CARRY_FLIGHT,
+  CARRY_FLIGHT_BACK,
+  CARRY_OPEN,
+  CARRY_PHASE,
   LIST_REFLOW,
-  folderFrame,
-  folderIdOfKey,
-  folderPeek,
+  stageFrame,
+  lookInside,
   flyTo,
   gulpAt,
-  IN_FOLDER,
+  GONE_IN,
   openPicture,
   paperLook,
   poseOn,
   popSpring,
-  setFolderStage,
+  setCarryStage,
   springAt,
   springCss,
   startBack,
-  startBin,
+  startIntoTile,
   startFlight,
   startHome,
+  type CarriedItem,
+  type CarryFace,
   type DragBox,
-  type DragItems,
-  type DropAction,
   quickDropAt,
   type DropPlace,
   type DropStripSpot,
+  type LookInsideSession,
 } from "@homeup/core";
-import { FileCardFace, FilePaper, FLOATING_CARD } from "@/components/ui/folder-motion";
-import { FolderPeek, startHold } from "@/components/ui/folder-peek";
+import { CarryCardFace, FLOATING_CARD } from "@/components/ui/carry-card-face";
+import { LookInside, startHold } from "@/components/ui/look-inside";
 import { DropStrip } from "@/components/ui/drop-strip";
 import { stickerAttrs } from "@/components/ui/sticker";
-import { boxOf, drawn, folderStage as stage, folderStore, type CarriedItem } from "@/lib/folder-stage";
+import { boxOf, drawn, carryStage as stage, carryStore, type CarryTile } from "@/lib/carry-stage";
 import { prefersStillMotion } from "@/lib/still-motion";
 
-const { callLanded, clearStates, putStripAway, session: getSession, setFolderStates, setRowStates, setSession, shutThen, stopShut, untilLanded, useRowState, useSession } = folderStore;
+const { callLanded, clearStates, putStripAway, session: getSession, setTargetStates, setRowStates, setSession, shutThen, stopShut, untilLanded, useRowState, useSession } = carryStore;
 
-/** What a page knows about its files and folders. Asked during a drag, never at rest. Keys are the list's own, a folder's is core `folderKey`; the top level is null. */
-export interface FolderDragSource extends DragItems {
-  /** The places at the top for these; none for a folder. */
-  actions: (keys: string[]) => DropAction[];
-  /** Files let go over one of those. `home` ends when their cards are back on their rows, or in the bin. */
-  onAction: (keys: string[], action: DropAction, home: Promise<void>) => void;
+/** What a page knows about its things and targets. Asked during a drag, never at rest. Keys are the list's own. A target has an id, and a key too when it can be carried itself; the top level is null. */
+export interface CarrySource {
+  /** What a press on this one picks up, it first: it alone, or every ticked thing. */
+  held: (key: string) => string[];
+  /** A thing or a target as it is carried. */
+  item: (key: string) => CarryFace | null;
+  /** What a held target shows. */
+  look: (targetId: string) => Pick<LookInsideSession, "target" | "items" | "line"> | null;
+  canDrop: (keys: readonly string[], into: string | null) => boolean;
+  /** Let go over a target. They are on their way in; put them there now. */
+  onDrop: (keys: string[], into: string | null, landed: Promise<void>) => void;
+  /** The places at the top for these. */
+  tiles: (keys: string[]) => CarryTile[];
+  /** Let go over one of those. `home` ends when the cards are back on their rows, or in the tile. */
+  onTile: (keys: string[], tileId: string, home: Promise<void>) => void;
   ticked: () => ReadonlySet<string>;
-  /** The file that is open beside the list or over it; null for none. */
+  /** The one that is open beside the list or over it; null for none. */
   open: () => string | null;
-  /** The ticked files, exactly. */
+  /** The ticked ones, exactly. */
   onTick: (keys: string[]) => void;
 }
 
 /** A row or card that can be dragged. */
 export const dragItem = (key: string) => ({ "data-drag-item": key });
-/** A place files can be dropped on: `p:` a folder's card, `t:` its row in the side list. `t:` alone is the top level. */
-export const dropPlace = (kind: "p" | "t", folderId: string | null) => ({ "data-drop-place": `${kind}:${folderId ?? ""}` });
-/** A folder's card that shows what is inside while it is held (HOUP-1135). */
-export const peekFolder = (folderId: string) => ({ "data-peek": folderId });
-/** A control that is itself what you drag (a folder's own button). Any other button or field inside keeps its press. */
+/** A target that can be dragged into another one. It is never ticked. */
+export const dragTarget = (key: string) => ({ "data-drag-item": key, "data-drag-target": "" });
+/** A place to drop on: `p:` a target on the page, `t:` its row in a side list. `t:` alone is the top level. */
+export const dropPlace = (kind: "p" | "t", targetId: string | null) => ({ "data-drop-place": `${kind}:${targetId ?? ""}` });
+/** A target that shows what is inside while it is held (HOUP-1135). */
+export const holdTarget = (targetId: string) => ({ "data-hold-target": targetId });
+/** A control that is itself what you drag (a card's own button). Any other button or field inside keeps its press. */
 export const DRAG_HANDLE = { "data-drag-handle": "" };
-/** Empty space where a press and a move draw a box round files. */
+/** Empty space where a press and a move draw a box round things. */
 export const LASSO_AREA = { "data-lasso-area": "" };
 
 const CONTROLS = 'button, a, input, textarea, select, label, [contenteditable="true"], [role="menu"], [role="dialog"], [data-no-drag]';
@@ -95,23 +109,24 @@ const CONTROLS = 'button, a, input, textarea, select, label, [contenteditable="t
 const SEND_LIFT_MS = 130;
 /** The side list unfolds and cards shift under the mouse for this long, so places are measured again. */
 const UNFOLD_MS = 700;
-const ROW_BACK = springCss(FOLDER_FLIGHT_BACK.bounce);
-const flyEase = (p: number) => cubicBezierEase(...FOLDER_FLIGHT.bezier, p);
+const ROW_BACK = springCss(CARRY_FLIGHT_BACK.bounce);
+const flyEase = (p: number) => cubicBezierEase(...CARRY_FLIGHT.bezier, p);
 const idOf = (place: string) => place.slice(2) || null;
 
 // ── The page on the screen ──────────────────────────────────────────────────
 
 interface Area {
   root: HTMLElement;
-  source: FolderDragSource;
+  source: CarrySource;
 }
 let area: Area | null = null;
 let run = 0;
-const restListeners = new Set<(folderId: string) => void>();
+const restListeners = new Set<(targetId: string) => void>();
 
 const onScreen = (box: DragBox) => box.h > 0 && box.y + box.h > 4 && box.y < window.innerHeight - 4;
 const itemsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>("[data-drag-item]")];
 const keyOf = (el: HTMLElement) => el.dataset.dragItem ?? "";
+const canTick = (el: HTMLElement) => !el.hasAttribute("data-drag-target");
 
 const scrolls = (el: HTMLElement) => /auto|scroll/.test(getComputedStyle(el).overflowY);
 
@@ -144,9 +159,9 @@ function seenBox(el: HTMLElement): DragBox | null {
 const placesIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>("[data-drop-place]")];
 const placeOf = (el: HTMLElement) => el.dataset.dropPlace ?? "";
 
-/** Where a place's paper goes: its folder's picture, once open. The top level has a small icon and no folder, so its paper is sized as for one. */
+/** Where a place's paper goes: its target's picture, once open. The top level has a small icon and no target, so its paper is sized as for one. */
 function pictureOn(root: HTMLElement, place: string): DropPlace | null {
-  const el = placesIn(root).find((p) => placeOf(p) === place)?.querySelector("[data-folder-picture]");
+  const el = placesIn(root).find((p) => placeOf(p) === place)?.querySelector("[data-target-picture]");
   if (!el) return null;
   const box = boxOf(el);
   const w = Math.max(box.w, 32);
@@ -154,24 +169,24 @@ function pictureOn(root: HTMLElement, place: string): DropPlace | null {
   return box.w > 0 && onScreen(picture) ? openPicture(place, picture) : null;
 }
 
-/** A folder in view: its card first, then its row in the side list. */
-const folderInView = (root: HTMLElement, folderId: string) => pictureOn(root, `p:${folderId}`) ?? pictureOn(root, `t:${folderId}`);
+/** A target in view: its card first, then its row in the side list. */
+const targetInView = (root: HTMLElement, targetId: string) => pictureOn(root, `p:${targetId}`) ?? pictureOn(root, `t:${targetId}`);
 
-/** The place opens. Every other folder keeps its count until the files are in: the same folder in the side list, and the ones above it. */
+/** The place opens. Every other target keeps its count until the things are in: the same target in the side list, and the ones above it. */
 function setTaking(at: Area, place: string): void {
-  setFolderStates(placesIn(at.root).map(placeOf).filter((p) => p !== place), "waits");
-  setFolderStates([place], "taking");
+  setTargetStates(placesIn(at.root).map(placeOf).filter((p) => p !== place), "waits");
+  setTargetStates([place], "taking");
 }
 
 function carriedItems(at: Area, keys: readonly string[], pressed?: HTMLElement): CarriedItem[] {
-  // A folder is in the side list and on the page; its card comes later, so that one is lifted.
+  // A target is in the side list and on the page; its card comes later, so that one is lifted.
   const rows = new Map(itemsIn(at.root).map((el) => [keyOf(el), el]));
   if (pressed) rows.set(keyOf(pressed), pressed);
   return keys.flatMap((key) => {
     const item = at.source.item(key);
     const el = rows.get(key);
     const box = el ? boxOf(el) : null;
-    return item ? [{ ...item, box: box && onScreen(box) ? box : null } as CarriedItem] : [];
+    return item ? [{ ...item, box: box && onScreen(box) ? box : null }] : [];
   });
 }
 
@@ -181,7 +196,7 @@ function carriedItems(at: Area, keys: readonly string[], pressed?: HTMLElement):
 function endSession(): void {
   stopShut();
   stopLoop();
-  stage.phase.value = FOLDER_PHASE.rest;
+  stage.phase.value = CARRY_PHASE.rest;
   stage.over.value = null;
   stage.taking.value = null;
   clearStates();
@@ -189,46 +204,46 @@ function endSession(): void {
   callLanded();
 }
 
-function begin(at: Area, files: CarriedItem[], strip: DropStripSpot | null = null): void {
+function begin(at: Area, items: CarriedItem[], strip: DropStripSpot<CarryTile> | null = null): void {
   if (getSession()) endSession();
-  const lead = files.find((f) => f.box)?.box ?? { x: 0, y: 0, w: 0, h: 0 };
-  setFolderStage(stage, files.slice(0, FOLDER_CARRY.shown).map((f) => poseOn(f.box ?? lead)));
+  const lead = items.find((f) => f.box)?.box ?? { x: 0, y: 0, w: 0, h: 0 };
+  setCarryStage(stage, items.slice(0, CARRY_HAND.shown).map((f) => poseOn(f.box ?? lead)));
   stage.screen.value = { width: window.innerWidth, height: window.innerHeight, lift: 0 };
-  setSession({ id: ++run, files, dock: null, page: [], strip, sectionId: undefined });
+  setSession({ id: ++run, items, dock: null, page: [], strip, sectionId: undefined });
   area = at;
 }
 
-/** The files are in, or back: the folder shuts, then the layer leaves. */
+/** The things are in, or back: the target shuts, then the layer leaves. */
 function finish(back: boolean): void {
   const place = stage.taking.value;
-  stage.phase.value = FOLDER_PHASE.rest;
+  stage.phase.value = CARRY_PHASE.rest;
   stage.taking.value = null;
-  const files = getSession()?.files ?? [];
+  const items = getSession()?.items ?? [];
   if (back) {
-    setRowStates(files.map((f) => f.key), null);
-    const rows = area ? itemsIn(area.root).filter((el) => files.some((f) => f.key === keyOf(el))) : [];
-    for (const row of rows) row.animate?.({ opacity: [1, 1], scale: [String(FOLDER_FLIGHT_BACK.from), "1"] }, { duration: ROW_BACK.ms, easing: ROW_BACK.easing });
+    setRowStates(items.map((f) => f.key), null);
+    const rows = area ? itemsIn(area.root).filter((el) => items.some((f) => f.key === keyOf(el))) : [];
+    for (const row of rows) row.animate?.({ opacity: [1, 1], scale: [String(CARRY_FLIGHT_BACK.from), "1"] }, { duration: ROW_BACK.ms, easing: ROW_BACK.easing });
   }
-  // The new counts roll up as the folder shuts.
-  if (place) setFolderStates([place], "near");
-  if (area) setFolderStates(placesIn(area.root).map(placeOf).filter((p) => p !== place), null);
+  // The new counts roll up as the target shuts.
+  if (place) setTargetStates([place], "near");
+  if (area) setTargetStates(placesIn(area.root).map(placeOf).filter((p) => p !== place), null);
   callLanded();
   shutThen(endSession);
 }
 
 /**
  * A move that no hand made: from a menu, the select bar, or the Assistant.
- * The files lift off their rows and fly to the folder. Null when the page
- * cannot show it (the row or the folder is out of view, or motion is still);
+ * The things lift off their rows and fly to the target. Null when the page
+ * cannot show it (the row or the target is out of view, or motion is still);
  * the caller then moves them its own way.
  */
-export function flyFiles(keys: readonly string[], folderId: string): Promise<void> | null {
+export function flyInto(keys: readonly string[], targetId: string): Promise<void> | null {
   const at = area;
   if (!at || getSession() || prefersStillMotion()) return null;
-  const files = carriedItems(at, keys).filter((f) => f.box);
-  const to = folderInView(at.root, folderId);
-  if (files.length === 0 || !to) return null;
-  begin(at, files);
+  const items = carriedItems(at, keys).filter((f) => f.box);
+  const to = targetInView(at.root, targetId);
+  if (items.length === 0 || !to) return null;
+  begin(at, items);
   setRowStates(keys, "gone");
   setTaking(at, to.id);
   const landed = untilLanded();
@@ -237,11 +252,11 @@ export function flyFiles(keys: readonly string[], folderId: string): Promise<voi
   return landed;
 }
 
-/** Resolves once `flyFiles` can show the next files. */
-export const folderDragRest = folderStore.untilRest;
+/** Resolves once `flyInto` can show the next things. */
+export const carryRest = carryStore.untilRest;
 
-/** Undo: once the rows are back in the list, their files come out of the folder again. */
-export function flyFilesBack(keys: readonly string[], folderId: string): void {
+/** Undo: once the rows are back in the list, their things come out of the target again. */
+export function flyBackOut(keys: readonly string[], targetId: string): void {
   const at = area;
   if (!at || prefersStillMotion()) return;
   if (getSession()) endSession();
@@ -249,11 +264,11 @@ export function flyFilesBack(keys: readonly string[], folderId: string): void {
   // The list draws the rows first; their places are not known before.
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      const files = carriedItems(at, keys).filter((f) => f.box);
-      const from = folderInView(at.root, folderId);
-      if (!from || files.length === 0) return endSession();
-      begin(at, files);
-      setRowStates(files.map((f) => f.key), "out");
+      const items = carriedItems(at, keys).filter((f) => f.box);
+      const from = targetInView(at.root, targetId);
+      if (!from || items.length === 0) return endSession();
+      begin(at, items);
+      setRowStates(items.map((f) => f.key), "out");
       setTaking(at, from.id);
       startBack(stage, from.id, from);
       startLoop();
@@ -271,7 +286,7 @@ let gulpFrom = 0;
 /** The places in view, or null to measure them again. */
 let places: DropPlace[] | null = null;
 let measureUntil = 0;
-/** The folder that swallowed the last file, whose gulp runs on after the flight. */
+/** The target that swallowed the last thing, whose gulp runs on after the flight. */
 let takenBy: string | null = null;
 
 function startLoop(): void {
@@ -296,7 +311,7 @@ let rolled = 0;
 /** The page, or the side list, rolls while the card is near its top or bottom. */
 function rollPage(at: Area, dt: number): void {
   // A card held over the strip is not asking for more of the page.
-  if (dropActionOf(stage.over.value)) return;
+  if (dropTileOf(stage.over.value)) return;
   const { x, y } = { x: stage.x.value, y: stage.y.value };
   const side = [...at.root.querySelectorAll<HTMLElement>("[data-drag-scroll]")].find((el) => {
     const box = el.getBoundingClientRect();
@@ -324,35 +339,35 @@ function onFrame(now: number): void {
   if (!session || !at) return;
   const dt = now - last;
   last = now;
-  if (stage.phase.value === FOLDER_PHASE.carry) {
-    stage.lift.value = springAt(FOLDER_CARRY.lift.spring, (now - liftedAt) / 1000, FOLDER_CARRY.lift.velocity);
+  if (stage.phase.value === CARRY_PHASE.carry) {
+    stage.lift.value = springAt(CARRY_HAND.lift.spring, (now - liftedAt) / 1000, CARRY_HAND.lift.velocity);
     rollPage(at, Math.min(34, dt));
-    if (!places || now < measureUntil) places = measurePlaces(at, session.files.map((f) => f.key));
+    if (!places || now < measureUntil) places = measurePlaces(at, session.items.map((f) => f.key));
   }
   const was = stage.over.value;
-  const event = folderFrame(stage, { page: places ?? [], strip: session.strip?.places, dock: null, inner: false, mouse: true }, flyEase, dt);
+  const event = stageFrame(stage, { page: places ?? [], strip: session.strip?.places, dock: null, inner: false, mouse: true }, flyEase, dt);
   if (event === "over") {
-    if (was) setFolderStates([was], "near");
-    if (stage.over.value) setFolderStates([stage.over.value], "open");
+    if (was) setTargetStates([was], "near");
+    if (stage.over.value) setTargetStates([stage.over.value], "open");
   } else if (event === "rest" && stage.over.value?.startsWith("t:")) {
     const id = idOf(stage.over.value);
     if (id) restListeners.forEach((listen) => listen(id));
     measureUntil = now + UNFOLD_MS;
   } else if (event === "landed" || event === "in") gulpFrom = now;
   if (gulpFrom) {
-    stage.gulp.value = Math.min(1, (now - gulpFrom) / FOLDER_FLIGHT.dustMs);
+    stage.gulp.value = Math.min(1, (now - gulpFrom) / CARRY_FLIGHT.dustMs);
     if (stage.gulp.value === 1) gulpFrom = 0;
   }
   draw(stage.taking.value ?? takenBy);
   if (stage.taking.value) takenBy = stage.taking.value;
   if (event === "home") return endSession();
-  if (event === "binned") {
+  if (event === "inTile") {
     // The strip is still on its way up.
     callLanded();
     shutThen(endSession);
   }
   if (event === "in" || event === "back") finish(event === "back");
-  if (stage.phase.value !== FOLDER_PHASE.rest || gulpFrom) frame = requestAnimationFrame(onFrame);
+  if (stage.phase.value !== CARRY_PHASE.rest || gulpFrom) frame = requestAnimationFrame(onFrame);
 }
 const px = (n: number) => `${Math.round(n * 100) / 100}px`;
 const share = (n: number) => String(Math.round(n * 1000) / 1000);
@@ -363,8 +378,8 @@ function draw(taking: string | null): void {
   for (const [i, { place, card, sheet }] of drawn.cards) {
     const pose = poses.value[i];
     if (!pose) continue;
-    place.style.opacity = pose.paper === IN_FOLDER ? "0" : share(pose.fade ?? 1);
-    place.toggleAttribute("data-off", stage.phase.value === FOLDER_PHASE.fly);
+    place.style.opacity = pose.paper === GONE_IN ? "0" : share(pose.fade ?? 1);
+    place.toggleAttribute("data-off", stage.phase.value === CARRY_PHASE.fly);
     place.style.transform = `translate(${px(pose.x)},${px(pose.y)}) rotate(${share(pose.lean)}deg)`;
     const look = paperLook(Math.min(1, pose.paper));
     card.style.opacity = share(look.card.opacity);
@@ -378,7 +393,7 @@ function draw(taking: string | null): void {
     picture.style.transform = gulp.value < 1 ? `scale(${share(g.x)},${share(g.y)})` : "";
     for (const paper of picture.querySelectorAll<HTMLElement>("[data-slot-paper]")) {
       const p = drops.value[Number(paper.dataset.slotPaper)] ?? 0;
-      const { dropFrom, dropTo } = FOLDER_FLIGHT;
+      const { dropFrom, dropTo } = CARRY_FLIGHT;
       paper.style.opacity = p > 0 && p < 1 ? "1" : "0";
       paper.style.transform = `translateY(${share(dropFrom + (dropTo - dropFrom) * p * p)}%)`;
     }
@@ -392,10 +407,10 @@ function draw(taking: string | null): void {
     }
     const p = 1 - (1 - t) * (1 - t);
     const k = plan.size;
-    // The folder's foot: the paper's spot is 10 k above its top, and it is 62 / 76 as tall as it is wide.
-    const y = plan.to.y + 10 * k + ((k * 76 * (1 + FOLDER_OPEN.grow) * 62) / 76) * 0.96;
+    // The target's foot: the paper's spot is 10 k above its top, and it is 62 / 76 as tall as it is wide.
+    const y = plan.to.y + 10 * k + ((k * 76 * (1 + CARRY_OPEN.grow) * 62) / 76) * 0.96;
     tick.style.opacity = share(1 - p * p);
-    tick.style.transform = `translate(${px(plan.to.x)},${px(y)}) rotate(${angle}deg) translateX(${px(FOLDER_FLIGHT.dustFrom * k + FOLDER_FLIGHT.dustBy * p)}) scaleX(${share(1 - 0.7 * p)})`;
+    tick.style.transform = `translate(${px(plan.to.x)},${px(y)}) rotate(${angle}deg) translateX(${px(CARRY_FLIGHT.dustFrom * k + CARRY_FLIGHT.dustBy * p)}) scaleX(${share(1 - 0.7 * p)})`;
   }
 }
 
@@ -448,18 +463,17 @@ function swallowRelease(): void {
 /** After a finger lifts, its click comes this late at most. */
 const LATE_CLICK_MS = 80;
 
-/** A press on a folder's card, by mouse or finger, that may become a hold. */
+/** A press on a target's card, by mouse or finger, that may become a hold. */
 function startPeek(at: Area, e: React.PointerEvent): void {
   const target = e.target as HTMLElement;
-  const card = at.root.contains(target) ? target.closest<HTMLElement>("[data-peek]") : null;
+  const card = at.root.contains(target) ? target.closest<HTMLElement>("[data-hold-target]") : null;
   const control = target.closest<HTMLElement>(CONTROLS);
   if (!card || (control && !control.hasAttribute("data-drag-handle"))) return;
   startHold(card, e, {
     open: () => {
-      const id = card.dataset.peek ?? "";
-      const inside = at.source.peek(id);
-      const picture = card.querySelector("[data-folder-picture]");
-      return inside && picture ? { folder: { ...inside.folder, id }, picture: boxOf(picture), files: inside.files, line: inside.line, top: topOf(at) } : null;
+      const inside = at.source.look(card.dataset.holdTarget ?? "");
+      const picture = card.querySelector("[data-target-picture]");
+      return inside && picture ? { ...inside, picture: boxOf(picture), top: topOf(at) } : null;
     },
     released: () => swallowClick(LATE_CLICK_MS),
   });
@@ -468,46 +482,46 @@ function startPeek(at: Area, e: React.PointerEvent): void {
 function lift(p: Press): void {
   if (!p.item) return;
   const { at } = p;
-  const files = carriedItems(at, at.source.held(keyOf(p.item)), p.item);
-  if (files.length === 0) return;
-  // Held open, then moved: the folder itself comes along.
-  folderPeek.close("taken");
+  const items = carriedItems(at, at.source.held(keyOf(p.item)), p.item);
+  if (items.length === 0) return;
+  // Held open, then moved: the target itself comes along.
+  lookInside.close("taken");
   p.mode = "carry";
   const page = at.root.getBoundingClientRect();
-  begin(at, files, dropStrip(at.source.actions(files.map((f) => f.key)), { left: page.left, width: page.width, top: topOf(at) }));
-  setRowStates(files.map((f) => f.key), "gone");
+  begin(at, items, dropStrip(at.source.tiles(items.map((f) => f.key)), { left: page.left, width: page.width, top: topOf(at) }));
+  setRowStates(items.map((f) => f.key), "gone");
   stage.lastX.value = p.x;
   liftedAt = performance.now();
   if (prefersStillMotion()) liftedAt -= 5000;
   places = null;
-  stage.phase.value = FOLDER_PHASE.carry;
+  stage.phase.value = CARRY_PHASE.carry;
   startLoop();
 }
 
 function letGo(p: Press, dropped: boolean): void {
   const session = getSession();
-  if (!session || stage.phase.value !== FOLDER_PHASE.carry) return;
-  const under = () => quickDropAt({ x: stage.x.value, y: stage.y.value }, { page: places ?? measurePlaces(p.at, session.files.map((f) => f.key)), docked: false, mouse: true }, window.innerHeight);
+  if (!session || stage.phase.value !== CARRY_PHASE.carry) return;
+  const under = () => quickDropAt({ x: stage.x.value, y: stage.y.value }, { page: places ?? measurePlaces(p.at, session.items.map((f) => f.key)), docked: false, mouse: true }, window.innerHeight);
   const place = dropped ? (stage.over.value ?? under()) : null;
   putStripAway();
-  const action = dropActionOf(place);
-  const tile = session.strip?.places.find((s) => s.id === place);
-  if (action && tile) {
-    setFolderStates([tile.id], "near");
+  const tileId = dropTileOf(place);
+  const box = session.strip?.places.find((s) => s.id === place);
+  if (tileId && box) {
+    setTargetStates([box.id], "near");
     const home = untilLanded();
     if (prefersStillMotion()) endSession();
-    else if (action === "bin") startBin(stage, tile);
+    else if (session.strip?.tiles.find((t) => t.id === tileId)?.end === "tile") startIntoTile(stage, box);
     else startHome(stage);
-    p.at.source.onAction(session.files.map((f) => f.key), action, home);
+    p.at.source.onTile(session.items.map((f) => f.key), tileId, home);
     return;
   }
   if (!place) {
-    if (stage.over.value) setFolderStates([stage.over.value], "near");
+    if (stage.over.value) setTargetStates([stage.over.value], "near");
     if (prefersStillMotion()) endSession();
     else startHome(stage);
     return;
   }
-  const keys = session.files.map((f) => f.key);
+  const keys = session.items.map((f) => f.key);
   setTaking(p.at, place);
   const landed = untilLanded();
   const picture = pictureOn(p.at.root, place);
@@ -516,14 +530,14 @@ function letGo(p: Press, dropped: boolean): void {
   p.at.source.onDrop(keys, idOf(place), landed);
 }
 
-/** The box that a mouse draws round files. The rows under it are ticked as it touches them. */
+/** The box that a mouse draws round things. The rows under it are ticked as it touches them. */
 function startLasso(p: Press): { move: (x: number, y: number) => void; end: () => void } {
   const scroller = scrollerOf(p.at.root);
   const from = scroller?.scrollTop ?? 0;
-  const rows = itemsIn(p.at.root).filter((el) => folderIdOfKey(keyOf(el)) === null).map((el) => ({ key: keyOf(el), ...boxOf(el) }));
+  const rows = itemsIn(p.at.root).filter(canTick).map((el) => ({ key: keyOf(el), ...boxOf(el) }));
   const before = p.adds ? [...p.at.source.ticked()] : [];
   const box = document.createElement("div");
-  box.className = "folder-lasso";
+  box.className = "carry-lasso";
   document.body.append(box);
   let ticked = "";
   let waiting = 0;
@@ -587,11 +601,11 @@ function startPress(at: Area, e: React.PointerEvent): void {
     stage.x.value = ev.clientX;
     stage.y.value = ev.clientY;
     if (p.mode === "wait") {
-      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) <= FOLDER_CARRY.slopPx) return;
-      document.documentElement.setAttribute("data-dragging", p.item ? "files" : "lasso");
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) <= CARRY_HAND.slopPx) return;
+      document.documentElement.setAttribute("data-dragging", p.item ? "items" : "lasso");
       if (p.item) lift(p);
       else {
-        folderPeek.close();
+        lookInside.close();
         p.mode = "lasso";
         lasso = startLasso(p);
       }
@@ -640,19 +654,19 @@ function startPress(at: Area, e: React.PointerEvent): void {
   window.addEventListener("selectstart", onNative, true);
 }
 
-/** Shift ticks from the last file clicked to this one, ctrl or cmd adds or takes off this one. */
+/** Shift ticks from the last thing clicked to this one, ctrl or cmd adds or takes off this one. */
 function clickTicks(at: Area, e: React.MouseEvent, anchor: string | null): string | null {
   const item = (e.target as HTMLElement).closest<HTMLElement>("[data-drag-item]");
   if (!item || !at.root.contains(item)) return anchor;
   const key = keyOf(item);
-  if (folderIdOfKey(key)) return anchor;
+  if (!canTick(item)) return anchor;
   const add = e.ctrlKey || e.metaKey;
   if (!e.shiftKey && !add) return key;
   const control = (e.target as HTMLElement).closest<HTMLElement>(CONTROLS);
   if (control && item.contains(control)) return anchor;
   e.preventDefault();
   e.stopPropagation();
-  const order = itemsIn(at.root).map(keyOf).filter((k) => !folderIdOfKey(k));
+  const order = itemsIn(at.root).filter(canTick).map(keyOf);
   const ticked = at.source.ticked();
   const from = anchor ? order.indexOf(anchor) : -1;
   if (e.shiftKey && from >= 0) {
@@ -661,7 +675,7 @@ function clickTicks(at: Area, e: React.MouseEvent, anchor: string | null): strin
     at.source.onTick(add ? [...new Set([...ticked, ...range])] : range);
     return anchor;
   }
-  // The file that is open counts as picked, as it does in a folder window.
+  // The thing that is open counts as picked, as it does in a folder window of a computer.
   const open = at.source.open();
   const next = new Set(ticked.size === 0 && open && order.includes(open) ? [open] : ticked);
   if (!next.delete(key)) next.add(key);
@@ -671,15 +685,15 @@ function clickTicks(at: Area, e: React.MouseEvent, anchor: string | null): strin
 
 // ── The parts ───────────────────────────────────────────────────────────────
 
-/** A page whose files and folders can be dragged. It draws the carried cards above everything. */
-export function FolderDragArea({ source, className, children }: { source: FolderDragSource; className?: string; children: ReactNode }) {
+/** A page whose things and targets can be dragged. It draws the carried cards above everything. */
+export function CarryArea({ source, className, children }: { source: CarrySource; className?: string; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const here = useRef<Area | null>(null);
   const anchor = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!here.current) return;
     here.current.source = source;
-    // Cards can come, go or shift under a file in hand (another person files one, Tidy makes a folder): look where they are until they rest.
+    // Cards can come, go or shift under a thing in hand (another person moves one, an Assistant makes a target): look where they are until they rest.
     if (press?.mode === "carry") measureUntil = performance.now() + UNFOLD_MS;
   });
   useEffect(() => {
@@ -689,7 +703,7 @@ export function FolderDragArea({ source, className, children }: { source: Folder
     area = mine;
     return () => {
       if (press?.at === mine) press.stop();
-      folderPeek.close("now");
+      lookInside.close("now");
       if (area !== mine) return;
       if (getSession()) endSession();
       area = null;
@@ -717,26 +731,26 @@ export function FolderDragArea({ source, className, children }: { source: Folder
       }}
     >
       {children}
-      <FolderPeek />
+      <LookInside />
       <DragLayer />
     </div>
   );
 }
 
-/** What a file's row or a folder's card wears: it pales while it is carried and is empty until its file is back. */
+/** What a thing's row or a target's card wears: it pales while it is carried and is empty until its thing is back. */
 export function useCarriedClass(key: string): string | undefined {
   const state = useRowState(key);
   return state === "gone" ? "opacity-[0.28]" : state === "out" ? "opacity-0" : undefined;
 }
 
-/** Whether files are over this place now, or on their way in. */
+/** Whether things are over this place now, or on their way in. */
 export function usePlaceOpen(place: string): boolean {
-  const state = folderStore.useFolderState(place);
+  const state = carryStore.useTargetState(place);
   return state === "open" || state === "taking";
 }
 
-/** Runs when a card rests on a folder of the side list that may hold folders. */
-export function useFolderRest(onRest: (folderId: string) => void): void {
+/** Runs when a card rests on a target of the side list that may hold targets. */
+export function useTargetRest(onRest: (targetId: string) => void): void {
   const latest = useRef(onRest);
   useEffect(() => {
     latest.current = onRest;
@@ -773,14 +787,14 @@ function fadeRow({ row, box, delay }: LeftRow, all: readonly LeftRow[], within: 
   const frame = boxOf(within);
   Object.assign(ghost.style, { position: "absolute", pointerEvents: "none", left: px(box.x - frame.x), top: px(box.y - frame.y), width: px(box.w), height: px(box.h), margin: "0", transition: "none" });
   within.append(ghost);
-  const gone = ghost.animate({ opacity: [String(FOLDER_CARRY.leftOpacity), "0"], clipPath: ["inset(0)", "inset(0 0 100% 0)"] }, { ...ROW_LEAVE, delay, fill: "both" });
+  const gone = ghost.animate({ opacity: [String(CARRY_HAND.leftOpacity), "0"], clipPath: ["inset(0)", "inset(0 0 100% 0)"] }, { ...ROW_LEAVE, delay, fill: "both" });
   for (const above of all) if (above.box.y < box.y) ghost.animate({ translate: ["0px 0px", `0px ${-above.box.h}px`] }, { ...ROW_LEAVE, delay: above.delay, fill: "both", composite: "add" });
   void gone.finished.catch(() => {
     // Stopped by the page: the copy still goes.
   }).then(() => ghost.remove());
 }
 
-/** Rows and cards slide to their new place when files come or go, and a filed row closes. Call `before` right before the list changes. `root` is a positioned element around the list. */
+/** Rows and cards slide to their new place when things come or go, and a filed row closes. Call `before` right before the list changes. `root` is a positioned element around the list. */
 export function useRowsClose(): { before: () => void; root: React.RefObject<HTMLDivElement | null> } {
   const root = useRef<HTMLDivElement>(null);
   const was = useRef<{ boxes: Map<HTMLElement, DragBox>; until: number } | null>(null);
@@ -788,12 +802,12 @@ export function useRowsClose(): { before: () => void; root: React.RefObject<HTML
     if (!was.current || !root.current) return;
     const { boxes, until } = was.current;
     const here = itemsIn(root.current);
-    const carried = getSession()?.files.map((f) => f.key) ?? [];
+    const carried = getSession()?.items.map((f) => f.key) ?? [];
     // Each filed row closes as its own card sets off.
     const left: LeftRow[] = here.some((el) => boxes.has(el))
       ? carried.flatMap((key, i) => {
-          const row = [...boxes].find(([el]) => keyOf(el) === key && !el.isConnected && !folderIdOfKey(key));
-          return row ? [{ row: row[0], box: row[1], delay: i * FOLDER_FLIGHT.staggerMs }] : [];
+          const row = [...boxes].find(([el]) => keyOf(el) === key && !el.isConnected && canTick(el));
+          return row ? [{ row: row[0], box: row[1], delay: i * CARRY_FLIGHT.staggerMs }] : [];
         })
       : [];
     let moved = left.length > 0;
@@ -831,20 +845,20 @@ export function useRowsClose(): { before: () => void; root: React.RefObject<HTML
   };
 }
 
-const BADGE = springCss(FOLDER_CARRY.badge);
+const BADGE = springCss(CARRY_HAND.badge);
 
 function DragLayer() {
   const session = useSession();
   if (!session) return null;
-  const shown = session.files.slice(0, FOLDER_CARRY.shown);
+  const shown = session.items.slice(0, CARRY_HAND.shown);
   return createPortal(
     <div key={session.id} aria-hidden className="pointer-events-none fixed inset-0 z-[70] overflow-hidden [contain:strict]">
       {session.strip && <DropStrip spot={session.strip} />}
-      {FOLDER_FLIGHT.dustAngles.map((angle) => (
-        <span key={angle} ref={(el) => void (el ? drawn.dust.set(angle, el) : drawn.dust.delete(angle))} className="folder-dust absolute -left-[7px] -top-[1.5px] h-[3px] w-3.5 rounded-[2px] opacity-0" />
+      {CARRY_FLIGHT.dustAngles.map((angle) => (
+        <span key={angle} ref={(el) => void (el ? drawn.dust.set(angle, el) : drawn.dust.delete(angle))} className="carry-dust absolute -left-[7px] -top-[1.5px] h-[3px] w-3.5 rounded-[2px] opacity-0" />
       ))}
       {/* The lead is drawn last, on top of the pile. */}
-      {shown.map((_, i) => shown.length - 1 - i).map((at) => <CarryCard key={shown[at].key} index={at} item={shown[at]} count={at === 0 ? session.files.length : 1} />)}
+      {shown.map((_, i) => shown.length - 1 - i).map((at) => <CarryCard key={shown[at].key} index={at} item={shown[at]} count={at === 0 ? session.items.length : 1} />)}
     </div>,
     document.body
   );
@@ -861,32 +875,32 @@ function CarryCard({ index, item, count }: { index: number; item: CarriedItem; c
     draw(null);
     return () => void drawn.cards.delete(index);
   }, [index]);
-  const { width, height } = FOLDER_CARRY.card;
-  const paper = FOLDER_FLIGHT.paper;
+  const { width, height } = CARRY_HAND.card;
+  const paper = CARRY_FLIGHT.paper;
   return (
     <div ref={place} className="absolute left-0 top-0 size-0 will-change-transform">
       <div
         ref={card}
         {...stickerAttrs({ drop: "xl", dropColor: "var(--pop-tone-glow)" }, FLOATING_CARD, { left: -width / 2, top: -height / 2, width, height })}
       >
-        <FileCardFace item={item} />
+        <CarryCardFace item={item} />
       </div>
       <div ref={sheet} className="absolute opacity-0" style={{ left: -paper.width / 2, top: -paper.height / 2 }}>
-        <FilePaper item={item} width={paper.width} height={paper.height} />
+        {item.sheet(paper)}
       </div>
       {count > 1 && <Badge count={count} />}
     </div>
   );
 }
 
-/** How many files are in hand. It goes as they set off. */
+/** How many things are in hand. It goes as they set off. */
 function Badge({ count }: { count: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     ref.current?.animate?.({ scale: ["0", "1"] }, { duration: BADGE.ms, easing: BADGE.easing });
   }, []);
   return (
-    <span ref={ref} className="folder-badge absolute left-[98px] top-[-38px] flex h-7 min-w-7 items-center justify-center rounded-[15px] px-1.5 text-[13px] font-bold tabular-nums">
+    <span ref={ref} className="carry-badge absolute left-[98px] top-[-38px] flex h-7 min-w-7 items-center justify-center rounded-[15px] px-1.5 text-[13px] font-bold tabular-nums">
       {count}
     </span>
   );

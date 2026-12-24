@@ -1,22 +1,18 @@
-import { wcagContrast } from 'culori';
 import { describe, expect, it } from 'vitest';
 import { POP_LOOKS } from '../../pop-look';
-import type { HueScheme } from '../../section-hues';
 import {
-  FOLDER_COLOURS,
   FOLDER_ICONS,
   FOLDER_ICON_LABELS,
   FOLDER_PICTURE,
-  FOLDER_TONES,
   autoFolderLook,
   changeFolderLook,
   folderFace,
   folderLookChanges,
   folderLookDraft,
-  folderPaint,
   folderPictureShapes,
   isAutomaticLook,
 } from './folder-look';
+import { tilePaint } from '../../tile-colours';
 import { FOLDER_GLYPHS } from './folder-glyphs';
 
 describe('autoFolderLook', () => {
@@ -117,30 +113,10 @@ describe('the drawing', () => {
   });
 
   it('leaves the paper out of an empty folder', () => {
-    const paint = folderPaint('pink', { look: POP_LOOKS.night, scheme: 'dark' });
+    const paint = tilePaint('pink', { look: POP_LOOKS.night, scheme: 'dark' });
     const keys = (filled: boolean) => folderPictureShapes({ icon: 'car', colour: 'pink' }, paint, { filled, size: 76 }).map((s) => s.key);
     expect(keys(true)).toEqual(['shade', 'back', 'paper', 'front', 'glyph']);
     expect(keys(false)).toEqual(['shade', 'back', 'front', 'glyph']);
     expect(FOLDER_PICTURE).toEqual({ width: 76, height: 62 });
-  });
-
-  it.each(FOLDER_COLOURS)('%s carries ink text on both Pop looks and has its own fill', (colour) => {
-    for (const look of [POP_LOOKS.day, POP_LOOKS.night]) {
-      const paint = folderPaint(colour, { look, scheme: look.dark ? 'dark' : 'light' });
-      expect(paint.fill).toMatch(/^#[0-9A-F]{6}$/i);
-      expect(wcagContrast(paint.fill, paint.text!)).toBeGreaterThan(4.5);
-      const others = FOLDER_COLOURS.filter((c) => c !== colour).map((c) => folderPaint(c, { look, scheme: 'dark' }).fill);
-      expect(others).not.toContain(paint.fill);
-    }
-  });
-
-  it.each(['light', 'dark', 'ink', 'graphite', 'sorbet-day', 'sorbet-night', 'lavender-day', 'lavender-night'] as const satisfies readonly HueScheme[])('draws from the shared hues where the theme has no Pop look (%s)', (scheme) => {
-    for (const colour of FOLDER_COLOURS) {
-      const paint = folderPaint(colour, { look: null, scheme });
-      // Enough for a picture. Small text needs 4.5, so it wears the theme's own colour.
-      expect(wcagContrast(paint.fill, paint.ink)).toBeGreaterThan(3);
-      expect(paint.text).toBeNull();
-    }
-    expect(new Set(FOLDER_COLOURS.map((c) => FOLDER_TONES[c].hue)).size).toBe(10);
   });
 });

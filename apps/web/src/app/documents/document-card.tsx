@@ -25,7 +25,7 @@ import {
   timeAgo,
 } from '@homeup/core';
 import { usePopLook } from '@/hooks/use-pop-look';
-import { dragItem, useCarriedClass } from '@/components/ui/folder-drag';
+import { dragItem, useCarriedClass } from '@/components/ui/carry';
 import { LeadingTile, TickedTile } from '@/components/ui/leading-tile';
 import { NameSwap, TileJump } from '@/components/ui/name-swap';
 import { PinTile, type PinTileProps } from '@/components/ui/pin-tile';

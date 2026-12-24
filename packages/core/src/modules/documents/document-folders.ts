@@ -15,6 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DocumentFolder } from '../../types';
 import { envRandomUUID } from '../../data/store-environment';
 import { compareStrings } from '../../sort';
+import { dockOrder } from '../../carry/carry';
 import type { FolderChoice } from './folder-look';
 
 export const ROOT_FOLDER_ID = null;
@@ -398,3 +399,18 @@ export async function deleteDocumentFolder(
 // documents$ store row (patchRow), never a direct UPDATE. The store upserts
 // whole rows, so a direct write is undone by the next store write of that
 // document.
+
+/**
+ * The folders a file picked up in `openId` can go to from the dock: the ones
+ * inside the open folder, then the ones next to it. At the top, every top
+ * folder. `bestId` leads, from wherever it is.
+ */
+export function dockFolders(folders: DocumentFolder[], openId: string | null, bestId: string | null): DocumentFolder[] {
+  const inside = openId === MY_FILES_VIEW ? foldersInParent(folders, null) : foldersInParent(folders, openId);
+  const open = folders.find((f) => f.id === openId);
+  const beside = open ? foldersInParent(folders, open.parent_id ?? null).filter((f) => f.id !== open.id) : [];
+  const parent = open?.parent_id ? folders.filter((f) => f.id === open.parent_id) : [];
+  const near = [...inside, ...beside, ...parent];
+  const best = folders.filter((f) => f.id === bestId && !near.includes(f));
+  return dockOrder([...best, ...near], bestId);
+}

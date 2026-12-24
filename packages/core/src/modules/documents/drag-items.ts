@@ -5,12 +5,13 @@
 // (use-file-drag.ts there).
 import type { ComponentType } from 'react';
 import { todayISO } from '../../date-utils';
-import { canTakeItems, folderIdOfKey, MY_FILES_VIEW } from './document-folders';
+import { canTakeItems, folderDescendantIds, folderIdOfKey, MY_FILES_VIEW } from './document-folders';
 import { documentTypeHue, type UnifiedDocument } from './documents';
 import { documentName } from './use-document-actions';
 import { folderCards } from './folder-cards';
 import { folderFace, type FolderFace } from './folder-look';
-import { peekDocuments, type FileFace } from './folder-peek';
+import { LOOK_INSIDE } from '../../carry/look-inside';
+import type { SectionHue } from '../../section-hues';
 import type { DocumentFiling } from './use-document-filing';
 import type { DocumentFolder } from '../../types';
 
@@ -23,6 +24,17 @@ export interface DragItemsInput {
   /** The app's icon for a file. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   iconOf: (doc: UnifiedDocument) => ComponentType<any>;
+}
+
+/** A file as a card shows it, on a peek and in the hand. */
+export interface FileFace {
+  key: string;
+  title: string;
+  hue: SectionHue;
+  /** The app's own icon component. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Icon: ComponentType<any>;
+  folder?: undefined;
 }
 
 /** A folder as its card and its sheet of paper show it. */
@@ -47,6 +59,13 @@ export interface DragItems {
   /** Null is the top level. */
   canDrop: (keys: readonly string[], into: string | null) => boolean;
   onDrop: (keys: string[], into: string | null, landed: Promise<void>) => void;
+}
+
+/** The newest files in a folder and under it, or your own for "My files". */
+export function peekDocuments(docs: readonly UnifiedDocument[], folders: DocumentFolder[], folderId: string, myFiles: readonly UnifiedDocument[]): UnifiedDocument[] {
+  const under = folderDescendantIds(folders, folderId);
+  const inside = folderId === MY_FILES_VIEW ? myFiles : docs.filter((d) => d.folderId === folderId || (!!d.folderId && under.has(d.folderId)));
+  return [...inside].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)).slice(0, LOOK_INSIDE.shown);
 }
 
 /** Something was done with these files: select mode ends when they were ticked. Carrying another file leaves the ticks alone. */

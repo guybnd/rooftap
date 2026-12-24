@@ -6,14 +6,8 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { FOLDER_GLYPHS, FOLDER_PICTURE, folderPaint, folderPictureShapes, type FolderColour, type FolderFace, type FolderIcon, type FolderPaint } from '@homeup/core';
-import { useThemeMaterial } from '../theme/theme-provider';
-
-/** A folder colour in the theme on screen. */
-export function useFolderPaint(colour: FolderColour): FolderPaint {
-  const { pop, look, scheme } = useThemeMaterial();
-  return React.useMemo(() => folderPaint(colour, { look: pop ? look : null, scheme }), [colour, pop, look, scheme]);
-}
+import { FOLDER_GLYPHS, FOLDER_PICTURE, folderPictureShapes, type FolderFace, type FolderIcon } from '@homeup/core';
+import { useTilePaint } from '../lib/tile-paint';
 
 export interface FolderPictureProps extends FolderFace {
   /** The drawn width in px; the height follows (76 by 62). */
@@ -23,7 +17,7 @@ export interface FolderPictureProps extends FolderFace {
 }
 
 export const FolderPicture = React.memo(function FolderPicture({ icon, colour, size = 38, filled = true }: FolderPictureProps) {
-  const paint = useFolderPaint(colour);
+  const paint = useTilePaint(colour);
   const shapes = React.useMemo(() => folderPictureShapes({ icon, colour }, paint, { filled, size }), [icon, colour, paint, filled, size]);
   const height = Math.round((size * FOLDER_PICTURE.height) / FOLDER_PICTURE.width);
   return (

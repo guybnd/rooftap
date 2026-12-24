@@ -7,7 +7,7 @@
 //   TidyFileSheet (one A and his note "allow editing inline", HOUP-1134): one
 //   file, every line it would change, each open to a change by hand.
 import type { ReactNode } from "react";
-import { documentTypeHue, tidiedWords, useTidyFile, type TidiedFile, type TidyChoice, type TidyField, type TidyFile, type TidyFileLine, type TidyFileOptions, type TidyList, TIDY_PAPER_LOOK } from "@homeup/core";
+import { documentTypeHue, tidiedWords, useTidyFile, type TidyChoice, type TidyField, type TidyFile, type TidyFileLine, type TidyFileOptions, type TidyList, TIDY_PAPER_LOOK } from "@homeup/core";
 import { DOC_TYPE_GLYPH } from "@/components/documents/doc-type-glyph";
 import { DatePicker } from "@/components/date-picker";
 import { AskLine } from "@/components/ui/ask-line";
@@ -17,58 +17,15 @@ import { FolderGlyph } from "@/components/ui/folder-picture";
 import { Check, FolderPlus, Loader2, Pencil, Sparkles, Undo2 } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { LeadingTile } from "@/components/ui/leading-tile";
-import { ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle, ListItemTrailing } from "@/components/ui/list-item";
 import { PickChip } from "@/components/ui/pick-chip";
 import { stickerAttrs } from "@/components/ui/sticker";
 import { TagInput } from "@/components/ui/tag-input";
+import { UndoListSheet } from "@/components/ui/undo-list-sheet";
 import { cn } from "@/lib/utils";
 
-function TidiedRow({ file, onUndo }: { file: TidiedFile; onUndo: () => void }) {
-  return (
-    <ListItem className="items-center px-0">
-      <ListItemLeading>
-        <LeadingTile hue={documentTypeHue(file.docType)} Icon={DOC_TYPE_GLYPH[file.docType] ?? DOC_TYPE_GLYPH.other} size="md" />
-      </ListItemLeading>
-      <ListItemContent className={cn(file.undone && "opacity-50")}>
-        <ListItemTitle className="truncate">{file.title}</ListItemTitle>
-        <ListItemMeta className="truncate">{tidiedWords(file)}</ListItemMeta>
-      </ListItemContent>
-      <ListItemTrailing>
-        <Button variant="outline" size="sm" disabled={file.undone} aria-label={`Undo ${file.title}`} onClick={onUndo}>
-          {file.undone ? "Undone" : "Undo"}
-        </Button>
-      </ListItemTrailing>
-    </ListItem>
-  );
-}
-
 export function TidyListSheet({ list }: { list: TidyList }) {
-  return (
-    <CardSheet open={list.open} onOpenChange={(next) => !next && list.close()}>
-      {(contentRef) => (
-        <div className="px-4 pb-2 pt-1 sm:p-5">
-          <h2 className="mb-2 font-heading text-lg">{list.title}</h2>
-          <div ref={contentRef} className="-mr-1 max-h-[55vh] overflow-y-auto pr-1">
-            <div className="divide-y border-t">
-              {list.files.map((file) => (
-                <TidiedRow key={file.docId} file={file} onUndo={() => list.undo(file.docId)} />
-              ))}
-            </div>
-          </div>
-          <div className="mt-3 flex gap-2.5">
-            {list.waiting > 0 && (
-              <Button variant="outline" className="h-[42px] flex-1" onClick={list.more}>
-                Tidy {list.waiting} more
-              </Button>
-            )}
-            <Button className="h-[42px] flex-1" onClick={list.close}>
-              Good
-            </Button>
-          </div>
-        </div>
-      )}
-    </CardSheet>
-  );
+  const rows = list.files.map((f) => ({ id: f.docId, title: f.title, meta: tidiedWords(f), undone: f.undone, lead: <LeadingTile hue={documentTypeHue(f.docType)} Icon={DOC_TYPE_GLYPH[f.docType] ?? DOC_TYPE_GLYPH.other} size="md" /> }));
+  return <UndoListSheet open={list.open} title={list.title} rows={rows} onUndo={list.undo} onClose={list.close} more={list.waiting > 0 ? { label: `Tidy ${list.waiting} more`, run: list.more } : null} />;
 }
 
 /** The file over its lines, so they can be checked against it: a photo as it is, anything else as a sheet of paper that says what is known of it. */

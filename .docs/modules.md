@@ -489,3 +489,28 @@ The search slot fills the global search in both capture sheets. A source (`Searc
 The Android widget reads the Home agenda slot too. So an item that a module adds to Home also shows on the widget, with the glyph of its section.
 
 A shared screen does not check a module by its id, for example `isEnabled("bins")` or `hidden.includes("costs")`. It loops over a slot, or it checks a module feature with `useModules().feature(...)`. `apps/web/src/lib/shared-screen-checks.test.ts` counts such checks in the calendar, Home, capture, search, share and widget files. It fails on any such check.
+
+## 18. Shared parts that move and pick things
+
+A page can let a person carry its things into something else, look inside a target, pick a look, or take back a change. These parts are shared. They take nothing from a module, so a new page uses them with its own rows and pictures. Documents was the first page (files into folders).
+
+| Part | Phone (`@homeup/ui`) | Web (`components/ui`) | Core |
+| --- | --- | --- | --- |
+| Drag, dock and flight | `CarryArea`, `flyInto`, `flyBackOut` | the same names in `carry.tsx` | `carry/` |
+| Places at the top | the `tiles` of the source | the same | `carry/drop-strip.ts` |
+| Look inside on a hold | the `look` of the source | the same | `carry/look-inside.ts` |
+| A target that opens | `OpeningPicture`, `TargetPicture`, `TargetLine` | the same names in `opening-picture.tsx` | `carry/carry.ts` |
+| Icon and colour picker | `IconPicker`, `ColourPicker` | the same names in `look-picker.tsx` | `tile-colours.ts` |
+| List of changes with Undo | `UndoListSheet` | the same | `undo-list.ts` |
+
+To carry things on a page:
+
+1. Wrap the list in `CarryArea` and give it a `source`. The source says what is under a point, what a press picks up, which targets can take it, and what a drop does.
+2. Return each thing as a `CarryFace`: a key, a title, the tile on its card (`lead`), and the sheet of paper that flies in (`sheet`, drawn with `SheetOfPaper`).
+3. Draw each target as two halves with `OpeningPicture`, so that its front can open. Give it 62 of height for every 76 of width, because the dock and the dust are cut for that.
+4. On the phone, put `useCarriedRowStyle` on the moving view of each row. On the web, put `dragItem`, `dragTarget` and `dropPlace` on the rows and targets.
+5. Save at once in `onDrop`. `TargetLine` and `TargetPicture` keep the old count until the things are in. `landed` resolves at that moment, so show the Undo message then.
+
+`use-file-drag.ts` in each app is the example for Documents. `carry-any-page.test.tsx` (web) and `carry-any-page.screen.test.tsx` (phone) show the smallest page, with plants and rooms.
+
+`apps/web/src/lib/shared-parts.test.ts` counts the names that a shared part takes from the folder of a module. It fails when a file takes more than its baseline. The page passes in what belongs to its module.

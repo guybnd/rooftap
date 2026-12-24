@@ -3,27 +3,15 @@
 // A Documents folder as it is drawn everywhere (HOUP-1127): one svg of core's
 // shapes (folderPictureShapes) in the folder's own colour. Phone twin:
 // FolderPicture in @homeup/ui.
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import {
   FOLDER_GLYPHS,
   FOLDER_PICTURE,
-  folderPaint,
   folderPictureShapes,
-  isPopTheme,
-  themeHueScheme,
-  themeKit,
-  type FolderColour,
   type FolderFace,
   type FolderIcon,
-  type FolderPaint,
 } from "@homeup/core";
-import { useTheme } from "@/components/theme-provider";
-
-/** A folder colour in the theme on screen. */
-export function useFolderPaint(colour: FolderColour): FolderPaint {
-  const { theme } = useTheme();
-  return useMemo(() => folderPaint(colour, { look: isPopTheme(theme) ? themeKit(theme).look : null, scheme: themeHueScheme(theme) }), [colour, theme]);
-}
+import { useTilePaint } from "@/hooks/use-tile-paint";
 
 export interface FolderPictureProps extends FolderFace {
   /** The drawn width in px; the height follows (76 by 62). */
@@ -34,7 +22,7 @@ export interface FolderPictureProps extends FolderFace {
 }
 
 export const FolderPicture = memo(function FolderPicture({ icon, colour, size = 38, filled = true, className }: FolderPictureProps) {
-  const paint = useFolderPaint(colour);
+  const paint = useTilePaint(colour);
   const { width, height } = FOLDER_PICTURE;
   return (
     <svg aria-hidden width={size} height={Math.round((size * height) / width)} viewBox={`0 0 ${width} ${height}`} className={className} strokeLinecap="round" strokeLinejoin="round">

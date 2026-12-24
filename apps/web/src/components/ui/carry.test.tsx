@@ -2,13 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { folderStore } from "@/lib/folder-stage";
+import { carryStore } from "@/lib/carry-stage";
 
 vi.mock("@/components/theme-provider", () => ({ useTheme: () => ({ theme: "pop-day" }) }));
 
-import { DRAG_HANDLE, dragItem, dropPlace, peekFolder, FolderDragArea, flyFiles, flyFilesBack, LASSO_AREA, useCarriedClass, useRowsClose, type FolderDragSource } from "./folder-drag";
-import { folderPeek, type DropAction } from "@homeup/core";
-import { FolderPlaceLine, FolderPlacePicture } from "./folder-motion";
+import { DRAG_HANDLE, dragItem, dragTarget, dropPlace, holdTarget, CarryArea, flyInto, flyBackOut, LASSO_AREA, useCarriedClass, useRowsClose, type CarrySource } from "./carry";
+import { DROP_ACTIONS, lookInside } from "@homeup/core";
+import { X } from "./icons";
+import { docFace, folderTarget, FolderPlaceLine, FolderPlacePicture } from "./folder-motion";
 
 // The web's drag (HOUP-1131): press and move with no hold, several files, the
 // box round files, shift and ctrl, and folders into folders. The numbers are
@@ -28,7 +29,7 @@ const BOXES: Record<string, [number, number, number, number]> = {
 let root: Root;
 let ticked: Set<string>;
 let opened: string | null;
-let source: { [K in keyof FolderDragSource]: ReturnType<typeof vi.fn<FolderDragSource[K]>> };
+let source: { [K in keyof CarrySource]: ReturnType<typeof vi.fn<CarrySource[K]>> };
 const click = vi.fn();
 let listed: string[];
 
@@ -42,7 +43,7 @@ function Row({ id }: { id: string }) {
 }
 function Folder({ id, holds }: { id: string; holds: number }) {
   return (
-    <div {...dragItem(`folder:${id}`)} {...dropPlace("p", id)} {...peekFolder(id)}>
+    <div {...dragTarget(`folder:${id}`)} {...dropPlace("p", id)} {...holdTarget(id)}>
       <button id={`card-${id}`} {...DRAG_HANDLE} onClick={() => click(`folder:${id}`)}>
         <FolderPlacePicture place={`p:${id}`} icon="tax" colour="lemon" size={38} filled={holds > 0} />
         <FolderPlaceLine place={`p:${id}`} line={`${holds} files`} />
@@ -53,9 +54,9 @@ function Folder({ id, holds }: { id: string; holds: number }) {
 const draw = (holds = 0) =>
   act(async () =>
     root.render(
-      <FolderDragArea source={source}>
+      <CarryArea source={source}>
         <div {...dropPlace("t", "home")}>
-          <span data-folder-picture />
+          <span data-target-picture />
         </div>
         <main {...LASSO_AREA}>
           <p id="empty">Files</p>
@@ -65,7 +66,7 @@ const draw = (holds = 0) =>
             <Row key={id} id={id} />
           ))}
         </main>
-      </FolderDragArea>
+      </CarryArea>
     )
   );
 
@@ -77,7 +78,7 @@ const send = (type: string, el: EventTarget, x: number, y: number, more: object 
     el.dispatchEvent(e);
   });
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-const carried = () => folderStore.session()?.files.map((f) => f.key) ?? null;
+const carried = () => carryStore.session()?.items.map((f) => f.key) ?? null;
 
 /** Presses on `from`, moves to a place and rests there a moment. */
 async function dragTo(from: string, x: number, y: number) {
@@ -94,7 +95,7 @@ beforeEach(async () => {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const el = this.closest<HTMLElement>("[data-drop-place], [data-drag-item]");
     const [x, y, w, h] = (el && BOXES[el.dataset.dropPlace ?? el.dataset.dragItem ?? ""]) ?? [0, 0, 1200, 900];
-    return this.hasAttribute("data-folder-picture") ? new DOMRect(x + 10, y + 12, 38, 31) : new DOMRect(x, y, w, h);
+    return this.hasAttribute("data-target-picture") ? new DOMRect(x + 10, y + 12, 38, 31) : new DOMRect(x, y, w, h);
   });
   ticked = new Set();
   opened = null;
@@ -102,12 +103,16 @@ beforeEach(async () => {
   click.mockReset();
   source = {
     held: vi.fn((key: string) => (ticked.has(key) ? [key, ...[...ticked].filter((k) => k !== key)] : [key])),
-    item: vi.fn((key: string) => (key.startsWith("folder:") ? { key, title: key, folder: { icon: "tax", colour: "lemon", filled: false } } : { key, title: key, Icon: () => null, hue: "slate" }) as never),
-    peek: vi.fn((id: string) => (id === "tax" ? { folder: { icon: "tax", colour: "lemon", filled: true }, files: [{ key: "x", title: "Tax return", Icon: () => null, hue: "slate" }], line: "1 document" } : { folder: { icon: "car", colour: "pink", filled: false }, files: [], line: "Empty" }) as never),
+    item: vi.fn((key: string) => docFace(key.startsWith("folder:") ? { key, title: key, folder: { icon: "tax", colour: "lemon", filled: false } } : { key, title: key, Icon: () => null, hue: "slate" })),
+    look: vi.fn((id: string) =>
+      id === "tax"
+        ? { target: folderTarget({ id, icon: "tax", colour: "lemon", filled: true }), items: [docFace({ key: "x", title: "Tax return", Icon: () => null, hue: "slate" })], line: "1 document" }
+        : { target: folderTarget({ id, icon: "car", colour: "pink", filled: false }), items: [], line: "Empty" }
+    ),
     canDrop: vi.fn((keys: readonly string[], into: string | null) => keys[0] !== `folder:${into}`),
     onDrop: vi.fn(),
-    actions: vi.fn((keys: string[]): DropAction[] => (keys[0].startsWith("folder:") ? [] : ["share", "bin"])),
-    onAction: vi.fn(),
+    tiles: vi.fn((keys: string[]) => (keys[0].startsWith("folder:") ? [] : [DROP_ACTIONS.share, DROP_ACTIONS.bin].map((t) => ({ ...t, Icon: X })))),
+    onTile: vi.fn(),
     ticked: vi.fn(() => ticked),
     open: vi.fn(() => opened),
     onTick: vi.fn((keys: string[]) => void (ticked = new Set(keys))),
@@ -159,14 +164,14 @@ describe("a filed row", () => {
     });
   });
   afterEach(() => {
-    act(() => folderStore.setSession(null));
+    act(() => carryStore.setSession(null));
     delete (Element.prototype as { animate?: unknown }).animate;
   });
 
   it("fades and closes where it was, one after the other, and the rows and the card's foot come up with it", async () => {
     await list(["a", "b", "c", "d"]);
     // `b` was pressed, `a` was ticked too.
-    act(() => folderStore.setSession({ id: 1, files: [{ key: "b" }, { key: "a" }] as never, dock: null, page: [], strip: null, sectionId: undefined }));
+    act(() => carryStore.setSession({ id: 1, items: [{ key: "b" }, { key: "a" }] as never, dock: null, page: [], strip: null, sectionId: undefined }));
     rows.before();
     await list(["c", "d"]);
     const closing = ran.filter((r) => r.frames.clipPath);
@@ -200,7 +205,7 @@ describe("dragging with a mouse", () => {
     await dragTo("#name-a", 400, 230);
     expect(carried()).toEqual(["a"]);
     expect(at('[data-drag-item="a"]').className).toContain("opacity");
-    expect(folderStore.session()!.files[0].box).toMatchObject({ y: 400 });
+    expect(carryStore.session()!.items[0].box).toMatchObject({ y: 400 });
     expect(document.querySelector("[data-open]")).not.toBeNull();
     await send("pointerup", window, 400, 230);
     expect(source.onDrop).toHaveBeenCalledWith(["a"], "tax", expect.any(Promise));
@@ -317,9 +322,9 @@ describe("ticking with a mouse", () => {
     await send("pointermove", window, 330, 500);
     await wait(20);
     expect([...ticked]).toEqual(["a", "b"]);
-    expect(document.querySelector(".folder-lasso")).not.toBeNull();
+    expect(document.querySelector(".carry-lasso")).not.toBeNull();
     await send("pointerup", window, 330, 500);
-    expect(document.querySelector(".folder-lasso")).toBeNull();
+    expect(document.querySelector(".carry-lasso")).toBeNull();
     expect([...ticked]).toEqual(["a", "b"]);
   });
 
@@ -327,9 +332,9 @@ describe("ticking with a mouse", () => {
     await send("pointerdown", at("#empty"), 290, 380);
     await send("pointermove", window, 330, 440);
     await wait(20);
-    expect(document.querySelector(".folder-lasso")).not.toBeNull();
+    expect(document.querySelector(".carry-lasso")).not.toBeNull();
     await act(async () => root.render(null));
-    expect(document.querySelector(".folder-lasso")).toBeNull();
+    expect(document.querySelector(".carry-lasso")).toBeNull();
   });
 
   it("ctrl ticks the open file along, never one that was closed again", async () => {
@@ -356,7 +361,7 @@ describe("ticking with a mouse", () => {
 describe("a move from a menu", () => {
   it("flies when the row and the folder are in view, and the new count waits until it is in", async () => {
     let landed = false;
-    await act(async () => void flyFiles(["a"], "tax")!.then(() => (landed = true)));
+    await act(async () => void flyInto(["a"], "tax")!.then(() => (landed = true)));
     listed = ["b", "c"];
     await draw(1);
     await wait(200);
@@ -369,13 +374,13 @@ describe("a move from a menu", () => {
   });
 
   it("does not fly to a folder that is out of view, or with motion off", async () => {
-    expect(flyFiles(["a"], "elsewhere")).toBeNull();
+    expect(flyInto(["a"], "elsewhere")).toBeNull();
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    expect(flyFiles(["a"], "tax")).toBeNull();
+    expect(flyInto(["a"], "tax")).toBeNull();
   });
 
   it("Undo keeps the row empty until its file is back", async () => {
-    await act(async () => flyFilesBack(["a"], "tax"));
+    await act(async () => flyBackOut(["a"], "tax"));
     expect(at('[data-drag-item="a"]').className).toBe("opacity-0");
     await wait(1000);
     expect(at('[data-drag-item="a"]').className).toBe("");
@@ -385,7 +390,7 @@ describe("a move from a menu", () => {
 });
 
 describe("the places at the top (HOUP-1136)", () => {
-  const tile = (id: string) => folderStore.session()!.strip!.places.find((p) => p.id === `s:${id}`)!;
+  const tile = (id: string) => carryStore.session()!.strip!.places.find((p) => p.id === `s:${id}`)!;
   const words = () => document.body.textContent ?? "";
   const over = (id: string) => ({ x: tile(id).x + tile(id).w / 2, y: 40 });
 
@@ -398,7 +403,7 @@ describe("the places at the top (HOUP-1136)", () => {
     await wait(1500);
     expect(words()).not.toContain("Bin");
     await dragTo("#card-tax", 700, 700);
-    expect(folderStore.session()?.strip).toBeNull();
+    expect(carryStore.session()?.strip).toBeNull();
     await send("pointerup", window, 700, 700);
     await wait(1500);
   });
@@ -410,9 +415,9 @@ describe("the places at the top (HOUP-1136)", () => {
       await send("pointermove", window, x, y);
       await wait(60);
       await send("pointerup", window, x, y);
-      expect(source.onAction).toHaveBeenLastCalledWith(["a"], id, expect.any(Promise));
+      expect(source.onTile).toHaveBeenLastCalledWith(["a"], id, expect.any(Promise));
       let home = false;
-      void source.onAction.mock.lastCall![2].then(() => (home = true));
+      void source.onTile.mock.lastCall![2].then(() => (home = true));
       await wait(200);
       expect(home).toBe(false);
       await wait(id === "bin" ? 120 : 700);
@@ -425,7 +430,7 @@ describe("the places at the top (HOUP-1136)", () => {
 });
 
 describe("a folder that is held (HOUP-1135)", () => {
-  const shown = () => document.querySelector("[data-folder-peek]")?.textContent ?? null;
+  const shown = () => document.querySelector("[data-look-inside]")?.textContent ?? null;
   const press = (pointerType: string) => send("pointerdown", at("#card-tax"), 400, 230, { pointerType });
 
   it("shows what is inside while the press lasts, by finger or mouse, and is not opened by it", async () => {
@@ -437,7 +442,7 @@ describe("a folder that is held (HOUP-1135)", () => {
       expect(shown()).toBe("Tax return");
       await send("pointerup", window, 400, 230, { pointerType });
       await send("click", at("#card-tax"), 400, 230);
-      expect(folderPeek.session()?.away).toBe("back");
+      expect(lookInside.session()?.away).toBe("back");
       await wait(700);
       expect(shown()).toBeNull();
     }
@@ -460,7 +465,7 @@ describe("a folder that is held (HOUP-1135)", () => {
     await press("mouse");
     await wait(450);
     await send("pointermove", window, 420, 260);
-    expect(folderPeek.session()?.away).toBe("taken");
+    expect(lookInside.session()?.away).toBe("taken");
     expect(carried()).toEqual(["folder:tax"]);
     await send("pointerup", window, 700, 700);
     await wait(1500);

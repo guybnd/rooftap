@@ -5,7 +5,6 @@
 export const TWIN_CODE_BASELINE: string[] = [
   "apps/web/src/app/assistant/chat-changes.tsx: ChatChangesExtras",
   "apps/web/src/app/home/use-weather.ts: useWeather",
-  "apps/web/src/app/occasions/page.tsx: Previews",
   "apps/web/src/app/settings/settings-registry.ts: CONNECTOR_PANELS",
   "apps/web/src/app/settings/settings-registry.ts: PANEL_MODULE",
   "apps/web/src/app/settings/settings-registry.ts: SETTINGS_PANELS",

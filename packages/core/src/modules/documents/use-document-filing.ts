@@ -35,7 +35,7 @@ import { documentCostIds, documentLinksByDoc } from './document-list-view';
 import type { DocumentMoveTarget } from './document-parts';
 import { binDocuments, isBeingDeleted } from './document-bin';
 import { deleteDocument, deleteLegacyDocument, setDocumentJustMe, storedDocumentKey, visibleDocumentLinks, type UnifiedDocument } from './documents';
-import { FOLDER_FLIGHT } from './folder-drag';
+import { CARRY_FLIGHT } from '../../carry/carry';
 import { storedDocument } from './stored-document';
 import type { FolderChoice, FolderLookDraft } from './folder-look';
 import { documentName, useAdoptDocument } from './use-document-actions';
@@ -165,7 +165,7 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
       opts.beforeReflow?.();
       if (!bin.takeBack()) appToast.error('Too late, that is already deleted');
     };
-    void gone.then(() => undoToast(picked.length === 1 ? 'Deleted' : `${documentCountLabel(picked.length)} deleted`, undo, { ms: FOLDER_FLIGHT.toastMs, onClosed: bin.empty }));
+    void gone.then(() => undoToast(picked.length === 1 ? 'Deleted' : `${documentCountLabel(picked.length)} deleted`, undo, { ms: CARRY_FLIGHT.toastMs, onClosed: bin.empty }));
   };
 
   // ── Folders ────────────────────────────────────────────────────────────
@@ -315,7 +315,7 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
       if (landed && into) opts.flight?.back(ids.map((id) => moved.get(id)!), into);
       putBack(ids);
     };
-    if (landed && into) void landed.then(() => setTimeout(() => undoToast(words, undo, { ms: FOLDER_FLIGHT.toastMs }), LANDED_REST_MS));
+    if (landed && into) void landed.then(() => setTimeout(() => undoToast(words, undo, { ms: CARRY_FLIGHT.toastMs }), LANDED_REST_MS));
     else undoToast(words, undo, { ms: MOVE_UNDO_MS });
   };
   const documentIsIn = (id: string, place: string | null) => {

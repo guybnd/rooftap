@@ -4,13 +4,13 @@
 // the folder tree. A folder opens on click, its chevron folds it, and a
 // right-click gives its menu. Files dragged onto a folder are filed there, a
 // folder can be dragged into another, and one that a file rests on unfolds
-// (folder-drag.tsx). The phone browses the same folders a level at a
+// (carry.tsx). The phone browses the same folders a level at a
 // time (folder-ui.tsx).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock, Files, FolderPlus, Lock, TriangleAlert } from "@/components/ui/icons";
 import { folderAncestorIds, folderFace, folderKey, folderTreeRows, MY_FILES_VIEW, popSpring, springCss, type DocumentFolder } from '@homeup/core';
-import { DRAG_HANDLE, dragItem, dropPlace, useCarriedClass, useFolderRest, usePlaceOpen } from '@/components/ui/folder-drag';
+import { DRAG_HANDLE, dragTarget, dropPlace, useCarriedClass, useTargetRest, usePlaceOpen } from '@/components/ui/carry';
 import { FolderPlaceLine, FolderPlacePicture } from '@/components/ui/folder-motion';
 import { prefersStillMotion } from '@/lib/still-motion';
 import { useFolderMenu } from './folder-cards';
@@ -77,7 +77,7 @@ export function FolderTree({
       return next;
     });
   };
-  useFolderRest((id) => {
+  useTargetRest((id) => {
     if (!expanded.has(id) && rows.some((r) => r.folder.id === id && r.hasChildren)) toggle(id);
   });
 
@@ -96,7 +96,7 @@ export function FolderTree({
         data-folder-on={allOn || undefined}
         className={cn(NODE, 'pl-2.5', allOn && 'bg-primary/10')}
       >
-        <Files data-folder-picture="" className={cn('h-4 w-4 shrink-0', allOn ? 'text-primary' : 'text-muted-foreground')} />
+        <Files data-target-picture="" className={cn('h-4 w-4 shrink-0', allOn ? 'text-primary' : 'text-muted-foreground')} />
         <span className="min-w-0 flex-1 truncate text-foreground">All files</span>
         <span className="text-xs tabular-nums text-muted-foreground">{totalCount}</span>
       </button>
@@ -209,7 +209,7 @@ function FolderTreeNode({
     <div
       ref={row}
       onContextMenu={onContextMenu}
-      {...dragItem(folderKey(folder.id))}
+      {...dragTarget(folderKey(folder.id))}
       {...dropPlace('t', folder.id)}
       data-over={over || undefined}
       data-folder-on={open || undefined}

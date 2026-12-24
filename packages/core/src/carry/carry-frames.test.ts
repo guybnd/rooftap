@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { cubicBezierEase } from '../../tokens';
-import { DROP_BIN } from './drop-strip';
-import { FOLDER_FLIGHT, FOLDER_REST_MS } from './folder-drag';
-import { carryFrame, FOLDER_PHASE, folderFrame, flyTo, IN_FOLDER, makeFolderStage, openPicture, poseOn, quickDropAt, setFolderStage, startBack, startBin, startHome, type CarryScene, type FolderFrameEvent, type FolderStage } from './folder-drag-frames';
+import { cubicBezierEase } from '../tokens';
+import { INTO_TILE } from './drop-strip';
+import { CARRY_FLIGHT, CARRY_REST_MS } from './carry';
+import { carryFrame, CARRY_PHASE, stageFrame, flyTo, GONE_IN, makeCarryStage, openPicture, poseOn, quickDropAt, setCarryStage, startBack, startIntoTile, startHome, type CarryScene, type StageEvent, type CarryStage } from './carry-frames';
 
 // The frames both apps run (HOUP-1129 to HOUP-1131), here on plain boxes at 60
 // frames a second.
 
 const FRAME = 1000 / 60;
-const ease = (p: number) => cubicBezierEase(...FOLDER_FLIGHT.bezier, p);
+const ease = (p: number) => cubicBezierEase(...CARRY_FLIGHT.bezier, p);
 const card = (id: string, x: number) => ({ id, x, y: 200, w: 240, h: 60 });
 const scene: CarryScene = { page: [card('p:tax', 300), card('p:car', 560)], dock: null, inner: false, mouse: true };
 
-function pile(count: number): FolderStage {
-  const stage = makeFolderStage((value) => ({ value }));
-  setFolderStage(stage, Array.from({ length: count }, (_, i) => poseOn({ x: 300, y: 400 + 60 * i, w: 800, h: 60 })));
+function pile(count: number): CarryStage {
+  const stage = makeCarryStage((value) => ({ value }));
+  setCarryStage(stage, Array.from({ length: count }, (_, i) => poseOn({ x: 300, y: 400 + 60 * i, w: 800, h: 60 })));
   stage.screen.value = { width: 1440, height: 900, lift: 0 };
   stage.lift.value = 1;
   return stage;
 }
 /** Runs frames until the phase ends, and says what happened on the way. */
-function play(stage: FolderStage, most = 600): FolderFrameEvent[] {
-  const said: FolderFrameEvent[] = [];
-  for (let i = 0; i < most && stage.phase.value !== FOLDER_PHASE.rest; i++) {
-    const event = folderFrame(stage, scene, ease, FRAME);
+function play(stage: CarryStage, most = 600): StageEvent[] {
+  const said: StageEvent[] = [];
+  for (let i = 0; i < most && stage.phase.value !== CARRY_PHASE.rest; i++) {
+    const event = stageFrame(stage, scene, ease, FRAME);
     if (event) said.push(event);
   }
   return said;
@@ -32,18 +32,18 @@ function play(stage: FolderStage, most = 600): FolderFrameEvent[] {
 describe('carrying', () => {
   it('says once what came under the mouse, and once that it rested there', () => {
     const stage = pile(1);
-    stage.phase.value = FOLDER_PHASE.carry;
-    const said: FolderFrameEvent[] = [];
+    stage.phase.value = CARRY_PHASE.carry;
+    const said: StageEvent[] = [];
     const frames = (ms: number) => {
       for (let t = 0; t < ms; t += FRAME) said.push(carryFrame(stage, scene, FRAME));
     };
     stage.x.value = 400;
     stage.y.value = 230;
-    frames(FOLDER_REST_MS + 200);
+    frames(CARRY_REST_MS + 200);
     expect(stage.over.value).toBe('p:tax');
     stage.x.value = 1200;
     stage.y.value = 700;
-    frames(FOLDER_REST_MS + 200);
+    frames(CARRY_REST_MS + 200);
     expect(stage.over.value).toBeNull();
     expect(said.filter(Boolean)).toEqual(['over', 'rest', 'over']);
   });
@@ -67,7 +67,7 @@ describe('letting go', () => {
     flyTo(stage, 'p:tax', pictures, [], false);
     expect(stage.taking.value).toBe('p:tax');
     expect(play(stage)).toEqual(['landed', 'landed', 'in']);
-    expect(stage.poses.value.every((p) => p.paper === IN_FOLDER)).toBe(true);
+    expect(stage.poses.value.every((p) => p.paper === GONE_IN)).toBe(true);
     expect(stage.drops.value).toEqual([1, 1, 1]);
   });
 
@@ -106,7 +106,7 @@ describe('letting go', () => {
   it('a busy moment does not skip the flight', () => {
     const stage = pile(1);
     flyTo(stage, 'p:tax', pictures, [], false);
-    expect(folderFrame(stage, scene, ease, 5000)).toBeNull();
+    expect(stageFrame(stage, scene, ease, 5000)).toBeNull();
     expect(stage.clock.value).toBeLessThan(40);
   });
 });
@@ -116,7 +116,7 @@ describe('the places at the top (HOUP-1136)', () => {
 
   it('win over a folder behind them, and have nothing to look into', () => {
     const stage = pile(1);
-    stage.phase.value = FOLDER_PHASE.carry;
+    stage.phase.value = CARRY_PHASE.carry;
     const top = { ...scene, page: [{ id: 'p:tax', x: 0, y: 0, w: 900, h: 300 }], strip };
     // Picked up right under the strip: it is not over the bin until it has been somewhere else.
     stage.x.value = 320;
@@ -128,8 +128,8 @@ describe('the places at the top (HOUP-1136)', () => {
     carryFrame(stage, top, FRAME);
     stage.x.value = 320;
     stage.y.value = 40;
-    const said: FolderFrameEvent[] = [];
-    for (let t = 0; t < FOLDER_REST_MS + 200; t += FRAME) said.push(carryFrame(stage, top, FRAME));
+    const said: StageEvent[] = [];
+    for (let t = 0; t < CARRY_REST_MS + 200; t += FRAME) said.push(carryFrame(stage, top, FRAME));
     expect(stage.over.value).toBe('s:bin');
     expect(said.filter(Boolean)).toEqual(['over']);
   });
@@ -137,14 +137,14 @@ describe('the places at the top (HOUP-1136)', () => {
   it('the pile shrinks into the bin from the size it had over it, and is gone', () => {
     const stage = pile(2);
     stage.poses.value = stage.poses.value.map((pose) => ({ ...pose, scale: 0.74 }));
-    startBin(stage, strip[0]);
-    folderFrame(stage, scene, ease, FRAME);
+    startIntoTile(stage, strip[0]);
+    stageFrame(stage, scene, ease, FRAME);
     expect(stage.poses.value[0].scale).toBeLessThanOrEqual(0.74);
     expect(stage.poses.value[0].scale).toBeGreaterThan(0.7);
-    expect(play(stage)).toEqual(['binned']);
+    expect(play(stage)).toEqual(['inTile']);
     for (const pose of stage.poses.value) {
       expect(pose).toMatchObject({ x: 325, y: 44, fade: 0 });
-      expect(pose.scale).toBeCloseTo(1 - DROP_BIN.shrink);
+      expect(pose.scale).toBeCloseTo(1 - INTO_TILE.shrink);
     }
   });
 });

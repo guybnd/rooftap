@@ -15,7 +15,7 @@ import { reportError } from '../../report';
 import { documentCountLabel } from './document-folders';
 import type { UnifiedDocument } from './documents';
 import { endSelectFor } from './drag-items';
-import type { DropAction } from './drop-strip';
+import type { DropAction } from './drop-actions';
 import { saveDocumentReminder } from './use-document-actions';
 import type { DocumentFiling } from './use-document-filing';
 import type { DocumentsPage } from './use-documents-page';

@@ -1,28 +1,26 @@
 "use client";
 
-// The places that come down at the top while files are carried (HOUP-1136,
-// Guy's pick x4 of Dec 23 2026): Share, Remind me, Just me and Bin.
-// FolderDragArea (folder-drag.tsx) draws it over the page, only while a file
-// is in hand; which tiles show, and where, is core's drop-strip.ts. Phone
-// twin: DropStrip in @homeup/ui.
+// The places that come down at the top while something is carried (HOUP-1136,
+// HOUP-1196, Guy's pick x4 of Dec 23 2026). CarryArea (carry.tsx) draws it over
+// the page, only while something is in hand. The page's source says which tiles
+// there are (Documents: Share, Remind me, Just me and Bin), and core's
+// drop-strip.ts where they go. Phone twin: DropStrip in @homeup/ui.
 import { useLayoutEffect, useRef } from "react";
-import { DROP_ACTIONS, DROP_STRIP, dropActionOf, isPopTheme, springCss, type DropAction, type DropPlace, type DropStripSpot } from "@homeup/core";
+import { DROP_STRIP, isPopTheme, springCss, type DropPlace, type DropStripSpot } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
-import { useFolderPaint } from "@/components/ui/folder-picture";
-import { Bell, Lock, Share2, Trash2, type IconComponent } from "@/components/ui/icons";
+import { useTilePaint } from "@/hooks/use-tile-paint";
 import { stickerAttrs } from "@/components/ui/sticker";
-import { folderStore } from "@/lib/folder-stage";
+import { carryStore, type CarryTile } from "@/lib/carry-stage";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<DropAction, IconComponent> = { share: Share2, remind: Bell, justMe: Lock, bin: Trash2 };
 const IN = springCss(DROP_STRIP.in);
 const OUT = springCss(DROP_STRIP.out);
 const OPEN = springCss(DROP_STRIP.open);
 const SHUT = springCss(DROP_STRIP.shut);
 const CORNERS = DROP_STRIP.corners.map((c) => `${c}px`).join(" ");
 
-export function DropStrip({ spot }: { spot: DropStripSpot }) {
+export function DropStrip({ spot }: { spot: DropStripSpot<CarryTile> }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (prefersStillMotion()) return;
@@ -31,22 +29,20 @@ export function DropStrip({ spot }: { spot: DropStripSpot }) {
   }, [spot.away, spot.top]);
   return (
     <div ref={box} className="absolute inset-0">
-      {spot.places.map((place) => (
-        <Tile key={place.id} place={place} />
+      {spot.places.map((place, i) => (
+        <Tile key={place.id} place={place} tile={spot.tiles[i]} />
       ))}
     </div>
   );
 }
 
-function Tile({ place }: { place: DropPlace }) {
+function Tile({ place, tile }: { place: DropPlace; tile: CarryTile }) {
   const { id, x, y, w, h } = place;
-  const action = dropActionOf(id) ?? "bin";
-  const { label, colour } = DROP_ACTIONS[action];
-  const Icon = ICONS[action];
+  const { label, colour, Icon } = tile;
   const { theme } = useTheme();
   const pop = isPopTheme(theme);
-  const paint = useFolderPaint(colour);
-  const open = folderStore.useFolderState(id) === "open";
+  const paint = useTilePaint(colour);
+  const open = carryStore.useTargetState(id) === "open";
   const spring = open ? OPEN : SHUT;
   return (
     <div

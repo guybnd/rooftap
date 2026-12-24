@@ -1,22 +1,25 @@
-// Moving a file into a folder by hand on the phone (HOUP-1129, HOUP-1130,
-// Guy's picks drag A and fly A of Dec 23 2026). Hold a file and it lifts under
-// the finger. Folders on the page open as it passes over them; when they are
-// off the screen they rise from the bottom as a dock, the likely one first.
-// Let go and the file turns to paper, flies in and the folder swallows it.
-// Hold and let go in place and the row's menu opens. While a file is in hand,
-// Share, Remind me, Just me and Bin come down at the top (HOUP-1136). Hold a
-// folder and it shows what is inside (HOUP-1135); move and the folder itself
-// is carried, into another one. The numbers and sums are
-// core's folder-drag.ts, shared with the web.
+// Carrying things by hand into something else on the phone (HOUP-1129,
+// HOUP-1130, HOUP-1196, Guy's picks drag A and fly A of Dec 23 2026). Hold a
+// thing and it lifts under the finger. The targets on the page open as it passes
+// over them. When they are off the screen they rise from the bottom as a dock,
+// the likely one first. Let go and the thing turns to paper, flies in and the
+// target swallows it. Hold and let go in place and the row's menu opens. While
+// something is in hand, the page's places come down at the top (HOUP-1136). Hold
+// a target and it shows what is inside (HOUP-1135). Move and the target itself is
+// carried, into another one. The numbers and sums are core's carry.ts, shared
+// with the web.
 //
-// - `FolderDragArea` wraps a list. It owns one gesture for the whole list, so
+// Nothing here knows what is carried. A page's `source` says what its things and
+// targets are, draws them and does the move (Documents: files into folders).
+//
+// - `CarryArea` wraps a list. It owns one gesture for the whole list, so
 //   a row costs nothing more, and it asks its `source` where things are only
 //   when a finger rests.
-// - `useFolderRowStyle` is what each row wears: it trembles, fades and hides with its file.
-// - `FolderDragHost` sits once at the app's root and draws the carried cards
+// - `useCarriedRowStyle` is what each row wears: it trembles, fades and hides with its thing.
+// - `CarryHost` sits once at the app's root and draws the carried cards
 //   and the dock above everything. It draws nothing at rest.
-// - `FolderDockAside` wraps the tab bar, which steps aside for the dock.
-// - `flyFiles` and `flyFilesBack` play the same flight for a move from a menu
+// - `CarryAside` wraps the tab bar, which steps aside for the dock.
+// - `flyInto` and `flyBackOut` play the same flight for a move from a menu
 //   and for its Undo.
 import * as React from 'react';
 import { BackHandler, Dimensions, Keyboard, View } from 'react-native';
@@ -38,67 +41,64 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  FOLDER_CARRY,
-  FOLDER_DOCK,
-  FOLDER_FLIGHT,
-  FOLDER_FLIGHT_BACK,
-  FOLDER_HOLD,
-  FOLDER_OPEN,
-  FOLDER_PEEK,
-  FOLDER_PHASE,
-  IN_FOLDER,
-  dropActionOf,
+  CARRY_HAND,
+  CARRY_DOCK,
+  CARRY_FLIGHT,
+  CARRY_FLIGHT_BACK,
+  CARRY_HOLD,
+  CARRY_OPEN,
+  LOOK_INSIDE,
+  CARRY_PHASE,
+  GONE_IN,
   dropStrip,
+  dropTileOf,
   flyTo,
-  folderFrame,
+  stageFrame,
   PAGE_HEAD,
-  folderKey,
-  folderPeek,
-  foldersSeen,
+  lookInside,
+  targetsSeen,
   holdTremble,
   openPicture,
   paperLook,
   peekFan,
   poseOn,
-  setFolderStage,
+  setCarryStage,
   springPhysics,
   startBack,
-  startBin,
+  startIntoTile,
   startFlight,
   startHome,
   type CarryScene,
-  type DropAction,
   quickDropAt,
   type DragBox,
   type DropPlace,
-  type FolderDock,
-  type FolderSession,
-  type PageFolder,
-  type PeekInside,
+  type CarriedItem,
+  type CarryDock,
+  type CarrySession,
+  type CarryTarget,
+  type LookInsideSession,
+  type PageTarget,
 } from '@homeup/core';
 import * as haptics from '../lib/haptics';
 import { useStableFns } from '../lib/row-kit';
-import { folderStage, folderStore, type CarriedFile, type FolderStage } from '../lib/folder-stage';
+import { carryStage, carryStore, type CarryStage, type CarryTile } from '../lib/carry-stage';
 import { useLoopsAwake } from '../primitives/use-loop';
 import { usePopPage } from '../theme/sketch';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { DropStrip } from './drop-strip';
-import { DOCK_IN, DOCK_OUT, FileCardFace, FOLDER_CARD_CORNERS, FolderDocks, useFloatStyle } from './folder-dock';
-import { FilePaper } from './folder-motion';
-import { FolderPeek } from './folder-peek';
+import { DOCK_IN, DOCK_OUT, CarryCardFace, CARRY_CARD_CORNERS, CarryDocks, useFloatStyle } from './carry-dock';
+import { LookInside } from './look-inside';
 import { SectionProvider, useSectionId } from './section-glow';
 import { Text } from './text';
 
-export { type CarriedFile } from '../lib/folder-stage';
-
-const { ms: HOLD_MS, trembleAtMs: TREMBLE_AT_MS } = FOLDER_HOLD;
+const { ms: HOLD_MS, trembleAtMs: TREMBLE_AT_MS } = CARRY_HOLD;
 /** With nothing under the finger by then, the touch is the page's. */
 const LAST_LOOK_MS = 340;
-const LIFT = { ...springPhysics(FOLDER_CARRY.lift.spring), velocity: FOLDER_CARRY.lift.velocity };
-const BADGE = springPhysics(FOLDER_CARRY.badge);
-const TABS_OUT = springPhysics(FOLDER_DOCK.tabsOut);
-const BUMP = springPhysics(FOLDER_FLIGHT_BACK.bounce);
-const FLY_EASE = Easing.bezierFn(...FOLDER_FLIGHT.bezier);
+const LIFT = { ...springPhysics(CARRY_HAND.lift.spring), velocity: CARRY_HAND.lift.velocity };
+const BADGE = springPhysics(CARRY_HAND.badge);
+const TABS_OUT = springPhysics(CARRY_DOCK.tabsOut);
+const BUMP = springPhysics(CARRY_FLIGHT_BACK.bounce);
+const FLY_EASE = Easing.bezierFn(...CARRY_FLIGHT.bezier);
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 /** A card sent from a menu lifts this long before it flies. */
 const SEND_LIFT_MS = 130;
@@ -107,7 +107,7 @@ const LAID_OUT_MS = 60;
 
 // Taken out of their module here: a worklet copies what it names, and that would be the whole module.
 const { tick, commit } = haptics;
-const { callLanded, clearStates, putStripAway, shutThen, stopShut, untilLanded, session: folderSession, setFolderStates, setRowStates, setSession, useRowState, useSession: useFolderSession } = folderStore;
+const { callLanded, clearStates, putStripAway, shutThen, stopShut, untilLanded, session: getSession, setTargetStates, setRowStates, setSession, useRowState, useSession } = carryStore;
 
 /** The list's gesture lets this touch go: there is nothing to hold under it, so the page's own presses and its scroll keep it. */
 function letPass(handlerTag: number): void {
@@ -117,37 +117,40 @@ function letPass(handlerTag: number): void {
 
 // ── The page's side ─────────────────────────────────────────────────────────
 
+/** What a held target shows. */
+export type CarryLook = Pick<LookInsideSession, 'items' | 'line'> & { target: CarryTarget };
+
 /** Where things are and what they do. Asked when a finger rests on the list, never while it scrolls. Points and boxes are in the list's own frame. */
-export interface FolderDragSource {
+export interface CarrySource {
   /** The part above the rows (the search field, the filters), whose holds are its own. */
   head: AnimatedRef<Animated.View>;
-  /** What is under a point: a file's row to pick up, a folder's card to look inside, something else with a hold of its own (a pinned file), or nothing. */
-  at: (x: number, y: number) => { file: string } | { folder: string } | { hold: () => void } | null;
-  /** What a hold on this one picks up, the held one first: it alone, or every ticked file. A folder goes by core `folderKey`. */
+  /** What is under a point: a thing to pick up, a target to look inside (`key` is its own, for when it is carried itself), something else with a hold of its own, or nothing. */
+  at: (x: number, y: number) => { item: string } | { target: string; key: string } | { hold: () => void } | null;
+  /** What a hold on this one picks up, the held one first: it alone, or every ticked thing. */
   held: (key: string) => string[];
-  /** A file or folder as its card shows it, with its row's or card's box while the list has drawn it. */
-  file: (key: string) => CarriedFile | null;
-  /** What a held folder shows, and where its picture is. */
-  peek: (folderId: string) => (PeekInside & { picture: DragBox }) | null;
-  /** The folder cards the list has drawn that can take these, and the box around all the cards. No keys: every card. */
-  page: (keys?: string[]) => { folders: PageFolder[]; around: DragBox | null };
-  /** The dock for these, or null when there is no folder to offer. */
-  dock: (keys: string[]) => FolderDock | null;
-  /** The dock of a folder that holds folders, or null. */
-  inside: (folderId: string, keys: string[]) => FolderDock | null;
-  /** Files, or a folder, let go over a folder. They are on their way in; put them there now. */
-  onDrop: (keys: string[], folderId: string, landed: Promise<void>) => void;
-  /** The places at the top for these files. */
-  actions: (keys: string[]) => DropAction[];
-  /** Files let go over one of those. `home` ends when their cards are back on their rows, or in the bin. */
-  onAction: (keys: string[], action: DropAction, home: Promise<void>) => void;
+  /** A thing or a target as it is carried, with its row's or card's box while the list has drawn it. */
+  item: (key: string) => CarriedItem | null;
+  /** What a held target shows, and where its picture is. */
+  look: (targetId: string) => (CarryLook & { picture: DragBox }) | null;
+  /** The targets the list has drawn that can take these, and the box around them all. No keys: every target. */
+  page: (keys?: string[]) => { targets: PageTarget[]; around: DragBox | null };
+  /** The dock for these, or null when there is no target to offer. */
+  dock: (keys: string[]) => CarryDock | null;
+  /** The dock of a target that holds targets, or null. */
+  inside: (targetId: string, keys: string[]) => CarryDock | null;
+  /** Let go over a target. They are on their way in; put them there now. */
+  onDrop: (keys: string[], targetId: string, landed: Promise<void>) => void;
+  /** The places at the top for these. */
+  tiles: (keys: string[]) => CarryTile[];
+  /** Let go over one of those. `home` ends when the cards are back on their rows, or in the tile. */
+  onTile: (keys: string[], tileId: string, home: Promise<void>) => void;
   /** A hold that was let go in place: the row's menu. */
   onMenu: (key: string) => void;
 }
 
 /** The area on the screen: its page's answers, and where its list sits in the window. */
 interface Area {
-  source: FolderDragSource;
+  source: CarrySource;
   x: number;
   y: number;
   sectionId: string | undefined;
@@ -158,92 +161,92 @@ interface Area {
 }
 let area: Area | null = null;
 let run = 0;
-/** A finger has the files. Kept here too: asking the UI thread would hold this one up. */
+/** A finger has the things. Kept here too: asking the UI thread would hold this one up. */
 let carrying = false;
 
 /** Everything back in its place, at once. */
 function endSession(): void {
   stopShut();
   carrying = false;
-  const stage = folderStage();
-  stage.phase.value = FOLDER_PHASE.rest;
+  const stage = carryStage();
+  stage.phase.value = CARRY_PHASE.rest;
   stage.over.value = null;
   stage.taking.value = null;
   // However it ends (the app left, motion is off, the page closed), the tab bar comes back.
-  if (folderSession()?.dock) stage.barAway.value = withSpring(0, DOCK_IN);
+  if (getSession()?.dock) stage.barAway.value = withSpring(0, DOCK_IN);
   clearStates();
   setSession(null);
   callLanded();
 }
 
 function putDockAway(): void {
-  const session = folderSession();
+  const session = getSession();
   if (!session?.dock) return;
   // Both set off here, on the UI thread: a busy page must not leave the dock standing over the tab bar.
-  folderStage().dockAway.value = withSpring(1, DOCK_OUT);
-  folderStage().barAway.value = withSpring(0, DOCK_IN);
+  carryStage().dockAway.value = withSpring(1, DOCK_OUT);
+  carryStage().barAway.value = withSpring(0, DOCK_IN);
   setSession({ ...session, dock: null });
 }
 
-/** The files are in, or back: the folder shuts, the dock goes, then the layer leaves. */
+/** The things are in, or back: the target shuts, the dock goes, then the layer leaves. */
 function finishSession(back: boolean): void {
-  const stage = folderStage();
-  const session = folderSession();
-  stage.phase.value = FOLDER_PHASE.rest;
+  const stage = carryStage();
+  const session = getSession();
+  stage.phase.value = CARRY_PHASE.rest;
   stage.taking.value = null;
   if (back) {
-    stage.bump.value = FOLDER_FLIGHT_BACK.from;
+    stage.bump.value = CARRY_FLIGHT_BACK.from;
     stage.bump.value = withSpring(1, BUMP);
-    setRowStates(session?.files.map((f) => f.key) ?? [], 'back');
+    setRowStates(session?.items.map((f) => f.key) ?? [], 'back');
   }
-  // The new count rolls up as the folder shuts.
-  setFolderStates(session?.page.map((f) => f.id) ?? [], 'near');
+  // The new count rolls up as the target shuts.
+  setTargetStates(session?.page.map((f) => f.id) ?? [], 'near');
   putDockAway();
   callLanded();
   shutThen(endSession);
 }
 
-/** The files are in the bin. The strip is still on its way up. */
-function finishBin(): void {
+/** The things are in the tile. The strip is still on its way up. */
+function finishInTile(): void {
   commit();
   callLanded();
   shutThen(endSession);
 }
 
 /** The UI thread says a way is done. By then a new hold may have begun: that one is not over. */
-function wayDone(id: number | undefined, way: 'home' | 'in' | 'back' | 'binned'): void {
-  if (folderSession()?.id !== id) return;
+function wayDone(id: number | undefined, way: 'home' | 'in' | 'back' | 'inTile'): void {
+  if (getSession()?.id !== id) return;
   if (way === 'home') endSession();
-  else if (way === 'binned') finishBin();
+  else if (way === 'inTile') finishInTile();
   else finishSession(way === 'back');
 }
 
-/** Puts the files back where they were lifted: they go nowhere. */
+/** Puts the things back where they were lifted: they go nowhere. */
 function takeHome(): void {
   carrying = false;
   putStripAway();
-  runOnUI(startHome)(folderStage());
+  runOnUI(startHome)(carryStage());
   putDockAway();
 }
 
-/** The page moved under the files in hand (a folder came or went, the keyboard closed): the finger drops on what is there now, and a file goes home to where its row is. */
+/** The page moved under the things in hand (a target came or went, the keyboard closed): the finger drops on what is there now, and a thing goes home to where its row is. */
 function lookAgain(at: Area): void {
-  const session = folderSession();
+  const session = getSession();
   if (!carrying || !session || area !== at) return;
-  const keys = session.files.map((f) => f.key);
-  const { folders } = pageOf(at, keys);
-  const { homes } = folderStage();
-  const now = filesOf(at, keys);
+  const keys = session.items.map((f) => f.key);
+  const { targets } = pageOf(at, keys);
+  const { homes } = carryStage();
+  const now = itemsOf(at, keys);
   homes.value = homes.value.map((was, i) => {
-    const box = now.find((f) => f.key === session.files[i].key)?.box;
+    const box = now.find((f) => f.key === session.items[i].key)?.box;
     return box ? poseOn(box) : was;
   });
-  setFolderStates(folders.map((f) => f.id), 'near');
-  setSession({ ...session, page: folders });
+  setTargetStates(targets.map((f) => f.id), 'near');
+  setSession({ ...session, page: targets });
 }
 
-/** The folder cards as places to drop on. */
-const placesOf = (page: readonly PageFolder[]): DropPlace[] => page.map((f) => ({ id: `p:${f.id}`, ...f.card }));
+/** The target cards as places to drop on. */
+const placesOf = (page: readonly PageTarget[]): DropPlace[] => page.map((f) => ({ id: `p:${f.id}`, ...f.card }));
 
 function onScreen(box: DragBox): boolean {
   return box.y + box.h > 4 && box.y < Dimensions.get('window').height - 40;
@@ -251,101 +254,101 @@ function onScreen(box: DragBox): boolean {
 
 const shift = (at: Area, box: DragBox): DragBox => ({ ...box, x: box.x + at.x, y: box.y + at.y });
 
-/** The files of `keys`, in the window; the ones whose row is on the screen lead. */
-function filesOf(at: Area, keys: readonly string[]): CarriedFile[] {
+/** The things of `keys`, in the window; the ones whose row is on the screen lead. */
+function itemsOf(at: Area, keys: readonly string[]): CarriedItem[] {
   return keys.flatMap((key) => {
-    const file = at.source.file(key);
-    if (!file) return [];
-    const box = file.box && shift(at, file.box);
-    return [{ ...file, box: box && onScreen(box) ? box : null }];
+    const item = at.source.item(key);
+    if (!item) return [];
+    const box = item.box && shift(at, item.box);
+    return [{ ...item, box: box && onScreen(box) ? box : null }];
   });
 }
 
-function pageOf(at: Area, keys?: string[]): { folders: PageFolder[]; around: DragBox | null } {
-  const { folders, around } = at.source.page(keys);
+function pageOf(at: Area, keys?: string[]): { targets: PageTarget[]; around: DragBox | null } {
+  const { targets, around } = at.source.page(keys);
   return {
-    folders: folders.map((f) => ({ id: f.id, card: shift(at, f.card), picture: shift(at, f.picture) })).filter((f) => onScreen(f.card)),
+    targets: targets.map((f) => ({ id: f.id, card: shift(at, f.card), picture: shift(at, f.picture) })).filter((f) => onScreen(f.card)),
     around: around && shift(at, around),
   };
 }
 
-function begin(at: Area, files: CarriedFile[], dock: FolderDock | null, page: PageFolder[], strip: FolderSession<CarriedFile>['strip'] = null): void {
-  if (folderSession()) endSession();
-  const stage = folderStage();
-  const lead = files.find((f) => f.box)?.box ?? { x: 0, y: 0, w: 0, h: 0 };
-  const homes = files.slice(0, FOLDER_CARRY.shown).map((f) => poseOn(f.box ?? lead));
-  setFolderStage(stage, homes);
-  setFolderStates(page.map((f) => f.id), 'near');
-  setSession({ id: ++run, files, dock, page, strip, sectionId: at.sectionId });
+function begin(at: Area, items: CarriedItem[], dock: CarryDock | null, page: PageTarget[], strip: CarrySession<CarryTile>['strip'] = null): void {
+  if (getSession()) endSession();
+  const stage = carryStage();
+  const lead = items.find((f) => f.box)?.box ?? { x: 0, y: 0, w: 0, h: 0 };
+  const homes = items.slice(0, CARRY_HAND.shown).map((f) => poseOn(f.box ?? lead));
+  setCarryStage(stage, homes);
+  setTargetStates(page.map((f) => f.id), 'near');
+  setSession({ id: ++run, items, dock, page, strip, sectionId: at.sectionId });
 }
 
-/** The folder pictures on the page as places to fly to. */
-const picturesOf = (page: readonly PageFolder[]): DropPlace[] => page.map((f) => openPicture(`p:${f.id}`, f.picture));
+/** The target pictures on the page as places to fly to. */
+const picturesOf = (page: readonly PageTarget[]): DropPlace[] => page.map((f) => openPicture(`p:${f.id}`, f.picture));
 
 /**
  * A move that no finger made: from a menu, the select bar, or the Assistant.
- * The files lift off their rows and fly to the folder's card. Null when the
- * page cannot show it (the row or the folder is off the screen, or motion is
+ * The things lift off their rows and fly to the target's card. Null when the
+ * page cannot show it (the row or the target is off the screen, or motion is
  * still); the caller then moves them its own way.
  */
-export function flyFiles(keys: readonly string[], folderId: string): Promise<void> | null {
-  if (!area?.awake || area.still || folderSession()) return null;
-  const files = filesOf(area, keys).filter((f) => f.box);
-  const { folders } = pageOf(area);
-  const to = folders.find((f) => f.id === folderId);
-  if (files.length === 0 || !to) return null;
-  begin(area, files, null, folders);
+export function flyInto(keys: readonly string[], targetId: string): Promise<void> | null {
+  if (!area?.awake || area.still || getSession()) return null;
+  const items = itemsOf(area, keys).filter((f) => f.box);
+  const { targets } = pageOf(area);
+  const to = targets.find((f) => f.id === targetId);
+  if (items.length === 0 || !to) return null;
+  begin(area, items, null, targets);
   setRowStates(keys, 'gone');
-  setFolderStates([folderId], 'taking');
+  setTargetStates([targetId], 'taking');
   const landed = untilLanded();
-  runOnUI(startFlight)(folderStage(), `p:${folderId}`, openPicture(`p:${folderId}`, to.picture), SEND_LIFT_MS);
+  runOnUI(startFlight)(carryStage(), `p:${targetId}`, openPicture(`p:${targetId}`, to.picture), SEND_LIFT_MS);
   return landed;
 }
 
-/** Resolves once `flyFiles` can show the next files. */
-export const folderDragRest = folderStore.untilRest;
+/** Resolves once `flyInto` can show the next items. */
+export const carryRest = carryStore.untilRest;
 
-/** Undo: once the rows are back in the list, their files come out of the folder again. */
-export function flyFilesBack(keys: readonly string[], folderId: string): void {
+/** Undo: once the rows are back in the list, their things come out of the target again. */
+export function flyBackOut(keys: readonly string[], targetId: string): void {
   if (!area?.awake || area.still) return;
-  if (folderSession()) endSession();
+  if (getSession()) endSession();
   setRowStates(keys, 'out');
-  setFolderStates([folderId], 'taking');
+  setTargetStates([targetId], 'taking');
   const at = area;
   // The list lays the rows out first; their places are not known before.
   const go = (tries: number) => {
-    const files = filesOf(at, keys).filter((f) => f.box);
-    if (files.length === 0 && tries > 1) {
+    const items = itemsOf(at, keys).filter((f) => f.box);
+    if (items.length === 0 && tries > 1) {
       setTimeout(() => go(tries - 1), LAID_OUT_MS);
       return;
     }
-    const page = pageOf(at).folders;
-    const from = page.find((f) => f.id === folderId);
-    if (!from || files.length === 0) {
+    const page = pageOf(at).targets;
+    const from = page.find((f) => f.id === targetId);
+    if (!from || items.length === 0) {
       endSession();
       return;
     }
-    begin(at, files, null, page);
-    setRowStates(files.map((f) => f.key), 'out');
-    setFolderStates([folderId], 'taking');
-    runOnUI(startBack)(folderStage(), `p:${folderId}`, openPicture(`p:${folderId}`, from.picture));
+    begin(at, items, null, page);
+    setRowStates(items.map((f) => f.key), 'out');
+    setTargetStates([targetId], 'taking');
+    runOnUI(startBack)(carryStage(), `p:${targetId}`, openPicture(`p:${targetId}`, from.picture));
   };
   setTimeout(() => go(4), LAID_OUT_MS);
 }
 
 // ── The area ────────────────────────────────────────────────────────────────
 
-type Held = NonNullable<ReturnType<FolderDragSource['at']>>;
-/** The row that trembles under a finger: a file's, or a folder's card. */
-const heldKey = (at: Held): string | null => ('file' in at ? at.file : 'folder' in at ? folderKey(at.folder) : null);
+type Held = NonNullable<ReturnType<CarrySource['at']>>;
+/** The row that trembles under a finger: a thing's, or a target's card. */
+const heldKey = (at: Held): string | null => ('item' in at ? at.item : 'target' in at ? at.key : null);
 
 type MovingStyle = React.ComponentProps<typeof Animated.View>['style'];
 const HeldRowStyle = React.createContext<MovingStyle>(null);
 
-/** A list whose files can be held and carried. One gesture for all its rows. */
-export function FolderDragArea({ source, children }: { source: FolderDragSource; children: React.ReactNode }) {
+/** A list whose items can be held and carried. One gesture for all its rows. */
+export function CarryArea({ source, children }: { source: CarrySource; children: React.ReactNode }) {
   const { head } = source;
-  const [stage] = React.useState(folderStage);
+  const [stage] = React.useState(carryStage);
   const fn = useStableFns();
   const sectionId = useSectionId() ?? undefined;
   const still = useStillMotion();
@@ -362,12 +365,15 @@ export function FolderDragArea({ source, children }: { source: FolderDragSource;
     const later = setTimeout(() => lookAgain(here), LAID_OUT_MS);
     return () => clearTimeout(later);
   }, [here, source]);
+  // The page that is on the screen has it: the tabs keep their pages mounted, so the one opened last is not always the one in sight.
   React.useEffect(() => {
-    area = here;
+    if (awake) area = here;
+  }, [awake, here]);
+  React.useEffect(() => {
     return () => {
       if (area !== here) return;
-      if (folderSession()) endSession();
-      folderPeek.close('now');
+      if (getSession()) endSession();
+      lookInside.close('now');
       area = null;
     };
   }, [here]);
@@ -408,81 +414,81 @@ export function FolderDragArea({ source, children }: { source: FolderDragSource;
     if (!at) return;
     haptics.commit();
     if ('hold' in at) at.hold();
-    else if ('file' in at) carry(at.file);
+    else if ('item' in at) carry(at.item);
     else {
-      const inside = source.peek(at.folder);
+      const inside = source.look(at.target);
       if (!inside) return;
       const picture = shift(here, inside.picture);
-      setRowStates([folderKey(at.folder)], null);
-      folderPeek.open({ folder: { ...inside.folder, id: at.folder }, picture, files: inside.files, line: inside.line, fan: peekFan(picture, Math.max(1, inside.files.length), { width: Dimensions.get('window').width, top }) });
+      setRowStates([at.key], null);
+      lookInside.open({ target: inside.target, picture, items: inside.items, line: inside.line, fan: peekFan(picture, Math.max(1, inside.items.length), { width: Dimensions.get('window').width, top }) });
       peeking.value = true;
     }
   });
-  // The finger moved on with a folder held open: the folder itself comes along.
+  // The finger moved on with a target held open: the target itself comes along.
   const pickUp = fn('pickUp', () => {
     const at = on.current;
-    if (!at || !('folder' in at) || !source.file(folderKey(at.folder))) return;
-    if (!folderPeek.close('taken')) return;
+    if (!at || !('target' in at) || !source.item(at.key)) return;
+    if (!lookInside.close('taken')) return;
     haptics.select();
-    carry(folderKey(at.folder));
+    carry(at.key);
   });
   const carry = (key: string) => {
     area = here;
-    const files = filesOf(here, source.held(key));
-    if (files.length === 0) return;
-    const keys = files.map((f) => f.key);
-    const { folders, around } = pageOf(here, keys);
+    const items = itemsOf(here, source.held(key));
+    if (items.length === 0) return;
+    const keys = items.map((f) => f.key);
+    const { targets, around } = pageOf(here, keys);
     const { width, height } = Dimensions.get('window');
-    const dock = folders.length > 0 && foldersSeen(around, height) ? null : source.dock(keys);
+    const dock = targets.length > 0 && targetsSeen(around, height) ? null : source.dock(keys);
     // The dock comes up where the keyboard is.
     if (dock) Keyboard.dismiss();
-    begin(here, files, dock, folders, dropStrip(source.actions(keys), { left: 0, width, top }));
+    begin(here, items, dock, targets, dropStrip(source.tiles(keys), { left: 0, width, top }));
     setRowStates(keys, 'gone');
     if (dock) stage.barAway.value = withSpring(1, TABS_OUT);
     stage.lift.value = 0;
     stage.lift.value = still ? 1 : withSpring(1, LIFT);
-    stage.phase.value = FOLDER_PHASE.carry;
+    stage.phase.value = CARRY_PHASE.carry;
     carrying = true;
   };
   const letGo = fn('letGo', (under: string | null, x: number, y: number, moved: number, dropped: boolean) => {
     stopTimer();
     const at = on.current;
     on.current = null;
-    const session = folderSession();
-    folderPeek.close(still ? 'now' : 'back');
+    const session = getSession();
+    lookInside.close(still ? 'now' : 'back');
     if (!session) {
       const key = at && heldKey(at);
       if (key) setRowStates([key], null);
       return;
     }
     if (!carrying) return;
-    const keys = session.files.map((f) => f.key);
+    const keys = session.items.map((f) => f.key);
     const over = under ?? quickDropAt({ x, y }, { page: placesOf(session.page), docked: !!session.dock, mouse: false }, Dimensions.get('window').height);
-    const action = dropped ? dropActionOf(over) : null;
-    const tile = session.strip?.places.find((p) => p.id === over);
-    if (action && tile) {
+    const tileId = dropped ? dropTileOf(over) : null;
+    const place = session.strip?.places.find((p) => p.id === over);
+    if (tileId && place) {
       carrying = false;
       putStripAway();
       const home = untilLanded();
       if (still) endSession();
-      else runOnUI(action === 'bin' ? startBin : startHome)(stage, tile);
+      else runOnUI(session.strip?.tiles.find((t) => t.id === tileId)?.end === 'tile' ? startIntoTile : startHome)(stage, place);
       putDockAway();
-      source.onAction(keys, action, home);
+      source.onTile(keys, tileId, home);
       return;
     }
     if (dropped && over) {
       const id = over.slice(2);
       carrying = false;
       putStripAway();
-      setFolderStates([id], 'taking');
+      setTargetStates([id], 'taking');
       const landed = untilLanded();
       if (still) endSession();
-      else runOnUI(flyTo)(stage, over, picturesOf(session.page), session.dock?.folders.map((f) => f.id) ?? [], session.dock?.inner ?? false);
+      else runOnUI(flyTo)(stage, over, picturesOf(session.page), session.dock?.targets.map((f) => f.id) ?? [], session.dock?.inner ?? false);
       source.onDrop(keys, id, landed);
       return;
     }
     takeHome();
-    if (dropped && at && 'file' in at && moved < FOLDER_CARRY.stillPx) source.onMenu(at.file);
+    if (dropped && at && 'item' in at && moved < CARRY_HAND.stillPx) source.onMenu(at.item);
   });
 
   const pan = React.useMemo(
@@ -521,7 +527,7 @@ export function FolderDragArea({ source, children }: { source: FolderDragSource;
           stage.x.value = e.absoluteX;
           stage.y.value = e.absoluteY;
           stage.moved.value = Math.max(stage.moved.value, Math.hypot(e.translationX, e.translationY));
-          if (peeking.value && stage.moved.value > FOLDER_PEEK.leavePx) {
+          if (peeking.value && stage.moved.value > LOOK_INSIDE.leavePx) {
             peeking.value = false;
             runOnJS(pickUp)();
           }
@@ -554,16 +560,16 @@ export function FolderDragArea({ source, children }: { source: FolderDragSource;
   );
 }
 
-const CARRIED = { opacity: FOLDER_CARRY.leftOpacity };
+const CARRIED = { opacity: CARRY_HAND.leftOpacity };
 const OUT = { opacity: 0 };
 
-/** How much of a file's row shows, for a row that also moves its own opacity: a value that once moved wins over a plain style. */
-export function folderRowOpacity(style: MovingStyle): number {
+/** How much of a thing's row shows, for a row that also moves its own opacity: a value that once moved wins over a plain style. */
+export function carriedRowOpacity(style: MovingStyle): number {
   return style === CARRIED ? CARRIED.opacity : style === OUT ? OUT.opacity : 1;
 }
 
-/** What a file's row or a folder's card wears: it trembles while it is held, pales while it is carried and is empty until its file is back. Put it last on the row's own moving view, so a row needs no view of its own for it. */
-export function useFolderRowStyle(id: string | undefined): MovingStyle {
+/** What a thing's row or a target's card wears: it trembles while it is held, pales while it is carried and is empty until its thing is back. Put it last on the row's own moving view, so a row needs no view of its own for it. */
+export function useCarriedRowStyle(id: string | undefined): MovingStyle {
   const state = useRowState(id ?? '');
   const held = React.useContext(HeldRowStyle);
   if (!state) return null;
@@ -574,20 +580,20 @@ export function useFolderRowStyle(id: string | undefined): MovingStyle {
 // ── The layer over the app ──────────────────────────────────────────────────
 
 /** The tab bar steps down out of the dock's way, and comes back. */
-export function FolderDockAside({ children }: { children: React.ReactNode }) {
-  const [{ barAway }] = React.useState(folderStage);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: barAway.value * FOLDER_DOCK.tabsOutBy }] }));
+export function CarryAside({ children }: { children: React.ReactNode }) {
+  const [{ barAway }] = React.useState(carryStage);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: barAway.value * CARRY_DOCK.tabsOutBy }] }));
   return <Animated.View style={[{ zIndex: 30 }, style]}>{children}</Animated.View>;
 }
 
-/** Draws the carried files, the dock and what a held folder shows. Once, at the app's root, above everything but the toasts. */
-export function FolderDragHost() {
-  const session = useFolderSession();
+/** Draws the carried items, the dock and what a held target shows. Once, at the app's root, above everything but the toasts. */
+export function CarryHost() {
+  const session = useSession();
   return (
     <>
-      <FolderPeek />
+      <LookInside />
       {session && (
-        <SectionProvider sectionId={session.sectionId ?? 'documents'}>
+        <SectionProvider sectionId={session.sectionId ?? null}>
           <DragLayer key={session.id} />
         </SectionProvider>
       )}
@@ -596,12 +602,12 @@ export function FolderDragHost() {
 }
 
 function openInside(place: string): void {
-  const session = folderSession();
-  // It was on its way as the files went home: they stay out of every folder.
-  const dock = carrying && session && area ? area.source.inside(place.slice(2), session.files.map((f) => f.key)) : null;
+  const session = getSession();
+  // It was on its way as the things went home: they stay out of every target.
+  const dock = carrying && session && area ? area.source.inside(place.slice(2), session.items.map((f) => f.key)) : null;
   if (!session || !dock || dock.key === session.dock?.key) return;
   haptics.select();
-  const stage = folderStage();
+  const stage = carryStage();
   stage.rolled.value = 0;
   stage.grown.value = [];
   if (!session.dock) {
@@ -612,8 +618,8 @@ function openInside(place: string): void {
 }
 
 function DragLayer() {
-  const session = useFolderSession();
-  const [stage] = React.useState(folderStage);
+  const session = useSession();
+  const [stage] = React.useState(carryStage);
   const { bottom } = useSafeAreaInsets();
   const awake = useLoopsAwake();
   const { width, height } = Dimensions.get('window');
@@ -625,9 +631,9 @@ function DragLayer() {
   const dock = session?.dock ?? null;
   const page = session?.page;
   const strip = session?.strip?.places;
-  // Back with files in hand puts them back, before it takes the page anywhere.
+  // Back with items in hand puts them back, before it takes the page anywhere.
   // The newest listener is asked first, and the page may have added its own
-  // again as it drew its folders, so this one is added again after it.
+  // again as it drew its targets, so this one is added again after it.
   React.useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!carrying) return false;
@@ -648,58 +654,58 @@ function DragLayer() {
   }, []);
 
   const scene = React.useMemo(
-    (): CarryScene => ({ page: placesOf(page ?? []), strip, dock: dock?.folders.map((f) => f.id) ?? null, inner: dock?.inner ?? false, mouse: false }),
+    (): CarryScene => ({ page: placesOf(page ?? []), strip, dock: dock?.targets.map((f) => f.id) ?? null, inner: dock?.inner ?? false, mouse: false }),
     [page, strip, dock]
   );
   const frame = useFrameCallback((info) => {
     'worklet';
-    const event = folderFrame(stage, scene, FLY_EASE, info.timeSincePreviousFrame ?? 16);
+    const event = stageFrame(stage, scene, FLY_EASE, info.timeSincePreviousFrame ?? 16);
     if (event === null) return;
     const over = stage.over.value;
     if (event === 'over') {
       if (over !== null) runOnJS(tick)();
     } else if (event === 'rest') {
       if (over !== null) runOnJS(openInside)(over);
-    } else if (event === 'home' || event === 'back' || event === 'binned') runOnJS(wayDone)(id, event);
+    } else if (event === 'home' || event === 'back' || event === 'inTile') runOnJS(wayDone)(id, event);
     else {
       stage.gulp.value = 0;
-      stage.gulp.value = withTiming(1, { duration: FOLDER_FLIGHT.dustMs, easing: Easing.linear });
+      stage.gulp.value = withTiming(1, { duration: CARRY_FLIGHT.dustMs, easing: Easing.linear });
       runOnJS(commit)();
       if (event === 'in') runOnJS(wayDone)(id, 'in');
     }
   }, awake);
   React.useEffect(() => {
     frame.setActive(awake);
-    // The app went to the back with a file in hand: it stays where it was.
+    // The app went to the back with a thing in hand: it stays where it was.
     if (!awake) endSession();
   }, [awake, frame]);
 
   if (!session) return null;
-  const shown = session.files.slice(0, FOLDER_CARRY.shown);
+  const shown = session.items.slice(0, CARRY_HAND.shown);
   return (
     <View pointerEvents="none" style={FILL} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <FolderDocks dock={dock} width={width} bottom={bottom} />
+      <CarryDocks dock={dock} width={width} bottom={bottom} />
       {session.strip && <DropStrip spot={session.strip} />}
       <Dust />
       {shown.map((_, i) => {
         // The lead is drawn last, on top of the pile.
         const at = shown.length - 1 - i;
-        return <CarryCard key={shown[at].key} index={at} file={shown[at]} count={at === 0 ? session.files.length : 1} />;
+        return <CarryCard key={shown[at].key} index={at} item={shown[at]} count={at === 0 ? session.items.length : 1} />;
       })}
     </View>
   );
 }
 
-function CarryCard({ index, file, count }: { index: number; file: CarriedFile; count: number }) {
+function CarryCard({ index, item, count }: { index: number; item: CarriedItem; count: number }) {
   // Each style names only the values it follows, so it runs only for those.
-  const [{ poses, plans }] = React.useState(folderStage);
-  const float = useFloatStyle(FOLDER_CARD_CORNERS);
-  const { width, height } = FOLDER_CARRY.card;
-  const paper = FOLDER_FLIGHT.paper;
+  const [{ poses, plans }] = React.useState(carryStage);
+  const float = useFloatStyle(CARRY_CARD_CORNERS);
+  const { width, height } = CARRY_HAND.card;
+  const paper = CARRY_FLIGHT.paper;
   const place = useAnimatedStyle(() => {
     const pose = poses.value[index];
     if (!pose) return { opacity: 0 };
-    return { opacity: pose.paper === IN_FOLDER ? 0 : (pose.fade ?? 1), transform: [{ translateX: pose.x }, { translateY: pose.y }, { rotate: `${pose.lean}deg` }] };
+    return { opacity: pose.paper === GONE_IN ? 0 : (pose.fade ?? 1), transform: [{ translateX: pose.x }, { translateY: pose.y }, { rotate: `${pose.lean}deg` }] };
   }, [index]);
   const card = useAnimatedStyle(() => {
     const pose = poses.value[index];
@@ -717,26 +723,26 @@ function CarryCard({ index, file, count }: { index: number; file: CarriedFile; c
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }, place]}>
       <Animated.View className={float.className} style={[float.style, { position: 'absolute', left: -width / 2, top: -height / 2, width, height }, card]}>
-        <FileCardFace item={file} />
+        <CarryCardFace item={item} />
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', left: -paper.width / 2, top: -paper.height / 2 }, sheet]}>
-        <FilePaper item={file} width={paper.width} height={paper.height} />
+        {item.sheet(paper)}
       </Animated.View>
       {count > 1 && <Badge count={count} />}
     </Animated.View>
   );
 }
 
-/** How many files are in hand. It goes as they set off. */
+/** How many items are in hand. It goes as they set off. */
 function Badge({ count }: { count: number }) {
-  const [{ phase }] = React.useState(folderStage);
+  const [{ phase }] = React.useState(carryStage);
   const { pop, look } = useThemeMaterial();
   const { tints } = usePopPage();
   const at = useSharedValue(0);
   React.useEffect(() => {
     at.value = withSpring(1, BADGE);
   }, [at]);
-  const style = useAnimatedStyle(() => ({ opacity: withTiming(phase.value === FOLDER_PHASE.fly ? 0 : 1, { duration: 140, easing: Easing.out(Easing.quad) }), transform: [{ scale: at.value }] }));
+  const style = useAnimatedStyle(() => ({ opacity: withTiming(phase.value === CARRY_PHASE.fly ? 0 : 1, { duration: 140, easing: Easing.out(Easing.quad) }), transform: [{ scale: at.value }] }));
   return (
     <Animated.View
       className={pop ? undefined : 'bg-primary'}
@@ -749,21 +755,21 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-/** The ink that flies off the folder as it swallows a file. */
+/** The ink that flies off the target as it swallows a thing. */
 function Dust() {
-  const [stage] = React.useState(folderStage);
+  const [stage] = React.useState(carryStage);
   const { pop, look } = useThemeMaterial();
   if (!pop) return null;
   return (
     <>
-      {FOLDER_FLIGHT.dustAngles.map((angle) => (
+      {CARRY_FLIGHT.dustAngles.map((angle) => (
         <DustTick key={angle} angle={angle} stage={stage} colour={look.line} />
       ))}
     </>
   );
 }
 
-function DustTick({ angle, stage, colour }: { angle: number; stage: FolderStage; colour: string }) {
+function DustTick({ angle, stage, colour }: { angle: number; stage: CarryStage; colour: string }) {
   const { plans, gulp, landed } = stage;
   const style = useAnimatedStyle(() => {
     const plan = plans.value[0];
@@ -771,12 +777,12 @@ function DustTick({ angle, stage, colour }: { angle: number; stage: FolderStage;
     if (!plan || t >= 1 || landed.value === 0) return { opacity: 0 };
     const p = 1 - (1 - t) * (1 - t);
     const k = plan.size;
-    // The folder's foot: the paper's spot is 10 k above its top, and it is 62 / 76 as tall as it is wide.
-    const w = k * 76 * (1 + FOLDER_OPEN.grow);
+    // The target's foot: the paper's spot is 10 k above its top, and it is 62 / 76 as tall as it is wide.
+    const w = k * 76 * (1 + CARRY_OPEN.grow);
     const y = plan.to.y + 10 * k + ((w * 62) / 76) * 0.96;
     return {
       opacity: 1 - p * p,
-      transform: [{ translateX: plan.to.x }, { translateY: y }, { rotate: `${angle}deg` }, { translateX: FOLDER_FLIGHT.dustFrom * k + FOLDER_FLIGHT.dustBy * p }, { scaleX: 1 - 0.7 * p }],
+      transform: [{ translateX: plan.to.x }, { translateY: y }, { rotate: `${angle}deg` }, { translateX: CARRY_FLIGHT.dustFrom * k + CARRY_FLIGHT.dustBy * p }, { scaleX: 1 - 0.7 * p }],
     };
   }, [angle]);
   return <Animated.View style={[{ position: 'absolute', left: -7, top: -1.5, width: 14, height: 3, borderRadius: 2, backgroundColor: colour }, style]} />;

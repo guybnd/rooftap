@@ -1,14 +1,16 @@
-// What the Documents list tells the shared folder drag (ui FolderDragArea,
+// What the Documents list tells the shared drag (ui CarryArea,
 // HOUP-1129): what is under a finger, where each file and folder card is, and
 // which folders the dock holds. Only asked while a finger rests on the list,
 // so scrolling costs nothing.
 import * as React from 'react';
 import type { FlashListRef } from '@shopify/flash-list';
 import {
+  DROP_ACTIONS,
   dockFolders,
   dragItems,
   folderCards,
   folderIdOfKey,
+  folderKey,
   foldersInParent,
   likelyFolder,
   MY_FILES_VIEW,
@@ -16,14 +18,15 @@ import {
   type DocumentFolder,
   type DragBox,
   type DragItemsInput,
+  type DropAction,
   type DropStripActions,
   type FolderCardFacts,
-  type FolderDock,
+  type CarryDock,
   type UnifiedDocument,
   todayISO,
 } from '@homeup/core';
-import { FOLDER_CARD_GAP, folderCardPictureBox, PIN_GAP, useThemeMaterial, type FolderDragSource, type RowPos } from '@homeup/ui';
-import { FileText } from '@homeup/ui/src/icons';
+import { docFace, FOLDER_CARD_GAP, folderCardPictureBox, folderTarget, PIN_GAP, useThemeMaterial, type CarrySource, type LeadingTileIcon, type RowPos } from '@homeup/ui';
+import { Bell, FileText, Lock, Share2, Trash2 } from '@homeup/ui/src/icons';
 import { rowsTop } from '@/components/page-scroll';
 import { DOC_TYPE_GLYPH } from './doc-type-glyph';
 
@@ -40,6 +43,8 @@ export type DocRow =
   | { kind: 'more'; id: string; total: number; of: 'folders' | 'pinned files' }
   | { kind: 'doc'; id: string; doc: UnifiedDocument; pos: RowPos };
 
+const DROP_ICONS: Record<DropAction, LeadingTileIcon> = { share: Share2, remind: Bell, justMe: Lock, bin: Trash2 };
+
 /** The list's side padding. */
 export const LIST_PAD = 16;
 
@@ -47,7 +52,7 @@ const inside = (box: DragBox, x: number, y: number) => x >= box.x && x <= box.x 
 
 export interface FileDragOptions extends Omit<DragItemsInput, 'iconOf'> {
   list: React.RefObject<FlashListRef<DocRow> | null>;
-  head: FolderDragSource['head'];
+  head: CarrySource['head'];
   rows: readonly DocRow[];
   /** The open folder; null at the top and while a search spans every folder. */
   openId: string | null;
@@ -56,7 +61,7 @@ export interface FileDragOptions extends Omit<DragItemsInput, 'iconOf'> {
   onMenu: (doc: UnifiedDocument) => void;
 }
 
-export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items }: FileDragOptions): FolderDragSource {
+export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items }: FileDragOptions): CarrySource {
   const { pop } = useThemeMaterial();
   const { docs, folders, filing: { select } } = items;
   const { held, item, peek, canDrop, onDrop } = dragItems({ ...items, iconOf: (doc) => DOC_TYPE_GLYPH[doc.docType] ?? FileText });
@@ -83,9 +88,9 @@ export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items 
       return row.kind === 'cards' && box ? cardsOf(row, box).map((c) => ({ ...c, row: box })) : [];
     });
   };
-  const dockOf = (key: string, shown: DocumentFolder[], bestId: string | null, inner: boolean): FolderDock => ({
+  const dockOf = (key: string, shown: DocumentFolder[], bestId: string | null, inner: boolean): CarryDock => ({
     key,
-    folders: folderCards({ shown, folders, documents: docs as UnifiedDocument[], myFiles: 0, today: todayISO() }),
+    targets: folderCards({ shown, folders, documents: docs as UnifiedDocument[], myFiles: 0, today: todayISO() }).map(folderTarget),
     bestId,
     inner,
   });
@@ -99,35 +104,35 @@ export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items 
         if (!box || box.y > y) return null;
         if (!inside(box, x, y)) continue;
         const row = rows[i];
-        if (row.kind === 'doc') return { file: row.id };
+        if (row.kind === 'doc') return { item: row.id };
         if (row.kind === 'pins') {
           const pin = row.files[Math.floor((x - box.x) / ((box.w + PIN_GAP) / PINS_ACROSS))];
           return pin ? { hold: () => onMenu(pin) } : null;
         }
         const card = row.kind === 'cards' ? cardsOf(row, box).find((c) => inside(c.box, x, y)) : undefined;
-        return card ? { folder: card.id } : null;
+        return card ? { target: card.id, key: folderKey(card.id) } : null;
       }
       return null;
     },
     held,
-    file: (key) => {
+    item: (key) => {
       const face = item(key);
       if (!face) return null;
       const folder = folderIdOfKey(key);
       const index = rows.findIndex((r) => r.id === key);
       const box = folder ? cardsInView().find((c) => c.id === folder)?.box : index < 0 ? null : boxes()(index);
-      return { ...face, box: box ?? null };
+      return { ...docFace(face), box: box ?? null };
     },
-    peek: (id) => {
+    look: (id) => {
       const at = cardsInView().find((c) => c.id === id);
       const inside = at && peek(id);
-      return inside ? { ...inside, picture: folderCardPictureBox(at.box, pop) } : null;
+      return inside ? { target: folderTarget({ ...inside.folder, id, name: '' }), items: inside.files.map(docFace), line: inside.line, picture: folderCardPictureBox(at.box, pop) } : null;
     },
     page: (keys) => {
       const cards = cardsInView();
       const last = cards.at(-1)?.row;
       return {
-        folders: cards.filter((c) => c.id !== MY_FILES_VIEW && (!keys || canDrop(keys, c.id))).map(({ id, box }) => ({ id, card: box, picture: folderCardPictureBox(box, pop) })),
+        targets: cards.filter((c) => c.id !== MY_FILES_VIEW && (!keys || canDrop(keys, c.id))).map(({ id, box }) => ({ id, card: box, picture: folderCardPictureBox(box, pop) })),
         around: last ? { ...cards[0].row, h: last.y + last.h - cards[0].row.y } : null,
       };
     },
@@ -143,8 +148,8 @@ export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items 
       return folder && kids.length > 0 ? dockOf(`in:${id}`, [folder, ...kids], null, true) : null;
     },
     onDrop,
-    actions: strip.offer,
-    onAction: strip.run,
+    tiles: (keys) => strip.offer(keys).map((action) => ({ ...DROP_ACTIONS[action], Icon: DROP_ICONS[action] })),
+    onTile: (keys, tile, home) => strip.run(keys, tile as DropAction, home),
     onMenu: (key) => {
       const doc = byKey(key);
       if (!doc) return;

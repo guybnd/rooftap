@@ -6,10 +6,10 @@
 import type { ComponentProps } from "react";
 import { folderCardLine, isPopTheme, type FolderFace } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
-import { DRAG_HANDLE } from "@/components/ui/folder-drag";
+import { DRAG_HANDLE } from "@/components/ui/carry";
 import { FolderBell } from "@/components/ui/folder-bell";
 import { FolderPlaceLine, FolderPlacePicture } from "@/components/ui/folder-motion";
-import { useFolderPaint } from "@/components/ui/folder-picture";
+import { useTilePaint } from "@/hooks/use-tile-paint";
 import { stickerAttrs } from "@/components/ui/sticker";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export interface FolderCardProps extends FolderFace, Omit<ComponentProps<"button
 export function FolderCard({ id, icon, colour, name, line, expires, filled, className, style, ...props }: FolderCardProps) {
   const { theme } = useTheme();
   const pop = isPopTheme(theme);
-  const paint = useFolderPaint(colour);
+  const paint = useTilePaint(colour);
   return (
     <button
       type="button"

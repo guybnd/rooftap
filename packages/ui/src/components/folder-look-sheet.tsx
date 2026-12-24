@@ -4,132 +4,44 @@
 // tap does is core's useFolderLookSheet. Web twin:
 // apps/web/src/components/documents/folder-look-sheet.tsx.
 import * as React from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { View } from 'react-native';
 import {
-  FOLDER_COLOURS,
-  FOLDER_ICONS,
-  FOLDER_ICON_LABELS,
-  FOLDER_TONES,
-  popSpring,
-  springPhysics,
+  FOLDER_PICTURES,
   useFolderLookSheet,
-  type FolderColour,
-  type FolderFace,
+  type TileColour,
   type FolderIcon,
   type FolderLookSheetProps,
 } from '@homeup/core';
-import { Check, Sparkles } from '../icons';
-import * as haptics from '../lib/haptics';
-import { PopOffBlock } from '../theme/pop-ink';
-import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { Sparkles } from '../icons';
 import { usePopRowRule } from '../theme/sketch';
 import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Button } from './button';
-import { FolderGlyph, FolderPicture, useFolderPaint } from './folder-picture';
+import { FolderGlyph, FolderPicture } from './folder-picture';
 import { Input } from './input';
+import { ColourPicker, IconPicker, JumpsOnChange } from './look-picker';
 import { PickChip } from './pick-chip';
-import { useStickerStyle } from './sticker';
 import { Switch } from './switch';
 import { Text } from './text';
 
-const POP_IN = springPhysics(popSpring(0.8, 0.45));
-const COLUMNS = 7;
-const GAP = 7;
-
-/** The folder as it will look, with a small jump each time its face changes. */
-function BigFolder({ icon, colour }: FolderFace) {
-  const still = useStillMotion();
-  const scale = useSharedValue(1);
-  const first = React.useRef(true);
-  React.useEffect(() => {
-    if (first.current || still) {
-      first.current = false;
-      return;
-    }
-    scale.value = 0.72;
-    scale.value = withSpring(1, POP_IN);
-  }, [icon, colour, still, scale]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return (
-    <Animated.View style={style}>
-      <FolderPicture icon={icon} colour={colour} size={112} />
-    </Animated.View>
-  );
-}
-
-const ICON_CORNERS = { borderTopLeftRadius: 13, borderTopRightRadius: 15, borderBottomRightRadius: 12, borderBottomLeftRadius: 16 } as const;
-
-const IconButton = React.memo(function IconButton({ icon, picked: colour, onPick }: { icon: FolderIcon; /** The folder's colour when this is its picture. */ picked: FolderColour | null; onPick: (icon: FolderIcon) => void }) {
-  const { look, pop } = useThemeMaterial();
-  const on = colour !== null;
-  const paint = useFolderPaint(colour ?? FOLDER_COLOURS[0]);
-  const sticker = useStickerStyle({ fill: paint.fill, drop: pop ? 's' : 'none', line: pop ? undefined : 0, shape: ICON_CORNERS });
-  return (
-    <Pressable
-      onPress={() => onPick(icon)}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={FOLDER_ICON_LABELS[icon]}
-      className={on ? 'items-center justify-center' : 'items-center justify-center bg-muted'}
-      // Seven across: the gaps come out of the row, the rest is shared.
-      style={[{ width: `${100 / COLUMNS}%`, aspectRatio: 1, flexShrink: 1, flexGrow: 1, flexBasis: 0 }, ICON_CORNERS, on ? sticker : null]}
-    >
-      <PopOffBlock>
-        <FolderGlyph icon={icon} size={20} color={on ? paint.ink : look.text} />
-      </PopOffBlock>
-    </Pressable>
-  );
-});
-
-const COLOUR_CORNERS = { borderTopLeftRadius: 10, borderTopRightRadius: 13, borderBottomRightRadius: 9, borderBottomLeftRadius: 14 } as const;
-
-const ColourButton = React.memo(function ColourButton({ colour, on, onPick }: { colour: FolderColour; on: boolean; onPick: (colour: FolderColour) => void }) {
-  const { pop } = useThemeMaterial();
-  const paint = useFolderPaint(colour);
-  // The soft looks fill a folder with a tint too faint to tell ten apart by,
-  // so their swatches wear the strong shade.
-  const [fill, tick] = pop ? [paint.fill, paint.ink] : [paint.ink, paint.fill];
-  const sticker = useStickerStyle({ fill, drop: 'none', line: pop ? undefined : 0, shape: COLOUR_CORNERS });
-  return (
-    <Pressable
-      onPress={() => onPick(colour)}
-      // 30 px to the eye, 44 to the finger.
-      hitSlop={{ top: 7, bottom: 7, left: 2, right: 2 }}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={FOLDER_TONES[colour].label}
-      style={[sticker, { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }]}
-    >
-      {on ? <Check size={15} color={tick} strokeWidth={2.6} /> : null}
-    </Pressable>
-  );
-});
-
-const ICON_ROWS: (readonly FolderIcon[])[] = Array.from({ length: Math.ceil(FOLDER_ICONS.length / COLUMNS) }, (_, i) => FOLDER_ICONS.slice(i * COLUMNS, (i + 1) * COLUMNS));
+const folderGlyph = (icon: FolderIcon, color: string) => <FolderGlyph icon={icon} size={20} color={color} />;
 
 function FolderLookSheetView(props: FolderLookSheetProps) {
   const { open, onOpenChange, folder, looks } = props;
   const sheet = useFolderLookSheet(props);
   const { change } = sheet;
   const rule = usePopRowRule();
-  const pickIcon = React.useCallback(
-    (icon: FolderIcon) => {
-      haptics.select();
-      change({ type: 'icon', icon });
-    },
-    [change]
-  );
-  const pickColour = React.useCallback((colour: FolderColour) => {
-    haptics.select();
-    change({ type: 'colour', colour });
-  }, [change]);
+  const pickIcon = React.useCallback((icon: FolderIcon) => change({ type: 'icon', icon }), [change]);
+  const pickColour = React.useCallback((colour: TileColour) => change({ type: 'colour', colour }), [change]);
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange}>
       <View className="px-4 pb-6">
         <View className="flex-row items-center" style={{ gap: 18, marginBottom: 12 }}>
-          {looks ? <BigFolder {...sheet.face} /> : null}
+          {looks ? (
+            <JumpsOnChange of={`${sheet.face.icon} ${sheet.face.colour}`}>
+              <FolderPicture {...sheet.face} size={112} />
+            </JumpsOnChange>
+          ) : null}
           <View className="min-w-0 flex-1 gap-2">
             <Text accessibilityRole="header" className="text-base font-semibold text-foreground">
               {sheet.title}
@@ -150,21 +62,8 @@ function FolderLookSheetView(props: FolderLookSheetProps) {
         {looks ? (
           <>
             <PickChip role="switch" Icon={Sparkles} label="Automatic" on={sheet.automatic} onPress={() => change({ type: 'automatic' })} />
-            <View accessibilityRole="radiogroup" accessibilityLabel="Picture" style={{ gap: GAP, marginVertical: 10 }}>
-              {ICON_ROWS.map((row) => (
-                <View key={row[0]} className="flex-row" style={{ gap: GAP }}>
-                  {row.map((icon) => (
-                    // Only the picked one wears the colour, so a new colour draws one button again, not 21.
-                    <IconButton key={icon} icon={icon} picked={sheet.face.icon === icon ? sheet.face.colour : null} onPick={pickIcon} />
-                  ))}
-                </View>
-              ))}
-            </View>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Colour" className="flex-row justify-between">
-              {FOLDER_COLOURS.map((colour) => (
-                <ColourButton key={colour} colour={colour} on={sheet.face.colour === colour} onPick={pickColour} />
-              ))}
-            </View>
+            <IconPicker icons={FOLDER_PICTURES} draw={folderGlyph} picked={sheet.face.icon} colour={sheet.face.colour} onPick={pickIcon} />
+            <ColourPicker picked={sheet.face.colour} onPick={pickColour} />
             {sheet.expirySwitch ? (
               <View className="flex-row items-center border-t border-border" style={[{ minHeight: 54, marginTop: 12, gap: 10 }, rule]}>
                 <Text className="min-w-0 flex-1 text-sm font-semibold text-foreground">{sheet.expirySwitch.label}</Text>

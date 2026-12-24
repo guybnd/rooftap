@@ -67,8 +67,8 @@ import {
   withSheetPresence,
   HeadText,
   HeadView,
-  folderRowOpacity,
-  useFolderRowStyle,
+  carriedRowOpacity,
+  useCarriedRowStyle,
   useRedrawOnScreen,
 } from '@homeup/ui';
 import { DOC_TYPE_GLYPH } from './doc-type-glyph';
@@ -176,7 +176,7 @@ export function FolderCardPair({
   /** The folder a file was just put in. */
   receivingId: string | null;
   onOpen: (id: string) => void;
-  /** For a screen reader; a finger's hold looks inside (FolderDragArea). */
+  /** For a screen reader; a finger's hold looks inside (CarryArea). */
   onMenu: (id: string) => void;
 }) {
   return (
@@ -202,7 +202,7 @@ export function FolderCardPair({
 /** Pinned files side by side (HOUP-1138). A short last row keeps its thirds. */
 export const PinnedRow = memoRow(PinnedRowView);
 
-function PinnedRowView({ files, ticked, onOpen, onMenu }: { files: readonly UnifiedDocument[]; /** Select mode's ticked files; null outside it. */ ticked: ReadonlySet<string> | null; onOpen: (doc: UnifiedDocument) => void; /** For a screen reader; a finger's hold is the list's (FolderDragArea). */ onMenu: (doc: UnifiedDocument) => void }) {
+function PinnedRowView({ files, ticked, onOpen, onMenu }: { files: readonly UnifiedDocument[]; /** Select mode's ticked files; null outside it. */ ticked: ReadonlySet<string> | null; onOpen: (doc: UnifiedDocument) => void; /** For a screen reader; a finger's hold is the list's (CarryArea). */ onMenu: (doc: UnifiedDocument) => void }) {
   return (
     <View className="flex-row" style={{ gap: PIN_GAP, marginBottom: PIN_GAP }}>
       {files.map((doc) => (
@@ -367,8 +367,8 @@ export function MoveMotion({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const carried = useFolderRowStyle(fileId);
-  const shows = folderRowOpacity(carried);
+  const carried = useCarriedRowStyle(fileId);
+  const shows = carriedRowOpacity(carried);
   const opacity = useSharedValue(shows);
   const scale = useSharedValue(1);
   const lift = useSharedValue(0);
@@ -427,7 +427,7 @@ export function MoveMotion({
 
 /** A file's row that left the list: the gap closes over it. It starts as pale as it was when it left. Give it `key={item.id}`. */
 export function ClosingFileGap({ fileId, exited, ...box }: { fileId: string; /** The row that has just played its own exit (`leavingKey`). */ exited: React.RefObject<string | null> } & Omit<React.ComponentProps<typeof ClosingGap>, 'opacity'>) {
-  const shows = folderRowOpacity(useFolderRowStyle(fileId));
+  const shows = carriedRowOpacity(useCarriedRowStyle(fileId));
   // Kept: its file may land before the gap is closed.
   const [opacity] = React.useState(() => (exited.current === fileId ? 0 : shows));
   return <ClosingGap {...box} opacity={opacity} />;

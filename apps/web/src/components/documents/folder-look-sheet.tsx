@@ -4,97 +4,24 @@
 // 2026): the folder drawn large, its name, an Automatic chip, 21 pictures and
 // ten colours. What each tap does is core's useFolderLookSheet. Phone twin:
 // FolderLookSheet in @homeup/ui.
-import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import {
-  FOLDER_COLOURS,
-  FOLDER_ICONS,
-  FOLDER_ICON_LABELS,
-  FOLDER_TONES,
-  isPopTheme,
-  popSpring,
-  springCss,
+  FOLDER_PICTURES,
   useFolderLookSheet,
-  type FolderColour,
-  type FolderFace,
-  type FolderIcon,
   type FolderLookSheetProps,
 } from "@homeup/core";
-import { useTheme } from "@/components/theme-provider";
 import { CardSheet } from "@/components/ui/card-sheet";
 import { Button } from "@/components/ui/button";
-import { FolderGlyph, FolderPicture, useFolderPaint } from "@/components/ui/folder-picture";
-import { Check, Sparkles } from "@/components/ui/icons";
+import { FolderGlyph, FolderPicture } from "@/components/ui/folder-picture";
+import { Sparkles } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { PickChip, QUIET_FILL } from "@/components/ui/pick-chip";
-import { stickerAttrs } from "@/components/ui/sticker";
+import { ColourPicker, IconPicker, JumpsOnChange } from "@/components/ui/look-picker";
+import { PickChip } from "@/components/ui/pick-chip";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-
-const POP_IN = springCss(popSpring(0.8, 0.45));
-
-/** The folder as it will look, with a small jump each time its face changes. */
-function BigFolder({ icon, colour }: FolderFace) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    ref.current?.animate?.([{ transform: "scale(0.72)" }, { transform: "none" }], { duration: POP_IN.ms, easing: POP_IN.easing });
-  }, [icon, colour]);
-  return (
-    <span ref={ref} className="shrink-0">
-      <FolderPicture icon={icon} colour={colour} size={112} />
-    </span>
-  );
-}
-
-function IconButton({ icon, colour, on, pop, onPick }: { icon: FolderIcon; colour: FolderColour; on: boolean; pop: boolean; onPick: () => void }) {
-  const paint = useFolderPaint(colour);
-  const box = "grid aspect-square place-items-center rounded-[13px_15px_12px_16px] border-[2.5px] border-transparent";
-  const picked: CSSProperties = { backgroundColor: paint.fill, color: paint.ink, ...(pop ? { borderColor: paint.ink } : null) };
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      aria-label={FOLDER_ICON_LABELS[icon]}
-      title={FOLDER_ICON_LABELS[icon]}
-      onClick={onPick}
-      {...(on ? stickerAttrs({ drop: "s" }, box, picked) : { className: cn(box, QUIET_FILL) })}
-    >
-      <FolderGlyph icon={icon} />
-    </button>
-  );
-}
-
-function ColourButton({ colour, on, pop, onPick }: { colour: FolderColour; on: boolean; pop: boolean; onPick: () => void }) {
-  const paint = useFolderPaint(colour);
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      aria-label={FOLDER_TONES[colour].label}
-      title={FOLDER_TONES[colour].label}
-      onClick={onPick}
-      // 30 px to the eye, 44 to the finger.
-      className="relative grid size-[30px] place-items-center rounded-[10px_13px_9px_14px] after:absolute after:-inset-x-0.5 after:-inset-y-[7px]"
-      // The soft looks fill a folder with a tint too faint to tell ten apart by,
-      // so their swatches wear the strong shade.
-      style={pop ? { backgroundColor: paint.fill, color: paint.ink, border: `2.5px solid ${paint.ink}` } : { backgroundColor: paint.ink, color: paint.fill }}
-    >
-      {on && <Check className="size-[15px]" strokeWidth={2.6} />}
-    </button>
-  );
-}
 
 function FolderLookForm({ focusAt, typing, ...props }: FolderLookSheetProps & { focusAt: RefObject<HTMLElement | null>; typing: boolean }) {
   const { onOpenChange, looks } = props;
   const sheet = useFolderLookSheet(props);
-  const pop = isPopTheme(useTheme().theme);
   return (
     <form
       className="px-4 pb-2 pt-1 sm:p-5"
@@ -104,7 +31,11 @@ function FolderLookForm({ focusAt, typing, ...props }: FolderLookSheetProps & { 
       }}
     >
       <div className="mb-3 flex items-center gap-[18px]">
-        {looks && <BigFolder {...sheet.face} />}
+        {looks && (
+          <JumpsOnChange of={`${sheet.face.icon} ${sheet.face.colour}`}>
+            <FolderPicture {...sheet.face} size={112} />
+          </JumpsOnChange>
+        )}
         <div className="min-w-0 flex-1 space-y-2">
           <h2 ref={typing ? undefined : (focusAt as RefObject<HTMLHeadingElement | null>)} tabIndex={-1} className="text-base font-semibold text-foreground outline-none">
             {sheet.title}
@@ -124,16 +55,8 @@ function FolderLookForm({ focusAt, typing, ...props }: FolderLookSheetProps & { 
       {looks && (
         <>
           <PickChip role="switch" Icon={Sparkles} label="Automatic" on={sheet.automatic} onClick={() => sheet.change({ type: "automatic" })} />
-          <div role="radiogroup" aria-label="Picture" className="my-2.5 grid grid-cols-7 gap-[7px]">
-            {FOLDER_ICONS.map((icon) => (
-              <IconButton key={icon} icon={icon} colour={sheet.face.colour} on={sheet.face.icon === icon} pop={pop} onPick={() => sheet.change({ type: "icon", icon })} />
-            ))}
-          </div>
-          <div role="radiogroup" aria-label="Colour" className="flex justify-between">
-            {FOLDER_COLOURS.map((colour) => (
-              <ColourButton key={colour} colour={colour} on={sheet.face.colour === colour} pop={pop} onPick={() => sheet.change({ type: "colour", colour })} />
-            ))}
-          </div>
+          <IconPicker icons={FOLDER_PICTURES} draw={(icon) => <FolderGlyph icon={icon} />} picked={sheet.face.icon} colour={sheet.face.colour} onPick={(icon) => sheet.change({ type: "icon", icon })} />
+          <ColourPicker picked={sheet.face.colour} onPick={(colour) => sheet.change({ type: "colour", colour })} />
           {sheet.expirySwitch && (
             <label className="mt-3 flex min-h-[54px] cursor-pointer items-center gap-2.5 border-t text-sm font-semibold">
               <span className="min-w-0 flex-1">{sheet.expirySwitch.label}</span>

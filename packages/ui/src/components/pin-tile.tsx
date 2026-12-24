@@ -24,7 +24,7 @@ export interface PinTileProps {
   hue: SectionHue;
   Icon: LeadingTileIcon;
   onPress: () => void;
-  /** The file's menu, for a screen reader. A finger's hold is the list's (FolderDragArea), which times it on the UI thread. */
+  /** The file's menu, for a screen reader. A finger's hold is the list's (CarryArea), which times it on the UI thread. */
   onLongPress: () => void;
 }
 

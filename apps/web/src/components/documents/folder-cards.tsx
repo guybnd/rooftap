@@ -5,16 +5,16 @@
 // before "Show all". A click opens a folder and a hold looks inside it
 // (HOUP-1135); a right-click or the button a mouse brings up gives its menu, as
 // an open folder's own button does. Files dropped on a card go in it, and a
-// card can be dragged into another (folder-drag.tsx).
+// card can be dragged into another (carry.tsx).
 // Which cards and what they say is core folderCards. Phone twin:
 // FolderCardPair in the app's folder-ui.tsx.
 import { useEffect, useRef, useState } from "react";
 import { cappedCards, folderCards, folderKey, folderRowMenu, MY_FILES_VIEW, type DocumentFolder, type FolderCardFacts, type FolderCardsInput, useToday } from "@homeup/core";
 import { Button } from "@/components/ui/button";
 import { FolderCard } from "@/components/ui/folder-card";
-import { dragItem, dropPlace, peekFolder, useCarriedClass } from "@/components/ui/folder-drag";
+import { dragTarget, dropPlace, holdTarget, useCarriedClass } from "@/components/ui/carry";
 import { MoreHorizontal } from "@/components/ui/icons";
-import { useFolderPaint } from "@/components/ui/folder-picture";
+import { useTilePaint } from "@/hooks/use-tile-paint";
 import { useRowContextMenu } from "@/components/ui/row-context-menu";
 import { cn } from "@/lib/utils";
 import { DocumentsSectionLabel, rowMotionClass } from "./folder-browser";
@@ -66,13 +66,13 @@ function Card({
   // "My files" is a view, not a folder: no menu, and nothing is dropped into it.
   const isFolder = !!onMenuAt;
   const carried = useCarriedClass(folderKey(card.id));
-  const { ink, text, fill } = useFolderPaint(face.colour);
+  const { ink, text, fill } = useTilePaint(face.colour);
   return (
     <div
       data-folder={card.id}
       onContextMenu={onContextMenu}
-      {...peekFolder(card.id)}
-      {...(isFolder && { ...dragItem(folderKey(card.id)), ...dropPlace("p", card.id) })}
+      {...holdTarget(card.id)}
+      {...(isFolder && { ...dragTarget(folderKey(card.id)), ...dropPlace("p", card.id) })}
       className={cn("group relative min-w-0 select-none [-webkit-touch-callout:none]", rowMotionClass(motion), motion === "receiving" && "bg-transparent", carried)}
     >
       <FolderCard

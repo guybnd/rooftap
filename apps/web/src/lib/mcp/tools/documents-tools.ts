@@ -5,7 +5,7 @@ import {
   ASSISTANT_UPLOAD_MAX_BYTES,
   ASSISTANT_UPLOAD_MAX_LABEL,
   DOCUMENT_TEXT_PAGE_CHARS,
-  FOLDER_COLOURS,
+  TILE_COLOURS,
   FOLDER_ICONS,
   LINK_UPLOAD_MAX_LABEL,
   addDaysISO,
@@ -351,7 +351,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     .partial();
   const LOOK = {
     icon: z.enum(FOLDER_ICONS).nullable().optional().describe("The folder's picture. Leave it out for automatic (from the name); null puts it back to automatic."),
-    colour: z.enum(FOLDER_COLOURS).nullable().optional().describe("The folder's colour, automatic in the same way."),
+    colour: z.enum(TILE_COLOURS).nullable().optional().describe("The folder's colour, automatic in the same way."),
   };
 
   tool(

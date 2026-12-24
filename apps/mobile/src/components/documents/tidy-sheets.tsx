@@ -8,7 +8,7 @@ import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { documentTypeHue, tidiedWords, useTidyFile, type TidiedFile, type TidyChoice, type TidyField, type TidyFile, type TidyFileLine, type TidyFileOptions, type TidyList, TIDY_PAPER_LOOK } from '@homeup/core';
+import { documentTypeHue, tidiedWords, useTidyFile, type TidyChoice, type TidyField, type TidyFile, type TidyFileLine, type TidyFileOptions, type TidyList, TIDY_PAPER_LOOK } from '@homeup/core';
 import { Check, FolderPlus, Pencil, Sparkles, Undo2 } from '@homeup/ui/src/icons';
 import {
   AskLine,
@@ -20,91 +20,22 @@ import {
   haptics,
   Input,
   LeadingTile,
-  ListGroup,
-  ListItem,
-  ListItemContent,
-  ListItemLeading,
-  ListItemMeta,
-  ListItemTitle,
-  ListItemTrailing,
   PickChip,
   Sticker,
   TagInput,
   Text,
+  UndoListSheet,
   cn,
   usePopRowRule,
   withSheetPresence,
 } from '@homeup/ui';
 import { DOC_TYPE_GLYPH } from './doc-type-glyph';
 
-function TidiedRow({ file, onUndo }: { file: TidiedFile; onUndo: () => void }) {
-  return (
-    <ListItem className="items-center px-0">
-      <ListItemLeading>
-        <LeadingTile hue={documentTypeHue(file.docType)} Icon={DOC_TYPE_GLYPH[file.docType] ?? DOC_TYPE_GLYPH.other} size="md" />
-      </ListItemLeading>
-      <ListItemContent className={file.undone ? 'opacity-50' : undefined}>
-        <ListItemTitle numberOfLines={1}>{file.title}</ListItemTitle>
-        <ListItemMeta>
-          <Text numberOfLines={1} className="text-caption text-muted-foreground">
-            {tidiedWords(file)}
-          </Text>
-        </ListItemMeta>
-      </ListItemContent>
-      <ListItemTrailing>
-        <Button variant="outline" size="sm" disabled={file.undone} accessibilityLabel={`Undo ${file.title}`} onPress={onUndo}>
-          {file.undone ? 'Undone' : 'Undo'}
-        </Button>
-      </ListItemTrailing>
-    </ListItem>
-  );
-}
-
-function TidyListSheetView({ open, list }: { open: boolean; list: TidyList }) {
-  const rule = usePopRowRule();
-  return (
-    <BottomSheet open={open} onOpenChange={(next) => !next && list.close()} className="max-h-[85%]">
-      <View className="shrink px-4 pb-6">
-        <Text accessibilityRole="header" className="pb-2 font-heading text-lg text-foreground">
-          {list.title}
-        </Text>
-        <BottomSheetScrollView className="shrink">
-          <ListGroup bordered={false} className="border-t border-border" style={rule}>
-            {list.files.map((file) => (
-              <TidiedRow
-                key={file.docId}
-                file={file}
-                onUndo={() => {
-                  haptics.select();
-                  list.undo(file.docId);
-                }}
-              />
-            ))}
-          </ListGroup>
-        </BottomSheetScrollView>
-        <View className="flex-row" style={{ gap: 10, marginTop: 12 }}>
-          {list.waiting > 0 && (
-            <Button variant="outline" className="h-[42px] flex-1" onPress={list.more}>
-              Tidy {list.waiting} more
-            </Button>
-          )}
-          <Button className="h-[42px] flex-1" onPress={list.close}>
-            Good
-          </Button>
-        </View>
-      </View>
-    </BottomSheet>
-  );
-}
-const TidyListPresence = withSheetPresence(TidyListSheetView);
-/**
- * Mounts only while open, so it costs Documents nothing. A run goes on behind
- * another tab; its list waits until Documents is back on the screen. It reads
- * that itself, so a tab switch does not draw the page again.
- */
+/** A run goes on behind another tab; its list waits until Documents is back on the screen. It reads that itself, so a tab switch does not draw the page again. */
 export function TidyListSheet({ list }: { list: TidyList }) {
   const here = useIsFocused();
-  return <TidyListPresence open={list.open && here} list={list} />;
+  const rows = list.files.map((f) => ({ id: f.docId, title: f.title, meta: tidiedWords(f), undone: f.undone, lead: <LeadingTile hue={documentTypeHue(f.docType)} Icon={DOC_TYPE_GLYPH[f.docType] ?? DOC_TYPE_GLYPH.other} size="md" /> }));
+  return <UndoListSheet open={list.open && here} title={list.title} rows={rows} onUndo={list.undo} onClose={list.close} more={list.waiting > 0 ? { label: `Tidy ${list.waiting} more`, run: list.more } : null} />;
 }
 
 /** The file over its lines, so they can be checked against it: a photo as it is, anything else as a sheet of paper that says what is known of it. */

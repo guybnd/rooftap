@@ -6,7 +6,7 @@
 // tap or the trailing open icon opens preview, and the trailing "more" button
 // asks the screen for the file's menu (core documentRowMenu, one sheet per
 // screen). A hold gives the same menu: on the Documents page the list's own
-// gesture tells a hold from a carry (ui FolderDragArea, HOUP-1129), elsewhere
+// gesture tells a hold from a carry (ui CarryArea, HOUP-1129), elsewhere
 // the row holds by itself (`useDocumentRowHold`). A tap on the type tile
 // starts the screen's select mode, where a tap ticks the row instead.
 import * as React from 'react';

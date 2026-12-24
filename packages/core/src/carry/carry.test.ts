@@ -1,7 +1,6 @@
 // HOUP-1129 and HOUP-1130: the sums behind dragging a file into a folder.
 import { describe, expect, it } from 'vitest';
-import type { DocumentFolder } from '../../types';
-import { carryStep, dockFit, dockFolders, dockGrow, dockNameShows, dockOrder, dockPlaces, dockRoll, dockRollMost, dropPlaceAt, edgeScroll, flightAt, flightBackMs, foldersSeen, FOLDER_CARRY, FOLDER_DOCK, FOLDER_FLIGHT, gulpAt, paperLook, planFlight, trail, type CarryFrame, type CarryPose } from './folder-drag';
+import { carryStep, dockFit, dockGrow, dockNameShows, dockOrder, dockPlaces, dockRoll, dockRollMost, dropPlaceAt, edgeScroll, flightAt, flightBackMs, targetsSeen, CARRY_HAND, CARRY_DOCK, CARRY_FLIGHT, gulpAt, paperLook, planFlight, trail, type CarryFrame, type CarryPose } from './carry';
 
 const screen = { width: 392, height: 800 };
 const rest: CarryPose = { x: 196, y: 400, scale: 1, lean: 0 };
@@ -38,7 +37,7 @@ describe('the carried card', () => {
 
   it('gives way at the sides, clears the dock, and draws back over a folder', () => {
     expect(settle(0, { finger: { x: 392, y: 400 } }).x).toBeCloseTo(288 * 0.8 + 392 * 0.2, 1);
-    expect(settle(0, { finger: { x: 196, y: 780 }, docked: true }).y).toBeCloseTo(screen.height - FOLDER_CARRY.dockClear, 1);
+    expect(settle(0, { finger: { x: 196, y: 780 }, docked: true }).y).toBeCloseTo(screen.height - CARRY_HAND.dockClear, 1);
     expect(settle(0, { over: true }).scale).toBeCloseTo(1.03 * 0.74, 2);
   });
 
@@ -68,7 +67,7 @@ describe('the dock', () => {
     const shown = (names: number[], along: number, up: number, inner = false) => {
       const ids = names.map(String).map((n, i) => `${i}${n}`);
       const middles = dockPlaces(ids, phone, { rolled: 0, inner, lift: 0 }).map((p) => p.x + p.w / 2);
-      const step = dockFit(ids.length, phone.width, inner).gap + FOLDER_DOCK.item.width;
+      const step = dockFit(ids.length, phone.width, inner).gap + CARRY_DOCK.item.width;
       expect(middles[1] - middles[0]).toBeCloseTo(step);
       const finger = { x: middles[0] + along * step, y: phone.height - up };
       const grown = middles.map((m) => dockGrow(m, finger, phone.height));
@@ -102,42 +101,42 @@ describe('the dock', () => {
   });
 
   it('leads with the folder that suits the file', () => {
-    const folders = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-    expect(dockOrder(folders, 'c').map((f) => f.id)).toEqual(['c', 'a', 'b']);
-    expect(dockOrder(folders, 'gone').map((f) => f.id)).toEqual(['a', 'b', 'c']);
-    expect(dockOrder(folders, null)).not.toBe(folders);
+    const targets = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(dockOrder(targets, 'c').map((f) => f.id)).toEqual(['c', 'a', 'b']);
+    expect(dockOrder(targets, 'gone').map((f) => f.id)).toEqual(['a', 'b', 'c']);
+    expect(dockOrder(targets, null)).not.toBe(targets);
   });
 
-  it('is needed when the folders are above or below the screen', () => {
-    expect(foldersSeen({ x: 0, y: 200, w: 392, h: 300 }, 800)).toBe(true);
-    expect(foldersSeen({ x: 0, y: -400, w: 392, h: 300 }, 800)).toBe(false);
-    expect(foldersSeen({ x: 0, y: 900, w: 392, h: 300 }, 800)).toBe(false);
-    expect(foldersSeen(null, 800)).toBe(false);
+  it('is needed when the targets are above or below the screen', () => {
+    expect(targetsSeen({ x: 0, y: 200, w: 392, h: 300 }, 800)).toBe(true);
+    expect(targetsSeen({ x: 0, y: -400, w: 392, h: 300 }, 800)).toBe(false);
+    expect(targetsSeen({ x: 0, y: 900, w: 392, h: 300 }, 800)).toBe(false);
+    expect(targetsSeen(null, 800)).toBe(false);
   });
 });
 
 describe('the place under the finger', () => {
-  const folders = [{ id: 'car', x: 14, y: 100, w: 176, h: 57 }];
+  const targets = [{ id: 'car', x: 14, y: 100, w: 176, h: 57 }];
   const dock = [
     { id: 'home', x: 20, y: 740, w: 51, h: 60 },
     { id: 'tax', x: 78, y: 740, w: 51, h: 60 },
   ];
   it('finds a folder on the page, a little past its edge', () => {
-    expect(dropPlaceAt({ x: 100, y: 120 }, { folders }, 800)).toBe('car');
-    expect(dropPlaceAt({ x: 100, y: 97 }, { folders }, 800)).toBe('car');
-    expect(dropPlaceAt({ x: 100, y: 300 }, { folders }, 800)).toBeNull();
+    expect(dropPlaceAt({ x: 100, y: 120 }, { targets }, 800)).toBe('car');
+    expect(dropPlaceAt({ x: 100, y: 97 }, { targets }, 800)).toBe('car');
+    expect(dropPlaceAt({ x: 100, y: 300 }, { targets }, 800)).toBeNull();
   });
   it('takes the nearest dock icon, from above it too', () => {
-    expect(dropPlaceAt({ x: 70, y: 700 }, { folders, dock }, 800)).toBe('home');
-    expect(dropPlaceAt({ x: 80, y: 700 }, { folders, dock }, 800)).toBe('tax');
+    expect(dropPlaceAt({ x: 70, y: 700 }, { targets, dock }, 800)).toBe('home');
+    expect(dropPlaceAt({ x: 80, y: 700 }, { targets, dock }, 800)).toBe('tax');
   });
   it('never reaches a folder behind the dock', () => {
     const behind = [{ id: 'car', x: 200, y: 720, w: 176, h: 57 }];
-    expect(dropPlaceAt({ x: 300, y: 740 }, { folders: behind, dock }, 800)).toBeNull();
-    expect(dropPlaceAt({ x: 300, y: 740 }, { folders: behind }, 800)).toBe('car');
+    expect(dropPlaceAt({ x: 300, y: 740 }, { targets: behind, dock }, 800)).toBeNull();
+    expect(dropPlaceAt({ x: 300, y: 740 }, { targets: behind }, 800)).toBe('car');
   });
   it('puts a drop place before everything', () => {
-    expect(dropPlaceAt({ x: 100, y: 120 }, { places: [{ id: 'share', x: 0, y: 60, w: 392, h: 80 }], folders }, 800)).toBe('share');
+    expect(dropPlaceAt({ x: 100, y: 120 }, { places: [{ id: 'share', x: 0, y: 60, w: 392, h: 80 }], targets }, 800)).toBe('share');
   });
 });
 
@@ -172,7 +171,7 @@ describe('the flight into a folder', () => {
   });
   it('gulps once and comes back to rest', () => {
     expect(gulpAt(0)).toEqual({ x: 1, y: 1 });
-    expect(gulpAt(FOLDER_FLIGHT.squashAt)).toEqual({ x: 1.07, y: 0.88 });
+    expect(gulpAt(CARRY_FLIGHT.squashAt)).toEqual({ x: 1.07, y: 0.88 });
     expect(gulpAt(1)).toEqual({ x: 1, y: 1 });
   });
 });
@@ -181,7 +180,7 @@ describe('the dock on the screen', () => {
   const screen = { width: 392, height: 800 };
   const ids = (n: number) => Array.from({ length: n }, (_, i) => `f${i}`);
 
-  it('centres a few folders and starts a long row at its left edge', () => {
+  it('centres a few targets and starts a long row at its left edge', () => {
     const few = dockPlaces(ids(3), screen, { rolled: 0, inner: false, lift: 0 });
     expect(few[1].x + few[1].w / 2).toBe(8 + (392 - 20) / 2);
     expect(dockRollMost(3, 392, false)).toBe(0);
@@ -192,8 +191,8 @@ describe('the dock on the screen', () => {
     expect(end[13].x + end[13].w).toBeCloseTo(392 - 12 - 14);
   });
 
-  it('scrolls as soon as its folders are wider than the phone, however few they are', () => {
-    // An opened folder's own folders stand further apart: six of them pass a phone's edge.
+  it('scrolls as soon as its targets are wider than the phone, however few they are', () => {
+    // An opened folder's own targets stand further apart: six of them pass a phone's edge.
     expect(dockFit(6, 392, false).many).toBe(false);
     expect(dockFit(5, 392, true).many).toBe(false);
     for (const [count, width, inner] of [[6, 392, true], [6, 320, false], [7, 392, false]] as const) {
@@ -209,20 +208,5 @@ describe('the dock on the screen', () => {
     const [flat] = dockPlaces(ids(1), screen, { rolled: 0, inner: false, lift: 0 });
     const [raised] = dockPlaces(ids(1), screen, { rolled: 0, inner: false, lift: 24 });
     expect(flat.y - raised.y).toBe(24);
-  });
-});
-
-describe('which folders the dock holds', () => {
-  const folder = (id: string, parent_id: string | null = null) => ({ id, name: id, parent_id }) as DocumentFolder;
-  const all = [folder('car'), folder('home'), folder('tax'), folder('kitchen', 'home'), folder('garden', 'home'), folder('oven', 'kitchen')];
-  const names = (open: string | null, best: string | null = null) => dockFolders(all, open, best).map((f) => f.id);
-
-  it('holds the top folders at the top, the likely one first', () => {
-    expect(names(null)).toEqual(['car', 'home', 'tax']);
-    expect(names(null, 'tax')).toEqual(['tax', 'car', 'home']);
-  });
-  it('holds what is inside an open folder, then its neighbours, then the folder around it', () => {
-    expect(names('home')).toEqual(['garden', 'kitchen', 'car', 'tax']);
-    expect(names('kitchen')).toEqual(['oven', 'garden', 'home']);
   });
 });

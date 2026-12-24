@@ -9,8 +9,9 @@ import { FOLDER_PICTURE, folderCardLine, folderCardLineParts, type DragBox, type
 import { memoRow } from '../lib/memo-row';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { FolderBell } from './folder-bell';
-import { FolderCardLine, FolderCardPicture } from './folder-motion';
-import { useFolderPaint } from './folder-picture';
+import { FolderCardPicture } from './folder-motion';
+import { TargetLine } from './opening-picture';
+import { useTilePaint } from '../lib/tile-paint';
 import { useStickerStyle } from './sticker';
 import { PopPressable } from '../primitives/pop-press';
 import { Text } from './text';
@@ -45,7 +46,7 @@ export interface FolderCardProps extends FolderFace {
   /** Something is in it, so its picture shows paper. */
   filled: boolean;
   onPress: () => void;
-  /** The folder's menu, for a screen reader. A finger's hold is the list's (FolderDragArea), which times it on the UI thread. */
+  /** The folder's menu, for a screen reader. A finger's hold is the list's (CarryArea), which times it on the UI thread. */
   onLongPress?: () => void;
   /** Instead of "<name>, folder, <line>". */
   accessibilityLabel?: string;
@@ -55,7 +56,7 @@ export interface FolderCardProps extends FolderFace {
 
 function FolderCardView({ id, icon, colour, name, line, expires, filled, onPress, onLongPress, accessibilityLabel, accessibilityHint, style }: FolderCardProps) {
   const { pop, kit } = useThemeMaterial();
-  const paint = useFolderPaint(colour);
+  const paint = useTilePaint(colour);
   // Pop's card is outlined and drops its folder's deep shade; elsewhere the kit decides, with no outline.
   const sticker = useStickerStyle({ fill: paint.fill, dropColor: paint.drop, drop: kit.sticker === 'plain' ? 'none' : 'l', line: pop ? undefined : 0, shape: CORNERS });
   const small = [SMALL, paint.text ? { color: paint.text } : null];
@@ -80,7 +81,7 @@ function FolderCardView({ id, icon, colour, name, line, expires, filled, onPress
         <Text numberOfLines={1} className="font-semibold text-foreground" style={[{ fontSize: 14.5, lineHeight: 18 }, letters]}>
           {name}
         </Text>
-        <FolderCardLine id={id} line={folderCardLine({ line, expires })}>
+        <TargetLine place={`p:${id}`} line={folderCardLine({ line, expires })}>
           {(shown) => {
             const { words, day } = folderCardLineParts(shown);
             const text = (
@@ -100,7 +101,7 @@ function FolderCardView({ id, icon, colour, name, line, expires, filled, onPress
               text
             );
           }}
-        </FolderCardLine>
+        </TargetLine>
       </View>
     </PopPressable>
   );

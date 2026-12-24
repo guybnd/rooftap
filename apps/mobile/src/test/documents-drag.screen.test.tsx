@@ -63,10 +63,10 @@ Object.defineProperty(document.documentElement, 'clientWidth', { value: PHONE.wi
 Object.defineProperty(document.documentElement, 'clientHeight', { value: PHONE.height });
 
 const { renderScreen } = await import('./render-screen');
-const { folderPeek, setAppToast } = await import('@homeup/core');
+const { lookInside, setAppToast } = await import('@homeup/core');
 const { LIST_STUB } = await import('./flash-list-stub');
-const { FolderDragHost, ThemeProvider, flyFiles, flyFilesBack } = await import('@homeup/ui');
-const { folderStage, folderStore } = await import('@homeup/ui/src/lib/folder-stage');
+const { CarryHost, ThemeProvider, flyInto, flyBackOut } = await import('@homeup/ui');
+const { carryStage, carryStore } = await import('@homeup/ui/src/lib/carry-stage');
 const { default: Documents } = await import('../app/(tabs)/documents/index');
 
 let redraw = () => {};
@@ -76,7 +76,7 @@ const Page = () => {
   return (
     <>
       <Documents />
-      <FolderDragHost />
+      <CarryHost />
     </>
   );
 };
@@ -105,7 +105,7 @@ const letGo = () => act(() => void hand.pan.onFinalize({}, true));
 
 // Rows: Folders label, one pair of cards, Files label, then the files.
 const rowY = (index: number) => LIST_STUB.head - LIST_STUB.scrolled + index * LIST_STUB.row + 30;
-const names = () => folderStore.session()?.dock?.folders.map((f) => f.name);
+const names = () => carryStore.session()?.dock?.targets.map((f) => f.name);
 
 beforeEach(() => {
   LIST_STUB.scrolled = 0;
@@ -121,11 +121,11 @@ describe('a file held on the Documents page', () => {
   it('opens its menu when it is let go in place, with the likely folder in it', async () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
     await hold(60, rowY(3));
-    expect(folderStore.session()?.files.map((f) => f.title)).toHaveLength(1);
+    expect(carryStore.session()?.items.map((f) => f.title)).toHaveLength(1);
     letGo();
     expect(screen.getByText('Move to Car')).toBeTruthy();
     frames(60);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     // Once the places at the top are gone, the menu's own is left.
     expect(screen.getByText('Share')).toBeTruthy();
   });
@@ -135,8 +135,8 @@ describe('a file held on the Documents page', () => {
     expect(page.text()).toContain('Car');
     await hold(60, rowY(3));
     // The page's own folders are in view, so no dock comes up.
-    expect(folderStore.session()?.dock).toBeNull();
-    const title = folderStore.session()!.files[0].title;
+    expect(carryStore.session()?.dock).toBeNull();
+    const title = carryStore.session()!.items[0].title;
     move(60, rowY(1) + 12);
     frames(3);
     letGo();
@@ -144,7 +144,7 @@ describe('a file held on the Documents page', () => {
     expect(page.text()).toContain('CarEmpty');
     frames(60);
     await wait(450);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     expect(page.text()).toContain('Car1 document');
     await waitFor(() => expect(page!.text()).not.toContain(title));
   });
@@ -163,7 +163,7 @@ describe('a file held on the Documents page', () => {
   it('closes the gap over the row it left', async () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
     await hold(60, rowY(3));
-    const { title } = folderStore.session()!.files[0];
+    const { title } = carryStore.session()!.items[0];
     /** The file's name: in its row, and on the card in hand. */
     const all = () => [...document.querySelectorAll('*')].filter((el) => el.children.length === 0 && el.textContent === title).length;
     move(60, rowY(1) + 12);
@@ -179,7 +179,7 @@ describe('a file held on the Documents page', () => {
   it('pales the row and leaves its card whole', async () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')], 'pop-day');
     await hold(60, rowY(3));
-    const { title } = folderStore.session()!.files[0];
+    const { title } = carryStore.session()!.items[0];
     // From the file's name out: Pop's card draws a hard shadow, so that is the box to look for.
     const boxes: string[] = [];
     const name = [...document.querySelectorAll<HTMLElement>('*')].find((el) => el.children.length === 0 && el.textContent === title)!;
@@ -209,7 +209,7 @@ describe('a file held on the Documents page', () => {
     expect(redrawn()).toBeGreaterThanOrEqual(1);
     letGo();
     frames(60);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     expect(redrawn()).toBeGreaterThanOrEqual(1);
     later.mockRestore();
   });
@@ -228,7 +228,7 @@ describe('a file held on the Documents page', () => {
     frames(3);
     letGo();
     frames(60);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     expect(page.text()).toContain('Rego');
   });
 
@@ -243,7 +243,7 @@ describe('a file held on the Documents page', () => {
     const held = page.text().indexOf('Rego') < page.text().indexOf('Service log') ? 'Service log' : 'Rego';
     act(() => screen.getByText(held).click());
     await hold(60, rowY(3));
-    expect(folderStore.session()?.files.map((f) => f.title).sort()).toEqual(['Rego', 'Service log']);
+    expect(carryStore.session()?.items.map((f) => f.title).sort()).toEqual(['Rego', 'Service log']);
     letGo();
     frames(60);
   });
@@ -251,28 +251,28 @@ describe('a file held on the Documents page', () => {
   it('shows a move that no finger made, and its Undo, on the same way', async () => {
     page = await open([folder('car', 'Car')]);
     let landed: Promise<void> | null = null;
-    act(() => { landed = flyFiles(['store:rego'], 'car'); });
+    act(() => { landed = flyInto(['store:rego'], 'car'); });
     expect(landed).not.toBeNull();
     frames(60);
     await act(async () => { await landed; });
     await wait(450);
-    act(() => flyFilesBack(['store:rego'], 'car'));
-    expect(folderStore.session()).toBeNull();
+    act(() => flyBackOut(['store:rego'], 'car'));
+    expect(carryStore.session()).toBeNull();
     await wait(80);
-    expect(folderStore.session()?.files[0].title).toBe('Rego');
+    expect(carryStore.session()?.items[0].title).toBe('Rego');
     frames(60);
     await wait(450);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     // Off the screen there is nothing to show, so the page moves it its own way.
     LIST_STUB.scrolled = 420;
-    act(() => { landed = flyFiles(['store:rego'], 'car'); });
+    act(() => { landed = flyInto(['store:rego'], 'car'); });
     expect(landed).toBeNull();
   });
 
   it('does nothing for a hold on a label', async () => {
     page = await open([folder('tax', 'Tax')]);
     await hold(60, rowY(2), 400);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     // The list's gesture let the touch go, so the page's own presses and its scroll keep it.
     expect(hand.passed).toHaveLength(1);
     expect(hand.passed[0]).toEqual([7, 1]);
@@ -282,7 +282,7 @@ describe('a file held on the Documents page', () => {
   // The tab bar steps out of the dock's way, and only a file let go used to bring it back.
   describe('the tab bar comes back', () => {
     const many = [folder('home', 'Home'), folder('tax', 'Tax'), folder('car', 'Car')];
-    const away = () => folderStage().barAway.value;
+    const away = () => carryStage().barAway.value;
     async function carryToDock() {
       page = await open(many);
       LIST_STUB.scrolled = 420;
@@ -297,13 +297,13 @@ describe('a file held on the Documents page', () => {
       move(PHONE.width / 2, PHONE.height - 50);
       frames(3);
       letGo();
-      expect(folderStore.session()).toBeNull();
+      expect(carryStore.session()).toBeNull();
       expect(away()).toBe(0);
     });
 
     it('as the dock goes, before the page draws again', async () => {
       await carryToDock();
-      const { dockAway } = folderStage();
+      const { dockAway } = carryStage();
       expect(dockAway.value).toBe(0);
       move(PHONE.width / 2, 300);
       frames(3);
@@ -316,7 +316,7 @@ describe('a file held on the Documents page', () => {
       // The next dock comes up from the start.
       await wait(800);
       await hold(60, rowY(4));
-      expect(folderStore.session()?.dock).toBeTruthy();
+      expect(carryStore.session()?.dock).toBeTruthy();
       expect(dockAway.value).toBe(0);
       letGo();
       frames(60);
@@ -324,7 +324,7 @@ describe('a file held on the Documents page', () => {
 
     it('and the dock goes, when the file is let go just as another dock opens', async () => {
       await carryToDock();
-      const { dockAway } = folderStage();
+      const { dockAway } = carryStage();
       const scope = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
       scope.IS_REACT_ACT_ENVIRONMENT = false;
       try {
@@ -338,11 +338,11 @@ describe('a file held on the Documents page', () => {
           });
           eye.observe(document.body, { childList: true, subtree: true });
         });
-        const session = folderStore.session()!;
-        folderStore.setSession({ ...session, dock: { ...session.dock!, key: 'another', folders: [{ ...session.dock!.folders[0], id: 'inner', name: 'Inner folder' }] } });
+        const session = carryStore.session()!;
+        carryStore.setSession({ ...session, dock: { ...session.dock!, key: 'another', targets: [{ ...session.dock!.targets[0], id: 'inner', name: 'Inner folder' }] } });
         await drawn;
         await new Promise((r) => setTimeout(r, 100));
-        expect(folderStore.session()?.dock).toBeNull();
+        expect(carryStore.session()?.dock).toBeNull();
         expect([dockAway.value, away()]).toEqual([1, 0]);
       } finally {
         scope.IS_REACT_ACT_ENVIRONMENT = true;
@@ -354,7 +354,7 @@ describe('a file held on the Documents page', () => {
       await carryToDock();
       page!.unmount();
       page = null;
-      expect(folderStore.session()).toBeNull();
+      expect(carryStore.session()).toBeNull();
       expect(away()).toBe(0);
     });
 
@@ -363,10 +363,10 @@ describe('a file held on the Documents page', () => {
       move(PHONE.width / 2, 300);
       frames(3);
       letGo();
-      const before = folderStore.session()?.id;
+      const before = carryStore.session()?.id;
       LIST_STUB.scrolled = 0;
       await hold(60, rowY(4));
-      expect(folderStore.session()?.id).not.toBe(before);
+      expect(carryStore.session()?.id).not.toBe(before);
       expect(away()).toBe(0);
       letGo();
       frames(60);
@@ -384,7 +384,7 @@ describe('a file held on the Documents page', () => {
     // The finger is still down over a folder: letting go there files nothing now.
     letGo();
     frames(60);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     expect(page.text()).not.toContain('Car1 document');
     expect(back()).toBe(false);
   });
@@ -401,7 +401,7 @@ describe('a file held on the Documents page', () => {
     added.remove();
     letGo();
     frames(60);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
   });
 
   it('closes the keyboard when a folder opens in the dock', async () => {
@@ -409,7 +409,7 @@ describe('a file held on the Documents page', () => {
     page = await open([folder('car', 'Car'), folder('old', 'Old cars', 'car'), folder('tax', 'Tax')]);
     // The page's own folders are in view, so the lift brings no dock.
     await hold(60, rowY(3));
-    expect(folderStore.session()?.dock).toBeNull();
+    expect(carryStore.session()?.dock).toBeNull();
     expect(dismiss).not.toHaveBeenCalled();
     move(60, rowY(1) + 12);
     frames(45);
@@ -458,7 +458,7 @@ describe('a file held on the Documents page', () => {
     await wait(20);
     expect(page.text()).toContain('1 selected');
     await hold(60, rowY(4));
-    expect(folderStore.session()?.files).toHaveLength(1);
+    expect(carryStore.session()?.items).toHaveLength(1);
     move(60, rowY(1) + 12);
     frames(3);
     letGo();
@@ -476,7 +476,7 @@ describe('a pinned file (HOUP-1138)', () => {
     expect(page.text().indexOf('Pinned')).toBeLessThan(page.text().indexOf('Folders'));
     // Rows: Pinned label, the pins, Folders label, one pair of cards, Files label, one file.
     await hold(60, rowY(1));
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     letGo();
     expect(screen.getByText('Unpin')).toBeTruthy();
     act(() => screen.getByLabelText('Licence, pinned').click());
@@ -485,13 +485,13 @@ describe('a pinned file (HOUP-1138)', () => {
 });
 
 describe('the places at the top (HOUP-1136)', () => {
-  const places = () => folderStore.session()?.strip?.places.map((p) => p.id);
+  const places = () => carryStore.session()?.strip?.places.map((p) => p.id);
   /** Lifts the first file, carries it down the page and then over a tile. */
   async function dropOn(id: string) {
     await hold(60, rowY(3));
     move(200, 500);
     frames(3);
-    const tile = folderStore.session()!.strip!.places.find((p) => p.id === `s:${id}`)!;
+    const tile = carryStore.session()!.strip!.places.find((p) => p.id === `s:${id}`)!;
     move(tile.x + tile.w / 2, tile.y + tile.h / 2 + 12);
     frames(3);
     letGo();
@@ -509,15 +509,15 @@ describe('the places at the top (HOUP-1136)', () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
     await hold(60, rowY(3));
     expect(places()).toEqual(['s:share', 's:remind', 's:justMe', 's:bin']);
-    const { title } = folderStore.session()!.files[0];
+    const { title } = carryStore.session()!.items[0];
     letGo();
     frames(60);
     await dropOn('bin');
     // Its row closes while the card is still on its way.
-    expect(folderStore.session()?.strip?.away).toBe(true);
+    expect(carryStore.session()?.strip?.away).toBe(true);
     frames(30);
     await wait(450);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     expect(page.text()).not.toContain(title);
     expect(said.map((t) => t.text)).toEqual(['Deleted']);
     act(() => said[0].undo!());
@@ -532,11 +532,11 @@ describe('a folder held on the Documents page (HOUP-1135)', () => {
     expect(page.text()).not.toContain('Service log');
     await hold(60, rowY(1));
     // What is in the folders inside counts too, the newest first.
-    expect(folderPeek.session()?.files.map((f) => f.title)).toEqual(['Service log', 'Rego']);
+    expect(lookInside.session()?.items.map((f) => f.title)).toEqual(['Service log', 'Rego']);
     expect(page.text()).toContain('Service log');
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
     letGo();
-    expect(folderPeek.session()?.away).toBe('back');
+    expect(lookInside.session()?.away).toBe('back');
     await wait(700);
     expect(page.text()).not.toContain('Service log');
     expect(page.text()).toContain('Tax');
@@ -545,12 +545,12 @@ describe('a folder held on the Documents page (HOUP-1135)', () => {
   it('is picked up when the finger moves on, and goes into another folder', async () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
     await hold(RIGHT, rowY(1));
-    expect(folderPeek.session()?.folder.id).toBe('tax');
+    expect(lookInside.session()?.target.id).toBe('tax');
     expect(page.text()).toContain('Empty');
     move(60, rowY(1) + 12);
-    expect(folderPeek.session()?.away).toBe('taken');
-    const session = folderStore.session()!;
-    expect(session.files.map((f) => f.title)).toEqual(['Tax']);
+    expect(lookInside.session()?.away).toBe('taken');
+    const session = carryStore.session()!;
+    expect(session.items.map((f) => f.title)).toEqual(['Tax']);
     // Not into itself, and the places at the top are for files.
     expect(session.page.map((f) => f.id)).toEqual(['car']);
     expect(session.strip).toBeNull();
@@ -561,6 +561,6 @@ describe('a folder held on the Documents page (HOUP-1135)', () => {
     expect(page.text()).not.toContain('TaxEmpty');
     frames(60);
     await wait(450);
-    expect(folderStore.session()).toBeNull();
+    expect(carryStore.session()).toBeNull();
   });
 });

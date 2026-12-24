@@ -1,20 +1,17 @@
-// The places that come down at the top while files are carried (HOUP-1136,
-// Guy's pick x4 of Dec 23 2026): Share, Remind me, Just me and Bin. FolderDragHost
-// (folder-drag.tsx) draws it over the app, only while a file is in hand; which
-// tiles show, and where, is core's drop-strip.ts. Web twin: apps/web
-// components/ui/drop-strip.tsx.
+// The places that come down at the top while something is carried (HOUP-1136,
+// HOUP-1196, Guy's pick x4 of Dec 23 2026). CarryHost (carry.tsx) draws it over
+// the app, only while something is in hand. The page's source says which tiles
+// there are (Documents: Share, Remind me, Just me and Bin), and core's
+// drop-strip.ts where they go. Web twin: apps/web components/ui/drop-strip.tsx.
 import * as React from 'react';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { DROP_ACTIONS, DROP_STRIP, dropActionOf, springPhysics, type DropAction, type DropPlace, type DropStripSpot } from '@homeup/core';
-import { Bell, Lock, Share2, Trash2 } from '../icons';
-import { folderStage } from '../lib/folder-stage';
+import { DROP_STRIP, springPhysics, type DropPlace, type DropStripSpot } from '@homeup/core';
+import { carryStage, type CarryTile } from '../lib/carry-stage';
+import { useTilePaint } from '../lib/tile-paint';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { useFolderPaint } from './folder-picture';
-import type { LeadingTileIcon } from './leading-tile';
 import { useStickerStyle } from './sticker';
 import { Text } from './text';
 
-const ICONS: Record<DropAction, LeadingTileIcon> = { share: Share2, remind: Bell, justMe: Lock, bin: Trash2 };
 const IN = springPhysics(DROP_STRIP.in);
 const OUT = springPhysics(DROP_STRIP.out);
 const OPEN = springPhysics(DROP_STRIP.open);
@@ -23,7 +20,7 @@ const [topLeft, topRight, bottomRight, bottomLeft] = DROP_STRIP.corners;
 const CORNERS = { borderTopLeftRadius: topLeft, borderTopRightRadius: topRight, borderBottomRightRadius: bottomRight, borderBottomLeftRadius: bottomLeft };
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 
-export function DropStrip({ spot }: { spot: DropStripSpot }) {
+export function DropStrip({ spot }: { spot: DropStripSpot<CarryTile> }) {
   const { top } = spot;
   const y = useSharedValue(DROP_STRIP.from - top);
   React.useEffect(() => {
@@ -32,21 +29,19 @@ export function DropStrip({ spot }: { spot: DropStripSpot }) {
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <Animated.View style={[FILL, move]}>
-      {spot.places.map((place) => (
-        <Tile key={place.id} place={place} />
+      {spot.places.map((place, i) => (
+        <Tile key={place.id} place={place} tile={spot.tiles[i]} />
       ))}
     </Animated.View>
   );
 }
 
-function Tile({ place }: { place: DropPlace }) {
+function Tile({ place, tile }: { place: DropPlace; tile: CarryTile }) {
   const { id, x, y, w, h } = place;
-  const action = dropActionOf(id) ?? 'bin';
-  const { label, colour } = DROP_ACTIONS[action];
-  const Icon = ICONS[action];
-  const [{ over }] = React.useState(folderStage);
+  const { label, colour, Icon } = tile;
+  const [{ over }] = React.useState(carryStage);
   const { pop, kit } = useThemeMaterial();
-  const paint = useFolderPaint(colour);
+  const paint = useTilePaint(colour);
   const sticker = useStickerStyle({ fill: paint.fill, dropColor: paint.drop, drop: kit.sticker === 'plain' ? 'none' : 'm', line: pop ? undefined : 0, shape: CORNERS });
   const open = useSharedValue(0);
   useAnimatedReaction(

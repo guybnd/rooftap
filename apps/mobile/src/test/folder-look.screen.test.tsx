@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { FOLDER_COLOURS, FOLDER_ICONS, FOLDER_ICON_LABELS, FOLDER_TONES, folderCards, folderFace, type DocumentFolder, type ThemeId } from '@homeup/core';
+import { TILE_COLOURS, FOLDER_ICONS, FOLDER_ICON_LABELS, TILE_TONES, folderCards, folderFace, type DocumentFolder, type ThemeId } from '@homeup/core';
 
 const { FolderCard, FolderLookSheet, ThemeProvider } = await import('@homeup/ui');
 
@@ -70,9 +70,9 @@ describe('the folder sheet', () => {
   it('offers every picture and every colour, and saves the ones tapped', async () => {
     const { r, onSave } = open({ folder: { name: 'Car', icon: null, color: null } });
     for (const icon of FOLDER_ICONS) expect(r.getByLabelText(FOLDER_ICON_LABELS[icon])).toBeTruthy();
-    for (const colour of FOLDER_COLOURS) expect(r.getByLabelText(FOLDER_TONES[colour].label)).toBeTruthy();
+    for (const colour of TILE_COLOURS) expect(r.getByLabelText(TILE_TONES[colour].label)).toBeTruthy();
     await press(r.getByLabelText(FOLDER_ICON_LABELS.gift));
-    await press(r.getByLabelText(FOLDER_TONES.mint.label));
+    await press(r.getByLabelText(TILE_TONES.mint.label));
     await press(r.getByText('Save'));
     expect(onSave).toHaveBeenCalledWith({ icon: 'gift', colour: 'mint' });
   });

@@ -19,7 +19,7 @@ export function FolderBell({ id, expires }: { id: string; expires: string }) {
     for (let i = 0; i < swings; i++) bell.current?.animate?.(SWING, { duration: swingMs, delay: i * (swingMs + restMs) });
   }, [id, expires]);
   return (
-    <span ref={bell} className="folder-badge absolute grid place-items-center rounded-full" style={{ width: size, height: size, right, top, borderWidth: FOLDER_BELL.line }}>
+    <span ref={bell} className="carry-badge absolute grid place-items-center rounded-full" style={{ width: size, height: size, right, top, borderWidth: FOLDER_BELL.line }}>
       <Bell style={{ width: glyph, height: glyph }} strokeWidth={2.4} />
     </span>
   );

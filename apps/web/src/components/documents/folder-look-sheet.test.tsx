@@ -3,7 +3,7 @@
 // changes a folder's picture and colour.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FOLDER_COLOURS, FOLDER_ICONS, FOLDER_ICON_LABELS, FOLDER_TONES, folderFace } from "@homeup/core";
+import { TILE_COLOURS, FOLDER_ICONS, FOLDER_ICON_LABELS, TILE_TONES, folderFace } from "@homeup/core";
 import { FolderCard } from "@/components/ui/folder-card";
 import { FolderLookSheet } from "./folder-look-sheet";
 
@@ -25,9 +25,9 @@ describe("the folder sheet", () => {
   it("offers every picture and every colour, and saves the ones clicked", () => {
     const onSave = vi.fn();
     render(<FolderLookSheet open onOpenChange={() => {}} folder={{ name: "Car", icon: null, color: null }} looks onSave={onSave} />);
-    expect(screen.getAllByRole("radio")).toHaveLength(FOLDER_ICONS.length + FOLDER_COLOURS.length);
+    expect(screen.getAllByRole("radio")).toHaveLength(FOLDER_ICONS.length + TILE_COLOURS.length);
     fireEvent.click(screen.getByRole("radio", { name: FOLDER_ICON_LABELS.gift }));
-    fireEvent.click(screen.getByRole("radio", { name: FOLDER_TONES.mint.label }));
+    fireEvent.click(screen.getByRole("radio", { name: TILE_TONES.mint.label }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({ icon: "gift", colour: "mint" });
   });

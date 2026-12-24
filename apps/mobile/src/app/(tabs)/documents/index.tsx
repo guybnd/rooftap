@@ -64,7 +64,7 @@ import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Sparkles, Trash2, X } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet, FolderDragArea, flyFiles, flyFilesBack, PickChip, folderDragRest } from '@homeup/ui';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet, CarryArea, flyInto, flyBackOut, PickChip, carryRest } from '@homeup/ui';
 import { ClosingFileGap, DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, PinnedRow, ShowAllCards } from '@/components/documents/folder-ui';
 import { LIST_PAD, useFileDrag, type DocRow } from '@/components/documents/use-file-drag';
 import { useListReflow } from '@/components/list-reflow';
@@ -128,7 +128,7 @@ const headsCard = (row: DocRow | undefined) => row?.kind === 'doc' && !isLeaving
 const CARD_CORNER = 24;
 
 /** Files fly into a folder card that is in view, however they are moved (HOUP-1130). */
-const FLIGHT = { out: flyFiles, rest: folderDragRest, back: flyFilesBack };
+const FLIGHT = { out: flyInto, rest: carryRest, back: flyBackOut };
 /** A tap left of here is on a row's type tile: the list's padding, the row's own, the tile and a little more. */
 const TILE_END = LIST_PAD + 12 + 36 + 8;
 
@@ -631,7 +631,7 @@ export default function DocumentsSectionScreen() {
 
   return (
     <ScreenBackground>
-      <FolderDragArea source={drag}>
+      <CarryArea source={drag}>
       <PageList
         head={
           <DocumentsHead
@@ -683,7 +683,7 @@ export default function DocumentsSectionScreen() {
           paddingBottom: underList,
         }}
       />
-      </FolderDragArea>
+      </CarryArea>
       {filedCard.open && <View ref={listFoot} collapsable={false} />}
 
       {select.on && (
