@@ -8,7 +8,7 @@ taps. Native's device-token registration is `apps/web/src/app/api/push/device-to
 (called from `apps/mobile/src/features/settings/panels/notifications-settings.tsx`),
 and the on-device receive/tap handling is
 `apps/mobile/src/lib/use-push-notification-routing.ts`. Both transports read
-from the same three notify-* functions below via `sendToUsers()`.
+from the notify-* functions below via `sendToUsers()`.
 
 ## Functions
 
