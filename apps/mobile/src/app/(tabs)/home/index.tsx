@@ -1571,7 +1571,7 @@ function HomeSectionBody() {
           {!popSide && tips.map((tip) => (
             <PopShrinkPart part="fade" key={tip.key} className="flex-row items-center gap-2.5">
               <View className="h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-muted" style={tipChip}>
-                <tip.Icon size={15} className="text-foreground" color={tipChip ? popInk : undefined} />
+                <tip.Icon size={15} className={tipChip ? undefined : 'text-foreground'} color={tipChip ? popInk : undefined} />
               </View>
               <Text className="min-w-0 flex-1 text-body text-foreground">{tip.text}</Text>
             </PopShrinkPart>

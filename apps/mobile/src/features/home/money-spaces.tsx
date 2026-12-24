@@ -114,7 +114,7 @@ export function BudgetSpace({
             className="min-h-9 flex-row items-center gap-1.5 self-start rounded-full bg-muted px-3.5"
             style={addCostPop}
           >
-            <Plus size={14} className="text-foreground" color={addCostPop ? addCostInk : undefined} />
+            <Plus size={14} className={addCostPop ? undefined : 'text-foreground'} color={addCostPop ? addCostInk : undefined} />
             <Text className="text-xs font-medium text-foreground" style={addCostPop ? { color: addCostInk, fontWeight: '700' } : undefined}>Add cost</Text>
           </PopPressable>
         </View>

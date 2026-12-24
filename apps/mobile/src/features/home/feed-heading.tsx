@@ -118,7 +118,7 @@ export function FeedControls({
             // Pop: a round sticker in the page's button tint, which sinks onto its drop while pressed.
             style={material.pop ? popSticker(page.tints.buttonFill, page.look) : undefined}
           >
-            <SlidersHorizontal size={16} className="text-muted-foreground" color={material.pop ? ink : undefined} />
+            <SlidersHorizontal size={16} className={material.pop ? undefined : 'text-muted-foreground'} color={material.pop ? ink : undefined} />
             {filtered && <View className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background bg-primary" />}
           </PopPressable>
         }

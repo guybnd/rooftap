@@ -181,10 +181,10 @@ export function SlideToComplete({ onComplete, label = 'Slide to finish', disable
           >
             {finished ? (
               <Animated.View style={checkStyle}>
-                <Check size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.6} />
+                <Check size={22} className={popTheme ? undefined : 'text-primary-foreground'} color={popTheme ? ink : undefined} strokeWidth={2.6} />
               </Animated.View>
             ) : (
-              <ArrowRight size={22} className="text-primary-foreground" color={popTheme ? ink : undefined} strokeWidth={2.4} />
+              <ArrowRight size={22} className={popTheme ? undefined : 'text-primary-foreground'} color={popTheme ? ink : undefined} strokeWidth={2.4} />
             )}
           </Animated.View>
         </GestureDetector>
