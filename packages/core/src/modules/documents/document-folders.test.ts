@@ -6,6 +6,8 @@ import {
   MY_FILES_VIEW,
   folderDescendantIds,
   canMoveFolder,
+  canTakeItems,
+  folderKey,
   moveTargetsFor,
   folderMoveOptions,
   draftDocumentFolder,
@@ -77,6 +79,21 @@ describe('folderDescendantIds', () => {
     expect(folderDescendantIds(TREE, 'a')).toEqual(new Set(['b', 'c', 'd']));
     expect(folderDescendantIds(TREE, 'c')).toEqual(new Set(['d']));
     expect(folderDescendantIds(TREE, 'e')).toEqual(new Set());
+  });
+});
+
+describe('canTakeItems', () => {
+  const docs = [{ key: 'x', folderId: 'a' }, { key: 'y' }];
+  it('takes files that are not all in it already', () => {
+    expect(canTakeItems(['x'], 'a', docs, TREE)).toBe(false);
+    expect(canTakeItems(['x', 'y'], 'a', docs, TREE)).toBe(true);
+    expect(canTakeItems(['y'], null, docs, TREE)).toBe(false);
+  });
+  it('takes a folder anywhere but where it is and inside itself', () => {
+    expect(canTakeItems([folderKey('c')], 'e', docs, TREE)).toBe(true);
+    expect(canTakeItems([folderKey('a')], 'a', docs, TREE)).toBe(false);
+    expect(canTakeItems([folderKey('a')], 'd', docs, TREE)).toBe(false);
+    expect(canTakeItems([folderKey('a')], null, docs, TREE)).toBe(false);
   });
 });
 

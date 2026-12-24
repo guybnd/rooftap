@@ -10,6 +10,15 @@ describe("a file's menu", () => {
     expect(menu.title).toBe('lease.pdf');
     expect(menu.actions.filter(Boolean).map((a) => a && a.id)).toEqual(['preview', 'edit', 'delete']);
   });
+  it('pins a file, and says so when it is pinned', () => {
+    const label = (pinned: boolean) => {
+      const menu = documentRowMenu({ title: 'Lease', filename: 'l.pdf' }, { preview: vi.fn(), edit: vi.fn(), remove: vi.fn(), pin: { pinned, toggle: vi.fn() } });
+      const action = menu.actions.find((a) => a && a.id === 'pin');
+      return action && action.label;
+    };
+    expect(label(false)).toBe('Pin to the top');
+    expect(label(true)).toBe('Unpin');
+  });
   it('offers the likely folder by name', () => {
     const move = vi.fn();
     const menu = documentRowMenu({ title: 'Lease', filename: 'l.pdf' }, { preview: vi.fn(), edit: vi.fn(), remove: vi.fn(), likely: { name: 'Home', move } });

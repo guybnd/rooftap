@@ -7,12 +7,14 @@ import * as React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, withTiming, Easing, runOnJS } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { FOLDER_CARRY, FOLDER_FLIGHT, FOLDER_OPEN, FOLDER_PAPER, FOLDER_PICTURE, FOLDER_PIVOT, folderPictureShapes, gulpAt, hueSwatch, popSpring, popTile, springPhysics, type FolderFace, type FolderShape, type SectionHue } from '@homeup/core';
-import { folderStage, useFolderSession, useFolderState, type CarriedFile } from '../lib/folder-stage';
+import { FOLDER_CARRY, FOLDER_FLIGHT, FOLDER_OPEN, FOLDER_PAPER, FOLDER_PICTURE, FOLDER_PIVOT, folderPictureShapes, gulpAt, hueSwatch, isFolderFront, popSpring, popTile, springPhysics, type FolderFace, type FolderShape, type SectionHue } from '@homeup/core';
+import { folderStage, folderStore, type CarriedFile } from '../lib/folder-stage';
 import { boxLine } from '../lib/ink-line';
 import { useThemeMaterial } from '../theme/theme-provider';
-import { FolderPicture, useFolderPaint } from './folder-picture';
+import { FolderGlyph, FolderPicture, useFolderPaint } from './folder-picture';
+import type { LeadingTileIcon } from './leading-tile';
 
+const { useFolderState, useSession: useFolderSession } = folderStore;
 const OPEN = springPhysics(FOLDER_OPEN.open);
 const SHUT = springPhysics(FOLDER_OPEN.shut);
 const PAPER_CORNERS = { borderTopLeftRadius: 6, borderTopRightRadius: 7, borderBottomRightRadius: 5, borderBottomLeftRadius: 6 };
@@ -31,15 +33,39 @@ export function useFileTone(hue: SectionHue): { fill: string; ink: string; line:
   }, [pop, look, scheme, hue]);
 }
 
-/** A file as a sheet of paper: its colour across the top, its picture under it. */
-export function FilePaper({ item, width, height }: { item: Pick<CarriedFile, 'hue' | 'Icon'>; width: number; height: number }) {
-  const { hue, Icon } = item;
-  const tone = useFileTone(hue);
+/** A file or a folder as a sheet of paper: its colour across the top, its picture under it. */
+export function FilePaper({ item, ...size }: { item: CarriedFile; width: number; height: number }) {
+  return item.folder ? <FolderSheet folder={item.folder} {...size} /> : <FileSheet hue={item.hue} Icon={item.Icon} {...size} />;
+}
+
+function FileSheet({ hue, Icon, ...size }: { hue: SectionHue; Icon: LeadingTileIcon; width: number; height: number }) {
+  const { fill, line } = useFileTone(hue);
   return (
-    <View style={{ width, height, backgroundColor: FOLDER_PAPER, ...boxLine(2, tone.line, PAPER_CORNERS), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '22%', backgroundColor: tone.fill, borderBottomWidth: 2, borderBottomColor: tone.line }} />
+    <Paper {...size} fill={fill} line={line}>
+      <Icon size={paperIcon(size.width)} color={line} strokeWidth={2.1} />
+    </Paper>
+  );
+}
+
+function FolderSheet({ folder, ...size }: { folder: FolderFace; width: number; height: number }) {
+  const { pop, look } = useThemeMaterial();
+  const { fill, ink } = useFolderPaint(folder.colour);
+  const line = pop ? look.ink : ink;
+  return (
+    <Paper {...size} fill={fill} line={line}>
+      <FolderGlyph icon={folder.icon} size={paperIcon(size.width)} color={line} />
+    </Paper>
+  );
+}
+
+const paperIcon = (width: number) => Math.round(width * 0.36);
+
+function Paper({ width, height, fill, line, children }: { width: number; height: number; fill: string; line: string; children: React.ReactNode }) {
+  return (
+    <View style={{ width, height, backgroundColor: FOLDER_PAPER, ...boxLine(2, line, PAPER_CORNERS), overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '22%', backgroundColor: fill, borderBottomWidth: 2, borderBottomColor: line }} />
       <View style={{ marginTop: '18%' }}>
-        <Icon size={Math.round(width * 0.36)} color={tone.line} strokeWidth={2.1} />
+        {children}
       </View>
     </View>
   );
@@ -55,27 +81,26 @@ function Half({ shapes, size, height }: { shapes: FolderShape[]; size: number; h
   );
 }
 
-const isFront = (s: FolderShape) => s.key === 'front' || s.key === 'glyph';
-
 export interface FolderMotionPictureProps extends FolderFace {
-  /** This folder's place: `p:<id>` on the page, `d:<id>` in the dock. */
+  /** This folder's place: `p:<id>` on the page, `d:<id>` in the dock, `k:<id>` in a peek. It opens wider on the page and in a peek. */
   place: string;
   size: number;
   filled: boolean;
-  /** How much the picture grows as it opens. */
-  grow: number;
+  /** Open whatever is over it (a peek). */
+  open?: boolean;
 }
 
 /** The folder in two halves. It opens while its place is under the finger or takes the files. */
-export function FolderMotionPicture({ icon, colour, place, size, filled, grow }: FolderMotionPictureProps) {
+export function FolderMotionPicture({ icon, colour, place, size, filled, open: heldOpen = false }: FolderMotionPictureProps) {
   const [{ over, taking, gulp }] = React.useState(folderStage);
   const paint = useFolderPaint(colour);
   const files = useFolderSession()?.files;
   const height = Math.round((size * FOLDER_PICTURE.height) / FOLDER_PICTURE.width);
   const [behind, front] = React.useMemo(() => {
     const shapes = folderPictureShapes({ icon, colour }, paint, { filled, size });
-    return [shapes.filter((s) => !isFront(s)), shapes.filter(isFront)];
+    return [shapes.filter((s) => !isFolderFront(s)), shapes.filter(isFolderFront)];
   }, [icon, colour, paint, filled, size]);
+  const grow = /^[pk]:/.test(place) ? FOLDER_OPEN.growCard : 0;
   const open = useSharedValue(0);
   useAnimatedReaction(
     () => over.value === place || taking.value === place,
@@ -84,6 +109,12 @@ export function FolderMotionPicture({ icon, colour, place, size, filled, grow }:
     },
     [place]
   );
+  const wasHeld = React.useRef(false);
+  React.useEffect(() => {
+    if (heldOpen === wasHeld.current) return;
+    wasHeld.current = heldOpen;
+    open.value = withSpring(heldOpen ? 1 : 0, heldOpen ? OPEN : SHUT);
+  }, [heldOpen, open]);
   const whole = useAnimatedStyle(() => {
     const k = 1 + grow * open.value;
     const g = taking.value === place ? gulpAt(gulp.value) : { x: 1, y: 1 };
@@ -115,7 +146,7 @@ function PaperInSlot({ index, file, place, size, height }: { index: number; file
   }, [index, place, h]);
   return (
     <Animated.View style={[{ position: 'absolute', left: size * 0.21, top: height * 0.08 }, style]}>
-      <FilePaper width={size * 0.58} height={h} item={file} />
+      <FilePaper item={file} width={size * 0.58} height={h} />
     </Animated.View>
   );
 }
@@ -127,7 +158,7 @@ export function FolderCardPicture({ id, icon, colour, size, filled }: FolderFace
   const was = React.useRef(filled);
   if (state !== 'taking') was.current = filled;
   if (!state) return <FolderPicture icon={icon} colour={colour} size={size} filled={filled} />;
-  return <FolderMotionPicture icon={icon} colour={colour} place={`p:${id}`} size={size} filled={was.current} grow={FOLDER_OPEN.growCard} />;
+  return <FolderMotionPicture icon={icon} colour={colour} place={`p:${id}`} size={size} filled={was.current} />;
 }
 
 const LINE_OUT_MS = 90;

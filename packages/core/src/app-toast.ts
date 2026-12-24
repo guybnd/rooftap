@@ -25,7 +25,9 @@ export interface AppToast {
   error: (text: string, options?: AppToastOptions) => unknown;
 }
 
-const silent: AppToast = { message: () => {}, success: () => {}, error: () => {} };
+/** A message that nobody sees still ends: what waits for its Undo to go must happen. */
+const unseen = (_text: string, o?: AppToastOptions) => void (o?.onClosed && setTimeout(o.onClosed, o.duration ?? 0));
+const silent: AppToast = { message: unseen, success: unseen, error: unseen };
 
 let shown: AppToast = silent;
 

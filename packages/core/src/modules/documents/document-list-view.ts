@@ -29,6 +29,16 @@ export function myJustMeFiles<T extends Pick<UnifiedDocument, 'private' | 'uploa
   return docs.filter((d) => isMyJustMeFile(d, userId));
 }
 
+/** Pinned tiles side by side on a phone, and before "Show all". */
+export const PINS_ACROSS = 3;
+export const PINS_SHOWN = 6;
+
+/** The pinned files (HOUP-1138), the first one pinned first, so a new pin never moves the others. */
+export function pinnedDocuments<T extends Pick<UnifiedDocument, 'pinnedAt'>>(docs: readonly T[]): T[] {
+  const pinned = docs.filter((d) => !!d.pinnedAt);
+  return pinned.length < 2 ? pinned : pinned.sort((a, b) => (a.pinnedAt! < b.pinnedAt! ? -1 : a.pinnedAt! > b.pinnedAt! ? 1 : 0));
+}
+
 /**
  * Browsing means "no query, no filters": folders only structure the plain
  * list. A search or filter looks across the whole tree instead, because

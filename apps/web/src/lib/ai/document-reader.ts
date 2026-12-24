@@ -61,6 +61,9 @@ const TIDY_SCHEMA = {
 const TIDY_PROMPT =
   "This file is already in the household's papers and is being tidied. When no folder in the list fits, you may name one to make in new_folder: a broad name that would hold many files, never one for this file alone. Use a name from the suggested list when it fits.";
 
+const TOLD_PROMPT =
+  "The person also says how they want it. Follow them for the name, type, folder, date and tags, and fill in the rest from the file. You can change nothing else.";
+
 /** Most of a file's text the model is sent: enough for any policy's first pages. */
 export const READ_TEXT_MAX_CHARS = 12_000;
 
@@ -74,6 +77,8 @@ export interface DocumentForReading {
   today: string;
   /** Set when the answer may name a folder to make: the names suggested so far in this run. */
   newFolders?: string[];
+  /** What the person said about the file. Unlike the file's own text, this is to be followed. */
+  tell?: string;
 }
 
 /** What the model read in the file, cleaned. Throws when the model can't be reached. */
@@ -85,12 +90,13 @@ export async function readDocumentWithModel(doc: DocumentForReading, key: AiCall
     `File name: ${doc.filename}`,
     `Folders (id: name):\n${folderList}`,
     ...(doc.newFolders?.length ? [`Suggested new folders so far:\n${doc.newFolders.join("\n")}`] : []),
-    text ? `The file's text, between the lines:\n-----\n${text}\n-----` : "The file has no text; read the pictures.",
+    ...(doc.tell ? [`What the person says: ${doc.tell}`] : []),
+    text ? `The file's text, between the lines:\n-----\n${text}\n-----` : doc.images?.length ? "The file has no text; read the pictures." : "The file could not be read; go by its name.",
   ].join("\n\n");
   const tidy = !!doc.newFolders;
   const raw = await runStructuredParse(
     key.provider,
-    { systemPrompt: tidy ? `${SYSTEM_PROMPT} ${TIDY_PROMPT}` : SYSTEM_PROMPT, userText, images: doc.images, schema: tidy ? TIDY_SCHEMA : SCHEMA, schemaName: "filed_document" },
+    { systemPrompt: [SYSTEM_PROMPT, ...(tidy ? [TIDY_PROMPT] : []), ...(doc.tell ? [TOLD_PROMPT] : [])].join(" "), userText, images: doc.images, schema: tidy ? TIDY_SCHEMA : SCHEMA, schemaName: "filed_document" },
     key.apiKey,
     key.model,
   );

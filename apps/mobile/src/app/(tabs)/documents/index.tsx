@@ -22,7 +22,9 @@ import {
   groupDocumentsByCost,
   useDocumentListView,
   MY_FILES_VIEW,
-  cappedFolderCards,
+  cappedCards,
+  PINS_ACROSS,
+  PINS_SHOWN,
   folderCards,
   folderRowMenu,
   documentRowMenu,
@@ -41,14 +43,19 @@ import {
   type UnifiedDocument,
   useGroupTableRefetch,
   useDocumentFiling,
+  useDropStrip,
+  useTidy,
+  askAssistant,
   useDocumentLinks,
   documentName,
   confirmDeleteDocument,
   remindAboutDocument,
   isLeaving,
+  isPdfFilename,
+  useToday,
 } from '@homeup/core';
 import * as React from 'react';
-import { BackHandler, Pressable, Share as RNShare, View } from 'react-native';
+import { BackHandler, Keyboard, Pressable, Share as RNShare, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { bringRowIntoView, PageList } from '@/components/page-scroll';
@@ -56,16 +63,18 @@ import { useFoldedBarClearance } from '@/components/folded-bar';
 import { FileSystem } from '@/lib/device/files';
 import { Sharing } from '@/lib/device/sharing';
 import { type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
-import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Trash2, X } from '@homeup/ui/src/icons';
-import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet, FolderDragArea, flyFiles, flyFilesBack } from '@homeup/ui';
-import { ClosingFileGap, DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, ShowAllFolders } from '@/components/documents/folder-ui';
+import { Check, FileText, FolderInput, FolderOpen, Lock, SearchX, Sparkles, Trash2, X } from '@homeup/ui/src/icons';
+import { Text, BottomSheet, Button, EmptyState, FloatingBar, FLOATING_BAR_CLEARANCE, ListGroup, ListItem, ListItemContent, ListItemTitle, ListItemTrailing, ScreenBackground, cn, haptics, toast, usePopGroupFrame, ListSlice, useListCards, type RowPos, SkeletonPage, FolderLookSheet, useRowMenuSheet, FolderDragArea, flyFiles, flyFilesBack, PickChip, folderDragRest } from '@homeup/ui';
+import { ClosingFileGap, DocumentsSectionLabel, FolderCardPair, FolderDeleteSheet, FolderMoveSheet, MoveMotion, PinnedRow, ShowAllCards } from '@/components/documents/folder-ui';
 import { LIST_PAD, useFileDrag, type DocRow } from '@/components/documents/use-file-drag';
 import { useListReflow } from '@/components/list-reflow';
 import { DocumentFileSheet } from '@/components/documents/file-sheet';
+import { TidyFileSheet, TidyListSheet } from '@/components/documents/tidy-sheets';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
 import { api } from '@/lib/api-client';
+import { useOpenRoute } from '@/lib/tab-routes';
 import { setPendingShareImages } from '@/lib/share-ingest';
 import { assistantApi } from '@/features/assistant/assistant-api';
 import { DocumentRow } from '@/components/documents/document-row';
@@ -74,7 +83,7 @@ import { CaptureFlow } from '@/components/documents/capture-flow';
 import { FiledCard } from '@/components/documents/filed-card';
 import { DocumentEditSheet } from '@/components/documents/document-edit-sheet';
 import { useOpenLink } from '@/lib/use-open-link';
-import { DocumentPreview, isPdfFilename, openDocumentExternally } from '@/components/documents/document-preview';
+import { DocumentPreview, openDocumentExternally } from '@/components/documents/document-preview';
 import { DocumentsHead, DocumentsListHeader } from '@/components/documents/list-header';
 import { FirstSteps } from '@/components/first-steps';
 
@@ -119,7 +128,7 @@ const headsCard = (row: DocRow | undefined) => row?.kind === 'doc' && !isLeaving
 const CARD_CORNER = 24;
 
 /** Files fly into a folder card that is in view, however they are moved (HOUP-1130). */
-const FLIGHT = { out: flyFiles, back: flyFilesBack };
+const FLIGHT = { out: flyFiles, rest: folderDragRest, back: flyFilesBack };
 /** A tap left of here is on a row's type tile: the list's padding, the row's own, the tile and a little more. */
 const TILE_END = LIST_PAD + 12 + 36 + 8;
 
@@ -191,6 +200,7 @@ export default function DocumentsSectionScreen() {
     clearAllFilters,
     browsing,
     childFolders,
+    pinned,
     sections,
     openFolder,
     ledeDocs,
@@ -218,10 +228,17 @@ export default function DocumentsSectionScreen() {
   });
   const { adopt, askDeleteFolder, startMoveFolder, startMoveDocument, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
+  // Tidy (HOUP-1133): the chip over the files, and the list of what it changed.
+  const tidy = useTidy({ api, getClient: getCurrentSupabaseClient, groupId, rows: nativeDocs, folders, folderId, filing });
+  const { chip: tidyChip, renamingId } = tidy;
+  const [tidyingDoc, setTidyingDoc] = React.useState<Document | null>(null);
+  const openRoute = useOpenRoute();
   // One menu sheet for every folder card and file, not one per row.
   const rowMenu = useRowMenuSheet();
   // "Show all" folders, for the level it was tapped on.
   const [allCardsOf, setAllCardsOf] = React.useState<string | null | undefined>(undefined);
+
+  const [allPins, setAllPins] = React.useState(false);
 
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [editingDoc, setEditingDoc] = React.useState<Document | null>(null);
@@ -311,6 +328,12 @@ export default function DocumentsSectionScreen() {
     }
   };
 
+  const openTidy = (doc: UnifiedDocument) => {
+    const row = doc.storeId ? nativeDocs.find((d) => d.id === doc.storeId) : null;
+    if (row) setTidyingDoc(row);
+    else if (!doc.storeId) void adopt(doc).then((adopted) => adopted && setTidyingDoc(adopted));
+  };
+
   const openEdit = (doc: UnifiedDocument) => {
     if (!doc.storeId) {
       void adopt(doc).then((row) => row && setEditingDoc(row));
@@ -325,24 +348,31 @@ export default function DocumentsSectionScreen() {
   // "Folders" is one card of folder rows, then "Expiring soon" and "Files"
   // are each one card of document rows. Inside a section docs sharing a cost
   // sit next to each other; the order is the pairing (no rail, §3).
+  const today = useToday();
   const listRows = React.useMemo<DocRow[]>(() => {
     const rows: DocRow[] = [];
+    if (pinned.length > 0) {
+      rows.push({ kind: 'label', id: 'label:pins', label: 'Pinned', count: pinned.length, first: true });
+      const capped = cappedCards(pinned, allPins, { most: PINS_SHOWN });
+      for (let i = 0; i < capped.cards.length; i += PINS_ACROSS) rows.push({ kind: 'pins', id: `pins:${i / PINS_ACROSS}`, files: capped.cards.slice(i, i + PINS_ACROSS) });
+      if (capped.total > 0) rows.push({ kind: 'more', id: 'pins:more', total: capped.total, of: 'pinned files' });
+    }
     // HOUP-851: "My files" leads the cards at the top level while you have a
     // Just me file. The header counts every card.
-    const cards = folderCards({ shown: childFolders, folders, documents: docs, myFiles: justMeOn && browsing && folderId === null ? myFiles.length : 0 });
+    const cards = folderCards({ shown: childFolders, folders, documents: docs, myFiles: justMeOn && browsing && folderId === null ? myFiles.length : 0, today });
     if (cards.length > 0) {
-      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: cards.length, first: true });
-      const capped = cappedFolderCards(cards, allCardsOf === folderId, newFolderId);
+      rows.push({ kind: 'label', id: 'label:folders', label: 'Folders', count: cards.length, first: rows.length === 0 });
+      const capped = cappedCards(cards, allCardsOf === folderId, { keep: (card) => card.id === newFolderId });
       for (let i = 0; i < capped.cards.length; i += 2) rows.push({ kind: 'cards', id: `cards:${i / 2}`, pair: capped.cards.slice(i, i + 2) });
-      if (capped.total > 0) rows.push({ kind: 'more', id: 'cards:more', total: capped.total });
+      if (capped.total > 0) rows.push({ kind: 'more', id: 'cards:more', total: capped.total, of: 'folders' });
     }
     for (const section of sections) {
       const ordered = groupDocumentsByCost(section.docs, costIdByKey);
-      rows.push({ kind: 'label', id: `label:${section.key}`, label: section.label, count: ordered.length, first: rows.length === 0 });
+      rows.push({ kind: 'label', id: `label:${section.key}`, label: section.label, count: ordered.length, first: rows.length === 0, last: section === sections[sections.length - 1] });
       ordered.forEach((doc, i) => rows.push({ kind: 'doc', id: doc.key, doc, pos: rowPos(i, ordered.length) }));
     }
     return rows;
-  }, [childFolders, folders, docs, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length, allCardsOf, newFolderId]);
+  }, [pinned, allPins, childFolders, folders, docs, sections, costIdByKey, justMeOn, browsing, folderId, myFiles.length, allCardsOf, newFolderId, today]);
   // PrimaryTabBar sits in flow under this screen and pads the safe
   // area itself, so the list only clears the capture button's raised
   // lip (~20px). `insets.bottom + 96` (sized for a floating bar)
@@ -385,21 +415,26 @@ export default function DocumentsSectionScreen() {
         move: () => void startMoveDocument(doc),
         addToCalendar: calendarOn && doc.storeId ? () => setCalendarDoc(doc) : null,
         share: () => void share(doc),
+        pin: filing.pinOf(doc),
         select: () => select.start(doc),
+        tidy: tidy.on ? () => openTidy(doc) : null,
         edit: () => openEdit(doc),
         remove: () => remove(doc),
       })
     );
   };
+  const strip = useDropStrip({ page, filing, getClient: getCurrentSupabaseClient, remind: reminderLinkOn, share: (doc) => void share(doc) });
   const listHead = useAnimatedRef<Animated.View>();
-  const drag = useFileDrag({ list: listRef, head: listHead, rows: flatData, docs, folders, openId: browsing ? folderId : null, filing, onMenu: openDocumentMenu, onFolder: openFolderMenu });
+  const drag = useFileDrag({ list: listRef, head: listHead, rows: flatData, docs, folders, openId: browsing ? folderId : null, myFiles, filing, strip, onMenu: openDocumentMenu });
 
   const renderItem = React.useCallback<ListRenderItem<DocRow>>(
     ({ item, index }) => {
       if (item.kind === 'label') {
         return (
           <ListSlice card={cards.get(item.id) ?? item.id}>
-            <DocumentsSectionLabel label={item.label} count={item.count} first={item.first} />
+            <DocumentsSectionLabel label={item.label} count={item.count} first={item.first}>
+              {item.last && browsing && tidyChip ? <PickChip Icon={tidyChip.running ? X : Sparkles} label={tidyChip.label} hint={tidyChip.hint} onPress={tidyChip.press} /> : null}
+            </DocumentsSectionLabel>
           </ListSlice>
         );
       }
@@ -410,10 +445,17 @@ export default function DocumentsSectionScreen() {
           </ListSlice>
         );
       }
+      if (item.kind === 'pins') {
+        return (
+          <ListSlice card={cards.get(item.id) ?? item.id}>
+            <PinnedRow files={item.files} ticked={select.on ? select.keys : null} onOpen={(doc) => (select.on ? select.toggle(doc) : setSheetKey(doc.key))} onMenu={openDocumentMenu} />
+          </ListSlice>
+        );
+      }
       if (item.kind === 'more') {
         return (
           <ListSlice card={cards.get(item.id) ?? item.id}>
-            <ShowAllFolders total={item.total} onPress={() => setAllCardsOf(folderId)} />
+            <ShowAllCards total={item.total} what={item.of} onPress={() => (item.of === 'folders' ? setAllCardsOf(folderId) : setAllPins(true))} />
           </ListSlice>
         );
       }
@@ -437,6 +479,8 @@ export default function DocumentsSectionScreen() {
           selecting={select.on}
           selected={select.keys.has(d.key)}
           onToggleSelect={select.toggle}
+          renaming={!!d.storeId && renamingId === d.storeId}
+          jumping={strip.jumping.has(d.key)}
         />
       );
       if (isLeaving(item)) {
@@ -461,7 +505,7 @@ export default function DocumentsSectionScreen() {
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, folderId, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, select.on, select.keys, openingKey]
+    [flatData, cards, popFrame, linksByDoc, costNames, memberProfiles, reminderByDoc, folders, folderId, reminderLinkOn, calendarOn, leavingKey, receivingFolderId, select.on, select.keys, openingKey, browsing, tidyChip?.label, renamingId, strip.jumping]
   );
 
   /** HOUP-1063: a saved picture starts a listing, the way a shared one did. */
@@ -507,6 +551,11 @@ export default function DocumentsSectionScreen() {
     else openEdit(doc);
   };
 
+  const askTidy = React.useCallback((text: string) => {
+    Keyboard.dismiss();
+    askAssistant(openRoute, { ask: text });
+  }, [openRoute]);
+
   // New folder stays on the folded header, and the cards sort by name: from anywhere on the page, go to the new card.
   const bar = useFoldedBarClearance();
   React.useEffect(() => {
@@ -527,6 +576,7 @@ export default function DocumentsSectionScreen() {
         showFilters={loading || docs.length > 0}
         search={search}
         onSearchChange={setSearch}
+        onAsk={modules.feature('documents.tell') ? askTidy : null}
         expiryFilter={expiryFilter}
         onExpiryFilterChange={setExpiryFilter}
         sortLabel={SORT_LABEL[sort]}
@@ -541,7 +591,7 @@ export default function DocumentsSectionScreen() {
         onToggleTagFilter={toggleTagFilter}
       />
     ),
-    [loading, docs.length, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter]
+    [loading, docs.length, search, setSearch, expiryFilter, setExpiryFilter, sort, categoryFilters, setCategoryFilters, toggleCategory, typesOpen, setTypesExpanded, tagFilters, setTagFilters, toggleTagFilter, modules, askTidy]
   );
 
   // Hearth §11 empty states: centered on the ground, one headline, one line.
@@ -716,6 +766,8 @@ export default function DocumentsSectionScreen() {
         onSaved={() => void load()}
       />
 
+      <TidyListSheet list={tidy.list} />
+      <TidyFileSheet open={!!tidyingDoc} doc={tidyingDoc} onClose={() => setTidyingDoc(null)} api={api} getClient={getCurrentSupabaseClient} folders={folders} filing={filing} tagSuggestions={groupTags} />
       <FolderLookSheet {...filing.folderSheet} />
       {rowMenu.sheet}
 
@@ -737,6 +789,7 @@ export default function DocumentsSectionScreen() {
         opening={!!sheetDoc && openingKey === sheetDoc.key}
         onOpen={(doc) => void preview(doc)}
         onEdit={openEdit}
+        onTidy={tidy.on ? openTidy : null}
         onShare={(doc) => void share(doc)}
         onMove={(doc) => void startMoveDocument(doc)}
         onSetReminder={(doc) => void setReminder(doc)}

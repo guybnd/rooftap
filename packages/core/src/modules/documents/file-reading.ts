@@ -120,7 +120,7 @@ export function cleanFileReading(raw: unknown, ctx: { folders: FileGuessFolder[]
 export function mergeFileReading(
   guess: FileGuess,
   reading: FileReading | null,
-  ctx: { droppedFolderId?: string | null; folders?: FileGuessFolder[] } = {}
+  ctx: { droppedFolderId?: string | null; folders?: FileGuessFolder[]; /** The reading follows what the person said, so it beats their habit. */ told?: boolean } = {}
 ): FileReadResult {
   if (!reading) {
     return { fields: guess, summary: null, suggestions: [], by: 'rules' };
@@ -130,7 +130,7 @@ export function mergeFileReading(
   if (reading.docType) reasons.docType = 'read';
 
   // A dropped folder or the household's own habit beats the model's pick.
-  const keepFolder = !!ctx.droppedFolderId || guess.reasons.folderId === 'history';
+  const keepFolder = !!ctx.droppedFolderId || (!ctx.told && guess.reasons.folderId === 'history');
   let folderId = guess.folderId;
   if (!keepFolder && reading.folderId) {
     folderId = reading.folderId;

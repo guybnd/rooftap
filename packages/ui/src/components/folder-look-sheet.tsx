@@ -21,13 +21,16 @@ import {
 } from '@homeup/core';
 import { Check, Sparkles } from '../icons';
 import * as haptics from '../lib/haptics';
+import { PopOffBlock } from '../theme/pop-ink';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
+import { usePopRowRule } from '../theme/sketch';
 import { BottomSheet, withSheetPresence } from './bottom-sheet';
 import { Button } from './button';
-import { PopOffBlock } from '../theme/pop-ink';
 import { FolderGlyph, FolderPicture, useFolderPaint } from './folder-picture';
 import { Input } from './input';
+import { PickChip } from './pick-chip';
 import { useStickerStyle } from './sticker';
+import { Switch } from './switch';
 import { Text } from './text';
 
 const POP_IN = springPhysics(popSpring(0.8, 0.45));
@@ -72,7 +75,9 @@ const IconButton = React.memo(function IconButton({ icon, picked: colour, onPick
       // Seven across: the gaps come out of the row, the rest is shared.
       style={[{ width: `${100 / COLUMNS}%`, aspectRatio: 1, flexShrink: 1, flexGrow: 1, flexBasis: 0 }, ICON_CORNERS, on ? sticker : null]}
     >
-      <FolderGlyph icon={icon} size={20} color={on ? paint.ink : look.text} />
+      <PopOffBlock>
+        <FolderGlyph icon={icon} size={20} color={on ? paint.ink : look.text} />
+      </PopOffBlock>
     </Pressable>
   );
 });
@@ -101,36 +106,13 @@ const ColourButton = React.memo(function ColourButton({ colour, on, onPick }: { 
   );
 });
 
-function AutomaticChip({ on, onPress }: { on: boolean; onPress: () => void }) {
-  const { look, pop } = useThemeMaterial();
-  const fill = look.dark ? look.blocks[look.fixed.accent] : look.today;
-  const sticker = useStickerStyle({ fill, drop: pop ? 's' : 'none', line: pop ? 2 : 0, shape: 16 });
-  const lit = on && pop;
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={7}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on }}
-      className={lit ? 'flex-row items-center self-start' : on ? 'flex-row items-center self-start bg-primary/15' : 'flex-row items-center self-start bg-muted'}
-      style={[{ height: 30, paddingHorizontal: 12, gap: 6, borderRadius: 16 }, lit ? sticker : null]}
-    >
-      <PopOffBlock>
-        <Sparkles size={14} color={lit ? look.ink : undefined} className={lit ? undefined : on ? 'text-primary' : 'text-foreground'} />
-        <Text className={on && !lit ? 'font-semibold text-primary' : 'font-semibold text-foreground'} style={[{ fontSize: 13 }, lit ? { color: look.ink } : null]}>
-          Automatic
-        </Text>
-      </PopOffBlock>
-    </Pressable>
-  );
-}
-
 const ICON_ROWS: (readonly FolderIcon[])[] = Array.from({ length: Math.ceil(FOLDER_ICONS.length / COLUMNS) }, (_, i) => FOLDER_ICONS.slice(i * COLUMNS, (i + 1) * COLUMNS));
 
 function FolderLookSheetView(props: FolderLookSheetProps) {
   const { open, onOpenChange, folder, looks } = props;
   const sheet = useFolderLookSheet(props);
   const { change } = sheet;
+  const rule = usePopRowRule();
   const pickIcon = React.useCallback(
     (icon: FolderIcon) => {
       haptics.select();
@@ -167,7 +149,7 @@ function FolderLookSheetView(props: FolderLookSheetProps) {
 
         {looks ? (
           <>
-            <AutomaticChip on={sheet.automatic} onPress={() => change({ type: 'automatic' })} />
+            <PickChip role="switch" Icon={Sparkles} label="Automatic" on={sheet.automatic} onPress={() => change({ type: 'automatic' })} />
             <View accessibilityRole="radiogroup" accessibilityLabel="Picture" style={{ gap: GAP, marginVertical: 10 }}>
               {ICON_ROWS.map((row) => (
                 <View key={row[0]} className="flex-row" style={{ gap: GAP }}>
@@ -183,6 +165,12 @@ function FolderLookSheetView(props: FolderLookSheetProps) {
                 <ColourButton key={colour} colour={colour} on={sheet.face.colour === colour} onPick={pickColour} />
               ))}
             </View>
+            {sheet.expirySwitch ? (
+              <View className="flex-row items-center border-t border-border" style={[{ minHeight: 54, marginTop: 12, gap: 10 }, rule]}>
+                <Text className="min-w-0 flex-1 text-sm font-semibold text-foreground">{sheet.expirySwitch.label}</Text>
+                <Switch {...sheet.expirySwitch} />
+              </View>
+            ) : null}
           </>
         ) : null}
 

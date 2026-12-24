@@ -115,6 +115,9 @@ export { HeadView, HeadText, usePageHeadFolded } from './components/page-head-pa
 export * from './components/today-bar';
 export * from './components/person-chip';
 export * from './components/field-chip';
+export * from './components/pick-chip';
+export * from './components/name-swap';
+export * from './components/ask-row';
 export * from './components/ask-line';
 export * from './components/weather-pill';
 export * from './components/pop-marker';
@@ -145,6 +148,7 @@ export * from './components/pop-sky-fold';
 export * from './components/cached-image';
 export * from './components/folder-picture';
 export * from './components/folder-card';
+export * from './components/pin-tile';
 export * from './components/folder-motion';
 export * from './components/folder-drag';
 export { useRedrawOnScreen } from './lib/redraw-on-screen';

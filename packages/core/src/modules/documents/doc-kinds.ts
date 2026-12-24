@@ -3,6 +3,12 @@
 // synced stores. documents.ts re-exports them.
 
 import type { DocType } from '../../types';
+import { formatDate } from '../../locale';
+
+/** A file's day in full: "14 Jan 2027" the way this device writes it. */
+export function documentDay(iso: string): string {
+  return formatDate(new Date(`${iso.slice(0, 10)}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 // Canonical label + chip colour for each document category. Single source of
 // truth for the capture flow (FLUX-114) and the documents explorer (FLUX-118);

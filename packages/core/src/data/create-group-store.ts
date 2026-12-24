@@ -621,7 +621,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
           // HOUP-70: also where the group-scoping fix lives — the env's
           // getPersistConfig keys the local cache by groupId, not just
           // storageName, so two groups' stores can't share one local table.
-          persist: persistConfig,
+          persist: { ...persistConfig, transform: { load: withListsMended } },
           // Gotcha 2: delay + maxDelay are MILLISECONDS (not seconds).
           // 1s → 2s → 4s … capped at 30s: at most ~2 retries/min while offline.
           retry: { infinite: true, backoff: 'exponential', delay: 1000, maxDelay: 30_000 },
@@ -642,6 +642,28 @@ export function createGroupStore<T extends SyncedRow>(config: {
     return store;
   }
   return Object.assign(store$, { collection, storageName, saveCopy });
+}
+
+/** Every column of a synced table that holds a list: the array columns (list-columns.test.ts), then the lists kept as jsonb. */
+export const LIST_COLUMNS = [
+  'tags', 'hidden_from', 'assignees', 'reminder_days', 'covered_user_ids', 'cuisines', 'rotation',
+  'quotes', 'done_log', 'price_changes', 'steps', 'timers', 'sources',
+];
+
+/**
+ * A copy saved on the device before the Legend patch (patches/, layOver) can
+ * hold an emptied list as {}, and every screen that reads the list crashed on
+ * it, also after a restart. It is a list again before anything draws.
+ */
+function withListsMended<R>(saved: R): R {
+  for (const row of Object.values((saved ?? {}) as Record<string, Record<string, unknown> | null>)) {
+    if (!row || typeof row !== 'object') continue;
+    for (const column of LIST_COLUMNS) {
+      const list = row[column];
+      if (list && typeof list === 'object' && !Array.isArray(list)) row[column] = Object.values(list);
+    }
+  }
+  return saved;
 }
 
 /**

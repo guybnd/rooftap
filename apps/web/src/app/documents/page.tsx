@@ -5,6 +5,9 @@ import {
   type FiledChipKind,
   type SegmentOption,
   useDocumentFiling,
+  useDropStrip,
+  useTidy,
+  askAssistant,
   useDocumentLinks,
   documentName,
   useGroupTableRefetch,
@@ -54,6 +57,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useOpenLink } from '@/lib/use-open-link';
 import { toast } from '@/lib/toast';
 import { useFileDropTarget } from '@/components/documents/file-drop-host';
+import { FolderDragArea, folderDragRest, flyFiles, flyFilesBack, LASSO_AREA, useRowsClose } from '@/components/ui/folder-drag';
 import { ListGroup } from '@/components/ui/list-item';
 import { HeroLede } from '@/components/ui/hero-lede';
 import { PageHead } from '@/components/ui/page-head';
@@ -71,14 +75,20 @@ import {
   Lock,
   MousePointerClick,
   SearchX,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from "@/components/ui/icons";
 import { DocumentCard, DOC_TABLE_COLUMNS } from './document-card';
-import { DOC_DRAG_TYPE } from '@/components/documents/document-drop';
+import { shareDroppedDocument } from '@/components/documents/use-document-actions';
+import { useFileDrag } from '@/components/documents/use-file-drag';
 import { FolderActionsButton, FolderCards } from '@/components/documents/folder-cards';
 import { FolderLookSheet } from '@/components/documents/folder-look-sheet';
+import { PinnedFiles } from '@/components/documents/pinned-files';
+import { TidyFileSheet, TidyListSheet } from '@/components/documents/tidy-sheets';
+import { AskRow } from '@/components/ui/ask-row';
+import { PickChip } from '@/components/ui/pick-chip';
 import { FolderTree, type ExplorerView } from '@/components/documents/folder-tree';
 import { DocumentInspector } from '@/components/documents/document-inspector';
 import { FirstSteps } from '@/components/first-steps';
@@ -173,7 +183,7 @@ function DocumentsView() {
     groceries: groceriesOn,
     onError: (e) => reportError('Documents load failed:', e),
   });
-  const { docs, links, costItems, reminderByDoc, folders, loading, load } = page;
+  const { docs, links, costItems, reminderByDoc, tags, folders, loading, load } = page;
   // The open folder lives in the URL, so browser and Android back climb out
   // one folder at a time instead of leaving the section, and a folder can be
   // linked. An id that isn't a folder (deleted, another group's) reads as
@@ -219,6 +229,7 @@ function DocumentsView() {
     else router.push(href, { scroll: false });
   };
   // Folders, moves, select mode, deletes and Just me (shared with mobile's documents screen).
+  const rows = useRowsClose();
   const filing = useDocumentFiling({
     groupId,
     userId: currentUserId,
@@ -230,13 +241,26 @@ function DocumentsView() {
     justMe: justMeOn,
     feel: { commit: hapticCommit, warn: hapticWarn },
     receiveMs: 450,
+    beforeReflow: rows.before,
+    flight: { out: flyFiles, rest: folderDragRest, back: flyFilesBack },
   });
-  const { newFolder, editFolder, askDeleteFolder, startMove, startMoveFolder, dropOnFolder, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
+  const { newFolder, editFolder, askDeleteFolder, startMove, startMoveFolder, leavingKey, receivingFolderId, newFolderId, folderToShow, select } = filing;
+  const strip = useDropStrip({ page, filing, getClient: createClient, remind: reminderLinkOn, share: shareDroppedDocument });
+  // The file that is open, by list key: in the wide explorer's preview pane, else in a sheet.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const drag = useFileDrag({ docs, folders, myFiles, filing, strip, openKey: activeKey });
+  // Tidy (HOUP-1133): the chip over the files, and the list of what it changed.
+  const tidy = useTidy({ api, getClient: createClient, groupId, rows: nativeDocs, folders, folderId, filing });
+  const [tidyingId, setTidyingId] = useState<string | null>(null);
+  const tidyChip = tidy.chip && browsing ? (
+    <PickChip Icon={tidy.chip.running ? X : Sparkles} label={tidy.chip.label} hint={tidy.chip.hint} onClick={tidy.chip.press} />
+  ) : null;
+  // Sends what is typed in the search to the Assistant (Guy's pick ask A); off with the Assistant.
+  const ask = modules.feature('documents.tell') ? <AskRow text={search} onAsk={(text) => askAssistant((href) => router.push(href), { ask: text })} /> : null;
+  const searchHint = ask ? 'Search or ask Rooftap' : null;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
 
   const wide = useWideLayout();
-  // The wide explorer's preview pane: the file it shows, by list key.
-  const [activeKey, setActiveKey] = useState<string | null>(null);
   // A search hit opens its file, in the folder it sits in.
   useOpenLink('open', setActiveKey, (key) => docs.some((d) => d.key === key));
   // The pane needs the wide layout at Tailwind's xl; narrower, the picked
@@ -265,7 +289,7 @@ function DocumentsView() {
   const { openCapture } = useCapture();
   // Docs sharing a cost sit next to each other (groupDocumentsByCost); the order is
   // the pairing, so no coloured rail marks it (retired, §3).
-  const renderCard = (doc: UnifiedDocument) => (
+  const renderCard = (doc: UnifiedDocument, layout: 'list' | 'table' | 'pin' = wide ? 'table' : 'list') => (
     <DocumentCard
       key={doc.key}
       doc={doc}
@@ -281,6 +305,10 @@ function DocumentsView() {
         startMove({ kind: 'document', id: storeId, from: doc.folderId ?? null, name: documentName(doc) })
       }
       onAddToCalendar={calendarOn ? () => setCalendarDoc(doc) : undefined}
+      onTidy={tidy.on ? setTidyingId : undefined}
+      pin={filing.pinOf(doc)}
+      renaming={!!doc.storeId && tidy.renamingId === doc.storeId}
+      jumping={strip.jumping.has(doc.key)}
       motion={leavingKey === doc.key ? 'leaving' : 'idle'}
       onChanged={load}
       onDelete={() => filing.dropDocuments([doc])}
@@ -292,13 +320,7 @@ function DocumentsView() {
       // pane, anywhere narrower in the file sheet. A double-click opens it.
       onActivate={() => setActiveKey(doc.key)}
       active={paneOpen && activeKey === doc.key}
-      {...(wide && {
-        layout: 'table' as const,
-        onDragStart: (e: React.DragEvent) => {
-          e.dataTransfer.setData(DOC_DRAG_TYPE, doc.key);
-          e.dataTransfer.effectAllowed = 'move';
-        },
-      })}
+      layout={layout}
     />
   );
 
@@ -385,11 +407,22 @@ function DocumentsView() {
         if (!paneOpen) setActiveKey(null);
         startMove({ kind: 'document', id: storeId, from: activeDoc.folderId ?? null, name: documentName(activeDoc) });
       }}
+      onTidy={
+        tidy.on
+          ? (id) => {
+              // The file sheet steps aside for the Tidy sheet; the pane stays.
+              if (!paneOpen) setActiveKey(null);
+              setTidyingId(id);
+            }
+          : undefined
+      }
       onChanged={load}
       onClose={() => setActiveKey(null)}
       justMe={filing.justMeSwitch(activeDoc)}
     />
   );
+
+  const pinnedFiles = <PinnedFiles files={view.pinned} render={(doc) => renderCard(doc, 'pin')} />;
 
   const folderGrid = (wideGrid: boolean) => (
     <FolderCards
@@ -408,7 +441,6 @@ function DocumentsView() {
       onEdit={editFolder}
       onMove={startMoveFolder}
       onDelete={askDeleteFolder}
-      onDropDocument={dropOnFolder}
     />
   );
 
@@ -429,6 +461,16 @@ function DocumentsView() {
 
       <FolderDeleteSheet {...filing.deleteFolderSheet} />
       <FolderLookSheet {...filing.folderSheet} />
+      <TidyListSheet list={tidy.list} />
+      <TidyFileSheet
+        doc={tidyingId ? (nativeDocs.find((d) => d.id === tidyingId) ?? null) : null}
+        onClose={() => setTidyingId(null)}
+        api={api}
+        getClient={createClient}
+        folders={folders}
+        filing={filing}
+        tagSuggestions={tags}
+      />
 
       {select.on && (
         <FloatingBar
@@ -492,7 +534,7 @@ function DocumentsView() {
             ? `in ${openFolder.name}`
             : heroValue === 1 ? 'file' : 'files';
 
-  const explorer = (
+  const explorer = () => (
     <div className={cn('mx-auto grid max-w-[1680px] grid-cols-[15.5rem_minmax(0,1fr)] items-start xl:grid-cols-[15.5rem_minmax(0,1fr)_23rem]', select.on && 'pb-28')}>
       <div className="sticky top-0 flex h-[calc(100dvh-4rem)] min-h-0 flex-col border-r border-border/60">
         <FolderTree
@@ -511,11 +553,10 @@ function DocumentsView() {
           onEditFolder={editFolder}
           onMoveFolder={startMoveFolder}
           onDeleteFolder={askDeleteFolder}
-          onDropDocument={dropOnFolder}
-        />
+            />
       </div>
 
-      <main className="relative flex min-h-[calc(100dvh-4rem)] min-w-0 flex-col gap-4 px-7 py-6">
+      <main {...LASSO_AREA} className="relative flex min-h-[calc(100dvh-4rem)] min-w-0 flex-col gap-4 px-7 py-6">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1">
             {crumbs.length > 0 && (
@@ -578,7 +619,7 @@ function DocumentsView() {
         {/* Filters (H5), directly above the table they scope. */}
         {(listLoading || docs.length > 0) && (
           <div className="flex flex-wrap items-center gap-2">
-            <SectionSearchBar value={search} onChange={setSearch} placeholder="Search all files…" className="w-72 max-w-none" />
+            <SectionSearchBar value={search} onChange={setSearch} placeholder={searchHint ?? 'Search all files…'} className="w-72 max-w-none" />
             <select
               value={typeValue}
               onChange={(e) => pickType(e.target.value)}
@@ -606,6 +647,7 @@ function DocumentsView() {
             )}
           </div>
         )}
+        {ask}
 
         {listLoading || (loading && tableDocs.length === 0 && childFolders.length === 0) ? (
           <div className="flex justify-center py-12">
@@ -636,9 +678,15 @@ function DocumentsView() {
           )
         ) : (
           <div>
-            {folderGrid(true)}
+            <div className="space-y-5">
+              {pinnedFiles}
+              {folderGrid(true)}
+            </div>
             {tableDocs.length > 0 && (
-              <div className={cn((childFolders.length > 0 || myFilesRow) && 'pt-5')}>
+              <div className={cn((childFolders.length > 0 || myFilesRow || view.pinned.length > 0) && 'pt-5')}>
+              {browsing && explorerView === 'folder' && (tidyChip || childFolders.length > 0 || view.pinned.length > 0) && (
+                <DocumentsSectionLabel label={view.filesLabel} count={tableDocs.length}>{tidyChip}</DocumentsSectionLabel>
+              )}
               <div className="flex h-9 items-center gap-3 px-3 text-xs text-muted-foreground">
                 <span className="w-9 shrink-0" />
                 {sortHeader('name', 'Name', 'min-w-0 flex-1')}
@@ -677,9 +725,7 @@ function DocumentsView() {
     </div>
   );
 
-  if (wide) return explorer;
-
-  return (
+  const list = () => (
     // Select mode's bar floats over the foot of the page; the last row must
     // be able to scroll clear of it.
     <div className={cn('mx-auto px-4 py-6', wide ? 'max-w-[1400px] lg:px-8' : 'max-w-3xl', select.on && 'pb-28')}>
@@ -724,7 +770,8 @@ function DocumentsView() {
           and the capture button stays the way in. */}
       {(listLoading || docs.length > 0) && (
         <div className="mb-2 space-y-2">
-          <SectionSearchBar value={search} onChange={setSearch} placeholder="Search documents…" className="max-w-none" />
+          <SectionSearchBar value={search} onChange={setSearch} placeholder={searchHint ?? 'Search documents…'} className="max-w-none" />
+          {ask}
           <div className="flex items-center gap-2">
             <SegmentedControl
               options={EXPIRY_OPTIONS}
@@ -843,6 +890,7 @@ function DocumentsView() {
               folder never reads as one more row: folders lead as cards (a
               container before its contents), documents follow as line items
               in one card per section. */}
+          {pinnedFiles}
           {folderGrid(false)}
           {/* Group headers are micro labels with a count (§6). The rows
               already tint their own expiry word, so the header stays muted
@@ -850,9 +898,9 @@ function DocumentsView() {
           {/* Hearth §13.7 "Desktop shell": on a wide screen the sections sit
               side by side as columns. */}
           <div className={cn(wide ? 'grid grid-cols-2 items-start gap-6 xl:grid-cols-3' : 'space-y-7')}>
-            {sections.map((section) => (
+            {sections.map((section, i) => (
               <section key={section.key}>
-                <DocumentsSectionLabel label={section.label} count={section.docs.length} />
+                <DocumentsSectionLabel label={section.label} count={section.docs.length}>{i === sections.length - 1 && tidyChip}</DocumentsSectionLabel>
                 <ListGroup>{groupDocumentsByCost(section.docs, costIdByKey).map((d) => renderCard(d))}</ListGroup>
               </section>
             ))}
@@ -862,5 +910,11 @@ function DocumentsView() {
 
       {overlays}
     </div>
+  );
+
+  return (
+    <FolderDragArea source={drag}>
+      <div ref={rows.root} className="relative">{wide ? explorer() : list()}</div>
+    </FolderDragArea>
   );
 }

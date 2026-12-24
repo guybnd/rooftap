@@ -20,7 +20,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LeadingTile } from "@/components/ui/leading-tile";
 import { ListItem, ListItemContent, ListItemLeading, ListItemMeta, ListItemTitle } from "@/components/ui/list-item";
-import { DOC_TYPE_GLYPH } from "@/app/documents/document-card";
+import { DOC_TYPE_GLYPH } from "@/components/documents/doc-type-glyph";
 
 const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2, cost: Receipt };
 const ACTION_GLYPH: Record<FileActionKind, IconComponent> = { cost: Receipt, grocery: ShoppingCart, listing: House, reminder: Bell };

@@ -1,25 +1,20 @@
 // @vitest-environment jsdom
-// HOUP-1128 on the web: what a click, a hold, the menu, Show all and a dropped
-// file do on the folder cards.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+// HOUP-1128 on the web: what a click, the menu and Show all do on the
+// folder cards.
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DocumentFolder } from "@homeup/core";
-import { LONG_PRESS_MS } from "@/hooks/use-long-press";
-import { DOC_DRAG_TYPE } from "./document-drop";
 import { FolderCards } from "./folder-cards";
 
 vi.mock("@/components/theme-provider", () => ({ useTheme: () => ({ theme: "pop-night" }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/documents" }));
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+afterEach(cleanup);
 
 const some = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, name: `Folder ${i}`, parent_id: null }) as DocumentFolder);
 
 function show(over: Partial<React.ComponentProps<typeof FolderCards>> = {}, count = 2) {
-  const on = { onOpen: vi.fn(), onEdit: vi.fn(), onMove: vi.fn(), onDelete: vi.fn(), onDropDocument: vi.fn() };
+  const on = { onOpen: vi.fn(), onEdit: vi.fn(), onMove: vi.fn(), onDelete: vi.fn() };
   const folders = some(count);
   const props = { shown: folders, folders, documents: [], myFiles: 0, leavingKey: null, receivingId: null, newFolderId: null, folderToShow: { current: null }, ...on, ...over };
   return { ...on, ...render(<FolderCards {...props} />) };
@@ -36,16 +31,6 @@ describe("the folder cards", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete folder" }), { detail: 0 });
     vi.unstubAllGlobals();
     expect(onDelete).toHaveBeenCalledWith("f1");
-  });
-
-  it("give their menu on a touch hold, and the lift does not open the folder", () => {
-    vi.useFakeTimers();
-    const { onOpen } = show();
-    fireEvent.pointerDown(card(0), { pointerType: "touch" });
-    act(() => void vi.advanceTimersByTime(LONG_PRESS_MS));
-    expect(screen.getByRole("menu", { name: "Folder 0" })).toBeTruthy();
-    fireEvent.click(card(0));
-    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("keep the rest behind Show all, but never a folder someone just made", () => {
@@ -69,22 +54,9 @@ describe("the folder cards", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("take a dropped file, and show it with an outline (a ring loses to the card's own shadow)", () => {
-    const { onDropDocument } = show();
-    const dataTransfer = { types: [DOC_DRAG_TYPE], getData: () => "doc-1", dropEffect: "" };
-    fireEvent.dragOver(card(0), { dataTransfer });
-    expect(card(0).className).toContain("outline-primary");
-    expect(card(0).className).not.toMatch(/\bring-2\b/);
-    fireEvent.drop(card(0), { dataTransfer });
-    expect(onDropDocument).toHaveBeenCalledWith("doc-1", "f0");
-    expect(card(0).className).not.toContain("outline-primary");
-  });
-
-  it("give My files no menu and no drop", () => {
-    const { onDropDocument } = show({ myFiles: 2 });
-    const mine = screen.getByRole("button", { name: /^My files, only you/ });
+  it("give My files no menu", () => {
+    show({ myFiles: 2 });
+    expect(screen.getByRole("button", { name: /^My files, only you/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "My files actions" })).toBeNull();
-    fireEvent.drop(mine, { dataTransfer: { types: [DOC_DRAG_TYPE], getData: () => "doc-1" } });
-    expect(onDropDocument).not.toHaveBeenCalled();
   });
 });

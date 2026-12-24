@@ -29,7 +29,7 @@ describe('two cards on the page', () => {
     const { FolderCardPair } = await import('@/components/documents/folder-ui');
     const onOpen = vi.fn();
     const onMenu = vi.fn();
-    const pair = folderCards({ shown: [{ id: 'car', name: 'Car' } as DocumentFolder], folders: [], documents: [], myFiles: 1 });
+    const pair = folderCards({ shown: [{ id: 'car', name: 'Car' } as DocumentFolder], folders: [], documents: [], myFiles: 1, today: '2026-12-24' });
     const r = render(
       <ThemeProvider themeId="pop-night">
         <FolderCardPair pair={pair} leavingKey={null} receivingId={null} onOpen={onOpen} onMenu={onMenu} />

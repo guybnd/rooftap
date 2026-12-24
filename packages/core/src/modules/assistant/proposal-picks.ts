@@ -4,7 +4,7 @@
 // the rows from proposalChoices; the server applies what was kept with
 // applyProposalPicks, so both read the same keys.
 import type { AssistantScope } from './home-assistant';
-import { describeProposal } from './assistant-api';
+import { describeProposal, documentChangeRow } from './assistant-api';
 
 /** One row on the card. */
 export interface ProposalChoice {
@@ -17,6 +17,8 @@ export interface ProposalChoice {
   label: string;
   /** The entry's name, which the person can edit; null for a whole change. */
   text: string | null;
+  /** For a file of a tidy: what else changes, under its name, and the type its tile shows. */
+  file: { detail: string; docType: string | null } | null;
 }
 
 /** A kept row, with the entry's new name when the person changed it. */
@@ -33,32 +35,58 @@ interface ProposalLike {
   summary?: string;
 }
 
-/** The argument that holds a list of named entries, when there are two or more of them. */
-function entryList(args: Record<string, unknown>): { field: string; entries: Record<string, unknown>[] } | null {
+const isEntry = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
+
+/** The files a change tidies. Each is a row of its own, also when there is one or its name stays. */
+function tidiedFiles({ tool, args }: ProposalLike): Record<string, unknown>[] | null {
+  const files = tool === 'update_documents' && Array.isArray(args.documents) ? args.documents : [];
+  return files.length > 0 && files.every(isEntry) ? files : null;
+}
+
+/** The argument that holds a list of named entries: two or more of them, or the files of a tidy. */
+function entryList(item: ProposalLike): { field: string; entries: Record<string, unknown>[] } | null {
+  const files = tidiedFiles(item);
+  if (files) return { field: 'documents', entries: files };
+  const { args } = item;
   for (const [field, value] of Object.entries(args)) {
     if (!Array.isArray(value) || value.length < 2) continue;
-    if (value.every((v) => v && typeof v === 'object' && typeof (v as { title?: unknown }).title === 'string')) {
-      return { field, entries: value as Record<string, unknown>[] };
+    if (value.every((v) => isEntry(v) && typeof v.title === 'string')) {
+      return { field, entries: value };
     }
   }
   return null;
 }
 
-/** The card's rows, in order. */
+const summaryOf = (item: ProposalLike) => item.summary ?? describeProposal(item.tool, item.module as AssistantScope, item.args);
+
+function fileChoice(item: ProposalLike, key: string, file: Record<string, unknown>): ProposalChoice {
+  const { name, detail, docType } = documentChangeRow(file);
+  return { key, module: item.module as AssistantScope, group: null, label: name, text: name, file: { detail, docType } };
+}
+
+/** A change as one row, or a row per file when it tidies files. */
+function changeChoices(item: ProposalLike, i: number): ProposalChoice[] {
+  const files = tidiedFiles(item);
+  if (files) return files.map((f, j) => fileChoice(item, `${i}.${j}`, f));
+  return [{ key: String(i), module: item.module as AssistantScope, group: null, label: summaryOf(item), text: null, file: null }];
+}
+
+/** The rows of a card that is answered. */
+export function settledChoices(items: ProposalLike[]): ProposalChoice[] {
+  return items.flatMap(changeChoices);
+}
+
+/** The rows of a card that waits for an answer: a list's entries are rows too, so each can be left out. */
 export function proposalChoices(items: ProposalLike[]): ProposalChoice[] {
   return items.flatMap((item, i): ProposalChoice[] => {
-    const summary = item.summary ?? describeProposal(item.tool, item.module as AssistantScope, item.args);
-    const list = entryList(item.args);
-    if (list) {
-      return list.entries.map((e, j) => ({
-        key: `${i}.${j}`,
-        module: item.module as AssistantScope,
-        group: summary,
-        label: e.title as string,
-        text: e.title as string,
-      }));
-    }
-    return [{ key: String(i), module: item.module as AssistantScope, group: null, label: summary, text: null }];
+    // A file's row says all of its change, so no line above repeats it.
+    const list = tidiedFiles(item) ? null : entryList(item);
+    if (!list) return changeChoices(item, i);
+    const group = summaryOf(item);
+    return list.entries.map((e, j) => {
+      const name = e.title as string;
+      return { key: `${i}.${j}`, module: item.module as AssistantScope, group, label: name, text: name, file: null };
+    });
   });
 }
 
@@ -70,7 +98,7 @@ export function proposalChoices(items: ProposalLike[]): ProposalChoice[] {
 export function applyProposalPicks<T extends ProposalLike>(items: T[], picks: ProposalPick[]): T[] {
   const kept = new Map(picks.map((p) => [p.key, p.text?.trim()]));
   return items.flatMap((item, i) => {
-    const list = entryList(item.args);
+    const list = entryList(item);
     let args = item.args;
     if (list) {
       const entries = list.entries.flatMap((e, j) => {

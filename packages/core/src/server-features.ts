@@ -221,6 +221,15 @@ export const SERVER_FEATURES = {
     minSchema: '20261223090000_folder_looks_and_pins',
     label: 'choosing a folder\'s picture and colour',
   },
+  'documents.pins': {
+    minSchema: '20261223090000_folder_looks_and_pins',
+    label: 'pinning files to the top of Documents',
+  },
+  // The route has no migration of its own; it ships right after this one.
+  'documents.tidy': {
+    minSchema: '20261223176000_deleted_recipe_leaves_groceries',
+    label: 'tidying the files you already have',
+  },
   'household.leave': {
     minSchema: '20261223173000_leave_and_hand_over_household',
     label: 'leaving a home, and making someone else its owner',

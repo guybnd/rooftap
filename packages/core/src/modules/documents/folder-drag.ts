@@ -91,6 +91,16 @@ export const FOLDER_REST_MS = 620;
 /** A folder's front tips open under a card, and shuts after. */
 export const FOLDER_OPEN = { open: popSpring(0.8, 0.5), shut: popSpring(0.8, 0.42), tiltDeg: -30, squash: 0.1, grow: 0.13, growCard: 0.55, least: -0.25, most: 1.3 } as const;
 
+/** A finger that rests: its row starts to tremble, then it is held. */
+export const FOLDER_HOLD = { ms: 420, trembleAtMs: 140 } as const;
+
+/** How far to the side a held row stands, `a` of the way from its first tremble to the hold. */
+export function holdTremble(a: number): number {
+  'worklet';
+  const { ms, trembleAtMs } = FOLDER_HOLD;
+  return Math.sin((trembleAtMs + a * (ms - trembleAtMs)) / 14) * 1.6 * a;
+}
+
 /** A folder's picture grows from here as it opens, and its front tips from here. In shares of its box. */
 export const FOLDER_PIVOT = { picture: 0.88, front: 0.92 } as const;
 
@@ -146,7 +156,8 @@ function mix(from: number, to: number, share: number): number {
   return from + (to - from) * share;
 }
 
-function smoothStep(from: number, to: number, value: number): number {
+/** 0 before `from`, 1 after `to`, and an even curve between. */
+export function smoothStep(from: number, to: number, value: number): number {
   'worklet';
   const t = clamp((value - from) / (to - from), 0, 1);
   return t * t * (3 - 2 * t);
@@ -335,6 +346,8 @@ export interface FlightPlan {
 export interface FlightPose extends CarryPose {
   /** 0 the card, 1 a sheet of paper. */
   paper: number;
+  /** How much of it shows, on its way into the bin. All of it without. */
+  fade?: number;
 }
 
 /** A folder picture's box once it has opened by `grow`. */

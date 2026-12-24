@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowUpDown, MoreHorizontal, Plus, X } from '@homeup/ui/src/icons';
-import { Text, Button, FoldChevron, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
+import { AskRow, Text, Button, FoldChevron, SectionSearchBar, SegmentedControl, cn, PageHead } from '@homeup/ui';
 import { FolderPath, NewFolderButton } from '@/components/documents/folder-ui';
 import { docTypeLabel, MY_FILES_VIEW, type DocumentFolder, PRESETS, sameSet, TYPE_FILTERS, type DocType } from '@homeup/core';
 
@@ -103,6 +103,8 @@ export interface DocumentsListHeaderProps {
   showFilters: boolean;
   search: string;
   onSearchChange: (value: string) => void;
+  /** Sends what is typed to the Assistant; null while it is off. */
+  onAsk: ((text: string) => void) | null;
   expiryFilter: ExpiryFilter;
   onExpiryFilterChange: (value: ExpiryFilter) => void;
   sortLabel: string;
@@ -124,6 +126,7 @@ export function DocumentsListHeader({
   showFilters,
   search,
   onSearchChange,
+  onAsk,
   expiryFilter,
   onExpiryFilterChange,
   sortLabel,
@@ -145,7 +148,8 @@ export function DocumentsListHeader({
           and "Add" above stays the way in. */}
       {showFilters && (
         <>
-          <SectionSearchBar value={search} onChange={onSearchChange} placeholder="Search documents…" />
+          <SectionSearchBar value={search} onChange={onSearchChange} placeholder={onAsk ? 'Search or ask Rooftap' : 'Search documents…'} />
+          {onAsk && <AskRow text={search} onAsk={onAsk} />}
 
           {/* H5: the expiry filter is a recessed segmented track (one border
               level, H4); sort is a compact control beside it that opens a

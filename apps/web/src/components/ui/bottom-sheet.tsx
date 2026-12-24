@@ -20,7 +20,7 @@ type BottomSheetChildren =
   | React.ReactNode
   | ((contentRef: (el: HTMLElement | null) => void) => React.ReactNode)
 
-interface BottomSheetProps {
+export interface BottomSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /**

@@ -505,6 +505,8 @@ export interface Document {
    * servers from before 20261211150000 (server feature documents.just-me).
    */
   private?: boolean;
+  /** HOUP-1138: when it was pinned to the top of Documents, null = not pinned. Missing on servers from before 20261223090000 (server feature documents.pins). */
+  pinned_at?: string | null;
 }
 
 /** A node in the Documents section's filing tree. Null parent_id = top level. */

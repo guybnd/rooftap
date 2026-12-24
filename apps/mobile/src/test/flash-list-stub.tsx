@@ -37,6 +37,7 @@ function FlashListStub<T>(props: Props<T>, ref: React.Ref<unknown>) {
     getLayout: (index: number) => ({ x: 0, y: index * LIST_STUB.row, width: LIST_STUB.width, height: LIST_STUB.row }),
     getFirstItemOffset: () => LIST_STUB.head,
     getAbsoluteLastScrollOffset: () => LIST_STUB.scrolled,
+    getNativeScrollRef: () => null,
     getChildContainerDimensions: () => ({ width: LIST_STUB.width, height: (props.data?.length ?? 0) * LIST_STUB.row }),
     getWindowSize: () => ({ width: LIST_STUB.width, height: LIST_STUB.window }),
   }));

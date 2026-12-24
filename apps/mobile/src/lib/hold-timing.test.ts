@@ -48,6 +48,13 @@ describe('hold timing', () => {
     expect(bar).not.toMatch(/\bonLongPress=|\bdelayLongPress=/);
   });
 
+  it('a card in the Documents list leaves the finger\'s hold to the list', () => {
+    for (const card of ['folder-card', 'pin-tile']) {
+      const src = readFileSync(path.resolve(__dirname, `../../../../packages/ui/src/components/${card}.tsx`), 'utf8');
+      expect(src, card).not.toMatch(/\bonLongPress=|\bdelayLongPress=/);
+    }
+  });
+
   it('a sticker that sinks away from the finger does not end its hold', () => {
     const hold = readFileSync(path.resolve(__dirname, '../../../../packages/ui/src/components/hold-gesture.tsx'), 'utf8');
     expect(hold).toContain('.shouldCancelWhenOutside(false)');

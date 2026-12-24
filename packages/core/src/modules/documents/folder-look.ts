@@ -181,20 +181,24 @@ export function folderFace(folder: Pick<DocumentFolder, 'name' | 'icon' | 'color
 /** What the New folder and Icon and colour sheets hold while they are open. */
 export interface FolderLookDraft extends FolderChoice {
   name: string;
+  /** Its card shows the next file in it that expires (HOUP-1137). On unless someone turned it off. */
+  showsExpiry: boolean;
 }
 
 export type FolderLookChange =
   | { type: 'name'; name: string }
   | { type: 'icon'; icon: FolderIcon }
   | { type: 'colour'; colour: FolderColour }
+  | { type: 'expiry'; on: boolean }
   | { type: 'automatic' };
 
 /** A folder's stored look as the sheet opens it. A name this app does not know shows as automatic. */
-export function folderLookDraft(folder: Pick<DocumentFolder, 'name' | 'icon' | 'color'>): FolderLookDraft {
+export function folderLookDraft(folder: Pick<DocumentFolder, 'name' | 'icon' | 'color' | 'shows_expiry'>): FolderLookDraft {
   return {
     name: folder.name,
     icon: isFolderIcon(folder.icon) ? folder.icon : null,
     colour: isFolderColour(folder.color) ? folder.color : null,
+    showsExpiry: folder.shows_expiry !== false,
   };
 }
 
@@ -205,6 +209,7 @@ export function folderLookDraft(folder: Pick<DocumentFolder, 'name' | 'icon' | '
  */
 export function changeFolderLook(draft: FolderLookDraft, change: FolderLookChange): FolderLookDraft {
   if (change.type === 'name') return { ...draft, name: change.name };
+  if (change.type === 'expiry') return { ...draft, showsExpiry: change.on };
   if (change.type === 'automatic') return { ...draft, icon: null, colour: null };
   return change.type === 'icon' ? { ...draft, icon: change.icon } : { ...draft, colour: change.colour };
 }
@@ -218,6 +223,7 @@ export function folderLookChanges(opened: FolderLookDraft, saved: FolderLookDraf
   if (saved.name.trim() !== opened.name.trim()) changes.name = saved.name.trim();
   if (saved.icon !== opened.icon) changes.icon = saved.icon;
   if (saved.colour !== opened.colour) changes.colour = saved.colour;
+  if (saved.showsExpiry !== opened.showsExpiry) changes.showsExpiry = saved.showsExpiry;
   return changes;
 }
 
@@ -269,6 +275,8 @@ export interface FolderShape {
   /** An SVG transform, for the parts drawn off their own grid. */
   transform?: string;
 }
+/** The part that tips open: files go in behind it. */
+export const isFolderFront = (shape: FolderShape) => shape.key === 'front' || shape.key === 'glyph';
 
 /**
  * A folder as shapes to draw in order in a 76 x 62 box. `size` is the drawn

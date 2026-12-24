@@ -73,7 +73,7 @@ export const TAB_PAGES: readonly TabPage[] = [
   {
     screen: 'documents',
     load: () => import('../app/(tabs)/documents/index'),
-    tables: many('documents', (i) => ({ title: `Doc ${i}`, filename: `doc-${i}.pdf`, doc_type: 'other', source: 'upload', storage_path: `g/doc-${i}.pdf`, uploaded_by: ME, mime_type: 'application/pdf' })),
+    tables: many('documents', (i) => ({ title: `Doc ${i}`, filename: `doc-${i}.pdf`, doc_type: 'other', source: 'upload', storage_path: `g/doc-${i}.pdf`, uploaded_by: ME, mime_type: 'application/pdf', pinned_at: null })),
   },
   {
     screen: 'recipes',

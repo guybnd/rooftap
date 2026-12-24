@@ -153,6 +153,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
             expired: d.expiry_date && d.expiry_date < today ? true : null,
             tags: d.tags,
             folder: path(d.folder_id) || null,
+            pinned: d.pinned_at ? true : null,
             just_me: d.private || null,
             added: localDateTime(d.created_at, timeZone).date,
             link: d.folder_id ? `/documents?folder=${d.folder_id}` : "/documents",
@@ -346,7 +347,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   const FOLDER_PATH = z.string().max(400);
   /** The fields of a file that update_documents writes, as Undo holds them. */
   const HELD = z
-    .object({ title: z.string().nullable(), doc_type: z.enum(DOC_TYPES).nullable(), tags: z.array(z.string()), expiry_date: z.string().nullable(), folder_id: z.string().nullable() })
+    .object({ title: z.string().nullable(), doc_type: z.enum(DOC_TYPES).nullable(), tags: z.array(z.string()), expiry_date: z.string().nullable(), folder_id: z.string().nullable(), pinned_at: z.string().nullable() })
     .partial();
   const LOOK = {
     icon: z.enum(FOLDER_ICONS).nullable().optional().describe("The folder's picture. Leave it out for automatic (from the name); null puts it back to automatic."),
@@ -356,7 +357,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "update_documents",
     {
-      description: `Documents: rename, retype, tag, date or move files already in Documents, up to ${UPDATE_MAX} in one call. Use it to tidy: one call with every file, so the person sees the whole plan at once. Send only what changes for each file. folder is a path of folder names, root first ("Home / Insurance"); folders that don't exist yet are made, and "" is the top level. tags replaces the file's tags. A just_me file can only go into a folder that is there, since everyone sees folder names. Nothing is deleted.`,
+      description: `Documents: rename, retype, tag, date, move or pin files already in Documents, up to ${UPDATE_MAX} in one call. Use it to tidy: one call with every file, so the person sees the whole plan at once. Send only what changes for each file. folder is a path of folder names, root first ("Home / Insurance"); folders that don't exist yet are made, and "" is the top level. tags replaces the file's tags. A just_me file can only go into a folder that is there, since everyone sees folder names. Nothing is deleted.`,
       inputSchema: {
         documents: z
           .array(
@@ -368,6 +369,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
               tags: z.array(z.string().max(100)).max(50).optional(),
               expiry_date: ISO_DATE.nullable().optional(),
               folder: FOLDER_PATH.optional(),
+              pinned: z.boolean().optional().describe("true pins it to the top of Documents for the household, false takes it off."),
             }),
           )
           .min(1)
@@ -424,6 +426,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
         const tags = change.tags && normalizeTags(change.tags);
         if (tags && tags.join("\n") !== (doc.tags ?? []).join("\n")) patch.tags = tags;
         if (change.expiry_date !== undefined && change.expiry_date !== (doc.expiry_date ?? null)) patch.expiry_date = change.expiry_date;
+        if (change.pinned !== undefined && change.pinned !== !!doc.pinned_at) patch.pinned_at = change.pinned ? new Date().toISOString() : null;
         let before: Partial<Document> = {};
         let reminders: string[] = [];
         try {

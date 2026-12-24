@@ -32,3 +32,7 @@ export interface MetadataSubFormProps {
   value: Record<string, unknown>;
   onChange: (next: Record<string, unknown>) => void;
 }
+
+/** A file that draws as a picture, by its name. */
+export const isImageFilename = (filename: string) => /\.(jpe?g|png|webp|gif)$/i.test(filename);
+export const isPdfFilename = (filename: string) => /\.pdf$/i.test(filename);

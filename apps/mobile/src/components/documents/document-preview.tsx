@@ -6,18 +6,13 @@
 // (expo-web-browser's Chrome Custom Tab / SFSafariViewController), per the
 // approved plan's step 6. Anything else (a rare legacy non-image/pdf file)
 // falls back to an "Open file" affordance via `Linking`.
-import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { WebBrowser } from '@/lib/platform/web-browser';
 import { ExternalLink, FileText } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button } from '@homeup/ui';
-import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@homeup/core';
+import { isImageFilename, signedDocumentUrl, SIGNED_URL_TTL_SECONDS, useSignedFile } from '@homeup/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
-
-/** Matches apps/web/src/components/documents/document-preview.tsx's filename→kind regexes. */
-export const isImageFilename = (filename: string) => /\.(jpe?g|png|webp|gif)$/i.test(filename);
-export const isPdfFilename = (filename: string) => /\.pdf$/i.test(filename);
 
 /** PDFs skip the in-app sheet entirely — open in an OS browser tab. */
 export async function openDocumentExternally(
@@ -42,24 +37,9 @@ interface DocumentPreviewProps {
 }
 
 export function DocumentPreview({ open, onClose, supabase, filename, storagePath, bucket, label }: DocumentPreviewProps) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setUrl(null);
-    setError(false);
-    (async () => {
-      const signed = await signedDocumentUrl(supabase, storagePath, SIGNED_URL_TTL_SECONDS, bucket);
-      if (cancelled) return;
-      if (signed) setUrl(signed);
-      else setError(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, supabase, storagePath, bucket]);
+  // A closed sheet asks for nothing, and a new opening gets a new link.
+  const url = useSignedFile(() => supabase, open ? storagePath : null, bucket);
+  const error = url === null;
 
   return (
     <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} className="max-h-[85%]">

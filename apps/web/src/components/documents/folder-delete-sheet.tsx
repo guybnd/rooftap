@@ -6,10 +6,9 @@
 // goes. Same finish as FolderMoveSheet. Mobile twin: FolderDeleteSheet in
 // apps/mobile/src/components/documents/folder-ui.tsx.
 
-import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { CardSheet } from '@/components/ui/card-sheet';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 
 import { useFolderDeleteSheet, type FolderDeleteSheetProps } from '@homeup/core';
 export function FolderDeleteSheet(props: FolderDeleteSheetProps) {
@@ -17,17 +16,7 @@ export function FolderDeleteSheet(props: FolderDeleteSheetProps) {
   const sheet = useFolderDeleteSheet(props);
 
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      overlayClassName="bg-black/40"
-      className={cn(
-        'rounded-t-2xl border-t border-border bg-popover/95 text-popover-foreground shadow-2xl shadow-black/50 backdrop-blur-xl',
-        'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
-        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border'
-      )}
-      handleClassName="sm:hidden"
-    >
+    <CardSheet open={open} onOpenChange={onOpenChange}>
       <div className="space-y-3 px-4 pb-2 pt-1 sm:pt-4">
         <div>
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Delete folder</p>
@@ -51,6 +40,6 @@ export function FolderDeleteSheet(props: FolderDeleteSheetProps) {
           {sheet.submitLabel}
         </Button>
       </div>
-    </BottomSheet>
+    </CardSheet>
   );
 }

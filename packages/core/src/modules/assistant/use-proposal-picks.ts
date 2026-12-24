@@ -4,10 +4,11 @@
 // cards so both count, label and send a pick the same way.
 import { useMemo, useState } from 'react';
 import type { AssistantMessage } from './assistant-api';
-import { proposalChoices, type ProposalPick } from './proposal-picks';
+import { proposalChoices, settledChoices, type ProposalPick } from './proposal-picks';
 
 export function useProposalPicks(proposal: AssistantMessage['proposal']) {
-  const choices = useMemo(() => proposalChoices(proposal?.items ?? []), [proposal]);
+  const pending = proposal?.state === 'pending';
+  const choices = useMemo(() => (pending ? proposalChoices : settledChoices)(proposal?.items ?? []), [proposal, pending]);
   // Rows the person unticked, and names they changed, by choice key.
   const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
   const [texts, setTexts] = useState<Record<string, string>>({});
@@ -16,8 +17,9 @@ export function useProposalPicks(proposal: AssistantMessage['proposal']) {
   return {
     choices,
     /** Ticks show only when there is more than one row to choose from. */
-    ticks: choices.length > 1,
-    isLeft: (key: string) => left.has(key),
+    ticks: pending && choices.length > 1,
+    /** An answered card lists only what was kept. */
+    isLeft: (key: string) => pending && left.has(key),
     toggle: (key: string) =>
       setLeft((s) => {
         const next = new Set(s);

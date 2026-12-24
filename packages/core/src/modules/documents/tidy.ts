@@ -40,17 +40,17 @@ export type TidyField = 'title' | 'folder' | 'docType' | 'tags' | 'expiryDate';
 /** The order a person reads the lines in. */
 const TIDY_FIELDS: readonly TidyField[] = ['title', 'folder', 'docType', 'tags', 'expiryDate'];
 
-type Row = Pick<Document, 'title' | 'filename' | 'mime_type' | 'doc_type' | 'folder_id' | 'tags' | 'expiry_date'>;
+export type TidyRow = Pick<Document, 'title' | 'filename' | 'mime_type' | 'doc_type' | 'folder_id' | 'tags' | 'expiry_date'>;
 
 /** Whether a file's title is only what its file name made it (or a camera's), so nobody named it. */
-export function hasOnlyFileName(doc: Pick<Row, 'title' | 'filename' | 'mime_type'>): boolean {
+export function hasOnlyFileName(doc: Pick<TidyRow, 'title' | 'filename' | 'mime_type'>): boolean {
   const title = doc.title?.trim();
   if (!title || title === doc.filename) return true;
   return fileNameWords(title) === fileNameWords(quickUploadFields(doc.filename, doc.mime_type ?? null).title);
 }
 
 /** How much a tidy could add to a file: 0 when there is nothing left to do. */
-function untidiness(doc: Row): number {
+function untidiness(doc: TidyRow): number {
   return (
     (hasOnlyFileName(doc) ? 4 : 0) +
     (doc.folder_id ? 0 : 2) +
@@ -64,7 +64,7 @@ function untidiness(doc: Row): number {
  * untidiest first, then the newest. `total` counts them all, so the screen can
  * say how many wait for the next run.
  */
-export function filesToTidy<T extends Row & Pick<Document, 'id' | 'created_at' | 'deleted'>>(docs: readonly T[], max = TIDY_MAX_FILES): { files: T[]; total: number } {
+export function filesToTidy<T extends TidyRow & Pick<Document, 'id' | 'created_at' | 'deleted'>>(docs: readonly T[], max = TIDY_MAX_FILES): { files: T[]; total: number } {
   const open = docs
     // A name or a folder missing is worth a read; a missing tag alone is not.
     .filter((d) => !d.deleted && (hasOnlyFileName(d) || !d.folder_id))
@@ -85,7 +85,7 @@ export type TidyLine =
  * would change, in reading order. Scope 'all' leaves out every field a person
  * already chose (top of this file).
  */
-export function tidyLines(doc: Row, s: TidySuggestion, scope: 'all' | 'one'): TidyLine[] {
+export function tidyLines(doc: TidyRow, s: TidySuggestion, scope: 'all' | 'one'): TidyLine[] {
   const one = scope === 'one';
   const lines: Partial<Record<TidyField, TidyLine>> = {};
   const title = s.title.trim();
@@ -137,7 +137,8 @@ export function tidyPatch(lines: readonly TidyLine[], folderIdFor: (newFolder: s
 export function tidyUndoPatch(before: Partial<Document>, wrote: Partial<Document>, now: Partial<Document>): Partial<Document> {
   const undo: Partial<Document> = {};
   for (const key of Object.keys(wrote) as (keyof Document)[]) {
-    const same = JSON.stringify(now[key] ?? null) === JSON.stringify(wrote[key] ?? null);
+    // The database spells a time its own way, and a pin is only there or not.
+    const same = key === 'pinned_at' ? !now[key] === !wrote[key] : JSON.stringify(now[key] ?? null) === JSON.stringify(wrote[key] ?? null);
     if (same) Object.assign(undo, { [key]: before[key] ?? null });
   }
   return undo;
@@ -173,6 +174,8 @@ export async function runTidy<T>(args: {
 }): Promise<{ asked: number; failed: number }> {
   const { files, ask, onAnswer, signal, atOnce = TIDY_AT_ONCE } = args;
   const seen: TidySuggestion[] = [];
+  // A stop does not wait for the reads on their way, which can take a minute.
+  const stopped = new Promise<null>((ok) => signal?.addEventListener('abort', () => ok(null), { once: true }));
   let next = 0;
   let failed = 0;
   let asked = 0;
@@ -182,7 +185,7 @@ export async function runTidy<T>(args: {
       asked++;
       let answer: TidySuggestion | null = null;
       try {
-        answer = await ask(file, newFolderNames(seen));
+        answer = await Promise.race([ask(file, newFolderNames(seen)), stopped]);
       } catch {
         failed++;
       }

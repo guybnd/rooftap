@@ -14,10 +14,15 @@ import {
   type FolderDestination,
   type FolderMoveSheetProps,
   folderBreadcrumb,
+  folderKey,
   MOTION_DURATIONS_MS,
   MY_FILES_VIEW,
   type DocumentFolder,
   type FolderCardFacts,
+  documentName,
+  documentTypeHue,
+  PINS_ACROSS,
+  type UnifiedDocument,
 } from '@homeup/core';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -33,6 +38,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Files,
+  FileText,
   FolderPlus,
 } from '@homeup/ui/src/icons';
 import {
@@ -41,6 +47,8 @@ import {
   FolderCard,
   FolderPicture,
   FOLDER_CARD_GAP,
+  PIN_GAP,
+  PinTile,
   BottomSheet,
   BottomSheetScrollView,
   Input,
@@ -54,6 +62,7 @@ import {
   Switch,
   cn,
   haptics,
+  memoRow,
   GroupLabel,
   withSheetPresence,
   HeadText,
@@ -62,6 +71,7 @@ import {
   useFolderRowStyle,
   useRedrawOnScreen,
 } from '@homeup/ui';
+import { DOC_TYPE_GLYPH } from './doc-type-glyph';
 import { ClosingGap } from '@/components/list-reflow';
 
 /**
@@ -138,19 +148,20 @@ export function NewFolderButton({ onPress }: { onPress: () => void }) {
 }
 
 /** A section label over the folders card or a files card: label + count (Hearth §6 group header). */
-export function DocumentsSectionLabel({ label, count, first }: { label: string; count: number; first: boolean }) {
+export function DocumentsSectionLabel({ label, count, first, children }: { label: string; count: number; first: boolean; /** What sits on its right: the Tidy chip. */ children?: React.ReactNode }) {
   return (
-    <View className={cn('px-1 pb-2', first ? 'pt-4' : 'pt-7')}>
+    <View className={cn('px-1 pb-2', first ? 'pt-4' : 'pt-7', !!children && 'flex-row items-center justify-between')}>
       {/* The app's one group label; under Pop it sits on a marker stroke (Guy's pick, Dec 7). */}
       <GroupLabel count={count}>{label}</GroupLabel>
+      {children}
     </View>
   );
 }
 
 /**
  * Two folder cards side by side (HOUP-1128). The last one of an odd set keeps
- * its half. A card opens on a tap; a hold gives its menu, which an open
- * folder's header also shows, so nothing is behind a hold alone (M3).
+ * its half. A card opens on a tap and shows what is inside while it is held
+ * (HOUP-1135). Its menu is on an open folder's header.
  */
 export function FolderCardPair({
   pair,
@@ -160,18 +171,18 @@ export function FolderCardPair({
   onMenu,
 }: {
   pair: readonly FolderCardFacts[];
-  /** `folder:<id>` of a folder on its way into another one. */
+  /** The `folderKey` of a folder on its way into another one. */
   leavingKey: string | null;
   /** The folder a file was just put in. */
   receivingId: string | null;
   onOpen: (id: string) => void;
-  /** For a screen reader; a finger's hold is the list's (FolderDragArea). */
+  /** For a screen reader; a finger's hold looks inside (FolderDragArea). */
   onMenu: (id: string) => void;
 }) {
   return (
     <View className="flex-row" style={{ gap: FOLDER_CARD_GAP, marginBottom: FOLDER_CARD_GAP }}>
       {pair.map(({ id, label, ...card }) => (
-        <MoveMotion key={id} wash={false} leaving={leavingKey === `folder:${id}`} receiving={receivingId === id} className="flex-1 overflow-visible">
+        <MoveMotion key={id} wash={false} fileId={folderKey(id)} leaving={leavingKey === folderKey(id)} receiving={receivingId === id} className="flex-1 overflow-visible">
           <FolderCard
             {...card}
             id={id}
@@ -188,10 +199,31 @@ export function FolderCardPair({
   );
 }
 
-/** Under the first eight cards: the rest, one tap away. */
-export function ShowAllFolders({ total, onPress }: { total: number; onPress: () => void }) {
+/** Pinned files side by side (HOUP-1138). A short last row keeps its thirds. */
+export const PinnedRow = memoRow(PinnedRowView);
+
+function PinnedRowView({ files, ticked, onOpen, onMenu }: { files: readonly UnifiedDocument[]; /** Select mode's ticked files; null outside it. */ ticked: ReadonlySet<string> | null; onOpen: (doc: UnifiedDocument) => void; /** For a screen reader; a finger's hold is the list's (FolderDragArea). */ onMenu: (doc: UnifiedDocument) => void }) {
   return (
-    <Button variant="outline" size="sm" className="self-center" hitSlop={6} onPress={onPress} accessibilityLabel={`Show all ${total} folders`}>
+    <View className="flex-row" style={{ gap: PIN_GAP, marginBottom: PIN_GAP }}>
+      {files.map((doc) => (
+        <PinTile
+          key={doc.key}
+          name={documentName(doc)}
+          hue={documentTypeHue(doc.docType)}
+          Icon={ticked?.has(doc.key) ? Check : (DOC_TYPE_GLYPH[doc.docType] ?? FileText)}
+          onPress={() => onOpen(doc)}
+          onLongPress={() => onMenu(doc)}
+        />
+      ))}
+      {files.length < PINS_ACROSS && <View style={{ flex: PINS_ACROSS - files.length, marginLeft: (PINS_ACROSS - files.length - 1) * PIN_GAP }} />}
+    </View>
+  );
+}
+
+/** Under the first cards of a set: the rest, one tap away. */
+export function ShowAllCards({ total, what, onPress }: { total: number; what: string; onPress: () => void }) {
+  return (
+    <Button variant="outline" size="sm" className="self-center" hitSlop={6} onPress={onPress} accessibilityLabel={`Show all ${total} ${what}`}>
       <Text>Show all {total}</Text>
     </Button>
   );
@@ -325,7 +357,7 @@ export function MoveMotion({
 }: {
   leaving: boolean;
   receiving: boolean;
-  /** A file's row: it also trembles, pales and hides as its file is carried (ui folder drag). */
+  /** The list's key of a file's row or a folder's card: it also trembles, pales and hides as it is held and carried (ui folder drag). */
   fileId?: string;
   /** A neutral wash behind the row as it receives; a card with its own fill has none. */
   wash?: boolean;

@@ -5,9 +5,10 @@
 // apps/web/src/components/ui/folder-card.tsx.
 import * as React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { FOLDER_PICTURE, type DragBox, type FolderFace } from '@homeup/core';
+import { FOLDER_PICTURE, folderCardLine, folderCardLineParts, type DragBox, type FolderFace } from '@homeup/core';
 import { memoRow } from '../lib/memo-row';
 import { useThemeMaterial } from '../theme/theme-provider';
+import { FolderBell } from './folder-bell';
 import { FolderCardLine, FolderCardPicture } from './folder-motion';
 import { useFolderPaint } from './folder-picture';
 import { useStickerStyle } from './sticker';
@@ -29,14 +30,18 @@ export function folderCardPictureBox(card: DragBox, pop: boolean): DragBox {
   return { x: card.x + PAD + (pop ? LINE : 0), y: card.y + (card.h - h) / 2, w: PICTURE, h };
 }
 
+const SMALL = { fontSize: 12.5, lineHeight: 17, opacity: 0.8, fontVariant: ['tabular-nums' as const] };
+
 const MENU_ACTION = [{ name: 'longpress', label: 'Folder actions' }];
 
 export interface FolderCardProps extends FolderFace {
   /** The folder's id: a file can be dropped on it and flies into it. */
   id: string;
   name: string;
-  /** What it holds: "4 files", or what expires next. */
+  /** What it holds: "4 documents", or the file that `expires` next. */
   line: string;
+  /** The day that file expires (HOUP-1137). */
+  expires?: string;
   /** Something is in it, so its picture shows paper. */
   filled: boolean;
   onPress: () => void;
@@ -48,11 +53,12 @@ export interface FolderCardProps extends FolderFace {
   style?: StyleProp<ViewStyle>;
 }
 
-function FolderCardView({ id, icon, colour, name, line, filled, onPress, onLongPress, accessibilityLabel, accessibilityHint, style }: FolderCardProps) {
+function FolderCardView({ id, icon, colour, name, line, expires, filled, onPress, onLongPress, accessibilityLabel, accessibilityHint, style }: FolderCardProps) {
   const { pop, kit } = useThemeMaterial();
   const paint = useFolderPaint(colour);
   // Pop's card is outlined and drops its folder's deep shade; elsewhere the kit decides, with no outline.
   const sticker = useStickerStyle({ fill: paint.fill, dropColor: paint.drop, drop: kit.sticker === 'plain' ? 'none' : 'l', line: pop ? undefined : 0, shape: CORNERS });
+  const small = [SMALL, paint.text ? { color: paint.text } : null];
   const letters = paint.text ? { color: paint.text } : null;
   return (
     <PopPressable
@@ -66,17 +72,34 @@ function FolderCardView({ id, icon, colour, name, line, filled, onPress, onLongP
       className={pop ? undefined : 'active:opacity-80'}
       style={[sticker, BOX, style]}
     >
-      <FolderCardPicture id={id} icon={icon} colour={colour} size={PICTURE} filled={filled} />
+      <View>
+        <FolderCardPicture id={id} icon={icon} colour={colour} size={PICTURE} filled={filled} />
+        {expires ? <FolderBell id={id} expires={expires} /> : null}
+      </View>
       <View className="min-w-0 flex-1">
         <Text numberOfLines={1} className="font-semibold text-foreground" style={[{ fontSize: 14.5, lineHeight: 18 }, letters]}>
           {name}
         </Text>
-        <FolderCardLine id={id} line={line}>
-          {(shown) => (
-            <Text numberOfLines={1} className="text-foreground" style={[{ fontSize: 12.5, lineHeight: 17, opacity: 0.8, fontVariant: ['tabular-nums'] }, letters]}>
-              {shown}
-            </Text>
-          )}
+        <FolderCardLine id={id} line={folderCardLine({ line, expires })}>
+          {(shown) => {
+            const { words, day } = folderCardLineParts(shown);
+            const text = (
+              <Text numberOfLines={1} className={day ? 'shrink text-foreground' : 'text-foreground'} style={small}>
+                {words}
+              </Text>
+            );
+            // A long file name is cut short, its day never is.
+            return day ? (
+              <View className="flex-row">
+                {text}
+                <Text className="text-foreground" style={small}>
+                  {day}
+                </Text>
+              </View>
+            ) : (
+              text
+            );
+          }}
         </FolderCardLine>
       </View>
     </PopPressable>

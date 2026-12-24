@@ -18,9 +18,12 @@ export const UNDO_TOAST_MS = DEFAULT_PENDING_DELAY_MS;
 /** "Item deleted", "3 items deleted". */
 export const deletedLabel = (count: number) => (count === 1 ? 'Item deleted' : `${count} items deleted`);
 
-/** Says what was done and offers to take it back. Each one keeps its own Undo unless `pill` names a shared one. */
-export function undoToast(message: string, onUndo: () => void, opts: { ms?: number; pill?: string } = {}): void {
-  appToast.message(message, { duration: opts.ms ?? UNDO_TOAST_MS, action: { label: 'Undo', run: onUndo }, pill: opts.pill });
+/**
+ * Says what was done and offers to take it back. Each one keeps its own Undo unless `pill` names a shared one.
+ * What can only happen once the Undo has gone starts from `onClosed`, never from a timer of its own: a message stays longer while a mouse is on it.
+ */
+export function undoToast(message: string, onUndo: () => void, opts: { ms?: number; pill?: string; onClosed?: () => void } = {}): void {
+  appToast.message(message, { duration: opts.ms ?? UNDO_TOAST_MS, action: { label: 'Undo', run: onUndo }, pill: opts.pill, onClosed: opts.onClosed });
 }
 
 let nextPresenterId = 0;

@@ -32,7 +32,7 @@ import { focusLink, itemLink, type FocusKind } from './assistant-links';
 import { shareInFlight } from '../../share-in-flight';
 import { FILE_PHOTO_TOOL, type AssistantPhoto, type AssistantPhotoSlot } from './assistant-photos';
 import { formatDate } from '../../locale';
-import { DOC_TYPE_META } from '../documents/doc-kinds';
+import { DOC_TYPE_META, documentDay } from '../documents/doc-kinds';
 import { FOLDER_ICON_LABELS } from '../documents/folder-look';
 import type { FolderIcon } from '../documents/folder-glyphs';
 
@@ -680,6 +680,7 @@ interface DocumentChangeArgs {
   doc_type?: unknown;
   tags?: unknown;
   expiry_date?: unknown;
+  pinned?: unknown;
   folder?: unknown;
 }
 
@@ -695,7 +696,36 @@ function documentLine(d: DocumentChangeArgs): string {
   if (Array.isArray(d.tags)) parts.push(d.tags.length ? `tag ${it()} ${d.tags.map(String).join(' and ')}` : `take the tags off ${it()}`);
   if (typeof d.expiry_date === 'string') parts.push(`set ${parts.length ? 'its expiry' : `the expiry of ${now}`} to ${d.expiry_date}`);
   else if (d.expiry_date === null) parts.push(`clear ${parts.length ? 'its expiry' : `the expiry of ${now}`}`);
+  if (typeof d.pinned === 'boolean') parts.push(d.pinned ? `pin ${it()} to the top` : `unpin ${it()}`);
   return sentence(parts, `change ${now}`);
+}
+
+/** What a card row says of one file of an update_documents call, next to its name. */
+export interface DocumentChangeRow {
+  /** The name it will have: the new one, or its own when that stays. */
+  name: string;
+  /** `IMG_0912, to Car, tagged rego, ends Mar 1, 2027`: the old name when it changes, then all else the call changes. */
+  detail: string;
+  /** The type it is filed as, when the call says one. */
+  docType: string | null;
+}
+
+export function documentChangeRow(d: Record<string, unknown>): DocumentChangeRow {
+  const { current_title, title, folder, doc_type, tags, expiry_date, pinned } = d as DocumentChangeArgs;
+  const old = typeof current_title === 'string' ? current_title.trim() : '';
+  const name = (typeof title === 'string' && title.trim()) || old || 'A file';
+  const parts: string[] = [];
+  if (old && name !== old) parts.push(old);
+  if (typeof folder === 'string') parts.push(`to ${folder.trim() || 'the top level'}`);
+  const docType = typeof doc_type === 'string' ? doc_type : null;
+  if (docType) parts.push(`filed as ${DOC_TYPE_META[docType]?.label ?? 'another type'}`);
+  if (Array.isArray(tags)) parts.push(tags.length ? `tagged ${tags.map(String).join(' and ')}` : 'tags off');
+  if (typeof expiry_date === 'string') parts.push(`ends ${documentDay(expiry_date)}`);
+  else if (expiry_date === null) parts.push('no end date');
+  if (typeof pinned === 'boolean') parts.push(pinned ? 'pinned to the top' : 'no longer pinned');
+  const line = parts.join(', ') || 'Nothing changes';
+  // An old file name keeps its own letters.
+  return { name, detail: old && name !== old ? line : line[0].toUpperCase() + line.slice(1), docType };
 }
 
 /** `Rename the folder "Medical" to "Health", move it and everything in it to Old`: all that an update_document_folder call changes. */

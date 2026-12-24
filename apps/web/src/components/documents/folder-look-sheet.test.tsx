@@ -14,7 +14,7 @@ afterEach(cleanup);
 describe("the folder card", () => {
   it("says what it is, opens on a click, and is one drawing", () => {
     const onClick = vi.fn();
-    const { container } = render(<FolderCard name="Car" line="4 files" filled {...folderFace({ name: "Car" })} onClick={onClick} />);
+    const { container } = render(<FolderCard id="f1" name="Car" line="4 files" filled {...folderFace({ name: "Car" })} onClick={onClick} />);
     fireEvent.click(screen.getByRole("button", { name: "Car, folder, 4 files" }));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(container.querySelectorAll("svg")).toHaveLength(1);

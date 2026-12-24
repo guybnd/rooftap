@@ -8,6 +8,7 @@ import type {
   Document,
   DocumentFolder,
   DocumentLink,
+  TidySuggestion,
   GroceryItem,
   Group,
   GroupEvent,
@@ -731,6 +732,14 @@ export const documents: Document[] = [
   doc("d-receipt", "FreshCo receipt", "receipt", { source: "grocery", mime_type: "image/jpeg", filename: "receipt.jpg", created_at: at(-3, "11:20"), updated_at: at(-3, "11:20") }),
   doc("d-manual", "Dishwasher manual", "appliance_manual", { tags: ["kitchen"] }),
 ];
+
+/** What Tidy suggests for each file, as POST /api/documents/tidy answers it: two files share one new folder. */
+export function tidyAnswer(id: string): TidySuggestion {
+  const row = documents.find((d) => d.id === id);
+  const to: Record<string, string> = { "d-warranty": "Kitchen", "d-manual": "Kitchen", "d-lease": "Home papers", "d-insurance": "Home papers", "d-receipt": "Receipts", "d-gym": "Memberships" };
+  const tags: Record<string, string[]> = { "d-insurance": ["house"], "d-receipt": ["groceries"] };
+  return { title: row?.title ?? "Document", docType: row?.doc_type ?? "other", folderId: null, newFolder: to[id] ?? null, expiryDate: null, tags: tags[id] ?? [], by: "model" };
+}
 
 export const documentLinks: DocumentLink[] = [
   { id: "dl-1", document_id: "d-gym", group_id: GROUP, entity_type: "cost_item", entity_id: "c-gym", link_role: "contract", created_at: STAMP },

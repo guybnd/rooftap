@@ -4,9 +4,10 @@
 // and item sheets lead with it so a mixed list reads by section at a glance.
 import * as React from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
-import { LEADING_TILE_SIZES, POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, type LeadingTileSize } from '@homeup/core';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { LEADING_TILE_SIZES, POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, popBlobIndex, popKeywordIcon, popTile, sectionHue, usePopKeywords, type PopKeywordIcon, type SectionHue, POP_LOOKS, TICKED_TILE, springPhysics, type LeadingTileSize } from '@homeup/core';
 import { cn } from '../lib/cn';
-import { useThemeMaterial } from '../theme/theme-provider';
+import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
 import { useSectionId } from './section-glow';
 import { boxLine } from '../lib/ink-line';
@@ -34,6 +35,8 @@ export function usePopKeywordGlyph(text: string | null | undefined): LeadingTile
 // A title's keyword is the same every draw: scan the keyword list once per title.
 const keywordIconOf = cacheByKey((text: string) => popKeywordIcon(text), 1000);
 
+const TICK_IN = springPhysics(TICKED_TILE.spring);
+
 export interface LeadingTileProps extends ViewProps {
   /** A sections.ts id. Defaults to the nearest SectionProvider's. */
   sectionId?: string;
@@ -49,7 +52,22 @@ export interface LeadingTileProps extends ViewProps {
   line?: { width: number; color: string };
 }
 
-export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow = 'tick', line, className, style, ...props }: LeadingTileProps) {
+export function LeadingTile(props: LeadingTileProps) {
+  return useTile(props);
+}
+
+/** The colours a tile wears in place of its hue's. */
+interface TilePaint {
+  tile: string;
+  glyph: string;
+}
+
+/** A tile in colours of its own, for TickedTile alone: every other tile wears its hue. */
+function PaintedTile({ paint, ...props }: LeadingTileProps & { paint: TilePaint }) {
+  return useTile(props, paint);
+}
+
+function useTile({ sectionId, hue, Icon, size = 'lg', keyword, glow = 'tick', line, className, style, ...props }: LeadingTileProps, paint?: TilePaint) {
   const contextSection = useSectionId();
   const material = useThemeMaterial();
   const Glyph = usePopKeywordGlyph(keyword) ?? Icon;
@@ -70,7 +88,7 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   const pop = popBase && look.dark && block ? { ...popBase, tile: look.ink, glyph: block } : popBase;
   const ink = look.ink;
   // The sticker's style depends only on these, so it is built once, not on every draw of every row.
-  const popFill = pop ? pop.tile : null;
+  const popFill = pop ? (paint?.tile ?? pop.tile) : null;
   const { sketch: sketchLook, ink: sketchInk } = material;
   const sketch = React.useMemo(
     () =>
@@ -96,7 +114,7 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
   // Graphite (theme kit `glow: 'edge'`): a ring and a glow in the tile's own hue (core GRAPHITE_GLOW.tile).
   const edgeOn = material.kit.glow === 'edge';
   const edge = React.useMemo(() => (edgeOn ? { boxShadow: edgeTileShadow(swatch.glyph, glow) } : null), [edgeOn, swatch.glyph, glow]);
-  const base = React.useMemo(() => ({ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: swatch.tile }), [dims, swatch.tile]);
+  const base = React.useMemo(() => ({ width: dims.box, height: dims.box, borderRadius: dims.radius, backgroundColor: paint?.tile ?? swatch.tile }), [dims, paint?.tile, swatch.tile]);
   return (
     <View
       className={cn('shrink-0 items-center justify-center', className)}
@@ -105,9 +123,40 @@ export function LeadingTile({ sectionId, hue, Icon, size = 'lg', keyword, glow =
       accessibilityElementsHidden
       {...props}
     >
-      <Glyph size={dims.icon} color={pop ? pop.glyph : swatch.glyph} strokeWidth={2.1} />
+      <Glyph size={dims.icon} color={paint?.glyph ?? (pop ? pop.glyph : swatch.glyph)} strokeWidth={2.1} />
     </View>
   );
+}
+
+/** The tile of a ticked row: the picked colour and a tick, in the shape the row's tile has. It pops in. Mounted only for a ticked row, so the others pay nothing. */
+export function TickedTile({ hue, Icon, size = 'md' }: { hue: SectionHue; Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number; className?: string }>; size?: LeadingTileSize }) {
+  const { pop, look } = useThemeMaterial();
+  const { tints } = usePopPage();
+  const still = useStillMotion();
+  const scale = useSharedValue<number>(still ? 1 : TICKED_TILE.from);
+  React.useEffect(() => {
+    scale.value = withSpring(1, TICK_IN);
+  }, [scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const { box, radius, icon } = LEADING_TILE_SIZES[size];
+  return (
+    <Animated.View style={style}>
+      {pop ? (
+        <PaintedTile hue={hue} Icon={Icon} size={size} paint={{ tile: tints.picked, glyph: look.ink }} />
+      ) : (
+        <View className="items-center justify-center bg-primary" style={{ width: box, height: box, borderRadius: radius }}>
+          <Icon size={icon} strokeWidth={2.6} className="text-primary-foreground" />
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
+/** The picked colour washed over a ticked row. The first child of the row, mounted only while it is ticked. */
+export function TickedWash() {
+  const { pop } = useThemeMaterial();
+  const { tints } = usePopPage();
+  return <View pointerEvents="none" className={pop ? undefined : 'bg-primary'} style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: TICKED_TILE.wash }, pop ? { backgroundColor: tints.picked } : null]} />;
 }
 
 /**

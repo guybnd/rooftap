@@ -20,18 +20,15 @@ import {
   type FolderLookSheetProps,
 } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
-import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { CardSheet } from "@/components/ui/card-sheet";
 import { Button } from "@/components/ui/button";
 import { FolderGlyph, FolderPicture, useFolderPaint } from "@/components/ui/folder-picture";
 import { Check, Sparkles } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import { PickChip, QUIET_FILL } from "@/components/ui/pick-chip";
 import { stickerAttrs } from "@/components/ui/sticker";
-import { usePopLook } from "@/hooks/use-pop-look";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-
-// The quiet tile by its colour token: under Pop a button with the bg-muted
-// class turns into a full sticker (globals.css), and 21 of those would shout.
-const QUIET = "bg-(--muted) text-foreground hover:bg-accent";
 
 const POP_IN = springCss(popSpring(0.8, 0.45));
 
@@ -66,7 +63,7 @@ function IconButton({ icon, colour, on, pop, onPick }: { icon: FolderIcon; colou
       aria-label={FOLDER_ICON_LABELS[icon]}
       title={FOLDER_ICON_LABELS[icon]}
       onClick={onPick}
-      {...(on ? stickerAttrs({ drop: "s" }, box, picked) : { className: cn(box, QUIET) })}
+      {...(on ? stickerAttrs({ drop: "s" }, box, picked) : { className: cn(box, QUIET_FILL) })}
     >
       <FolderGlyph icon={icon} />
     </button>
@@ -90,27 +87,6 @@ function ColourButton({ colour, on, pop, onPick }: { colour: FolderColour; on: b
       style={pop ? { backgroundColor: paint.fill, color: paint.ink, border: `2.5px solid ${paint.ink}` } : { backgroundColor: paint.ink, color: paint.fill }}
     >
       {on && <Check className="size-[15px]" strokeWidth={2.6} />}
-    </button>
-  );
-}
-
-function AutomaticChip({ on, pop, onPress }: { on: boolean; pop: boolean; onPress: () => void }) {
-  const look = usePopLook();
-  const box = "inline-flex h-[30px] items-center gap-1.5 rounded-2xl px-3 text-[13px] font-semibold";
-  const lit = on && pop;
-  const fill = look.dark ? look.blocks[look.fixed.accent] : look.today;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={onPress}
-      {...(lit
-        ? stickerAttrs({ drop: "s" }, box, { backgroundColor: fill, color: look.ink, border: `2px solid ${look.ink}` })
-        : { className: cn(box, on ? "bg-primary/15 text-primary" : QUIET) })}
-    >
-      <Sparkles className="size-3.5" />
-      Automatic
     </button>
   );
 }
@@ -147,7 +123,7 @@ function FolderLookForm({ focusAt, typing, ...props }: FolderLookSheetProps & { 
 
       {looks && (
         <>
-          <AutomaticChip on={sheet.automatic} pop={pop} onPress={() => sheet.change({ type: "automatic" })} />
+          <PickChip role="switch" Icon={Sparkles} label="Automatic" on={sheet.automatic} onClick={() => sheet.change({ type: "automatic" })} />
           <div role="radiogroup" aria-label="Picture" className="my-2.5 grid grid-cols-7 gap-[7px]">
             {FOLDER_ICONS.map((icon) => (
               <IconButton key={icon} icon={icon} colour={sheet.face.colour} on={sheet.face.icon === icon} pop={pop} onPick={() => sheet.change({ type: "icon", icon })} />
@@ -158,6 +134,12 @@ function FolderLookForm({ focusAt, typing, ...props }: FolderLookSheetProps & { 
               <ColourButton key={colour} colour={colour} on={sheet.face.colour === colour} pop={pop} onPick={() => sheet.change({ type: "colour", colour })} />
             ))}
           </div>
+          {sheet.expirySwitch && (
+            <label className="mt-3 flex min-h-[54px] cursor-pointer items-center gap-2.5 border-t text-sm font-semibold">
+              <span className="min-w-0 flex-1">{sheet.expirySwitch.label}</span>
+              <Switch {...sheet.expirySwitch} />
+            </label>
+          )}
         </>
       )}
 
@@ -178,21 +160,9 @@ export function FolderLookSheet(props: FolderLookSheetProps) {
   // Someone changing a picture did not come to type: the title takes the focus, so no keyboard covers the pictures.
   const typing = !props.folder || !props.looks;
   return (
-    <BottomSheet
-      open={props.open}
-      onOpenChange={props.onOpenChange}
-      overlayClassName="bg-black/40"
-      // Same finish as FolderMoveSheet: a sheet on phones, a centred card on desktop.
-      className={cn(
-        "rounded-t-2xl border-t border-border bg-popover/95 text-popover-foreground shadow-2xl shadow-black/50 backdrop-blur-xl",
-        "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-        "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0",
-      )}
-      handleClassName="sm:hidden"
-      popupProps={{ "aria-label": props.folder ? "Edit folder" : "New folder", initialFocus: focusAt }}
-    >
+    <CardSheet open={props.open} onOpenChange={props.onOpenChange} className="sm:pb-0" popupProps={{ "aria-label": props.folder ? "Edit folder" : "New folder", initialFocus: focusAt }}>
       {/* Mounts with the sheet's content, so each opening starts from its folder. */}
       <FolderLookForm {...props} focusAt={focusAt} typing={typing} />
-    </BottomSheet>
+    </CardSheet>
   );
 }

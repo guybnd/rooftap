@@ -32,6 +32,8 @@ import {
   type AssistantPhoto,
   type OutgoingPhoto,
   type PickedPhoto,
+  documentTypeHue,
+  type ProposalChoice,
   type ProposalPick,
   type ReplySpan,
   isFreshReply,
@@ -43,6 +45,7 @@ import {
   REPLY_ITEM_LABEL,
 } from '@homeup/core';
 import { cn } from '@/lib/utils';
+import { DOC_TYPE_GLYPH } from '@/components/documents/doc-type-glyph';
 import { sectionIconFor } from '@/lib/section-icons';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { ListGroup, ListItem, ListItemContent, ListItemMeta, ListItemTitle, ListItemTitleText, ListItemTrailing } from '@/components/ui/list-item';
@@ -110,6 +113,13 @@ export function ReplyText({ text }: { text: string }) {
   );
 }
 
+/** A change's tile: its page's, or the type of the file it tidies. */
+function ChoiceTile({ choice }: { choice: ProposalChoice }) {
+  const type = choice.file?.docType;
+  if (type) return <LeadingTile hue={documentTypeHue(type)} Icon={DOC_TYPE_GLYPH[type] ?? DOC_TYPE_GLYPH.other} size="sm" />;
+  return <LeadingTile sectionId={choice.module} Icon={sectionIconFor(choice.module)} size="sm" />;
+}
+
 export function ProposalCard({
   message,
   busy,
@@ -126,81 +136,68 @@ export function ProposalCard({
   const { choices, ticks, keptCount } = pick;
   return (
     <div className="mt-2 overflow-hidden rounded-2xl border border-border bg-card">
-      {pending ? (
-        <div>
-          {choices.map((c, i) => {
-            const off = pick.isLeft(c.key);
-            const Icon = sectionIconFor(c.module);
-            // An entry's change is named once, above its first entry.
-            const caption = c.group !== null && c.group !== choices[i - 1]?.group;
-            const divider = i > 0 && (caption || c.group === null);
-            return (
-              <div key={c.key} className={cn(divider && 'border-t border-border/60')}>
-                {caption && (
-                  <div className="flex items-center gap-3 px-3 pt-2.5">
-                    <LeadingTile sectionId={c.module} Icon={Icon} size="sm" />
-                    <p className="min-w-0 flex-1 text-sm text-muted-foreground">{c.group}</p>
-                  </div>
+      {choices.map((c, i) => {
+        const off = pick.isLeft(c.key);
+        // An entry's change is named once, above its first entry.
+        const caption = c.group !== null && c.group !== choices[i - 1]?.group;
+        const divider = i > 0 && (caption || c.group === null);
+        return (
+          <div key={c.key} className={cn(divider && 'border-t border-border/60')}>
+            {caption && (
+              <div className="flex items-center gap-3 px-3 pt-2.5">
+                <LeadingTile sectionId={c.module} Icon={sectionIconFor(c.module)} size="sm" />
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">{c.group}</p>
+              </div>
+            )}
+            <label
+              htmlFor={ticks ? `pick-${message.id}-${c.key}` : undefined}
+              className={cn('flex min-h-[48px] items-center gap-3 px-3 py-2', ticks && !busy && 'cursor-pointer')}>
+              {c.group === null ? <ChoiceTile choice={c} /> : <span className="w-7 shrink-0" />}
+              <span className="min-w-0 flex-1">
+                {pending && c.text !== null ? (
+                  <input
+                    value={pick.textFor(c.key, c.text)}
+                    onChange={(e) => pick.setText(c.key, e.target.value)}
+                    disabled={busy || off}
+                    aria-label="Name"
+                    maxLength={200}
+                    className={cn(
+                      '-mx-1 block w-full rounded-md bg-transparent px-1 py-0.5 text-sm text-foreground outline-none hover:bg-muted focus:bg-muted',
+                      c.file && 'font-medium',
+                      off && 'text-muted-foreground line-through'
+                    )}
+                  />
+                ) : (
+                  <span className={cn('block text-sm text-foreground', c.file && 'font-medium', off && 'text-muted-foreground line-through')}>{c.label}</span>
                 )}
-                <label
-                  htmlFor={ticks ? `pick-${message.id}-${c.key}` : undefined}
-                  className={cn('flex min-h-[48px] items-center gap-3 px-3 py-2', ticks && !busy && 'cursor-pointer')}>
-                  {c.group === null ? <LeadingTile sectionId={c.module} Icon={Icon} size="sm" /> : <span className="w-7 shrink-0" />}
-                  {c.text !== null ? (
-                    <input
-                      value={pick.textFor(c.key, c.text)}
-                      onChange={(e) => pick.setText(c.key, e.target.value)}
-                      disabled={busy || off}
-                      aria-label="Name"
-                      maxLength={200}
-                      className={cn(
-                        'min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-sm text-foreground outline-none hover:bg-muted focus:bg-muted',
-                        off && 'text-muted-foreground line-through'
-                      )}
-                    />
-                  ) : (
-                    <p className={cn('min-w-0 flex-1 text-sm text-foreground', off && 'text-muted-foreground line-through')}>{c.label}</p>
-                  )}
-                  {ticks && (
-                    <>
-                      <input
-                        id={`pick-${message.id}-${c.key}`}
-                        type="checkbox"
-                        checked={!off}
-                        disabled={busy}
-                        onChange={() => pick.toggle(c.key)}
-                        aria-label={`Include ${c.text ?? c.label}`}
-                        className="peer sr-only"
-                      />
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
-                          off ? 'border-border' : 'border-primary bg-primary'
-                        )}
-                      >
-                        {!off && <Check className="h-3.5 w-3.5 text-primary-foreground" />}
-                      </span>
-                    </>
-                  )}
-                </label>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="divide-y divide-border/60">
-          {proposal.items.map((item, i) => {
-            const Icon = sectionIconFor(item.module);
-            return (
-              <div key={i} className="flex min-h-[52px] items-center gap-3 px-3 py-2.5">
-                <LeadingTile sectionId={item.module} Icon={Icon} size="sm" />
-                <p className="min-w-0 flex-1 text-sm text-foreground">{item.summary}</p>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                {c.file && <span className="block break-words text-xs text-muted-foreground">{c.file.detail}</span>}
+              </span>
+              {ticks && (
+                <>
+                  <input
+                    id={`pick-${message.id}-${c.key}`}
+                    type="checkbox"
+                    checked={!off}
+                    disabled={busy}
+                    onChange={() => pick.toggle(c.key)}
+                    aria-label={`Include ${c.text ?? c.label}`}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+                      off ? 'border-border' : 'border-primary bg-primary'
+                    )}
+                  >
+                    {!off && <Check className="h-3.5 w-3.5 text-primary-foreground" />}
+                  </span>
+                </>
+              )}
+            </label>
+          </div>
+        );
+      })}
       <div className="flex items-center justify-end gap-2 border-t border-border/60 px-3 py-2">
         {pending ? (
           <>

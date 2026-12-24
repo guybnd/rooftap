@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { docTypeLabel, type UnifiedDocument } from '@/lib/documents';
 import { PopMenu, MenuItem, MenuDivider } from '@/app/setup/pop-menu';
@@ -13,51 +13,46 @@ import {
   expiryDaysOf,
   documentExpiryBand,
   documentTypeHue,
+  pinLabel,
   DOCUMENT_EXPIRY_BAND_COLOR,
   popPick,
   memberLabel,
   confirmDeleteDocument,
   documentFooter,
+  documentName,
   metadataSummary,
   serviceLabel,
   timeAgo,
 } from '@homeup/core';
 import { usePopLook } from '@/hooks/use-pop-look';
-import { LeadingTile } from '@/components/ui/leading-tile';
+import { dragItem, useCarriedClass } from '@/components/ui/folder-drag';
+import { LeadingTile, TickedTile } from '@/components/ui/leading-tile';
+import { NameSwap, TileJump } from '@/components/ui/name-swap';
+import { PinTile, type PinTileProps } from '@/components/ui/pin-tile';
+import { useLongPress } from '@/hooks/use-long-press';
 import { rowMotionClass, type RowMotion } from '@/components/documents/folder-browser';
 import { stopRow, useRowLongPress } from '@/components/documents/use-row-long-press';
 import { useDocumentActions } from '@/components/documents/use-document-actions';
 import { ListItem, ListItemLeading, ListItemContent, ListItemTitle, ListItemMeta, ListItemTrailing } from '@/components/ui/list-item';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { DocumentPreview } from '@/components/documents/document-preview';
+import { DOC_TYPE_GLYPH } from '@/components/documents/doc-type-glyph';
 import { DocumentEditModal } from '@/components/documents/document-edit-modal';
 import type { DocumentLink, DocumentSource, CostItem } from '@homeup/core';
 import {
-  BookOpen,
   CalendarClock,
   CalendarPlus,
-  Car,
   Check,
   Eye,
   FileText,
   FolderInput,
-  HeartPulse,
-  IdCard,
-  Image as ImageIcon,
-  Key,
-  Landmark,
   ListChecks,
   MoreHorizontal,
   Pencil,
-  Receipt,
+  Pin,
   Share2,
-  Shield,
-  ShieldCheck,
-  Signature,
   Sparkles,
   Trash2,
-  Wrench,
-  type IconComponent,
 } from "@/components/ui/icons";
 
 /**
@@ -79,30 +74,29 @@ export const SOURCE_LABEL: Record<DocumentSource, string> = {
   capture: 'Capture', cost: 'Costs', warranty: 'Warranties', grocery: 'Groceries', other: 'Other',
 };
 
-// Hearth §6 Document row: the leading chip is the doc type, a glyph on a
-// neutral inset tile. Type is identity, not state, so it takes no hue (H2).
-// Same glyphs as mobile's document-row.tsx.
-export const DOC_TYPE_GLYPH: Record<string, IconComponent> = {
-  invoice: FileText,
-  receipt: Receipt,
-  warranty: ShieldCheck,
-  manual: BookOpen,
-  contract: Signature,
-  photo: ImageIcon,
-  id_personal: IdCard,
-  insurance: Shield,
-  lease_contract: Key,
-  tax_financial: Landmark,
-  medical: HeartPulse,
-  vehicle: Car,
-  appliance_manual: Wrench,
-  bill: Receipt,
-  other: FileText,
-};
+/** A pinned file's tile (HOUP-1138). A right-click, or a hold on touch, gives the file's menu. */
+function PinnedTile({ onMenuAt, onClick, active, ...props }: Omit<PinTileProps, 'onClick'> & { onClick: () => void; onMenuAt: (x: number, y: number) => void; active: boolean }) {
+  const pressed = useRef({ x: 0, y: 0 });
+  const hold = useLongPress(() => onMenuAt(pressed.current.x, pressed.current.y), true);
+  return (
+    <PinTile
+      {...props}
+      aria-current={active || undefined}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') return;
+        pressed.current = { x: e.clientX, y: e.clientY };
+        hold.handlers.onPointerDown(e);
+      }}
+      onClick={() => {
+        if (!hold.consumeClick()) onClick();
+      }}
+    />
+  );
+}
 
 export function DocumentCard({
-  doc, docLinks, costItems, costNames, memberProfiles, reminderTaskId, onOpenReminder, onOpenLink, onToggleTag, onMoveToFolder, onAddToCalendar, onChanged, onDelete, motion,
-  onSelect, selecting, selected, onToggleSelect, layout = 'list', active = false, onActivate, onDragStart,
+  doc, docLinks, costItems, costNames, memberProfiles, reminderTaskId, onOpenReminder, onOpenLink, onToggleTag, onMoveToFolder, onAddToCalendar, onTidy, pin = null, onChanged, onDelete, motion,
+  onSelect, selecting, selected, onToggleSelect, layout = 'list', active = false, onActivate, renaming = false, jumping = false,
 }: {
   doc: UnifiedDocument;
   docLinks: DocumentLink[];
@@ -118,6 +112,10 @@ export function DocumentCard({
   onMoveToFolder: (storeId: string) => void;
   /** Documents' "Add to calendar" (calendar.event-documents); undefined hides it. Called with the store id. */
   onAddToCalendar?: (storeId: string) => void;
+  /** Opens the Tidy sheet; undefined where the server can't. Called with the store id. */
+  onTidy?: (storeId: string) => void;
+  /** Pins it to the top of the page, or takes it off (core filing.pinOf); null hides it. */
+  pin?: { pinned: boolean; toggle: () => void } | null;
   onChanged: () => Promise<void> | void;
   /** Takes the document off the list now and deletes it behind that. */
   onDelete: () => void;
@@ -128,18 +126,21 @@ export function DocumentCard({
   selecting: boolean;
   selected: boolean;
   onToggleSelect: () => void;
-  /** 'table': the wide explorer's one-line row, with type, expiry and added columns (DOC_TABLE_COLUMNS). */
-  layout?: 'list' | 'table';
+  /** 'table': the wide explorer's one-line row, with type, expiry and added columns (DOC_TABLE_COLUMNS). 'pin': its tile among the pinned files. */
+  layout?: 'list' | 'table' | 'pin';
   /** The file the explorer's preview pane shows. */
   active?: boolean;
   /** Set by the explorer: a click picks the file for the preview pane and a double-click opens it. */
   onActivate?: () => void;
-  /** Set by the explorer: dragging the row onto a folder files it there. */
-  onDragStart?: (e: React.DragEvent) => void;
+  /** Tidy gives it a new name right now: the old one leaves and the new one comes in. */
+  renaming?: boolean;
+  /** Something was just done to it by a drop at the top: its tile jumps. */
+  jumping?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [holdMenuOpen, setHoldMenuOpen] = useState(false);
+  const carried = useCarriedClass(doc.key);
 
   // HOUP-1056: suggestions nobody answered yet open the Filed card again for this file.
   const suggested = useFileSuggestions(doc);
@@ -157,6 +158,8 @@ export function DocumentCard({
           move: () => void ensureStored().then((id) => id && onMoveToFolder(id)),
           addToCalendar: onAddToCalendar ? () => void ensureStored().then((id) => id && onAddToCalendar(id)) : null,
           share: () => void share(),
+          tidy: onTidy ? () => void ensureStored().then((id) => id && onTidy(id)) : null,
+          pin,
           select: onSelect,
           edit: () => void ensureStored().then((id) => id && setEditing(true)),
           remove,
@@ -219,29 +222,90 @@ export function DocumentCard({
       ]
     : [];
 
+  const open = () => {
+    if (selecting) onToggleSelect();
+    else if (onActivate) onActivate();
+    else setPreviewing(true);
+  };
+  const name = documentName(doc);
+  const tile = <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />;
+  const title = (
+    <ListItemTitle>
+      {name}
+      {/* HOUP-1055: a suggestion from the read nobody took or dismissed yet. */}
+      {suggested && <span role="img" aria-label="Has a suggestion" className="ml-1.5 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />}
+    </ListItemTitle>
+  );
+
+  const overlays = (
+    <>
+      {/* The preview portals to the body, but React still bubbles its
+          events through this row: its clicks (the backdrop's close among
+          them) must not reach the row and reopen it, nor start a hold. */}
+      {previewing && (
+        <div className="contents" {...stopRow}>
+          <DocumentPreview
+            filename={doc.filename}
+            storagePath={doc.storagePath}
+            bucket={doc.bucket}
+            label={doc.title}
+            onClose={() => setPreviewing(false)}
+          />
+        </div>
+      )}
+      {editing && storeId && (
+        <DocumentEditModal
+          doc={{ ...doc, storeId, legacy: false }}
+          docLinks={docLinks}
+          costItems={costItems}
+          onClose={() => setEditing(false)}
+          onSaved={onChanged}
+        />
+      )}
+    </>
+  );
+
+  if (layout === 'pin') {
+    return (
+      <>
+        <PinnedTile
+          name={name}
+          hue={documentTypeHue(doc.docType)}
+          Icon={selecting && selected ? Check : TypeGlyph}
+          active={active && !selecting}
+          onMenuAt={rowMenu.openAt}
+          onContextMenu={rowMenu.onContextMenu}
+          onClick={open}
+          onDoubleClick={() => onActivate && !selecting && setPreviewing(true)}
+        />
+        {rowMenu.menu}
+        {overlays}
+      </>
+    );
+  }
+
   return (
     <ListItem
       className={cn(
         'cursor-pointer select-none [-webkit-touch-callout:none]',
         layout === 'table' ? 'items-center gap-3 px-3 py-2.5' : 'items-start px-3.5 py-3',
         active && !selecting && 'bg-primary/10 hover:bg-primary/15',
-        rowMotionClass(motion)
+        rowMotionClass(motion),
+        carried
       )}
       // M3: tapping the row opens the file. Clicks from the portalled menu
       // and sheets bubble here through React's tree, so only a click that
       // landed on the row itself counts.
       onClick={(e) => {
         if (!e.currentTarget.contains(e.target as Node)) return;
-        if (selecting) onToggleSelect();
-        else if (onActivate) onActivate();
-        else setPreviewing(true);
+        open();
       }}
       onDoubleClick={(e) => {
         if (!onActivate || selecting || !e.currentTarget.contains(e.target as Node)) return;
         setPreviewing(true);
       }}
-      draggable={!!onDragStart && !selecting}
-      onDragStart={onDragStart}
+      {...dragItem(doc.key)}
+      data-ticked={(selecting && selected) || undefined}
       aria-selected={selecting ? selected : onActivate ? active : undefined}
       // Legacy files get the same hold-to-edit menu; ensureStored adopts one
       // the first time an action needs a store row.
@@ -253,23 +317,11 @@ export function DocumentCard({
       {rowMenu.menu}
       {band && <span aria-hidden className="pop-row-band" />}
       <ListItemLeading>
-        {/* Select mode swaps the type glyph for its tick, same place and
-            size as Costs' select mode. The tile wears the type's colour. */}
-        {!selecting ? (
-          <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />
+        {/* A ticked file's tile turns into its tick. The tile wears the type's colour. */}
+        {selecting && selected ? (
+          <TickedTile hue={documentTypeHue(doc.docType)} Icon={Check} />
         ) : (
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-          {selecting ? (
-            <span
-              className={cn(
-                'flex h-5 w-5 items-center justify-center rounded-full border-2',
-                selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40'
-              )}
-            >
-              {selected && <Check className="h-3 w-3" />}
-            </span>
-          ) : null}
-        </span>
+          renaming || jumping ? <TileJump name={name} now={jumping}>{tile}</TileJump> : tile
         )}
       </ListItemLeading>
       <ListItemContent className="gap-0.5">
@@ -282,18 +334,12 @@ export function DocumentCard({
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              if (selecting) onToggleSelect();
-              else if (onActivate) onActivate();
-              else setPreviewing(true);
+              open();
             }
           }}
           className="block min-w-0 w-full rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <ListItemTitle>
-            {doc.title || doc.filename}
-            {/* HOUP-1055: a suggestion from the read nobody took or dismissed yet. */}
-            {suggested && <span role="img" aria-label="Has a suggestion" className="ml-1.5 inline-block size-1.5 rounded-full bg-muted-foreground align-middle" />}
-          </ListItemTitle>
+          {renaming ? <NameSwap name={name}>{title}</NameSwap> : title}
         </span>
         {layout === 'table' ? (
           // The explorer's row: one quiet line under the name, the category
@@ -416,6 +462,22 @@ export function DocumentCard({
                 >
                   Move to folder
                 </MenuItem>
+                {pin && (
+                  <MenuItem icon={<Pin className="h-3.5 w-3.5" />} onClick={() => { close(); pin.toggle(); }}>
+                    {pinLabel(pin.pinned)}
+                  </MenuItem>
+                )}
+                {onTidy && (
+                  <MenuItem
+                    icon={<Sparkles className="h-3.5 w-3.5" />}
+                    onClick={() => {
+                      close();
+                      void ensureStored().then((id) => id && onTidy(id));
+                    }}
+                  >
+                    Tidy
+                  </MenuItem>
+                )}
                 {onAddToCalendar && (
                   <MenuItem
                     icon={<CalendarPlus className="h-3.5 w-3.5" />}
@@ -445,29 +507,7 @@ export function DocumentCard({
       </ListItemTrailing>
       )}
 
-      {/* The preview portals to the body, but React still bubbles its
-          events through this row: its clicks (the backdrop's close among
-          them) must not reach the row and reopen it, nor start a hold. */}
-      {previewing && (
-        <div className="contents" {...stopRow}>
-          <DocumentPreview
-            filename={doc.filename}
-            storagePath={doc.storagePath}
-            bucket={doc.bucket}
-            label={doc.title}
-            onClose={() => setPreviewing(false)}
-          />
-        </div>
-      )}
-      {editing && storeId && (
-        <DocumentEditModal
-          doc={{ ...doc, storeId, legacy: false }}
-          docLinks={docLinks}
-          costItems={costItems}
-          onClose={() => setEditing(false)}
-          onSaved={onChanged}
-        />
-      )}
+      {overlays}
     </ListItem>
   );
 }

@@ -75,13 +75,16 @@ export function NewFolderButton({ onPress }: { onPress: () => void }) {
 }
 
 /** A section label over the folder grid or a files card: label + count (Hearth §6 group header). */
-export function DocumentsSectionLabel({ label, count }: { label: string; count: number }) {
+export function DocumentsSectionLabel({ label, count, children }: { label: string; count: number; /** What sits on its right: the Tidy chip. */ children?: React.ReactNode }) {
   return (
     // The app's one group label: small capitals, as on Costs and Groceries (Guy kept them, Dec 5).
-    <h2 className="mb-2 flex items-baseline gap-2 px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+    <div className={cn('mb-2 flex items-center justify-between gap-2', !!children && 'min-h-[30px]')}>
+    <h2 className="flex items-baseline gap-2 px-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
       {label}
       <span className="text-[11px] normal-case tracking-normal tabular-nums text-muted-foreground/60">{count}</span>
     </h2>
+    {children}
+    </div>
   );
 }
 

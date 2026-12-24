@@ -75,6 +75,8 @@ export interface SyncReminderArgs {
   previous?: ReminderFacts;
   /** The person asked for a reminder: one they finished or deleted for this same date comes back as a new one. */
   asked?: boolean;
+  /** Only change a reminder that is open now; never add or remove one. */
+  follow?: boolean;
 }
 
 interface ReminderRow {
@@ -153,9 +155,10 @@ async function addReminder(
  */
 export async function syncReminder(
   supabase: SupabaseClient,
-  { groupId, templateKey, date, title, assignedTo = null, notes, due, dueFrom = date, previous, asked = false }: SyncReminderArgs,
+  { groupId, templateKey, date, title, assignedTo = null, notes, due, dueFrom = date, previous, asked = false, follow = false }: SyncReminderArgs,
 ): Promise<string | null> {
   const existing = await reminderRow(supabase, groupId, templateKey);
+  if (follow && !(date && existing && isOpen(existing))) return existing?.id ?? null;
 
   if (!date) {
     // A finished one is history, not a reminder: it stays.
@@ -261,11 +264,11 @@ export function documentReminderChange(
 
 /**
  * Auto-sync a document's expiry reminder. Removes it when expiry is cleared.
- * `was` is the file before an edit, `asked` a tap on Remind me.
+ * `was` is the file before an edit, `asked` a tap on Remind me, `follow` a change nobody asked a reminder for.
  */
 export async function syncDocumentReminder(
   supabase: SupabaseClient,
-  doc: { id: string; groupId: string; name: string; expiryDate: string | null; was?: { name: string; expiryDate: string | null }; asked?: boolean }
+  doc: { id: string; groupId: string; name: string; expiryDate: string | null; was?: { name: string; expiryDate: string | null }; asked?: boolean; follow?: boolean }
 ): Promise<string | null> {
   return syncReminder(supabase, {
     groupId: doc.groupId,
@@ -274,6 +277,7 @@ export async function syncDocumentReminder(
     title: documentReminderTitle(doc.name),
     previous: doc.was && { title: documentReminderTitle(doc.was.name), date: doc.was.expiryDate },
     asked: doc.asked,
+    follow: doc.follow,
     notes: doc.expiryDate ? documentReminderNotes(doc.expiryDate) : undefined,
   });
 }

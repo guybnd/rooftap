@@ -76,7 +76,7 @@ describe('folderFace', () => {
 });
 
 describe('changeFolderLook', () => {
-  const start = { name: '', icon: null, colour: null };
+  const start = { name: '', icon: null, colour: null, showsExpiry: true };
 
   it('follows the name until someone chooses', () => {
     const typed = changeFolderLook(start, { type: 'name', name: 'Vet bills' });
@@ -89,14 +89,14 @@ describe('changeFolderLook', () => {
     const nameFirst = changeFolderLook(changeFolderLook(start, { type: 'name', name: 'Car' }), { type: 'colour', colour: 'mint' });
     expect(colourFirst).toEqual(nameFirst);
     expect(folderFace({ name: colourFirst.name, icon: colourFirst.icon, color: colourFirst.colour })).toEqual({ icon: 'car', colour: 'mint' });
-    expect(changeFolderLook(colourFirst, { type: 'automatic' })).toEqual({ name: 'Car', icon: null, colour: null });
+    expect(changeFolderLook(colourFirst, { type: 'automatic' })).toEqual({ name: 'Car', icon: null, colour: null, showsExpiry: true });
   });
 });
 
 describe('folderLookChanges', () => {
   it('writes only what changed, so a rename keeps a look from a newer app', () => {
     const opened = folderLookDraft({ name: 'Bota', icon: 'boat', color: 'mint' });
-    expect(opened).toEqual({ name: 'Bota', icon: null, colour: 'mint' });
+    expect(opened).toEqual({ name: 'Bota', icon: null, colour: 'mint', showsExpiry: true });
     expect(folderLookChanges(opened, { ...opened, name: 'Boat ' })).toEqual({ name: 'Boat' });
     expect(folderLookChanges(opened, { ...opened, icon: 'key', colour: null })).toEqual({ icon: 'key', colour: null });
     expect(folderLookChanges(opened, opened)).toEqual({});

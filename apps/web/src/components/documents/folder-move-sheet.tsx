@@ -9,7 +9,7 @@
 
 import { FolderPicture } from "@/components/ui/folder-picture";
 import { Check, Files, FolderPlus } from "@/components/ui/icons";
-import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { CardSheet } from '@/components/ui/card-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -22,26 +22,13 @@ import {
   ListItemTrailing,
 } from '@/components/ui/list-item';
 import { useFolderMoveSheet, type FolderDestination, type FolderMoveSheetProps } from '@homeup/core';
-import { cn } from '@/lib/utils';
 
 export function FolderMoveSheet(props: FolderMoveSheetProps) {
   const { open, onOpenChange, title, itemName } = props;
   const sheet = useFolderMoveSheet(props);
 
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      overlayClassName="bg-black/40"
-      // Same finish as PortalChip's overflow sheet on phones; a centred card
-      // on desktop, like ItemFormSheet, rather than a full-width strip.
-      className={cn(
-        'rounded-t-2xl border-t border-border bg-popover/95 text-popover-foreground shadow-2xl shadow-black/50 backdrop-blur-xl',
-        'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
-        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border'
-      )}
-      handleClassName="sm:hidden"
-    >
+    <CardSheet open={open} onOpenChange={onOpenChange}>
       {(contentRef) => (
         <>
           <div className="px-4 pb-2 pt-1 sm:pt-4">
@@ -110,7 +97,7 @@ export function FolderMoveSheet(props: FolderMoveSheetProps) {
           )}
         </>
       )}
-    </BottomSheet>
+    </CardSheet>
   );
 }
 

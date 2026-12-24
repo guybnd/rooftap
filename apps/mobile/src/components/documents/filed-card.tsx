@@ -11,7 +11,7 @@ import { useRouter, type Href } from 'expo-router';
 import { documentTypeHue, FILE_ACTION_LABEL, fileActionDoneLine, LIST_ROWS, suggestionAction, suggestionButtonLabel, suggestionLine, toldLine, type FileActionKind, type FiledChipKind, type FiledEntry, type useFiledCard } from '@homeup/core';
 import { Bell, Check, Folder, House, Link2, Receipt, ShoppingCart, Sparkles, Undo2, X, type IconComponent } from '@homeup/ui/src/icons';
 import { AskLine, Button, Card, FieldChip, cn, LeadingTile, Text, memoRow, usePopBlockIconInk, usePopPage, useThemeMaterial } from '@homeup/ui';
-import { DOC_TYPE_GLYPH } from './document-row';
+import { DOC_TYPE_GLYPH } from './doc-type-glyph';
 
 const SUGGESTION_GLYPH: Record<string, IconComponent> = { reminder: Bell, link: Link2, cost: Receipt };
 const ACTION_GLYPH: Record<FileActionKind, IconComponent> = { cost: Receipt, grocery: ShoppingCart, listing: House, reminder: Bell };

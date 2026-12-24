@@ -21,6 +21,7 @@ import {
   googleSuggestions,
   shopperDeals,
   shopperSources,
+  tidyAnswer,
 } from "./fixtures";
 
 type Answer = (url: URL, init?: RequestInit) => unknown;
@@ -158,6 +159,8 @@ const answers: [RegExp, Answer][] = [
     }),
   ],
   [/^\/api\/shopper\/lookup/, () => ({ offers: 5, sources: ["serpapi-google-shopping"], failed: [] })],
+  // Documents: Tidy has no model here either, so each file has its answer.
+  [/^\/api\/documents\/tidy/, (_url, init) => tidyAnswer(JSON.parse(String(init?.body ?? "{}")).id)],
   // Assistant.
   [/^\/api\/assistant\/status/, () => assistantStatus],
   [/^\/api\/assistant\/conversations\/[^/]+\/read/, () => ({ ok: true })],
@@ -194,8 +197,8 @@ export function installFetchShim() {
     const url = new URL(raw, location.origin);
     if (!url.pathname.startsWith("/api/")) return real(input, init);
     const hit = answers.find(([re]) => re.test(url.pathname + url.search));
-    // A beat before a reply, so the Assistant is seen thinking.
-    if (url.pathname === "/api/assistant/chat") await new Promise((r) => setTimeout(r, 900));
+    // A beat before a reply, so the Assistant is seen thinking and Tidy reading.
+    if (url.pathname === "/api/assistant/chat" || url.pathname === "/api/documents/tidy") await new Promise((r) => setTimeout(r, 900));
     try {
       const body = hit ? hit[1](url, init) : {};
       if (body instanceof Response) return body;

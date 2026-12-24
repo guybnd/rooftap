@@ -103,6 +103,21 @@ describe('a file\'s renewal reminder', () => {
     expect(done.rows).toHaveLength(1);
   });
 
+  it('follows a change nobody asked a reminder for, but is never made or removed by one', async () => {
+    const db = await withPassport();
+    const follow = (now: { name: string; expiryDate: string | null }, was: { name: string; expiryDate: string | null }) => syncDocumentReminder(db.client, { id: 'd1', groupId: 'g', ...now, was, follow: true });
+    await follow(file('Mia passport', '2031-01-20'), file('passport', '2027-01-20'));
+    expect(open(db)).toHaveLength(1);
+    expect(db.rows[0]).toMatchObject({ due_date: '2031-01-06', title: expect.stringContaining('Mia passport') });
+    await follow(file('Mia passport', null), file('Mia passport', '2031-01-20'));
+    expect(open(db)).toHaveLength(1);
+    db.rows[0].done = true;
+    await follow(file('Mia passport', '2032-01-20'), file('Mia passport', '2031-01-20'));
+    db.rows.length = 0;
+    await follow(file('Mia passport', '2032-01-20'), file('Mia passport', null));
+    expect(open(db)).toEqual([]);
+  });
+
   it('is offered again, and made, once the last one is finished', async () => {
     const db = await withPassport();
     db.rows[0].done = true;

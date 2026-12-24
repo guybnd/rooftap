@@ -1,32 +1,32 @@
 // The Documents file sheet: a tap on a file shows it here before anything
 // opens. The file drawn small (an image inline, anything else as its type
-// glyph), its four verbs (Open, Edit, Share, Move), its expiry and reminder,
+// glyph), its verbs (Open, Tidy, Edit, Share, Move), its expiry and reminder,
 // and its details. The web explorer's preview pane shows the same facts
 // (apps/web/src/components/documents/document-inspector.tsx), from the same
 // core helpers.
 import * as React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
-import { BellRing, ExternalLink, FileText, FolderInput, Pencil, Share2, type IconComponent } from '@homeup/ui/src/icons';
+import { BellRing, ExternalLink, FileText, FolderInput, Pencil, Share2, Sparkles, type IconComponent } from '@homeup/ui/src/icons';
 import { Text, BottomSheet, Button, JustMeRow, ListGroup, cn } from '@homeup/ui';
 import {
   documentDetailRows,
   documentExpiryNote,
   serviceLabel,
-  signedDocumentUrl,
-  SIGNED_URL_TTL_SECONDS,
+  isImageFilename,
   SOURCE_LABEL,
+  useSignedFile,
   type DocumentFolder,
   type DocumentLink,
   type UnifiedDocument,
 } from '@homeup/core';
 import { getCurrentSupabaseClient } from '@/lib/supabase-client';
-import { DOC_TYPE_GLYPH, memberLabel } from './document-row';
-import { isImageFilename } from './document-preview';
+import { DOC_TYPE_GLYPH } from './doc-type-glyph';
+import { memberLabel } from './document-row';
 
 const NOTE_TONE = { expired: 'text-destructive', soon: 'text-warning', later: 'text-foreground' };
 
-/** One of the sheet's four verbs: an icon over its word, all four the same width. */
+/** One of the sheet's verbs: an icon over its word, all the same width. */
 function Verb({ icon: Icon, label, primary, disabled, onPress }: { icon: IconComponent; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -61,6 +61,7 @@ export function DocumentFileSheet({
   opening,
   onOpen,
   onEdit,
+  onTidy = null,
   onShare,
   onMove,
   onSetReminder,
@@ -80,6 +81,8 @@ export function DocumentFileSheet({
   opening: boolean;
   onOpen: (doc: UnifiedDocument) => void;
   onEdit: (doc: UnifiedDocument) => void;
+  /** Opens the Tidy sheet; null where the server can't. */
+  onTidy?: ((doc: UnifiedDocument) => void) | null;
   onShare: (doc: UnifiedDocument) => void;
   onMove: (doc: UnifiedDocument) => void;
   onSetReminder: (doc: UnifiedDocument) => void;
@@ -95,25 +98,9 @@ export function DocumentFileSheet({
     if (doc) setShown(doc);
   }, [doc]);
 
-  // An image draws inline from a signed link, fetched again for each file.
-  // Keyed on where the file lives, not the row object: the list reloads hand
-  // the sheet a fresh object for the same file, and each one restarted the fetch.
-  // undefined while the link is on its way, null when there is none.
-  const [url, setUrl] = React.useState<string | null | undefined>(undefined);
+  // An image draws inline from a signed link: undefined while the link is on its way, null when there is none.
   const image = !!shown && isImageFilename(shown.filename);
-  const storagePath = shown?.storagePath ?? null;
-  const bucket = shown?.bucket ?? null;
-  React.useEffect(() => {
-    if (!storagePath || !bucket || !image) return;
-    let cancelled = false;
-    setUrl(undefined);
-    void signedDocumentUrl(getCurrentSupabaseClient(), storagePath, SIGNED_URL_TTL_SECONDS, bucket).then((signed) => {
-      if (!cancelled) setUrl(signed);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [storagePath, bucket, image]);
+  const url = useSignedFile(getCurrentSupabaseClient, image ? shown.storagePath : null, shown?.bucket ?? null);
 
   if (!shown) return null;
   const d = shown;
@@ -169,6 +156,7 @@ export function DocumentFileSheet({
 
         <View className="flex-row gap-2">
           <Verb icon={ExternalLink} label="Open" primary disabled={opening} onPress={act(onOpen)} />
+          {onTidy && <Verb icon={Sparkles} label="Tidy" onPress={act(onTidy)} />}
           <Verb icon={Pencil} label="Edit" onPress={act(onEdit)} />
           <Verb icon={Share2} label="Share" onPress={() => onShare(d)} />
           <Verb icon={FolderInput} label="Move" onPress={act(onMove)} />

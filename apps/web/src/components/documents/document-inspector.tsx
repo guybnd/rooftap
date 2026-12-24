@@ -7,12 +7,13 @@
 // (apps/mobile/src/components/documents/file-sheet.tsx), from the same core
 // helpers.
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS, type UnifiedDocument } from '@/lib/documents';
-import { documentDetailRows, documentExpiryNote, serviceLabel, type CostItem, type DocumentFolder, type DocumentLink, memberLabel } from '@homeup/core';
-import { DOC_TYPE_GLYPH, SOURCE_LABEL } from '@/app/documents/document-card';
+import type { UnifiedDocument } from '@/lib/documents';
+import { documentDetailRows, documentExpiryNote, isImageFilename, isPdfFilename, serviceLabel, useSignedFile, type CostItem, type DocumentFolder, type DocumentLink, memberLabel } from '@homeup/core';
+import { SOURCE_LABEL } from '@/app/documents/document-card';
+import { DOC_TYPE_GLYPH } from '@/components/documents/doc-type-glyph';
 import { PortalChipRow, type PortalChipDef } from '@/components/ui/portal-chip';
 import { Button } from '@/components/ui/button';
 import { JustMeRow } from '@/components/ui/item-sheet';
@@ -30,6 +31,7 @@ import {
   Loader2,
   Pencil,
   Share2,
+  Sparkles,
   X,
 } from "@/components/ui/icons";
 
@@ -47,6 +49,7 @@ export function DocumentInspector({
   onOpenLink,
   onToggleTag,
   onMoveToFolder,
+  onTidy,
   onChanged,
   onClose,
   justMe = null,
@@ -63,6 +66,8 @@ export function DocumentInspector({
   onToggleTag: (tag: string) => void;
   /** Called with the store id, after adopting a legacy file if it needed one. */
   onMoveToFolder: (storeId: string) => void;
+  /** Opens the Tidy sheet; undefined where the server can't. Called with the store id. */
+  onTidy?: (storeId: string) => void;
   onChanged: () => Promise<void> | void;
   onClose: () => void;
   /** HOUP-851: the "Just me" switch, for the person who uploaded the file. Null hides it. */
@@ -73,24 +78,11 @@ export function DocumentInspector({
   const [editing, setEditing] = useState(false);
 
   // A signed link for the small preview, fetched again for each file.
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setUrl(null);
-    setFailed(false);
-    void signedDocumentUrl(createClient(), doc.storagePath, SIGNED_URL_TTL_SECONDS, doc.bucket).then((signed) => {
-      if (cancelled) return;
-      if (signed) setUrl(signed);
-      else setFailed(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [doc.storagePath, doc.bucket]);
+  const url = useSignedFile(createClient, doc.storagePath, doc.bucket);
+  const failed = url === null;
 
-  const isImage = /\.(jpe?g|png|webp|gif)$/i.test(doc.filename);
-  const isPdf = /\.pdf$/i.test(doc.filename);
+  const isImage = isImageFilename(doc.filename);
+  const isPdf = isPdfFilename(doc.filename);
   const TypeGlyph = DOC_TYPE_GLYPH[doc.docType] ?? FileText;
   const name = doc.title || doc.filename;
   const note = documentExpiryNote(doc);
@@ -154,7 +146,7 @@ export function DocumentInspector({
         )}
       </button>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button className="h-9 flex-1" onClick={() => setPreviewing(true)}>
           <ExternalLink className="h-4 w-4" />
           Open
@@ -168,6 +160,12 @@ export function DocumentInspector({
           <Pencil className="h-4 w-4" />
           Edit
         </Button>
+        {onTidy && (
+          <Button variant="outline" className="h-9" disabled={busy} onClick={() => void ensureStored().then((id) => id && onTidy(id))}>
+            <Sparkles className="h-4 w-4" />
+            Tidy
+          </Button>
+        )}
         <Button variant="outline" size="icon-lg" aria-label="Download" title="Download" onClick={() => void download()}>
           <Download className="h-4 w-4" />
         </Button>

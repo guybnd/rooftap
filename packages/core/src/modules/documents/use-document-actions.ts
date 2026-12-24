@@ -41,12 +41,17 @@ export function useAdoptDocument(groupId: string | null, getClient: () => Supaba
   );
 }
 
-/** A reminder for a file in the store: before its expiry date, or a plain "Renew" to-do when it has none. */
-export async function remindAboutDocument(supabase: SupabaseClient, storeId: string, doc: UnifiedDocument): Promise<void> {
+/** Saves a reminder for a file in the store: before its expiry date, or a plain "Renew" to-do when it has none. Gives its to-do's id. Throws when the server refuses. */
+export async function saveDocumentReminder(supabase: SupabaseClient, storeId: string, doc: UnifiedDocument): Promise<string | null> {
   const name = documentName(doc);
+  if (doc.expiryDate) return syncDocumentReminder(supabase, { id: storeId, groupId: doc.groupId, name, expiryDate: doc.expiryDate, asked: true });
+  return createManualReminder(supabase, { groupId: doc.groupId, templateKey: reminderKey('document', storeId, 'expiry'), title: `Renew ${name}` });
+}
+
+/** The same from a file's own menu: it says so when the server refuses. */
+export async function remindAboutDocument(supabase: SupabaseClient, storeId: string, doc: UnifiedDocument): Promise<void> {
   try {
-    if (doc.expiryDate) await syncDocumentReminder(supabase, { id: storeId, groupId: doc.groupId, name, expiryDate: doc.expiryDate, asked: true });
-    else await createManualReminder(supabase, { groupId: doc.groupId, templateKey: reminderKey('document', storeId, 'expiry'), title: `Renew ${name}` });
+    await saveDocumentReminder(supabase, storeId, doc);
   } catch (error) {
     reportError('Adding a document reminder failed:', error);
     appToast.error("Couldn't add the reminder");

@@ -309,6 +309,21 @@ describe("update_documents", () => {
     expect(tables.documents[0]).toMatchObject({ title: "Dog", tags: ["pet"], expiry_date: "2027-01-01", folder_id: "f-il" });
   });
 
+  it("pins a file, says so, and undoes it", async () => {
+    const { tables, run, undo } = setup({ documents: [{ ...dog, created_at: "2026-12-01T00:00:00Z" }] });
+    const args = { documents: [{ document_id: "d2", current_title: "Dog", pinned: true }] };
+    const { res } = await run("update_documents", args);
+    expect(tables.documents[0].pinned_at).toMatch(/^\d{4}-/);
+    const found = await run("find_documents", {});
+    expect(found.body.documents[0]).toMatchObject({ title: "Dog", pinned: true });
+    const [change] = changesFromRun("update_documents", "documents", args, res.content[0].text);
+    expect(change.summary).toContain('Pin "Dog" to the top');
+    // The database gives the time back in its own spelling.
+    tables.documents[0].pinned_at = String(tables.documents[0].pinned_at).replace("Z", "+00:00");
+    await undo(change.undo!.args);
+    expect(tables.documents[0].pinned_at).toBeNull();
+  });
+
   it("changes nothing when one line is wrong", async () => {
     for (const wrong of [
       { document_id: "nope", current_title: "Gone" },

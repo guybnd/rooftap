@@ -55,6 +55,9 @@ export const NOW_EYEBROW_CLASS = {
 /** A stat that moved: spending up reads as a warning. */
 export const STAT_TONE_CLASS = { up: 'text-warning', down: 'text-success' } as const;
 
+/** The picked colour as a soft wash: the Ask row, a picked chip. Pop draws both as stickers. */
+export const ACCENT_WASH: PartTone = { box: 'bg-primary/15', text: 'text-primary' };
+
 /** One segment of the pick-one switch. */
 export const SEGMENT_SIZES = {
   sm: { box: 'px-2 py-1', text: 'text-xs' },
@@ -64,7 +67,7 @@ export const SEGMENT_SIZES = {
 /** The picked segment. */
 export const SEGMENT_TONES = {
   neutral: { box: 'bg-background shadow-sm', text: 'text-foreground' },
-  accent: { box: 'bg-primary/15', text: 'text-primary' },
+  accent: ACCENT_WASH,
 } as const satisfies Record<string, PartTone>;
 
 /**

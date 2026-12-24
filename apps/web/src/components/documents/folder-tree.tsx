@@ -2,15 +2,17 @@
 
 // The Documents explorer's sidebar (wide web): views across every file, then
 // the folder tree. A folder opens on click, its chevron folds it, and a
-// right-click gives its menu. Documents dragged from the file table onto a
-// folder are filed there. The phone browses the same folders a level at a
+// right-click gives its menu. Files dragged onto a folder are filed there, a
+// folder can be dragged into another, and one that a file rests on unfolds
+// (folder-drag.tsx). The phone browses the same folders a level at a
 // time (folder-ui.tsx).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock, Files, FolderPlus, Lock, TriangleAlert } from "@/components/ui/icons";
-import { folderAncestorIds, folderFace, folderTreeRows, MY_FILES_VIEW, type DocumentFolder } from '@homeup/core';
-import { FolderPicture } from '@/components/ui/folder-picture';
-import { useDocumentDrop } from './document-drop';
+import { folderAncestorIds, folderFace, folderKey, folderTreeRows, MY_FILES_VIEW, popSpring, springCss, type DocumentFolder } from '@homeup/core';
+import { DRAG_HANDLE, dragItem, dropPlace, useCarriedClass, useFolderRest, usePlaceOpen } from '@/components/ui/folder-drag';
+import { FolderPlaceLine, FolderPlacePicture } from '@/components/ui/folder-motion';
+import { prefersStillMotion } from '@/lib/still-motion';
 import { useFolderMenu } from './folder-cards';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +20,8 @@ export type ExplorerView = 'folder' | 'soon' | 'expired';
 
 const NODE =
   'group flex h-9 w-full min-w-0 items-center gap-2 rounded-xl pr-2.5 text-left text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50';
+
+const UNFOLD = springCss(popSpring(0.8, 0.6));
 
 export function FolderTree({
   folders,
@@ -35,7 +39,6 @@ export function FolderTree({
   onEditFolder,
   onMoveFolder,
   onDeleteFolder,
-  onDropDocument,
 }: {
   folders: DocumentFolder[];
   documents: Array<{ folderId?: string | null }>;
@@ -54,7 +57,6 @@ export function FolderTree({
   onEditFolder: (folder: DocumentFolder) => void;
   onMoveFolder: (folder: DocumentFolder) => void;
   onDeleteFolder: (id: string) => void;
-  onDropDocument: (docKey: string, folderId: string | null) => void;
 }) {
   // Folded by default; the path to the open folder unfolds by itself.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -64,28 +66,37 @@ export function FolderTree({
     setExpanded((prev) => (ancestors.every((id) => prev.has(id)) ? prev : new Set([...prev, ...ancestors])));
   }, [folders, folderId]);
   const rows = useMemo(() => folderTreeRows(folders, documents, expanded), [folders, documents, expanded]);
-  const toggle = (id: string) =>
+  // The folder that was unfolded last, whose rows grow in.
+  const [unfolding, setUnfolding] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    setUnfolding(expanded.has(id) ? null : id);
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
+  useFolderRest((id) => {
+    if (!expanded.has(id) && rows.some((r) => r.folder.id === id && r.hasChildren)) toggle(id);
+  });
 
   const menu = useFolderMenu({ onOpen: onOpenFolder, onEdit: onEditFolder, onMove: onMoveFolder, onDelete: onDeleteFolder });
-  const rootDrop = useDocumentDrop(null, onDropDocument);
+  const rootOver = usePlaceOpen('t:');
   const allOn = view === 'folder' && folderId === null;
 
   return (
-    <nav aria-label="Folders" className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-3 py-5">
+    <nav aria-label="Folders" data-drag-scroll="" className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-3 py-5">
       <button
         type="button"
         onClick={() => onOpenFolder(null)}
         aria-current={allOn ? 'page' : undefined}
-        {...rootDrop.handlers}
-        className={cn(NODE, 'pl-2.5', allOn && 'bg-primary/10', rootDrop.over && 'bg-accent ring-2 ring-primary/50')}
+        {...dropPlace('t', null)}
+        data-over={rootOver || undefined}
+        data-folder-on={allOn || undefined}
+        className={cn(NODE, 'pl-2.5', allOn && 'bg-primary/10')}
       >
-        <Files className={cn('h-4 w-4 shrink-0', allOn ? 'text-primary' : 'text-muted-foreground')} />
+        <Files data-folder-picture="" className={cn('h-4 w-4 shrink-0', allOn ? 'text-primary' : 'text-muted-foreground')} />
         <span className="min-w-0 flex-1 truncate text-foreground">All files</span>
         <span className="text-xs tabular-nums text-muted-foreground">{totalCount}</span>
       </button>
@@ -94,6 +105,7 @@ export function FolderTree({
           type="button"
           onClick={() => onOpenFolder(MY_FILES_VIEW)}
           aria-current={view === 'folder' && folderId === MY_FILES_VIEW ? 'page' : undefined}
+          data-folder-on={(view === 'folder' && folderId === MY_FILES_VIEW) || undefined}
           className={cn(NODE, 'pl-2.5', view === 'folder' && folderId === MY_FILES_VIEW && 'bg-primary/10')}
         >
           <Lock className={cn('h-4 w-4 shrink-0', view === 'folder' && folderId === MY_FILES_VIEW ? 'text-primary' : 'text-muted-foreground')} />
@@ -105,6 +117,7 @@ export function FolderTree({
         type="button"
         onClick={() => onView('soon')}
         aria-current={view === 'soon' ? 'page' : undefined}
+        data-folder-on={view === 'soon' || undefined}
         className={cn(NODE, 'pl-2.5', view === 'soon' && 'bg-primary/10')}
       >
         <Clock className={cn('h-4 w-4 shrink-0', view === 'soon' ? 'text-primary' : 'text-muted-foreground')} />
@@ -116,6 +129,7 @@ export function FolderTree({
           type="button"
           onClick={() => onView('expired')}
           aria-current={view === 'expired' ? 'page' : undefined}
+          data-folder-on={view === 'expired' || undefined}
           className={cn(NODE, 'pl-2.5', view === 'expired' && 'bg-primary/10')}
         >
           <TriangleAlert className={cn('h-4 w-4 shrink-0', view === 'expired' ? 'text-primary' : 'text-muted-foreground')} />
@@ -138,7 +152,7 @@ export function FolderTree({
           onOpen={() => onOpenFolder(row.folder.id)}
           onToggle={() => toggle(row.folder.id)}
           onContextMenu={menu.onContextMenu(row.folder)}
-          onDropDocument={onDropDocument}
+          growsIn={row.folder.parent_id === unfolding}
         />
       ))}
       <button
@@ -165,7 +179,7 @@ function FolderTreeNode({
   onOpen,
   onToggle,
   onContextMenu,
-  onDropDocument,
+  growsIn,
 }: {
   folder: DocumentFolder;
   depth: number;
@@ -177,19 +191,33 @@ function FolderTreeNode({
   onOpen: () => void;
   onToggle: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
-  onDropDocument: (docKey: string, folderId: string | null) => void;
+  /** Its parent was just unfolded. */
+  growsIn: boolean;
 }) {
-  const drop = useDocumentDrop(folder.id, onDropDocument);
+  const place = `t:${folder.id}`;
+  const over = usePlaceOpen(place);
+  const carried = useCarriedClass(folderKey(folder.id));
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!growsIn || prefersStillMotion()) return;
+    row.current?.animate?.({ height: ['0px', `${row.current.offsetHeight}px`], opacity: [0, 1] }, { duration: UNFOLD.ms, easing: UNFOLD.easing });
+    // Only as it appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
+      ref={row}
       onContextMenu={onContextMenu}
-      {...drop.handlers}
+      {...dragItem(folderKey(folder.id))}
+      {...dropPlace('t', folder.id)}
+      data-over={over || undefined}
+      data-folder-on={open || undefined}
       className={cn(
         'flex items-center rounded-xl transition-[background-color,transform] duration-[var(--motion-fast)]',
         open && 'bg-primary/10',
-        (drop.over || receiving) && 'bg-accent ring-2 ring-primary/50',
-        receiving && 'scale-[1.02]'
+        receiving && 'scale-[1.02] bg-accent ring-2 ring-primary/50',
+        carried
       )}
       style={{ paddingLeft: depth * 16 }}
     >
@@ -208,13 +236,14 @@ function FolderTreeNode({
       )}
       <button
         type="button"
+        {...DRAG_HANDLE}
         onClick={onOpen}
         aria-current={open ? 'page' : undefined}
         className={cn(NODE, 'pl-1 hover:bg-transparent')}
       >
-        <FolderPicture {...folderFace(folder)} size={32} filled={count > 0} className="shrink-0" />
+        <FolderPlacePicture place={place} {...folderFace(folder)} size={32} filled={count > 0} />
         <span className="min-w-0 flex-1 truncate text-foreground">{folder.name}</span>
-        {count > 0 && <span className="text-xs tabular-nums text-muted-foreground">{count}</span>}
+        <FolderPlaceLine place={place} line={count > 0 ? String(count) : ''} className="text-xs tabular-nums text-muted-foreground" />
       </button>
     </div>
   );

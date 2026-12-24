@@ -41,9 +41,11 @@ interface FiledDocumentArgs {
   droppedFolderId?: string | null;
   /** Set when the model may name a folder to make: the names suggested so far. */
   newFolders?: string[];
+  /** What the person said about the file ("call it Mazda rego"). */
+  tell?: string;
 }
 
-export async function readFiledDocument({ admin, db, userId, groupId, doc, droppedFolderId, newFolders }: FiledDocumentArgs): Promise<{ read: FileReadResult; newFolder: string | null }> {
+export async function readFiledDocument({ admin, db, userId, groupId, doc, droppedFolderId, newFolders, tell }: FiledDocumentArgs): Promise<{ read: FileReadResult; newFolder: string | null }> {
   const [folderRows, docs, today] = await Promise.all([
     db.rows<DocumentFolder>("document_folders"),
     db.rows<Document>("documents"),
@@ -70,15 +72,16 @@ export async function readFiledDocument({ admin, db, userId, groupId, doc, dropp
   const guess = guessFileFields({ filename: doc.filename, mimeType, text, folderId: dropped, folders, history, today });
 
   let reading: FileReading | null = null;
-  if (text || images.length) {
+  // Told in words, the model can answer from the file's name alone.
+  if (text || images.length || tell) {
     try {
       const key = await resolveAiKey(userId, "document", admin);
-      reading = await readDocumentWithModel({ filename: doc.filename, text, images, folders, today, ...(newFolders ? { newFolders } : {}) }, key);
+      reading = await readDocumentWithModel({ filename: doc.filename, text, images, folders, today, ...(newFolders ? { newFolders } : {}), ...(tell ? { tell } : {}) }, key);
       await recordAiRead(key, admin);
     } catch (e) {
       // No model for this household, or it failed: the rules answer alone.
       if (!(e instanceof AiBlockedError)) reportError("[documents] could not read a file", e instanceof Error ? e.message : String(e));
     }
   }
-  return { read: mergeFileReading(guess, reading, { droppedFolderId: dropped, folders }), newFolder: reading?.newFolder ?? null };
+  return { read: mergeFileReading(guess, reading, { droppedFolderId: dropped, folders, told: !!tell }), newFolder: reading?.newFolder ?? null };
 }

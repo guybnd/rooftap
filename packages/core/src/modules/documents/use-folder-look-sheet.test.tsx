@@ -25,11 +25,21 @@ describe('useFolderLookSheet', () => {
     expect(sheet()).toMatchObject({ automatic: true, face: { icon: 'pet' } });
   });
 
+  it('offers the expiry switch on a folder that exists, on unless it was turned off (HOUP-1137)', () => {
+    expect(open().sheet().expirySwitch).toBeNull();
+    expect(open({ folder: { name: 'Car', shows_expiry: false } }).sheet().expirySwitch!.checked).toBe(false);
+    const { sheet, onSave } = open({ folder: { name: 'Car' } });
+    expect(sheet().expirySwitch).toMatchObject({ label: 'Show what expires next', checked: true });
+    act(() => sheet().expirySwitch!.onChange(false));
+    act(() => sheet().save());
+    expect(onSave).toHaveBeenCalledWith({ showsExpiry: false });
+  });
+
   it('saves a new folder whole, with its name trimmed', () => {
     const { sheet, onSave, onOpenChange } = open({ suggestedName: ' Trip ' });
     act(() => sheet().change({ type: 'colour', colour: 'mint' }));
     act(() => sheet().save());
-    expect(onSave).toHaveBeenCalledWith({ name: 'Trip', icon: null, colour: 'mint' });
+    expect(onSave).toHaveBeenCalledWith({ name: 'Trip', icon: null, colour: 'mint', showsExpiry: true });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 

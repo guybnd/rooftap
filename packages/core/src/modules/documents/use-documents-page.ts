@@ -20,6 +20,7 @@ import { listDocumentReminderTasks } from '../../reminders';
 import { listDocumentTags, listLegacyDocuments, listLinksForGroup, mergeUnifiedDocuments, unifiedStoreDocuments, type UnifiedDocument } from './documents';
 import { listDocumentFolders } from './document-folders';
 import { documentReminderMap } from './document-list-view';
+import { useBinnedDocuments } from './document-bin';
 
 interface DocumentsPageReads {
   legacy: UnifiedDocument[];
@@ -45,6 +46,8 @@ const NO_EDITS: PageEdit[] = [];
 export interface DocumentsPage {
   /** The store's files and the legacy ones, with the page's unsaved edits on top. */
   docs: UnifiedDocument[];
+  /** `docs` with the files in the bin as well, which an Undo can still bring back. */
+  allDocs: UnifiedDocument[];
   /**
    * Changes the list at once (a delete, a move, Just me) while the server saves it. The next read drops it;
    * with `inStore` (the page wrote the same change to the store first) the next store change does too.
@@ -145,13 +148,15 @@ export function useDocumentsPage(opts: DocumentsPageOptions): DocumentsPage {
   // that brings the folder, never in no list at all.
   const { folders } = data;
   const landed = reads.data !== null;
-  const docs = useMemo(() => {
+  const placed = useMemo(() => {
     const list = liveEdits.reduce((l, e) => e.edit(l), merged);
     if (!landed) return list;
     const known = folderIds(folders);
     const lost = (d: UnifiedDocument) => !!d.folderId && !known.has(d.folderId);
     return list.some(lost) ? list.map((d) => (lost(d) ? { ...d, folderId: null } : d)) : list;
   }, [merged, liveEdits, folders, landed]);
+  const binned = useBinnedDocuments();
+  const docs = useMemo(() => (binned.size === 0 ? placed : placed.filter((d) => !binned.has(d.key))), [placed, binned]);
   const setDocs = useCallback((edit: ListEdit, opts?: { inStore?: boolean }) => {
     const entry: PageEdit = { edit, rows: opts?.inStore ? rowsRef.current : null };
     setEdits((prev) => [...prev, entry]);
@@ -164,6 +169,7 @@ export function useDocumentsPage(opts: DocumentsPageOptions): DocumentsPage {
 
   return {
     docs,
+    allDocs: placed,
     setDocs,
     links: data.links,
     costItems: data.costItems,

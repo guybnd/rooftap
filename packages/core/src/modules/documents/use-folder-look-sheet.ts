@@ -8,13 +8,13 @@ import { useCallback, useRef, useState } from 'react';
 import type { DocumentFolder } from '../../types';
 import { changeFolderLook, folderFace, folderLookChanges, folderLookDraft, isAutomaticLook, type FolderLookChange, type FolderLookDraft } from './folder-look';
 
-const NEW: FolderLookDraft = { name: '', icon: null, colour: null };
+const NEW: FolderLookDraft = { name: '', icon: null, colour: null, showsExpiry: true };
 
 export interface FolderLookSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The folder to change, or null to make one. */
-  folder: Pick<DocumentFolder, 'name' | 'icon' | 'color'> | null;
+  folder: Pick<DocumentFolder, 'name' | 'icon' | 'color' | 'shows_expiry'> | null;
   /** The name a new folder starts with. */
   suggestedName?: string;
   /** Whether the server keeps a picture and a colour (server feature documents.folder-looks). Without it the sheet asks for the name alone. */
@@ -39,6 +39,8 @@ export function useFolderLookSheet({ onOpenChange, folder, suggestedName, onSave
     face: folderFace({ name: draft.name, icon: draft.icon, color: draft.colour }),
     automatic: isAutomaticLook(draft),
     change,
+    /** The switch for "14 Jan" on the card (HOUP-1137); a new folder has nothing to expire yet. */
+    expirySwitch: folder ? { label: 'Show what expires next', checked: draft.showsExpiry, onChange: (on: boolean) => change({ type: 'expiry', on }) } : null,
     canSave,
     save: () => {
       if (!canSave || saved.current) return;

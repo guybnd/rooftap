@@ -12,9 +12,8 @@
 
 import { observable } from '@legendapp/state';
 import type { Document, DocType } from '../../types';
-import { formatDate } from '../../locale';
 import { formatBill } from '../../money-format';
-import { docTypeLabel, type UnifiedDocument } from './documents';
+import { docTypeLabel, documentDay, type UnifiedDocument } from './documents';
 import type { FileSuggestion } from './file-reading';
 import { FILE_WORDS_NOTE, fileWords } from '../../outside-text';
 import { quickUploadFields } from './file-guess';
@@ -219,7 +218,7 @@ export function filedChips(row: ChipRow, folders: ReadonlyArray<{ id: string; na
   chips.push({ kind: 'type', label: typed ? docTypeLabel(row.doc_type) : 'Type', set: typed });
   const folder = row.folder_id ? folders.find((f) => f.id === row.folder_id) : null;
   chips.push({ kind: 'folder', label: folder ? `${folder.name} folder` : 'Folder', set: !!folder });
-  if (row.expiry_date) chips.push({ kind: 'expiry', label: `Expires ${formatDate(new Date(`${row.expiry_date.slice(0, 10)}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })}`, set: true });
+  if (row.expiry_date) chips.push({ kind: 'expiry', label: `Expires ${documentDay(row.expiry_date)}`, set: true });
   for (const tag of row.tags ?? []) chips.push({ kind: 'tag', label: tag, set: true });
   return chips;
 }

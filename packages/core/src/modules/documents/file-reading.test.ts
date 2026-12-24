@@ -72,7 +72,7 @@ describe('mergeFileReading', () => {
     expect(mergeFileReading(guess, read, { droppedFolderId: 'f-home' }).fields.folderId).toBe('f-home');
   });
 
-  it("the household's own habit wins over the model's folder", () => {
+  it("the household's own habit wins over the model's folder, unless a person said where", () => {
     const guess = guessFileFields({
       filename: 'AAMI renewal.pdf',
       mimeType: 'application/pdf',
@@ -81,6 +81,7 @@ describe('mergeFileReading', () => {
       today,
     });
     expect(mergeFileReading(guess, read).fields.folderId).toBe('f-home');
+    expect(mergeFileReading(guess, read, { told: true }).fields.folderId).toBe(read.folderId);
   });
 
   it("a type-named folder follows the model's type, not the rules'", () => {

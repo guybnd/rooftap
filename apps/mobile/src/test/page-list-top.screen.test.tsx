@@ -10,7 +10,7 @@ import { PAGE_HEAD } from '@homeup/core';
 import { LIST_STUB } from './flash-list-stub';
 
 const { ThemeProvider } = await import('@homeup/ui');
-const { bringRowIntoView, PageList } = await import('@/components/page-scroll');
+const { bringRowIntoView, PageList, rowsTop } = await import('@/components/page-scroll');
 
 const atRest = { ...LIST_STUB };
 /** The folded bar with no status bar in a test (useFoldedBarClearance). */
@@ -57,4 +57,14 @@ it('scrolls just far enough to show a row, clear of the bar and the foot', () =>
   expect(to(1, 0)).toBeNull(); // In view already.
   expect(to(1, 1500)).toBe(200 + 80 - BAR); // Above: under the bar.
   expect(to(10, 0)).toBe(200 + 800 + 80 + 32 - 700); // Below: over the foot.
+});
+
+it('asks the phone where the rows are, not what the list remembers', () => {
+  // The page's head grew by a line (24) as the list took no scroll events: it still counts with that scroll.
+  const view = (y: number, height: number, width = 360) => ({ measureInWindow: (then: (x: number, y: number, w: number, h: number) => void) => then(0, y, width, height) });
+  const list = (scroller: unknown) => ({ getFirstItemOffset: () => 224, getAbsoluteLastScrollOffset: () => 24, getNativeScrollRef: () => scroller }) as unknown as FlashListRef<string>;
+  expect(rowsTop(list(view(10, 700)), view(130, 104))).toBe(224);
+  // Off the screen nothing has a size, so the list's word is all there is.
+  expect(rowsTop(list(view(0, 0, 0)), view(0, 0, 0))).toBe(200);
+  expect(rowsTop(list(null), null)).toBe(200);
 });

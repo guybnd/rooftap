@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter, type Href } from 'expo-router';
 import { ArrowUp, AtSign, Camera, Check, ChevronRight, ImageOff, ImagePlus, Images, Mic, X } from '@homeup/ui/src/icons';
+import { DOC_TYPE_GLYPH } from '@/components/documents/doc-type-glyph';
 import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 import {
   BottomSheet,
@@ -62,6 +63,8 @@ import {
   useToday,
   type AssistantDraft,
   type AssistantMessage,
+  documentTypeHue,
+  type ProposalChoice,
   type ProposalPick,
   type ReplySpan,
   isFreshReply,
@@ -129,6 +132,13 @@ export function ReplyText({ text }: { text: string }) {
   );
 }
 
+/** A change's tile: its page's, or the type of the file it tidies. */
+function ChoiceTile({ choice }: { choice: ProposalChoice }) {
+  const type = choice.file?.docType;
+  if (type) return <LeadingTile hue={documentTypeHue(type)} Icon={DOC_TYPE_GLYPH[type] ?? DOC_TYPE_GLYPH.other} size="sm" />;
+  return <LeadingTile sectionId={choice.module} Icon={sectionIconFor(choice.module)} size="sm" />;
+}
+
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
 export const ProposalCard = memoRow(ProposalCardView);
 
@@ -148,67 +158,63 @@ function ProposalCardView({
   const { choices, ticks, keptCount } = pick;
   return (
     <View className="mt-2 overflow-hidden rounded-2xl border border-border bg-card">
-      {pending
-        ? choices.map((c, i) => {
-            const off = pick.isLeft(c.key);
-            // An entry's change is named once, above its first entry.
-            const caption = c.group !== null && c.group !== choices[i - 1]?.group;
-            return (
-              <React.Fragment key={c.key}>
-                {caption && (
-                  <View className={cn('flex-row items-center gap-3 px-3 pt-2.5', i > 0 && 'border-t border-border/60')}>
-                    <LeadingTile sectionId={c.module} Icon={sectionIconFor(c.module)} size="sm" />
-                    <Text className="min-w-0 flex-1 text-sm text-muted-foreground">{c.group}</Text>
-                  </View>
+      {choices.map((c, i) => {
+        const off = pick.isLeft(c.key);
+        // An entry's change is named once, above its first entry.
+        const caption = c.group !== null && c.group !== choices[i - 1]?.group;
+        return (
+          <React.Fragment key={c.key}>
+            {caption && (
+              <View className={cn('flex-row items-center gap-3 px-3 pt-2.5', i > 0 && 'border-t border-border/60')}>
+                <LeadingTile sectionId={c.module} Icon={sectionIconFor(c.module)} size="sm" />
+                <Text className="min-w-0 flex-1 text-sm text-muted-foreground">{c.group}</Text>
+              </View>
+            )}
+            <Pressable
+              disabled={busy || !ticks}
+              onPress={() => pick.toggle(c.key)}
+              accessibilityRole={ticks ? 'checkbox' : undefined}
+              accessibilityState={ticks ? { checked: !off } : undefined}
+              className={cn(
+                'min-h-[48px] flex-row items-center gap-3 px-3 py-2',
+                i > 0 && !caption && c.group === null && 'border-t border-border/60'
+              )}
+            >
+              {c.group === null ? (
+                <ChoiceTile choice={c} />
+              ) : (
+                <View style={{ width: 28 }} />
+              )}
+              <View className="min-w-0 flex-1">
+                {pending && c.text !== null ? (
+                  <TextInput
+                    value={pick.textFor(c.key, c.text)}
+                    onChangeText={(t) => pick.setText(c.key, t)}
+                    editable={!busy && !off}
+                    accessibilityLabel="Name"
+                    className={cn('py-0 text-sm text-foreground', c.file && 'font-medium', off && 'text-muted-foreground line-through')}
+                  />
+                ) : (
+                  <Text className={cn('text-sm text-foreground', c.file && 'font-medium', off && 'text-muted-foreground line-through')}>
+                    {c.label}
+                  </Text>
                 )}
-                <Pressable
-                  disabled={busy || !ticks}
-                  onPress={() => pick.toggle(c.key)}
-                  accessibilityRole={ticks ? 'checkbox' : undefined}
-                  accessibilityState={ticks ? { checked: !off } : undefined}
+                {c.file && <Text className="text-xs text-muted-foreground">{c.file.detail}</Text>}
+              </View>
+              {ticks && (
+                <View
                   className={cn(
-                    'min-h-[48px] flex-row items-center gap-3 px-3 py-2',
-                    i > 0 && !caption && c.group === null && 'border-t border-border/60'
+                    'h-6 w-6 items-center justify-center rounded-full border',
+                    off ? 'border-border' : 'border-primary bg-primary'
                   )}
                 >
-                  {c.group === null ? (
-                    <LeadingTile sectionId={c.module} Icon={sectionIconFor(c.module)} size="sm" />
-                  ) : (
-                    <View style={{ width: 28 }} />
-                  )}
-                  {c.text !== null ? (
-                    <TextInput
-                      value={pick.textFor(c.key, c.text)}
-                      onChangeText={(t) => pick.setText(c.key, t)}
-                      editable={!busy && !off}
-                      accessibilityLabel="Name"
-                      className={cn('min-w-0 flex-1 py-0 text-sm text-foreground', off && 'text-muted-foreground line-through')}
-                    />
-                  ) : (
-                    <Text className={cn('min-w-0 flex-1 text-sm text-foreground', off && 'text-muted-foreground line-through')}>
-                      {c.label}
-                    </Text>
-                  )}
-                  {ticks && (
-                    <View
-                      className={cn(
-                        'h-6 w-6 items-center justify-center rounded-full border',
-                        off ? 'border-border' : 'border-primary bg-primary'
-                      )}
-                    >
-                      {!off && <Check size={14} className="text-primary-foreground" />}
-                    </View>
-                  )}
-                </Pressable>
-              </React.Fragment>
-            );
-          })
-        : proposal.items.map((item, i) => (
-            <View key={i} className={cn('min-h-[52px] flex-row items-center gap-3 px-3 py-2.5', i > 0 && 'border-t border-border/60')}>
-              <LeadingTile sectionId={item.module} Icon={sectionIconFor(item.module)} size="sm" />
-              <Text className="min-w-0 flex-1 text-sm text-foreground">{item.summary}</Text>
-            </View>
-          ))}
+                  {!off && <Check size={14} className="text-primary-foreground" />}
+                </View>
+              )}
+            </Pressable>
+          </React.Fragment>
+        );
+      })}
       <View className="flex-row items-center justify-end gap-2 border-t border-border/60 px-3 py-2">
         {pending ? (
           <>

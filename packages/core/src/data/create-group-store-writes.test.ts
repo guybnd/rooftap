@@ -14,6 +14,7 @@ interface Row {
   group_id: string;
   title: string;
   notes?: string;
+  tags?: string[];
   deleted: boolean;
   created_at: string | null;
   updated_at: string | null;
@@ -941,5 +942,80 @@ describe('a row whose id another device can make too', () => {
       expect(rows.get(id)).toMatchObject({ title, deleted: gone });
       expect(waiting(store$)).toEqual([]);
     }
+  });
+});
+
+// Documents crashed on the Undo of a tidied file: its emptied tag list became {}.
+describe('a list that waits when a server row comes in', () => {
+  for (const [name, had, wrote] of [
+    ['emptied', ['car'], []],
+    ['filled', [], ['car']],
+    ['made shorter', ['car', 'rego'], ['rego']],
+  ] as const) {
+    it(`stays the list it is: ${name}, and heard of before the answer`, async () => {
+      save({ id: 'bins', tags: [...had] });
+      const store$ = await openStore(`list-${name}`);
+      store$.bins.assign({ tags: [...wrote] });
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      clock += 1000;
+      requests[0].land();
+      hear(rows.get('bins')!);
+      await pass();
+      expect(store$.bins.peek()?.tags).toEqual(wrote);
+      requests[0].answer();
+      await pass();
+      expect(store$.bins.peek()).toEqual(rows.get('bins'));
+      expect(waiting(store$)).toEqual([]);
+    });
+
+    it(`stays the list it is: ${name}, when a full pull comes in before the answer`, async () => {
+      save({ id: 'bins', tags: [...had] });
+      const store$ = await openStore(`list-pull-${name}`);
+      store$.bins.assign({ tags: [...wrote] });
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      clock += 1000;
+      requests[0].land();
+      await syncState(store$ as never).sync({ resetLastSync: true });
+      await pass();
+      expect(store$.bins.peek()?.tags).toEqual(wrote);
+    });
+
+    it(`stays the list it is: ${name}, over a change someone else made to it`, async () => {
+      save({ id: 'bins', tags: [...had] });
+      const store$ = await openStore(`list-theirs-${name}`);
+      store$.bins.assign({ tags: [...wrote] });
+      await vi.waitFor(() => expect(requests).toHaveLength(1));
+      clock += 1000;
+      hear(save({ id: 'bins', tags: ['theirs', 'too', 'many'] }));
+      await pass();
+      expect(store$.bins.peek()?.tags).toEqual(wrote);
+    });
+  }
+
+  it('comes back as a list from a copy that was saved with it as {}', async () => {
+    const saved = { bins: { ...rows.get('bins')!, tags: {} }, milk: { ...rows.get('bins')!, id: 'milk', tags: { 0: 'food' } } };
+    held = [];
+    class Saved {
+      getTable = () => saved;
+      getMetadata = () => ({});
+      set = async () => {};
+      setMetadata = async () => {};
+      deleteTable = async () => {};
+      deleteMetadata = async () => {};
+    }
+    configureStoreEnvironment({
+      supabase: { from, channel, auth } as never,
+      getPersistConfig: () => ({ name: 'saved-lists', plugin: Saved }) as never,
+      isOnline: () => true,
+      isForeground: () => true,
+      subscribeReconnect: () => () => {},
+      subscribeForeground: () => () => {},
+      keyValue: { getItem: () => null, setItem: () => {} },
+      randomUUID: () => 'id',
+    });
+    const store$ = createGroupStore<Row>({ collection: 'household_tasks', storageName: 'household_tasks' })('saved-lists');
+    store$.get();
+    expect(store$.peek().bins).toMatchObject({ title: 'Bins', tags: [] });
+    expect(store$.peek().milk?.tags).toEqual(['food']);
   });
 });

@@ -12,25 +12,13 @@
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import {
-  BookOpen,
   CalendarClock,
-  Car,
   Check,
   Eye,
   FileText,
-  HeartPulse,
-  IdCard,
-  Image as ImageIcon,
-  Key,
-  Landmark,
   MoreHorizontal,
-  Receipt,
-  Shield,
-  ShieldCheck,
-  Signature,
-  Wrench,
-  type IconComponent,
 } from '@homeup/ui/src/icons';
+import { DOC_TYPE_GLYPH } from './doc-type-glyph';
 import {
   Text,
   ListItem,
@@ -40,6 +28,8 @@ import {
   ListItemTitle,
   ListItemTrailing,
   LeadingTile,
+  TickedTile,
+  TickedWash,
   PortalChipRow,
   cn,
   haptics,
@@ -49,6 +39,8 @@ import {
   type ListItemProps,
   type PortalChipDef,
   memoRow,
+  NameSwap,
+  TileJump,
 } from '@homeup/ui';
 import {
   documentExpiryLabel,
@@ -57,6 +49,7 @@ import {
   documentTypeHue,
   DOCUMENT_EXPIRY_BAND_COLOR,
   documentFooter,
+  documentName,
   docTypeLabel,
   expiryDaysOf,
   metadataSummary,
@@ -78,27 +71,6 @@ export function memberLabel(
   if (!profile) return 'Former member';
   return profile.name || profile.email || 'Member';
 }
-
-// Hearth §6 Document row: the leading chip is the doc type, a glyph on a
-// neutral inset tile. Type is identity, not state, and v2 retired per-type
-// tint rings, so it takes no hue (H2). Same glyphs as web's page.tsx.
-export const DOC_TYPE_GLYPH: Record<string, IconComponent> = {
-  invoice: FileText,
-  receipt: Receipt,
-  warranty: ShieldCheck,
-  manual: BookOpen,
-  contract: Signature,
-  photo: ImageIcon,
-  id_personal: IdCard,
-  insurance: Shield,
-  lease_contract: Key,
-  tax_financial: Landmark,
-  medical: HeartPulse,
-  vehicle: Car,
-  appliance_manual: Wrench,
-  bill: Receipt,
-  other: FileText,
-};
 
 // Only expired and soon take a status hue, as a word (H2).
 const EXPIRY_TONE_CLASS = { expired: 'text-destructive', soon: 'text-warning', later: 'text-muted-foreground' };
@@ -137,6 +109,10 @@ interface DocumentRowProps {
   /** The file is opening (its link is being fetched): the type tile shows a spinner. */
   opening?: boolean;
   onToggleSelect?: (doc: UnifiedDocument) => void;
+  /** Tidy gives it a new name right now: the old one leaves and the new one comes in. */
+  renaming?: boolean;
+  /** Something was just done to it by a drop at the top: its tile jumps. */
+  jumping?: boolean;
 }
 
 export type DocumentRowHold = Pick<ListItemProps, 'onLongPress' | 'onPressIn' | 'onPressOut' | 'holdProgress'>;
@@ -174,6 +150,8 @@ function DocumentRowView({
   selected = false,
   opening = false,
   onToggleSelect,
+  renaming = false,
+  jumping = false,
 }: DocumentRowProps) {
   // The shared day clock (core useToday): this memoised row's "expires in" and "3d ago" move on at midnight.
   useToday();
@@ -216,6 +194,18 @@ function DocumentRowView({
     : [];
 
   const meta = metadataSummary(doc.docType, doc.metadata);
+  const name = documentName(doc);
+  const tile = <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />;
+  const title = (
+    <ListItemTitle>
+      {name}
+      {suggested && !hold && (
+        <Text accessibilityLabel="Has a suggestion" className="text-muted-foreground">
+          {' \u2022'}
+        </Text>
+      )}
+    </ListItemTitle>
+  );
 
   return (
     <ListItem
@@ -246,6 +236,7 @@ function DocumentRowView({
       onAccessibilityAction={() => onMenu(doc)}
       accessibilityState={selecting ? { selected } : opening ? { busy: true } : undefined}
     >
+      {selecting && selected && <TickedWash />}
       {band && (
         <View
           pointerEvents="none"
@@ -260,37 +251,19 @@ function DocumentRowView({
         />
       )}
       <ListItemLeading>
-        {/* Select mode swaps the type tile for its tick, same place and size
-            as Costs' select mode. The tile wears the type's colour. */}
-        {!selecting && !opening ? (
-          <LeadingTile hue={documentTypeHue(doc.docType)} Icon={TypeGlyph} size="md" />
+        {/* A ticked file's tile turns into its tick. The tile wears the type's colour. */}
+        {selecting && selected ? (
+          <TickedTile key={doc.key} hue={documentTypeHue(doc.docType)} Icon={Check} />
+        ) : !opening ? (
+          renaming || jumping ? <TileJump key={doc.key} name={name} now={jumping}>{tile}</TileJump> : tile
         ) : (
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
-          {selecting ? (
-            <View
-              className={cn(
-                'h-5 w-5 items-center justify-center rounded-full border-2',
-                selected ? 'border-primary bg-primary' : 'border-muted-foreground/40'
-              )}
-            >
-              {selected && <Check size={12} className="text-primary-foreground" />}
-            </View>
-          ) : (
+          <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
             <ActivityIndicator size="small" accessibilityLabel="Opening" />
-          )}
-        </View>
+          </View>
         )}
       </ListItemLeading>
       <ListItemContent className="gap-0.5">
-        <ListItemTitle>
-          {doc.title || doc.filename}
-          {/* The suggestion opens on the Documents page, so a list elsewhere (`hold`) shows no mark for it. */}
-          {suggested && !hold && (
-            <Text accessibilityLabel="Has a suggestion" className="text-muted-foreground">
-              {' \u2022'}
-            </Text>
-          )}
-        </ListItemTitle>
+        {renaming ? <NameSwap key={doc.key} name={name}>{title}</NameSwap> : title}
         {/* Meta grammar (§6 Document row, H6): type, one dot, one fact. */}
         <ListItemMeta>
           <Text className="text-caption text-muted-foreground">{docTypeLabel(doc.docType)}</Text>

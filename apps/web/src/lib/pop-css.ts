@@ -73,6 +73,7 @@ function pageVars(page: PopPage): string {
     `--pop-page:${page.page}`,
     `--pop-opp:${page.look.blocks ? popBlockOpposite(page.page, page.look) : page.accent}`,
     `--pop-accent:${page.accent}`,
+    `--pop-picked:${t.picked}`,
     `--pop-bg:${t.ground}`,
     `--pop-btn:${t.buttonFill}`,
     `--pop-btn-rim:${t.buttonFill}`,

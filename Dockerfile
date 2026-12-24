@@ -9,6 +9,8 @@ COPY apps/mobile/package.json ./apps/mobile/package.json
 COPY packages/core/package.json ./packages/core/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
 COPY packages/config/package.json ./packages/config/package.json
+# npm ci applies these to the packages it installs.
+COPY patches ./patches
 RUN npm ci
 
 # --- builder: produce the standalone Next.js build --------------------------

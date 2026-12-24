@@ -132,6 +132,15 @@ describe('popPeelLip room (Guy, Dec 10: the strip was cut flat above the row foo
   });
 });
 
+describe('a spring let go while it moves', () => {
+  it('starts at the speed it is given and still ends on its mark', () => {
+    for (const spring of [{ response: 0.3, damping: 0.6 }, { response: 0.3, damping: 1 }, { response: 0.3, damping: 1.4 }]) {
+      expect(springAt(spring, 0.0001, 5) / 0.0001).toBeCloseTo(5, 1);
+      expect(springAt(spring, 3, 5)).toBeCloseTo(1, 3);
+    }
+  });
+});
+
 describe('Page doodles draw in (POP_GRAFFITI_IN)', () => {
   it('keeps the picked mock\'s values', () => {
     expect(POP_GRAFFITI_IN).toEqual({ startMs: 0, stepMs: 44, wipeMs: 320, ease: [0.2, 0.7, 0.2, 1], outMs: 150 });

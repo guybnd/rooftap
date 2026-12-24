@@ -1,0 +1,70 @@
+diff --git a/node_modules/@legendapp/state/index.js b/node_modules/@legendapp/state/index.js
+index 687c5d1..b9cb9be 100644
+--- a/node_modules/@legendapp/state/index.js
++++ b/node_modules/@legendapp/state/index.js
+@@ -365,13 +365,13 @@ function setAtPath(obj, path, pathTypes, value, mode, fullObj, restore) {
+   }
+   if (p === void 0) {
+     if (mode === "merge") {
+-      obj = deepMerge(obj, value);
++      obj = layOver(obj, value);
+     } else {
+       obj = value;
+     }
+   } else {
+     if (mode === "merge") {
+-      o[p] = deepMerge(o[p], value);
++      o[p] = layOver(o[p], value);
+     } else if (isMap(o)) {
+       o.set(p, value);
+     } else {
+@@ -491,6 +491,14 @@ function applyChanges(value, changes, applyPrevious) {
+   }
+   return value;
+ }
++// Rooftap (HOUP-1137): a waiting change laid over a server value. A list stands as it is and
++// null counts as nothing: deepMerge makes {} of an empty list over null, and mixes two lists.
++function layOver(under, value) {
++  if (!isPlainObject(under) || !isPlainObject(value) || Object.keys(value).length === 0) return value;
++  const result = { ...under };
++  for (const key of Object.keys(value)) result[key] = layOver(under[key], value[key]);
++  return result;
++}
+ function deepMerge(target, ...sources) {
+   if (isPrimitive(target)) {
+     return sources[sources.length - 1];
+diff --git a/node_modules/@legendapp/state/index.mjs b/node_modules/@legendapp/state/index.mjs
+index 9b3ede6..dc10da6 100644
+--- a/node_modules/@legendapp/state/index.mjs
++++ b/node_modules/@legendapp/state/index.mjs
+@@ -363,13 +363,13 @@ function setAtPath(obj, path, pathTypes, value, mode, fullObj, restore) {
+   }
+   if (p === void 0) {
+     if (mode === "merge") {
+-      obj = deepMerge(obj, value);
++      obj = layOver(obj, value);
+     } else {
+       obj = value;
+     }
+   } else {
+     if (mode === "merge") {
+-      o[p] = deepMerge(o[p], value);
++      o[p] = layOver(o[p], value);
+     } else if (isMap(o)) {
+       o.set(p, value);
+     } else {
+@@ -489,6 +489,14 @@ function applyChanges(value, changes, applyPrevious) {
+   }
+   return value;
+ }
++// Rooftap (HOUP-1137): a waiting change laid over a server value. A list stands as it is and
++// null counts as nothing: deepMerge makes {} of an empty list over null, and mixes two lists.
++function layOver(under, value) {
++  if (!isPlainObject(under) || !isPlainObject(value) || Object.keys(value).length === 0) return value;
++  const result = { ...under };
++  for (const key of Object.keys(value)) result[key] = layOver(under[key], value[key]);
++  return result;
++}
+ function deepMerge(target, ...sources) {
+   if (isPrimitive(target)) {
+     return sources[sources.length - 1];

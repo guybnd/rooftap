@@ -37,8 +37,8 @@ export function springPhysics(spring: PopSpring): { mass: number; stiffness: num
   return { mass: 1, stiffness: omega * omega, damping: 2 * spring.damping * omega };
 }
 
-/** Where a spring let go at 0 toward 1, at rest, is after `seconds`. Past 1 while it overshoots. */
-export function springAt(spring: PopSpring, seconds: number): number {
+/** Where a spring let go at 0 toward 1 is after `seconds`, from rest or already moving at `velocity` (travels a second). Past 1 while it overshoots. */
+export function springAt(spring: PopSpring, seconds: number, velocity = 0): number {
   'worklet';
   if (seconds <= 0) return 0;
   const omega = (2 * Math.PI) / spring.response;
@@ -46,13 +46,13 @@ export function springAt(spring: PopSpring, seconds: number): number {
   if (zeta < 1) {
     const damped = omega * Math.sqrt(1 - zeta * zeta);
     const decay = Math.exp(-zeta * omega * seconds);
-    return 1 - decay * (Math.cos(damped * seconds) + ((zeta * omega) / damped) * Math.sin(damped * seconds));
+    return 1 - decay * (Math.cos(damped * seconds) + ((zeta * omega - velocity) / damped) * Math.sin(damped * seconds));
   }
-  if (zeta === 1) return 1 - Math.exp(-omega * seconds) * (1 + omega * seconds);
+  if (zeta === 1) return 1 - Math.exp(-omega * seconds) * (1 + (omega - velocity) * seconds);
   const root = Math.sqrt(zeta * zeta - 1);
   const slow = omega * (zeta - root);
   const fast = omega * (zeta + root);
-  return 1 - (fast * Math.exp(-slow * seconds) - slow * Math.exp(-fast * seconds)) / (fast - slow);
+  return 1 - ((fast - velocity) * Math.exp(-slow * seconds) - (slow - velocity) * Math.exp(-fast * seconds)) / (fast - slow);
 }
 
 /** How far past its mark the spring goes at its furthest, as a share of the travel (0 for damping of 1 or more). */
@@ -60,6 +60,12 @@ export function springOvershoot(spring: PopSpring): number {
   if (spring.damping >= 1) return 0;
   return Math.exp((-Math.PI * spring.damping) / Math.sqrt(1 - spring.damping * spring.damping));
 }
+
+/** A name that changes under the eye (Tidy, HOUP-1133): the old one goes up and fades, the new one springs up into its place and the row's tile jumps. */
+export const NAME_SWAP = { outMs: 100, by: 10, spring: popSpring(0.75, 0.55), tile: { from: 1.35, spring: popSpring(0.8, 0.45) } } as const;
+
+/** A row's tile turns into a tick as the row is ticked: it pops in from this size (Guy's pick drag A of Dec 23 2026). `wash` is the picked colour's share of the row's fill. */
+export const TICKED_TILE = { from: 0.6, spring: popSpring(0.75, 0.5), wash: 0.16 } as const;
 
 /** Seconds until the spring stays within `within` of its mark. */
 export function springSettleSeconds(spring: PopSpring, within = 0.002): number {

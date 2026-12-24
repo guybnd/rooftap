@@ -116,6 +116,22 @@ export function canMoveFolder(
   return !folderDescendantIds(folders, folderId).has(nextParentId);
 }
 
+const FOLDER_KEY = 'folder:';
+/** A folder's key in a list it shares with files. */
+export const folderKey = (id: string): string => FOLDER_KEY + id;
+/** The folder a list key names, or null for a file's. */
+export const folderIdOfKey = (key: string): string | null => (key.startsWith(FOLDER_KEY) ? key.slice(FOLDER_KEY.length) : null);
+
+/** Whether what is in hand can go into a folder (null is the top level). One that holds all of it already is no place to go, nor is a folder's own inside. */
+export function canTakeItems(keys: readonly string[], into: string | null, docs: readonly { key: string; folderId?: string | null }[], folders: DocumentFolder[]): boolean {
+  return keys.some((key) => {
+    const id = folderIdOfKey(key);
+    if (id === null) return docs.some((d) => d.key === key && (d.folderId ?? null) !== into);
+    const folder = folders.find((f) => f.id === id);
+    return !!folder && (folder.parent_id ?? null) !== into && canMoveFolder(folders, id, into);
+  });
+}
+
 /** Folder options for a move picker, excluding any destination that would cycle. */
 export function moveTargetsFor(
   folders: DocumentFolder[],
@@ -320,7 +336,7 @@ export async function createDocumentFolder(
 export async function updateDocumentFolderLook(
   supabase: SupabaseClient,
   folderId: string,
-  changes: Partial<FolderChoice & { name: string }>
+  changes: Partial<FolderChoice & { name: string; showsExpiry: boolean }>
 ): Promise<void> {
   const name = changes.name?.trim();
   if (name === '') throw new Error('Folder name is required');
@@ -328,6 +344,7 @@ export async function updateDocumentFolderLook(
     ...(name ? { name } : {}),
     ...(changes.icon !== undefined ? { icon: changes.icon } : {}),
     ...(changes.colour !== undefined ? { color: changes.colour } : {}),
+    ...(changes.showsExpiry !== undefined ? { shows_expiry: changes.showsExpiry } : {}),
   };
   if (Object.keys(patch).length === 0) return;
 

@@ -32,6 +32,20 @@ describe('undoToast', () => {
     ]);
   });
 
+  it('says when it is gone, also where no app shows it: a delete that waits for it must happen', () => {
+    vi.useFakeTimers();
+    const gone = vi.fn();
+    undoToast('Deleted', () => {}, { ms: 900, onClosed: gone });
+    expect(gone).not.toHaveBeenCalled();
+    toastMessage.mock.calls.at(-1)![1]!.onClosed!();
+    expect(gone).toHaveBeenCalledTimes(1);
+    setAppToast(null);
+    undoToast('Deleted', () => {}, { ms: 900, onClosed: gone });
+    vi.advanceTimersByTime(900);
+    expect(gone).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('two presenters never take each other\'s place', () => {
     const make = () => createUndoToastPresenter<number>({ message: (n) => `${n}`, restore: () => {} });
     make().addAndShow(1);

@@ -3547,3 +3547,30 @@ html:not([data-layout="classic"]) .desk-classic {
   background-color: var(--primary);
   border-radius: 14px;
 }
+
+/* Files dragged into folders (HOUP-1131, components/ui/folder-drag.tsx). */
+[data-dragging] { user-select: none; }
+[data-dragging="files"], [data-dragging="files"] * { cursor: grabbing !important; }
+.folder-carry { background: var(--card); border: 1px solid var(--border); box-shadow: var(--card-shadow); }
+[data-look] .folder-carry { background: var(--look-panel); border: 2.5px solid var(--look-ink); }
+.folder-badge { background: var(--primary); color: var(--primary-foreground); transition: opacity 140ms cubic-bezier(0.5, 1, 0.89, 1); }
+[data-off] > .folder-badge { opacity: 0; }
+/* A bright sticker in the look's main colour: the carried files' count, and "Ask Rooftap" under a search (components/ui/ask-row.tsx). */
+[data-look] :is(.folder-badge, [data-slot="ask-row"]) { background: var(--pop-accent); color: var(--look-ink); border: 2.5px solid var(--look-ink); }
+[data-look="dark"] :is(.folder-badge, [data-slot="ask-row"]) { background: var(--look-main); }
+[data-look] .folder-dust { background: var(--look-line); }
+.folder-lasso { --lasso: var(--primary); position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border: 2.5px solid var(--lasso); border-radius: 8px; background: color-mix(in srgb, var(--lasso) 18%, transparent); }
+[data-look] .folder-lasso { --lasso: var(--pop-btn); }
+/* By day the button blue is as pale as the page, so the box wears the ink line a button does. */
+[data-look="light"] .folder-lasso { border-color: var(--look-ink); }
+/* A row of the side list: the one that is open, and one with files over it or on their way in. */
+[data-drop-place][data-over] { background: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 50%, transparent); }
+[data-look] :is([data-drop-place][data-over], [data-folder-on]) { background: var(--pop-picked); color: var(--look-ink); box-shadow: inset 0 0 0 2.5px var(--look-ink); }
+[data-look] :is([data-drop-place][data-over], [data-folder-on]) :is(span, svg:not([data-folder-picture] svg)) { color: var(--look-ink); }
+
+/* A ticked row and its tile (components/ui/leading-tile.tsx TickedTile). */
+.ticked-tile.hue-tile { background-color: var(--primary); color: var(--primary-foreground); }
+[data-look] .ticked-tile.hue-tile { background-color: var(--pop-picked); }
+[data-look] .ticked-tile.hue-tile svg { color: var(--look-ink); }
+[data-slot="list-item"][data-ticked], [data-slot="list-item"][data-ticked]:hover { background-color: color-mix(in srgb, var(--primary) 16%, var(--card)); }
+[data-look] [data-slot="list-item"][data-ticked], [data-look] [data-slot="list-item"][data-ticked]:hover { background-color: color-mix(in srgb, var(--pop-picked) 16%, var(--look-panel)); }

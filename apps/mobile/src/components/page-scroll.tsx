@@ -97,6 +97,26 @@ function StayAtTop({ list, data }: { list: React.RefObject<FlashListRef<never> |
   return null;
 }
 
+/** What a phone answers at once when it is asked where it is. */
+type Placed = { measureInWindow?: (then: (x: number, y: number, width: number, height: number) => void) => void };
+
+/**
+ * Where a list's first row is now, from the top of the list. `head` is the view the list draws over its rows
+ * (ListHeaderComponent). The phone says where that ends. The list's own memory can be behind: FlashList takes no
+ * scroll events for a moment after its data changes, so when the page's head grows by a line then, it goes on
+ * counting with a scroll that is over, and every row is that line off.
+ */
+export function rowsTop<T>(list: FlashListRef<T>, head: Placed | null): number {
+  let top = list.getFirstItemOffset() - list.getAbsoluteLastScrollOffset();
+  (list.getNativeScrollRef() as Placed | null)?.measureInWindow?.((_lx, listY, listWidth) => {
+    head?.measureInWindow?.((_x, y, width, height) => {
+      // A page that is not on the screen has no size.
+      if (listWidth > 0 && width > 0) top = y + height - listY;
+    });
+  });
+  return top;
+}
+
 /** The capture button's lip over the foot of a page. */
 const FOOT = 32;
 

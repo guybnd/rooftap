@@ -6,9 +6,9 @@
 // surface (documents page, linked-documents panel) can reuse it. Retains an
 // "open in new tab" affordance and closes on backdrop click or Escape.
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { signedDocumentUrl, SIGNED_URL_TTL_SECONDS } from '@/lib/documents';
+import { isImageFilename, isPdfFilename, useSignedFile } from '@homeup/core';
 import { FullScreenLayer } from '@/components/ui/full-screen-layer';
 import { X, ExternalLink, Loader2, FileText } from "@/components/ui/icons";
 
@@ -21,23 +21,11 @@ interface DocumentPreviewProps {
 }
 
 export function DocumentPreview({ filename, storagePath, bucket, label, onClose }: DocumentPreviewProps) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const url = useSignedFile(createClient, storagePath, bucket);
+  const error = url === null;
 
-  const isImage = /\.(jpe?g|png|webp|gif)$/i.test(filename);
-  const isPdf = /\.pdf$/i.test(filename);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const supabase = createClient();
-      const signed = await signedDocumentUrl(supabase, storagePath, SIGNED_URL_TTL_SECONDS, bucket);
-      if (cancelled) return;
-      if (signed) setUrl(signed);
-      else setError(true);
-    })();
-    return () => { cancelled = true; };
-  }, [storagePath, bucket]);
+  const isImage = isImageFilename(filename);
+  const isPdf = isPdfFilename(filename);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

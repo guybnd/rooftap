@@ -21,11 +21,17 @@ export interface DocumentRowRuns {
   addToCalendar?: (() => void) | null;
   share?: (() => void) | null;
   select?: (() => void) | null;
+  /** Pins it to the top of Documents, or takes it off (HOUP-1138). */
+  pin?: { pinned: boolean; toggle: () => void } | null;
+  /** Opens the Tidy sheet; left out where the server can't. */
+  tidy?: (() => void) | null;
   edit: () => void;
   remove: () => void;
   /** Something is already happening to this file. */
   busy?: boolean;
 }
+
+export const pinLabel = (pinned: boolean) => (pinned ? 'Unpin' : 'Pin to the top');
 
 export function documentRowMenu(doc: Pick<UnifiedDocument, 'title' | 'filename'>, run: DocumentRowRuns): RowMenu {
   return {
@@ -38,9 +44,11 @@ export function documentRowMenu(doc: Pick<UnifiedDocument, 'title' | 'filename'>
       !!run.openReminder && { id: 'reminder', label: 'Open reminder', group: 'open', icon: 'due', run: run.openReminder },
       !!run.setReminder && { id: 'remind', label: 'Set reminder', group: 'set', icon: 'due', run: run.setReminder },
       !!run.move && { id: 'move', label: 'Move to folder', group: 'set', icon: 'move', run: run.move },
+      !!run.pin && { id: 'pin', label: pinLabel(run.pin.pinned), group: 'set', icon: 'pin', run: run.pin.toggle },
       !!run.addToCalendar && { id: 'calendar', label: 'Add to calendar', group: 'set', icon: 'calendar', run: run.addToCalendar },
       !!run.share && { id: 'share', label: 'Share', group: 'share', icon: 'share', run: run.share },
       !!run.select && { id: 'select', label: 'Select', group: 'edit', icon: 'select', run: run.select },
+      !!run.tidy && { id: 'tidy', label: 'Tidy', group: 'set', icon: 'tidy', run: run.tidy },
       { id: 'edit', label: 'Edit details', group: 'edit', icon: 'edit', run: run.edit },
       { id: 'delete', label: 'Delete', group: 'danger', icon: 'delete', danger: true, disabled: run.busy, run: run.remove },
     ],

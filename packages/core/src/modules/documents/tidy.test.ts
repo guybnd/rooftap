@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanFileReading } from './file-reading';
-import { TIDY_MAX_FILES, filesToTidy, hasOnlyFileName, runTidy, tidyLines, tidyPatch, tidySuggestion, tidyUndoPatch, type TidySuggestion } from './tidy';
+import { TIDY_MAX_FILES, filesToTidy, hasOnlyFileName, runTidy, tidyLines, tidyPatch,
+  tidySuggestion, tidyUndoPatch, type TidySuggestion } from './tidy';
+import { toldName } from './tidy-draft';
 
 const scan = { id: 'a', title: 'IMG 0912', filename: 'IMG_0912.pdf', mime_type: 'application/pdf', doc_type: 'other' as const, folder_id: null, tags: [], expiry_date: null, created_at: '2026-12-01', deleted: false };
 const named = { ...scan, id: 'b', title: "Mum's visa", filename: 'scan3.pdf', doc_type: 'id_personal' as const, folder_id: 'f-id', tags: ['mum'], expiry_date: '2028-01-01' };
@@ -129,4 +131,14 @@ describe('runTidy', () => {
     expect(ask).toHaveBeenCalledTimes(1);
     expect(onAnswer).not.toHaveBeenCalled();
   });
+});
+
+describe('told in words', () => {
+  it.each([
+    ['call it Mazda rego', 'Mazda rego'],
+    ['Rename to "school letter".', 'School letter'],
+    ['please name it rates 2026', 'Rates 2026'],
+    ['call it Mazda rego and put it in Car', null],
+    ['this is for the car', null],
+  ])('%s', (words, name) => expect(toldName(words)).toBe(name));
 });

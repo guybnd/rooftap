@@ -43,8 +43,8 @@ import type { SectionHue } from '../../section-hues';
 import { daysUntilISO } from '../../date-utils';
 import { formatDate } from '../../locale';
 import type { PopPair } from '../../pop-look';
-import { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, normalizeTags } from './doc-kinds';
-export { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, normalizeTags };
+import { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, documentDay, normalizeTags } from './doc-kinds';
+export { DOC_TYPE_META, DOC_TYPES, EXPIRY_CATEGORIES, documentDay, normalizeTags };
 
 /** Human label for a document category, falling back to the raw value. */
 export function docTypeLabel(docType: string): string {
@@ -487,6 +487,8 @@ export interface UnifiedDocument {
   uploadedBy: string | null;   // FLUX-125: store rows only; legacy entries are null
   /** HOUP-851: "Just me", only the uploader sees it. Store rows only. */
   private?: boolean;
+  /** HOUP-1138: when it was pinned to the top of Documents. Store rows only. */
+  pinnedAt?: string | null;
   /** Filing folder; null = root. Always null for legacy entries, which have
    *  no store row to record a folder on and so always read as root. */
   folderId: string | null;
@@ -518,8 +520,11 @@ function newestFirst(a: UnifiedDocument, b: UnifiedDocument): number {
 const unifiedByRow = new WeakMap<Document, { from: unknown[]; doc: UnifiedDocument }>();
 
 function rowFields(d: Document): unknown[] {
-  return [d.id, d.title, d.filename, d.doc_type, d.source, d.created_at, d.storage_path, d.group_id, d.expiry_date, d.tags, d.metadata, d.uploaded_by, d.folder_id, d.private];
+  return [d.id, d.title, d.filename, d.doc_type, d.source, d.created_at, d.storage_path, d.group_id, d.expiry_date, d.tags, d.metadata, d.uploaded_by, d.folder_id, d.private, d.pinned_at];
 }
+
+/** The list key of a file with a row in the store. */
+export const storedDocumentKey = (id: string): string => `store:${id}`;
 
 /** A store row as a unified document (the store's side of listUnifiedDocuments). */
 function unifiedStoreDocument(d: Document): UnifiedDocument {
@@ -527,11 +532,11 @@ function unifiedStoreDocument(d: Document): UnifiedDocument {
   const held = unifiedByRow.get(d);
   if (held && held.from.every((v, i) => Object.is(v, from[i]))) return held.doc;
   const doc: UnifiedDocument = {
-    key: `store:${d.id}`, storeId: d.id, title: d.title, filename: d.filename,
+    key: storedDocumentKey(d.id), storeId: d.id, title: d.title, filename: d.filename,
     docType: d.doc_type, source: d.source, createdAt: d.created_at,
     storagePath: d.storage_path, bucket: documentBucket(d.source), legacy: false, groupId: d.group_id,
     expiryDate: d.expiry_date, tags: d.tags ?? NO_TAGS, metadata: d.metadata ?? NO_METADATA, uploadedBy: d.uploaded_by,
-    folderId: d.folder_id ?? null, private: d.private === true,
+    folderId: d.folder_id ?? null, private: d.private === true, pinnedAt: d.pinned_at ?? null,
   };
   unifiedByRow.set(d, { from, doc });
   return doc;
@@ -1061,9 +1066,10 @@ export interface DocumentListSection<T> {
  */
 export function documentListSections<T extends Pick<UnifiedDocument, 'expiryDate'>>(
   docs: T[],
-  splitSoon: boolean
+  splitSoon: boolean,
+  filesLabel = 'Files'
 ): DocumentListSection<T>[] {
-  if (!splitSoon) return docs.length > 0 ? [{ key: 'files', label: 'Files', docs }] : [];
+  if (!splitSoon) return docs.length > 0 ? [{ key: 'files', label: filesLabel, docs }] : [];
   const expired: T[] = [];
   const soon: T[] = [];
   const rest: T[] = [];
@@ -1074,7 +1080,7 @@ export function documentListSections<T extends Pick<UnifiedDocument, 'expiryDate
   const sections: DocumentListSection<T>[] = [];
   if (expired.length > 0) sections.push({ key: 'expired', label: 'Expired', docs: expired });
   if (soon.length > 0) sections.push({ key: 'soon', label: 'Expiring soon', docs: soon });
-  if (rest.length > 0) sections.push({ key: 'files', label: 'Files', docs: rest });
+  if (rest.length > 0) sections.push({ key: 'files', label: filesLabel, docs: rest });
   return sections;
 }
 

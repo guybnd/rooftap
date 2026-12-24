@@ -82,6 +82,13 @@ describe('useDocumentListView', () => {
     expect(result.current.ledeDocs.map((d) => d.key)).toEqual(['manual', 'deep']);
   });
 
+  it('calls the loose files "Not in a folder" at the top only, and only beside folders', () => {
+    const at = (all: DocumentFolder[], folderId: string | null) => renderHook(() => useDocumentListView(docs, all, folderId)).result.current;
+    expect(at(folders, null).sections.at(-1)!.label).toBe('Not in a folder');
+    expect(at(folders, 'f1').filesLabel).toBe('Files');
+    expect(at([], null).filesLabel).toBe('Files');
+  });
+
   it('looks across every folder once a filter is on, and clears back', () => {
     const { result } = renderHook(() => useDocumentListView(docs, folders, 'f1'));
     act(() => result.current.setExpiryFilter('expired'));
@@ -148,5 +155,21 @@ describe('useDocumentListView: My files (HOUP-851)', () => {
     expect(result.current.sortedDocs.map((d) => d.key)).toEqual(['pay']);
     expect(result.current.ledeDocs.map((d) => d.key)).toEqual(['pay']);
     expect(result.current.myFiles.map((d) => d.key)).toEqual(['pay']);
+  });
+});
+
+describe('pinned files', () => {
+  const some = [...docs, doc('later', { pinnedAt: '2026-12-02T00:00:00Z' }), doc('first', { folderId: 'f2', pinnedAt: '2026-12-01T00:00:00Z' })];
+  const open = (folderId: string | null) => renderHook(() => useDocumentListView(some, folders, folderId, 'u1')).result;
+  it('lead the top level from any folder, the first one pinned first, and stay in their own list', () => {
+    const top = open(null);
+    expect(top.current.pinned.map((d) => d.key)).toEqual(['first', 'later']);
+    expect(keysOf(top.current.sections).flatMap(([, keys]) => keys)).toContain('later');
+  });
+  it('are not in a folder or in a search', () => {
+    expect(open('f2').current.pinned).toEqual([]);
+    const top = open(null);
+    act(() => top.current.setSearch('later'));
+    expect(top.current.pinned).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import {
   filterDocuments,
   isBrowsingDocuments,
   myJustMeFiles,
+  pinnedDocuments,
   sortDocuments,
   type DocumentExpiryFilter,
   type DocumentSort,
@@ -70,6 +71,10 @@ export function useDocumentListView<T extends UnifiedDocument>(
     [browsing, inMyFiles, folders, folderId]
   );
 
+  // Pinned files lead the top level, whatever folder they are in (HOUP-1138).
+  const atTop = browsing && folderId === null;
+  const pinned = useMemo(() => (atTop ? pinnedDocuments(docs) : []), [atTop, docs]);
+
   // Legacy documents have no folder_id, so they always read as root.
   const filtered = useMemo(
     () =>
@@ -88,8 +93,10 @@ export function useDocumentListView<T extends UnifiedDocument>(
   // Labelled sections under the folders ("Expiring soon", then "Files"). No
   // soon section while the list is already filtered or sorted by expiry,
   // where it would only repeat the list.
+  // At the top, next to folders, the files are the ones nobody put away yet.
+  const filesLabel = atTop && childFolders.length > 0 ? 'Not in a folder' : 'Files';
   const showSoonGroup = expiryFilter === 'all' && sort !== 'expiry';
-  const sections = useMemo(() => documentListSections(sortedDocs, showSoonGroup), [sortedDocs, showSoonGroup]);
+  const sections = useMemo(() => documentListSections(sortedDocs, showSoonGroup, filesLabel), [sortedDocs, showSoonGroup, filesLabel]);
 
   // The Hero lede counts what the surface holds: every document at the top
   // level (and while a search spans the tree), the open folder's whole
@@ -121,8 +128,12 @@ export function useDocumentListView<T extends UnifiedDocument>(
     clearAllFilters,
     browsing,
     childFolders,
+    /** The files pinned to the top; none inside a folder or while searching. */
+    pinned,
     sortedDocs,
     showSoonGroup,
+    /** What the files are called over their list. */
+    filesLabel,
     sections,
     openFolder,
     /** This person's own Just me files, for the "My files" row and view. */
