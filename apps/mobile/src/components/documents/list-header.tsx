@@ -149,7 +149,7 @@ export function DocumentsListHeader({
       {showFilters && (
         <>
           <SectionSearchBar value={search} onChange={onSearchChange} placeholder={onAsk ? 'Search or ask Rooftap' : 'Search documents…'} />
-          {onAsk && <AskRow text={search} onAsk={onAsk} />}
+          {onAsk && <AskRow text={search} onAsk={onAsk} onClear={() => onSearchChange('')} />}
 
           {/* H5: the expiry filter is a recessed segmented track (one border
               level, H4); sort is a compact control beside it that opens a

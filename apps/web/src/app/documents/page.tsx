@@ -256,7 +256,7 @@ function DocumentsView() {
     <PickChip Icon={tidy.chip.running ? X : Sparkles} label={tidy.chip.label} hint={tidy.chip.hint} onClick={tidy.chip.press} />
   ) : null;
   // Sends what is typed in the search to the Assistant (Guy's pick ask A); off with the Assistant.
-  const ask = modules.feature('documents.tell') ? <AskRow text={search} onAsk={(text) => askAssistant((href) => router.push(href), { ask: text })} /> : null;
+  const ask = modules.feature('documents.tell') ? <AskRow text={search} onAsk={(text) => askAssistant((href) => router.push(href), { ask: text })} onClear={() => setSearch('')} /> : null;
   const searchHint = ask ? 'Search or ask Rooftap' : null;
   const { linksByDoc, costIdByKey, costNames } = useDocumentLinks(page);
 

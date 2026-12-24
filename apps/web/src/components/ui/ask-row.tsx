@@ -9,16 +9,21 @@ import { ChevronRight, Sparkles } from "@/components/ui/icons";
 import { stickerAttrs } from "@/components/ui/sticker";
 import { cn } from "@/lib/utils";
 
-export function AskRow({ text, onAsk, className }: { text: string; onAsk: (text: string) => void; className?: string }) {
+/** `onClear` empties the field: asked words are not a search, and left there the page says that nothing matches. */
+export function AskRow({ text, onAsk, onClear, className }: { text: string; onAsk: (text: string) => void; onClear: () => void; className?: string }) {
   const pop = isPopTheme(useTheme().theme);
   const words = text.trim();
   if (!words) return null;
+  const ask = () => {
+    onAsk(words);
+    onClear();
+  };
   const box = cn("flex min-h-[46px] w-full items-center gap-[11px] rounded-[16px_19px_15px_18px] px-3 py-2.5 text-left text-[14.5px] font-semibold", className);
   return (
     <button
       type="button"
       data-slot="ask-row"
-      onClick={() => onAsk(words)}
+      onClick={ask}
       {...(pop ? stickerAttrs({ drop: "l" }, box) : { className: cn(box, ACCENT_WASH.box, ACCENT_WASH.text, "hover:bg-primary/20") })}
     >
       <Sparkles aria-hidden className="size-[19px] shrink-0" />
