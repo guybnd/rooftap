@@ -61,9 +61,13 @@ describe('resolveShareRoute', () => {
     expect(decision).toEqual({ kind: 'none' });
   });
 
-  it('ignores plain text with no detected URL', () => {
-    const decision = resolveShareRoute(intent({ type: 'text', webUrl: null }));
-    expect(decision).toEqual({ kind: 'none' });
+  it('sends plain text with no link to a new listing (HOUP-263)', () => {
+    const decision = resolveShareRoute(intent({ type: 'text', text: ' 12 Smith St, 2 bed, $650 a week\n' }));
+    expect(decision).toEqual({ kind: 'text', text: '12 Smith St, 2 bed, $650 a week' });
+  });
+
+  it('ignores text that is empty', () => {
+    expect(resolveShareRoute(intent({ type: 'text', text: '  ' }))).toEqual({ kind: 'none' });
   });
 
   it('ignores an empty/null intent', () => {
@@ -86,6 +90,7 @@ describe('resolveShareRoute with modules switched off', () => {
     const feature = featuresFor(enabled);
 
     expect(resolveWith(url, feature).kind).toBe(off === 'search' ? 'unavailable' : 'weburl');
+    expect(resolveWith(intent({ type: 'text', text: '2 bed flat' }), feature).kind).toBe(off === 'search' ? 'unavailable' : 'text');
     expect(resolveWith(ics, feature).kind).toBe(off === 'search' ? 'unavailable' : 'ics');
     // Several files are saved as documents.
     expect(resolveWith(twoPhotos, feature).kind).toBe(off === 'documents' ? 'unavailable' : 'media');

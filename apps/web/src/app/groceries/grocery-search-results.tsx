@@ -50,7 +50,7 @@ function Lit({ name, query }: { name: string; query: string }) {
   return (
     <>
       {name.slice(0, at)}
-      <span className="text-primary" style={{ color: 'var(--pop-kw, var(--primary))' }}>
+      <span className="text-primary" style={{ color: 'var(--pop-kw-in, var(--pop-kw, var(--primary)))' }}>
         {name.slice(at, at + q.length)}
       </span>
       {name.slice(at + q.length)}

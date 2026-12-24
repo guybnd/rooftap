@@ -46,7 +46,7 @@ export function OccasionsRibbon({ marks, months, labelOf, onOpen }: { marks: Rib
     <View className="gap-1.5">
       <GroupLabel className="mx-1">The year</GroupLabel>
       <CardBox className="overflow-hidden rounded-2xl bg-card">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 30, paddingBottom: 12 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 30, paddingBottom: 12 }}>
           <View style={{ width }}>
             <View className="h-6 justify-center">
               <View className="h-px bg-border" />

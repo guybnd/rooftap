@@ -57,13 +57,16 @@ function Row({ lead, title, meta, onPress, disabled, trailing }: { lead: React.R
   );
 }
 
+/** EmptyState centres what it holds under Pop. A list has no width of its own there, so it takes the page's. */
+const FULL_WIDTH = { alignSelf: 'stretch' } as const;
+
 export function FirstSteps({ moduleId, add }: { moduleId: string; add?: FirstStepAdd }) {
   const modules = useModules();
   const openRoute = useOpenRoute();
   const { steps, ask } = React.useMemo(() => emptyFirstSteps(moduleId, (id) => modules.isEnabled(id)), [moduleId, modules]);
   if (!add && steps.length === 0 && !ask) return null;
   return (
-    <View className="gap-2">
+    <View className="gap-2" style={FULL_WIDTH}>
       <Text className="px-1 text-micro-label uppercase text-muted-foreground">Try</Text>
       <ListGroup>
         {add && (

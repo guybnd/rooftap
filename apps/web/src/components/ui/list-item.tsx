@@ -131,6 +131,8 @@ function ListItem({
  * list that is short by nature (a guard counts these).
  * `keep`: row keys that show wherever they fall in a cut list, the rows the
  * person just added (useAddedRows).
+ * `footer`: a last row that belongs to the card and is no part of its list
+ * ("Add card"). It stays under the Show more row, so a long list never hides it.
  */
 function ListGroup({
   className,
@@ -140,8 +142,9 @@ function ListGroup({
   pressable = false,
   cap = LIST_ROWS,
   keep,
+  footer,
   ...props
-}: React.ComponentProps<"div"> & { sectionId?: string; bordered?: boolean; pressable?: boolean; cap?: number | false; keep?: ReadonlySet<string> }) {
+}: React.ComponentProps<"div"> & { sectionId?: string; bordered?: boolean; pressable?: boolean; cap?: number | false; keep?: ReadonlySet<string>; footer?: React.ReactNode }) {
   const [showAll, setShowAll] = React.useState(false)
   // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
   const revealed = useLatched(useFocusReveal())
@@ -162,6 +165,7 @@ function ListGroup({
       {sectionId && bordered && <EdgeLight sectionId={sectionId} />}
       {shown}
       {hidden > 0 && <ShowMoreRow label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />}
+      {footer}
     </div>
   )
 }

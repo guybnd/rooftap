@@ -16,7 +16,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useShareIntent } from '@/lib/platform/share-intent';
 import { SheetPresence, toast } from '@homeup/ui';
 import { getEnabledModules, isFeatureEnabled } from '@homeup/core';
-import { setPendingShareIcs, setPendingShareImages } from '@/lib/share-ingest';
+import { setPendingShareIcs, setPendingShareImages, setPendingShareText } from '@/lib/share-ingest';
 import { resolveShareRoute, type ShareIntentFileLike } from '@/lib/share-intent-routing';
 import { useDataCache } from '@/lib/data-cache';
 import { CaptureFlow, type CaptureFlowInitialShare } from '@/components/documents/capture-flow';
@@ -48,15 +48,13 @@ export function ShareIntentHandler() {
       // Modules: only destinations whose modules are on (module-features.ts).
       const enabled = getEnabledModules();
       const decision = resolveShareRoute(shareIntent, (id) => isFeatureEnabled(id, enabled));
-      if (decision.kind === 'weburl') {
+      if (!groupId && (decision.kind === 'media' || decision.kind === 'text')) {
+        // Signed out, or in no household: saving a file needs one, and the words would be lost on a page that cannot open.
+        toast.message('Sign in first, then reopen the share to add this.');
+      } else if (decision.kind === 'weburl') {
         openRoute(decision.href);
       } else if (decision.kind === 'media') {
-        // Signed out, or in no household: saving the file needs one.
-        if (!groupId) {
-          toast.message('Sign in first, then reopen the share to add this.');
-        } else {
-          setShareFiles(decision.files);
-        }
+        setShareFiles(decision.files);
       } else if (decision.kind === 'ics') {
         const text = await FileSystem.readAsStringAsync(decision.file.path);
         if (cancelled) return;
@@ -65,11 +63,14 @@ export function ShareIntentHandler() {
       } else if (decision.kind === 'listing') {
         setPendingShareImages([decision.file.path]);
         router.push('/apartment/new' as Href);
+      } else if (decision.kind === 'text') {
+        setPendingShareText(decision.text);
+        router.push('/apartment/new' as Href);
       } else if (decision.kind === 'unavailable') {
         toast.message('Nothing in Rooftap can take this yet.');
       } else {
         // AC: an unhandled mime (kind:'none') must surface, not silently drop.
-        toast.error("Can't add this file from a share. Try a photo or image instead.");
+        toast.error("Rooftap can't add this from a share. Try a photo, a link or some text.");
       }
       if (!cancelled) resetShareIntent();
     })();

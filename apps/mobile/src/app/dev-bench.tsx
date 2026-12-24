@@ -76,7 +76,7 @@ export default function DevBenchScreen() {
   if (!allowed) return <Redirect href="/" />;
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 64, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, paddingBottom: 64, gap: 16 }}>
         {scene === 'list' ? <Lists /> : scene === 'box' ? <Boxes draw={draw ?? 'border'} /> : <Stack />}
       </ScrollView>
     </ScreenBackground>

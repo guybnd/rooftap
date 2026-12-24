@@ -504,9 +504,9 @@ export default function GroceriesSectionScreen() {
   const arrivals = useArrivals(POP_IN_HOLD_MS);
   const markArrivals = arrivals.mark;
   const needAgainWithPop = React.useCallback(
-    (list: GroceryItem | GroceryItem[]) => {
+    (list: GroceryItem | GroceryItem[], typed?: Pick<Partial<GroceryItem>, 'quantity' | 'unit'>) => {
       markArrivals((Array.isArray(list) ? list : [list]).map((i) => i.id));
-      groceryUndo.needAgain(list);
+      groceryUndo.needAgain(list, typed);
     },
     [markArrivals, groceryUndo],
   );
@@ -514,13 +514,12 @@ export default function GroceriesSectionScreen() {
   // name ("2 milk") applied to the row.
   const needAgainFromSearch = React.useCallback(
     (item: GroceryItem) => {
-      needAgainWithPop(item);
-      if (searchAdd.quantity == null) return;
-      patchRow(item.id, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
+      if (searchAdd.quantity == null) return needAgainWithPop(item);
+      needAgainWithPop(item, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
       // The quantity was for this row: clear it so another tap doesn't reuse it.
       setSearch('');
     },
-    [needAgainWithPop, patchRow, searchAdd.quantity, searchAdd.unit]
+    [needAgainWithPop, searchAdd.quantity, searchAdd.unit]
   );
   const suggestDismiss = useSuggestDismiss({ hide: groceryUndo.hide, archive: archiveItem });
 

@@ -32,7 +32,8 @@ function ensureChannel(): Promise<void> {
     name: 'Timers',
     description: 'Cooking timers you start in Recipes',
     importance: Notifications.AndroidImportance.MAX,
-    sound: 'default',
+    // No `sound`: a channel then rings with the phone's own notification sound. The word 'default' is read as a
+    // sound file's name, which does not exist, and the app logged an error at each start (HOUP-761).
     vibrationPattern: [0, 400, 250, 400],
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     bypassDnd: false,

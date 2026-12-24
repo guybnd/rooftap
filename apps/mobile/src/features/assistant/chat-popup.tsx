@@ -302,6 +302,7 @@ function HelperStrip({ choices, current }: { choices: ChatChoice[]; current: str
   return (
     <View style={{ marginHorizontal: STRIP_INSET }} className="overflow-hidden">
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={ref}
       horizontal
       showsHorizontalScrollIndicator={false}

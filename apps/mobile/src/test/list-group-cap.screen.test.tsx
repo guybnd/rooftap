@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { LIST_ROWS, setFocusReveal } from '@homeup/core';
 import { row } from './rows';
 
-const { ChecklistItemList, ListGroup, ListItem, ListItemContent, ListItemTitle, ThemeProvider } = await import('@homeup/ui');
+const { ChecklistItemList, ListGroup, ListItem, ListItemContent, ListItemTitle, Text, ThemeProvider } = await import('@homeup/ui');
 
 afterEach(cleanup);
 
@@ -42,6 +42,19 @@ describe('the list card cap (HOUP-1030)', () => {
     });
     expect(shown(r.container.textContent)).toBe(LIST_ROWS + 7);
     expect(r.queryByText(/Show \d+ more/)).toBeNull();
+  });
+
+  it('keeps its footer row under Show more, and out of the count (HOUP-1038)', () => {
+    const r = render(
+      <ThemeProvider themeId="pop-day">
+        <ListGroup cap={3} footer={<Text>Add card</Text>}>
+          {Array.from({ length: 5 }, (_, i) => (
+            <Text key={i}>{`Row ${i}`}</Text>
+          ))}
+        </ListGroup>
+      </ThemeProvider>,
+    );
+    expect(r.container.textContent).toMatch(/Row 2Show 2 more itemsAdd card$/);
   });
 
   it('takes its own cap, or none', () => {

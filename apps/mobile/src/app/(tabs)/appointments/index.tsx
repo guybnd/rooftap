@@ -343,7 +343,7 @@ export default function AppointmentsSectionScreen() {
         <View className="gap-3 px-4 pb-2 pt-1">
           <Text className="font-heading text-title font-medium text-foreground">Book a viewing</Text>
           <Input value={pickerSearch} onChangeText={setPickerSearch} placeholder="Search by address" autoFocus />
-          <ScrollView className="max-h-72">
+          <ScrollView keyboardShouldPersistTaps="handled" className="max-h-72">
             <View className="gap-1">
               {filteredApartments.slice(0, 20).map((apt) => (
                 <Pressable

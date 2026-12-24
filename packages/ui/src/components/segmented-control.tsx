@@ -11,6 +11,7 @@ import { SEGMENT_SIZES, SEGMENT_TONES, popDropShadow, type PopLook, type Segment
 import { useThemeMaterial } from '../theme/theme-provider';
 import { PopPressable } from '../primitives/pop-press';
 import { cacheByLook } from '../lib/key-cache';
+import { inkIcon } from '../lib/ink-icon';
 
 export interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
@@ -190,6 +191,9 @@ export function SegmentedControl<T extends string>({
                 (an icon-only bar keeps its icon, the only thing it shows). */}
             {pop && active && !iconOnly ? (
               <Check size={size === 'sm' ? 12 : 14} strokeWidth={3.5} color={look.ink} />
+            ) : bar || (pop && active) ? (
+              // A bright fill: the icon is lettered as the words beside it (HOUP-1187).
+              inkIcon(opt.icon, look)
             ) : (
               opt.icon
             )}

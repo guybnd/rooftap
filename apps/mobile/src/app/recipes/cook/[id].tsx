@@ -72,6 +72,7 @@ export default function CookModeScreen() {
     <ScreenBackground>
       <View className="flex-1" {...swipe.panHandlers}>
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           className="flex-1"
           contentContainerClassName="gap-5 px-4"
           contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 16, flexGrow: 1 }}

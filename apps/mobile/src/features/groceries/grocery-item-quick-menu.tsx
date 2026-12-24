@@ -123,7 +123,7 @@ function GroceryItemQuickMenuSheet({
         )}
       </View>
 
-      <ScrollView className="max-h-96 px-1 py-1">
+      <ScrollView keyboardShouldPersistTaps="handled" className="max-h-96 px-1 py-1">
         {/* Mark as — top of the menu (matches web's ordering rationale,
             page.tsx/grocery-item-card.tsx: most-used section goes first). */}
         {onNotNow && (

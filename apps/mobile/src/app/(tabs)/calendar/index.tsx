@@ -451,7 +451,7 @@ export default function CalendarSectionScreen() {
 
       {listMode ? (
         <GestureDetector gesture={spanPan}>
-          <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4" contentContainerStyle={{ paddingBottom: 32 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" className="flex-1" contentContainerClassName="gap-4 px-4" contentContainerStyle={{ paddingBottom: 32 }}>
             {spanAgenda.length === 0 ? (
               <Text className="py-12 text-center text-body text-muted-foreground">
                 Nothing on {span === 'week' ? 'this week' : 'this month'}.
@@ -509,7 +509,7 @@ export default function CalendarSectionScreen() {
           </ArriveView>
         </GestureDetector>
       ) : span === 'month' ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
           <GestureDetector gesture={spanPan}>
             <ArriveView>
               <MonthView
@@ -557,7 +557,7 @@ export default function CalendarSectionScreen() {
           {dayAppointments.length === 0 && dayGroupEvents.length === 0 && dayCalendarEvents.length === 0 && (
             <Text className="px-4 pb-2 pt-1 text-xs text-muted-foreground">Nothing scheduled. Hold a slot to add.</Text>
           )}
-          <ScrollView ref={dayScrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 16 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" ref={dayScrollRef} className="flex-1" contentContainerStyle={{ paddingBottom: 16 }}>
             <ArriveView>
             <DayGrid
               day={currentDate}
@@ -683,7 +683,7 @@ export default function CalendarSectionScreen() {
             <View className="gap-3 px-4 pb-2 pt-1">
               <Text className="font-heading text-title font-medium text-foreground">Select apartment</Text>
               <Input value={apartmentSearch} onChangeText={setApartmentSearch} placeholder="Search by address…" autoFocus />
-              <ScrollView className="max-h-72">
+              <ScrollView keyboardShouldPersistTaps="handled" className="max-h-72">
                 <View className="gap-1">
                   {filteredApartments.slice(0, 20).map((apt) => (
                     <Pressable

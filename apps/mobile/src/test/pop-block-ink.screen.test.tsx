@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { FolderPlus, ListChecks, ShoppingCart } from '@homeup/ui/src/icons';
 import { POP_LOOKS, type ThemeId } from '@homeup/core';
-import { Button, CommentLine, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PopOnBlock, PortalChipRow, PulseTile, Text, ThemeProvider, usePopBoxFill } from '@homeup/ui';
+import { Button, CommentLine, LeadingTile, ListGroup, ListItem, ListItemContent, ListItemTitle, NowCard, PopFillScope, PopKeywordMark, PopOnBlock, PortalChipRow, PulseTile, SegmentedControl, Text, setPopKeywordGlyph, ThemeProvider, usePopBoxFill } from '@homeup/ui';
 
 // Icons draw a mark carrying the colour they were given, so a test can read it.
 vi.mock('lucide-react-native', async () => {
@@ -86,6 +86,25 @@ describe('Vapor: text on a bright block is ink', () => {
     const colour = (name: string) => r.container.querySelector(`[data-icon="${name}"]`)?.getAttribute('data-color');
     expect(colour('ChevronDown')).toBe(POP_LOOKS.night.inkSoft);
     expect(colour('ShoppingCart')).toBe(POP_LOOKS.night.inkSoft);
+  });
+
+  // HOUP-1187: the tooth after a to-do's title was light blue on pink, the people icon on the Person tab pale on cyan.
+  it('the picture after a row title is ink on a block, and the page colour off one', () => {
+    setPopKeywordGlyph(() => ShoppingCart);
+    const mark = (node: React.ReactNode) => {
+      const r = inTheme('pop-night', node);
+      const colour = r.container.querySelector('[data-icon=ShoppingCart]')?.getAttribute('data-color');
+      cleanup();
+      return colour;
+    };
+    expect(mark(<PopOnBlock look={POP_LOOKS.night}><PopKeywordMark text="Dentist" /></PopOnBlock>)).toBe(POP_LOOKS.night.ink);
+    expect(mark(<PopKeywordMark text="Dentist" />)).not.toBe(POP_LOOKS.night.ink);
+  });
+
+  it('an icon a caller hands to a pick-one bar takes the soft ink of a muted one', () => {
+    const icon = <FolderPlus size={13} className="text-muted-foreground" />;
+    const r = inTheme('pop-night', <SegmentedControl value="date" onChange={() => {}} options={[{ value: 'date', label: 'Date' }, { value: 'person', label: 'Person', icon }]} />);
+    expect(r.container.querySelector('[data-icon=FolderPlus]')?.getAttribute('data-color')).toBe(POP_LOOKS.night.inkSoft);
   });
 
   it('a one-section row group (Home\'s Tonight card) letters its row title in ink', () => {

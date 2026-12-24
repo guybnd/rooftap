@@ -101,7 +101,7 @@ export function AgentFilter({ agents, apartmentAgents, value, onChange }: AgentF
       {expanded ? (
         <View className="flex-row flex-wrap gap-1.5">{chips}</View>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-1.5">
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-1.5">
           {chips}
         </ScrollView>
       )}

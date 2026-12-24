@@ -48,7 +48,21 @@ function RewardsCardsSheetBody(props: RewardsCardsSheetProps) {
       {view.kind === 'list' && (
         <View className="gap-3 pt-1">
           <Text className="text-micro-label uppercase text-muted-foreground">Rewards cards</Text>
-          <ListGroup bordered={false}>
+          <ListGroup
+            bordered={false}
+            footer={
+              <ListItem onPress={sheet.add}>
+                <ListItemLeading>
+                  <View className="size-9 items-center justify-center rounded-xl">
+                    <Plus size={18} className="text-primary" />
+                  </View>
+                </ListItemLeading>
+                <ListItemContent className="self-center">
+                  <ListItemTitle className="text-primary">Add card</ListItemTitle>
+                </ListItemContent>
+              </ListItem>
+            }
+          >
             {cards.map((card) => (
               <ListItem key={card.id} onPress={() => sheet.show(card.id)}>
                 <ListItemLeading>
@@ -65,16 +79,6 @@ function RewardsCardsSheetBody(props: RewardsCardsSheetProps) {
                 </ListItemContent>
               </ListItem>
             ))}
-            <ListItem onPress={sheet.add}>
-              <ListItemLeading>
-                <View className="size-9 items-center justify-center rounded-xl">
-                  <Plus size={18} className="text-primary" />
-                </View>
-              </ListItemLeading>
-              <ListItemContent className="self-center">
-                <ListItemTitle className="text-primary">Add card</ListItemTitle>
-              </ListItemContent>
-            </ListItem>
           </ListGroup>
         </View>
       )}

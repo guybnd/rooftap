@@ -22,6 +22,7 @@ export default function ArchivedChatsScreen() {
   return (
     <ScreenBackground>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName="gap-4"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: 32 }}

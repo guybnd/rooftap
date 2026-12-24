@@ -60,11 +60,11 @@ function useBothRefs(ref: React.ForwardedRef<Scroller>) {
 }
 
 const PlainScroller = React.forwardRef<Scroller, ScrollViewProps>(function PlainScroller(props, ref) {
-  return <ScrollView {...props} ref={useBothRefs(ref)} />;
+  return <ScrollView keyboardShouldPersistTaps="handled" {...props} ref={useBothRefs(ref)} />;
 });
 
 const KeyboardScroller = React.forwardRef<Scroller, KeyboardAwareScrollViewProps>(function KeyboardScroller(props, ref) {
-  return <KeyboardAwareScrollView {...props} ref={useBothRefs(ref) as never} />;
+  return <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" {...props} ref={useBothRefs(ref) as never} />;
 });
 
 interface HeadedProps {

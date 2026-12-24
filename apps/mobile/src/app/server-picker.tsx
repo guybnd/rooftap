@@ -113,6 +113,7 @@ export default function ServerPickerScreen() {
   return (
     <ScreenBackground>
       <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName="gap-5 px-6 py-4"
         contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}

@@ -93,5 +93,31 @@ describe('useChecklistViewPrefs', () => {
     const { result } = renderHook(() => useChecklistViewPrefs('list-3', 'plain', defaults));
     expect(result.current.sortMode).toBe('manual');
     expect(result.current.completedToBottom).toBe(true);
+
+    // HOUP-336: with nothing stored, a second change must not drop the first.
+    act(() => result.current.setCompletedToBottom(false));
+    act(() => result.current.setCollapsed(true));
+    expect(result.current).toMatchObject({ completedToBottom: false, collapsed: true });
+  });
+
+  it('keeps each change when the saved copy can be read but not written (storage is full)', () => {
+    const env = makeMemoryEnv();
+    configureStoreEnvironment(env);
+    const { result } = renderHook(() => useChecklistViewPrefs('list-4', 'plain', defaults));
+    act(() => result.current.setCompletedToBottom(true));
+    env.keyValue.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    act(() => result.current.setCompletedToBottom(false));
+    act(() => result.current.setCollapsed(true));
+    expect(result.current).toMatchObject({ completedToBottom: false, collapsed: true });
+  });
+
+  it('picks up what another open copy of the list saved', () => {
+    const { result: panel } = renderHook(() => useChecklistViewPrefs('list-5', 'shopping', defaults));
+    const { result: page } = renderHook(() => useChecklistViewPrefs('list-5', 'shopping', defaults));
+    act(() => page.current.setSortMode('price'));
+    act(() => panel.current.setCollapsed(true));
+    expect(panel.current).toMatchObject({ sortMode: 'price', collapsed: true });
   });
 });

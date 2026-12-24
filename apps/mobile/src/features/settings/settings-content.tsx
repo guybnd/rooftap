@@ -50,6 +50,7 @@ export function SettingsContent({ panels: listed, tabs, emptyLabel, gateOnDataCa
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       className="flex-1"
       contentContainerClassName="gap-6 p-4"
       // The screen header above already sits below the status bar

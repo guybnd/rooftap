@@ -177,7 +177,7 @@ export function RowMenuSheet({ menu, onClose }: RowMenuSheetProps) {
               ) : null}
             </View>
           </View>
-          <ScrollView className="max-h-[560px]" contentContainerClassName="gap-3 px-3 pt-3">
+          <ScrollView keyboardShouldPersistTaps="handled" className="max-h-[560px]" contentContainerClassName="gap-3 px-3 pt-3">
             {sub ? (
               <ListGroup>
                 {(sub.options ?? []).map((o) => (

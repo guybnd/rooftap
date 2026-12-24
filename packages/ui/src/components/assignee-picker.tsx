@@ -263,7 +263,7 @@ function AssigneeSheetView({ open, onOpenChange, value, groupMembers, memberProf
           </View>
         </View>
 
-        <ScrollView className="max-h-96 px-2 py-1" contentContainerClassName="gap-0.5">
+        <ScrollView keyboardShouldPersistTaps="handled" className="max-h-96 px-2 py-1" contentContainerClassName="gap-0.5">
           {onTogglePrivate && !q && (
             <Pressable
               accessibilityRole="menuitem"

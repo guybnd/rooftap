@@ -89,7 +89,7 @@ export default function InviteScreen() {
           {INVITE_COPY.title}
         </Text>
       </View>
-      <ScrollView contentContainerClassName="gap-5 px-5 pb-12 pt-2">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-5 pb-12 pt-2">
         <Text className="text-body text-muted-foreground">{lede}</Text>
 
         {supported && isGroupOwner && link === null && (

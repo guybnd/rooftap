@@ -182,7 +182,7 @@ export function WeekView({
         </View>
       )}
 
-      <ScrollView ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" ref={scrollRef} className="flex-1" contentContainerStyle={{ paddingTop: 8, paddingBottom: 16 }}>
         <View className="flex-row">
           <HourGutter />
 

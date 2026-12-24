@@ -32,7 +32,7 @@ export const BottomSheetScrollView = React.forwardRef<ScrollView, AnimatedProps<
       if (scrollOffset) scrollOffset.value = event.contentOffset.y;
     });
 
-    const scrollView = <Animated.ScrollView scrollEventThrottle={16} {...props} ref={forwardedRef} onScroll={scrollHandler} />;
+    const scrollView = <Animated.ScrollView keyboardShouldPersistTaps="handled" scrollEventThrottle={16} {...props} ref={forwardedRef} onScroll={scrollHandler} />;
 
     if (!ctx) return scrollView;
 

@@ -51,6 +51,8 @@ const rulesFor = (selector: string) => RULES.filter((r) => r.selector === select
 
 /** What a child of a bright block may be lettered in. */
 const TEXT_ROLES = ["--foreground", "--card-foreground", "--muted-foreground", "--pop-link-text", "--pop-danger-text", "--pop-warn-text", "--pop-ok-text"];
+/** The small picture after a row's title. Unset, it is the page's own bright colour, which only a panel may show it in. */
+const PICTURE = "--pop-kw-in";
 
 const HUES = Object.keys(SECTION_HUES) as SectionHue[];
 const LOOKS = THEME_IDS.flatMap((id) => {
@@ -92,13 +94,22 @@ describe("a bright block at night", () => {
         const colour = vars[role] === "initial" ? (role === "--pop-ok-text" ? success : destructive) : vars[role];
         expect(contrast(colour, vars["--pop-card-fill"]), `${selector}: ${role} ${colour} on ${vars["--pop-card-fill"]}`).toBeGreaterThanOrEqual(TEXT);
       }
+      expect(vars, `${selector} sets a fill and not ${PICTURE}`).toHaveProperty([PICTURE]);
+      expect(vars[PICTURE], `${selector}: the title's picture (HOUP-1187)`).toBe(vars["--pop-card-fill"] === look.panel ? "initial" : look.ink);
       expect(contrast(vars["--pop-btn-text"], vars["--pop-btn"]), `${selector}: button words`).toBeGreaterThanOrEqual(TEXT);
     }
     expect(contrast(look.ink, THEME_TOKENS[id].colors.primary), "ink on a chip in the theme's own colour").toBeGreaterThanOrEqual(TEXT);
   });
 
+  it("letters the words and icons of a pick-one bar in ink (HOUP-1187)", () => {
+    const bar = RULES.filter((r) => r.selector.startsWith('[data-look="dark"] [data-slot="segmented"]') && r.selector.includes("button") && r.body.includes("--muted-foreground"));
+    expect(bar).toHaveLength(1);
+    expect(bar[0].body).toContain("--muted-foreground: var(--look-ink-soft)");
+    expect(bar[0].body).toContain("--foreground: var(--pop-ink)");
+  });
+
   it("gives ink letters to everything a rule fills with a bright colour", () => {
-    const inked = RULES.filter((r) => TEXT_ROLES.every((role) => new RegExp(`${role}:\\s*var\\(--(pop-ink|look-ink-soft)\\)`).test(r.body))).flatMap((r) => alternatives(r.selector));
+    const inked = RULES.filter((r) => [...TEXT_ROLES, PICTURE].every((role) => new RegExp(`${role}:\\s*var\\(--(pop-ink|look-ink-soft)\\)`).test(r.body))).flatMap((r) => alternatives(r.selector));
     // Boxes with words of any kind inside them. A sticker button carries its own `--pop-btn-text`, a bar or a cell no words.
     const BRIGHT = /(?:background(?:-color)?|--pop-card-fill):\s*var\(--(?:primary|pop-page|look-warn-chip|look-today|row-fill)\)/;
     const filled = RULES.filter((r) => r.selector.startsWith("[data-look") && BRIGHT.test(r.body))

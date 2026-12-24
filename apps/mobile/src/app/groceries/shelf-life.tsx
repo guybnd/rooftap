@@ -288,6 +288,7 @@ export default function ItemLibraryScreen() {
   return (
     <ScreenBackground>
       <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName="gap-4 p-4"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }}
@@ -318,6 +319,7 @@ export default function ItemLibraryScreen() {
 
         {allAisles.length > 1 && (
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerClassName="flex-row items-center gap-1.5 px-1"

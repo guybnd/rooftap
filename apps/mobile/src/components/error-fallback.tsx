@@ -93,6 +93,7 @@ function ErrorScreen({ error, retry }: { error: Error; retry: () => Promise<void
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       className="flex-1"
       contentContainerClassName="flex-grow items-center justify-center gap-6 px-8"
       contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}

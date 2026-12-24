@@ -106,7 +106,7 @@ export function MultiAgentSelector({ value, onChange }: MultiAgentSelectorProps)
           <Input value={search} onChangeText={setSearch} placeholder="Search agents..." autoFocus />
         </View>
 
-        <ScrollView className="max-h-72 px-2">
+        <ScrollView keyboardShouldPersistTaps="handled" className="max-h-72 px-2">
           {unselected.map((agent) => (
             <Pressable
               key={agent.id}

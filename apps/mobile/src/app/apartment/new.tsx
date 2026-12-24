@@ -46,7 +46,7 @@ import { NoGroupScreen } from '@/components/no-group-screen';
 import { MultiAgentSelector } from '@/features/settings/panels/multi-agent-selector';
 import { createApartmentFromParsed, resolveParsedAgents } from '@/features/homesearch/create-apartment-from-parsed';
 import { parseListing, type ParsedListing } from '@/features/homesearch/parse-listing-api';
-import { takePendingShareImages } from '@/lib/share-ingest';
+import { takePendingShareImages, takePendingShareText } from '@/lib/share-ingest';
 import { useOpenRoute } from '@/lib/tab-routes';
 import { useRows } from '@homeup/core';
 
@@ -107,7 +107,8 @@ export default function NewApartmentScreen() {
   const agents = useRows(agentsStore$);
 
   const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
-  const [pastedText, setPastedText] = React.useState('');
+  // Words shared from another app wait here for Auto-fill (HOUP-263).
+  const [pastedText, setPastedText] = React.useState(() => takePendingShareText() ?? '');
   const [agentIds, setAgentIds] = React.useState<string[]>([]);
   const [parsedImageUrls, setParsedImageUrls] = React.useState<string[] | null>(null);
   const [autoParseTriggered, setAutoParseTriggered] = React.useState(false);

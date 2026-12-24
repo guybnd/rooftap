@@ -40,7 +40,7 @@ export function CostRowSheet({ state, choices, onClose }: { state: CostRowSheetS
               </Text>
             ) : null}
           </View>
-          <ScrollView className="max-h-[520px] px-1 pt-1">
+          <ScrollView keyboardShouldPersistTaps="handled" className="max-h-[520px] px-1 pt-1">
             {groups.map((group, gi) => (
               <View key={group[0].group} className={cn(gi > 0 && 'mt-1 border-t border-border pt-1')}>
                 {group.map((a) =>

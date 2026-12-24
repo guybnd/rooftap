@@ -12,18 +12,10 @@ import { POP_FACE, SKETCH_LINE, SKETCH_PILL_CORNERS, popSticker, usePopBlock, us
 import { PopOnBlockContext, popBlockInk } from '../theme/pop-ink';
 import { Text as UiText } from './text';
 import { boxLine } from '../lib/ink-line';
-import { inkClassName } from '../lib/pop-ink-class';
+import { inkIcon } from '../lib/ink-icon';
 import { BUTTON_TONES as T, hardDropOf, popDropShadow, type PopLook } from '@homeup/core';
 import { cacheByLook } from '../lib/key-cache';
 import { useThemeMaterial } from '../theme/theme-provider';
-
-/** An icon child of a Pop sticker button, recoloured as its label: ink (a Text child gets it from PopOnBlockContext); `off` is the pale label colour of a button that is off. */
-function inkIcon(child: React.ReactElement, look: PopLook, off: string | null): React.ReactElement {
-  if (child.type === Text || child.type === UiText) return child;
-  const light = inkClassName((child.props as { className?: unknown }).className);
-  if (!light) return child;
-  return React.cloneElement(child as React.ReactElement<{ className?: string; color?: string }>, { className: light.className, color: off ?? (light.soft ? look.inkSoft : look.ink) });
-}
 
 const popPrimaryText = cacheByLook((look) => ({ ...POP_FACE, color: look.ink, fontWeight: '400' }) as const);
 
@@ -205,7 +197,7 @@ function Button({
         return kids.map((child, i) =>
           typeof child === 'string' || typeof child === 'number' ? (
             <Text key={i} className={textCls} style={popText}>{child}</Text>
-          ) : (popLit || popOffColor) && React.isValidElement(child) ? (
+          ) : (popLit || popOffColor) && React.isValidElement(child) && child.type !== Text && child.type !== UiText ? (
             inkIcon(child, look, popOffColor)
           ) : (
             child

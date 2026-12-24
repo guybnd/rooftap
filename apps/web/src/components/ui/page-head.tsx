@@ -236,7 +236,7 @@ export function PageHead({ actions, value, actionsAt = "end", title, above, chil
     );
 
   return (
-    // z-[15]: over the rows (their swipe layer is z-10), under the offline and syncing pills (sticky z-20 at the scroller's top).
+    // z-[15]: over the rows (their swipe layer is z-10), under the offline and syncing pills (StatusRail).
     <div ref={host} data-slot="page-head" className={cn(on && "pointer-events-none z-[15] [&_[data-head-part]]:pointer-events-auto", on && IN_REACH, className)}>
       {/* The page's own ground behind the folding head: it hides the page that scrolls under the bar. */}
       {on && (

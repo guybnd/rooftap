@@ -324,6 +324,7 @@ function Lightbox({ photos, photoUrls, initialIndex, onClose, onSetMain, onUpdat
         </View>
 
         <FlatList
+          keyboardShouldPersistTaps="handled"
           ref={listRef}
           data={photos}
           horizontal
@@ -370,7 +371,7 @@ function Lightbox({ photos, photoUrls, initialIndex, onClose, onSetMain, onUpdat
               <Trash2 size={16} className="text-white/70" />
             </Pressable>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5 self-center px-1">
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5 self-center px-1">
             <Pressable
               onPress={() => onUpdateRoom(photo, '')}
               className={cn('rounded-full px-2.5 py-1', !photo.room ? 'bg-white/25' : 'bg-white/10')}

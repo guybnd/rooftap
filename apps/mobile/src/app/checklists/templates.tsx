@@ -46,6 +46,7 @@ export default function ChecklistTemplatesScreen() {
   return (
     <ScreenBackground>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName="gap-4 p-4"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}
@@ -124,7 +125,7 @@ function TemplateEditor(props: TemplateEditorProps) {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerClassName="gap-4 px-4 py-4">
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 py-4">
           <View className="gap-1.5">
             <Text className="text-caption font-medium text-muted-foreground">Title</Text>
             <Input value={form.title} onChangeText={form.setTitle} placeholder="e.g. Weekly reset, Trip packing…" autoFocus maxLength={80} />

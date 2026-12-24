@@ -124,7 +124,7 @@ export function DocumentFileSheet({
 
   return (
     <BottomSheet open={!!doc} onOpenChange={(next) => { if (!next) onClose(); }} className="max-h-[90%]">
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-6">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-4 px-4 pb-6">
         <View className="gap-0.5">
           <Text className="font-heading text-title font-semibold text-foreground" numberOfLines={2}>
             {d.title || d.filename}

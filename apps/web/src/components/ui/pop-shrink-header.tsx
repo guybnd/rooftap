@@ -287,7 +287,7 @@ export function PopShrinkHeader({
 
   return (
     <ShrinkContext.Provider value={value}>
-      {/* z-[15]: over the rows (their swipe layer is z-10), under the offline and syncing pills (sticky z-20 at the scroller's top). */}
+      {/* z-[15]: over the rows (their swipe layer is z-10), under the offline and syncing pills (StatusRail). */}
       <div ref={host} className={cn(enabled && "pointer-events-none sticky z-[15]")}>
         {/* The ground from the top of the page: it hides the page that scrolls under the bar. */}
         <div ref={ground} aria-hidden data-slot="head-ground" className={cn("absolute -left-4 -right-4", enabled ? "pointer-events-auto bg-background" : "hidden")}>

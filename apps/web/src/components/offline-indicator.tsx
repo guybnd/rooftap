@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDataCache } from "@/lib/data-cache";
 import { useLegendPendingCount } from "@/lib/legend/sync-status";
 import { useWriteFailureNotice } from "@homeup/core";
+import { StatusRail } from "@/components/status-rail";
 import { WifiOffIcon, Loader2Icon, CheckIcon, AlertCircleIcon } from "@/components/ui/icons";
 
 // How long the brief "synced" confirmation stays up once pending drains to 0.
@@ -56,7 +57,7 @@ export function OfflineIndicator() {
     return d.toLocaleDateString();
   };
 
-  // Hearth §13.13: a small chip at the top right, not a band. The app works
+  // Hearth §13.13: a small chip at the top, not a band. The app works
   // offline, so it says so quietly; it takes no room, so nothing below moves.
   if (!isOnline) {
     return (
@@ -91,16 +92,16 @@ export function OfflineIndicator() {
 
 function SyncChip({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="pointer-events-none sticky top-2 z-20 flex h-0 justify-end overflow-visible px-4 md:px-6">
+    <StatusRail className="top-2 flex justify-center">
       <span
         role="status"
         title={label}
         aria-label={label}
-        className="pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card/95 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur"
+        className="inline-flex h-7 items-center whitespace-nowrap gap-1.5 rounded-full border border-border bg-card/95 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur"
       >
         {children}
       </span>
-    </div>
+    </StatusRail>
   );
 }
 

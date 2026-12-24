@@ -50,7 +50,7 @@ function LoadingThenContent() {
   if (loading) return <SkeletonPage />;
   return (
     <ScreenBackground>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16, gap: 16 }}>
         <HeroLede value="4" label="To buy" />
         <ListGroup>
           {ROWS.map((row) => (

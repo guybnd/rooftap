@@ -107,7 +107,7 @@ export function AgentSelector({ value, onChange }: AgentSelectorProps) {
           <Input value={search} onChangeText={setSearch} placeholder="Search agents..." autoFocus />
         </View>
 
-        <ScrollView className="max-h-72 px-2">
+        <ScrollView keyboardShouldPersistTaps="handled" className="max-h-72 px-2">
           {filtered.map((agent) => (
             <Pressable
               key={agent.id}

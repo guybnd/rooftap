@@ -94,6 +94,11 @@ describe("ListGroup cap", () => {
     expect(shown()).toBe(LIST_ROWS + 5);
   });
 
+  it("keeps its footer row under Show more, and out of the count (HOUP-1038)", () => {
+    act(() => root.render(<ListGroup cap={3} footer={<ListItem>Add card</ListItem>}>{rows(5)}</ListGroup>));
+    expect(container.textContent).toMatch(/Row 2Show 2 more itemsAdd card$/);
+  });
+
   it("shows a row just added past the cut, and still offers the rest", () => {
     const fresh = <ListItem key="new">Row new</ListItem>;
     act(() => root.render(<ListGroup keep={new Set(["new"])}>{[...rows(LIST_ROWS + 3), fresh]}</ListGroup>));

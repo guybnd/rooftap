@@ -530,9 +530,9 @@ export default function GroceriesPage() {
   const arrivals = useArrivals(POP_IN_HOLD_MS);
   const markArrivals = arrivals.mark;
   const needAgainWithPop = useCallback(
-    (list: GroceryItem | GroceryItem[]) => {
+    (list: GroceryItem | GroceryItem[], typed?: Pick<Partial<GroceryItem>, 'quantity' | 'unit'>) => {
       markArrivals((Array.isArray(list) ? list : [list]).map((i) => i.id));
-      groceryUndo.needAgain(list);
+      groceryUndo.needAgain(list, typed);
     },
     [markArrivals, groceryUndo],
   );
@@ -904,9 +904,8 @@ export default function GroceriesPage() {
   // Need it from the card: back on the list, with a quantity typed with the
   // name ("2 milk") applied to the row.
   const needAgainFromSearch = (item: GroceryItem) => {
-    needAgainWithPop(item);
-    if (searchAdd.quantity == null) return;
-    patchItem(item.id, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
+    if (searchAdd.quantity == null) return needAgainWithPop(item);
+    needAgainWithPop(item, { quantity: searchAdd.quantity, unit: searchAdd.unit ?? item.unit });
     // The quantity was for this row: clear it so another click doesn't reuse it.
     setSearch('');
   };
@@ -1036,7 +1035,7 @@ export default function GroceriesPage() {
     <ReAddSuggestions
       variant="group"
       runningLow={reAddSuggestions}
-      onAdd={needAgainWithPop}
+      onAdd={(item) => needAgainWithPop(item)}
       onAddAll={() => needAgainWithPop(reAddSuggestions)}
       onSnooze={groceryUndo.snooze}
       dismissAction={suggestDismiss.dismissAction}

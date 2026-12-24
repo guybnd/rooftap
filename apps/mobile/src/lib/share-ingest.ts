@@ -8,6 +8,7 @@
 // replay stale shared content.
 let pendingImageUris: string[] | null = null;
 let pendingIcsText: string | null = null;
+let pendingText: string | null = null;
 
 export function setPendingShareImages(uris: string[]): void {
   pendingImageUris = uris;
@@ -17,6 +18,16 @@ export function takePendingShareImages(): string[] | null {
   const uris = pendingImageUris;
   pendingImageUris = null;
   return uris;
+}
+
+export function setPendingShareText(text: string): void {
+  pendingText = text;
+}
+
+export function takePendingShareText(): string | null {
+  const text = pendingText;
+  pendingText = null;
+  return text;
 }
 
 export function setPendingShareIcs(text: string): void {

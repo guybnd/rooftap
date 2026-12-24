@@ -95,8 +95,13 @@ export function createGroceryUndoActions(
   const hidden = createPresenter({ message: (n, item) => GROCERY_UNDO_LABELS.hidden(n, item.name), apply });
   const reset = createPresenter({ message: (count) => GROCERY_UNDO_LABELS.reset(count), apply });
   return {
-    /** Back to Needed: a Buy again chip, a suggestion's Add, or Add all. */
-    needAgain: (items: GroceryItem | GroceryItem[]) => added.run(items, groceryStatusPatch('needed')),
+    /**
+     * Back to Needed: a Buy again chip, a suggestion's Add, or Add all. `extra` is
+     * what else the same tap sets (the quantity typed with the name): it goes in
+     * the one patch, so Undo takes it back too (HOUP-1180).
+     */
+    needAgain: (items: GroceryItem | GroceryItem[], extra?: Pick<Partial<GroceryItem>, 'quantity' | 'unit'>) =>
+      added.run(items, { ...groceryStatusPatch('needed'), ...extra }),
     snooze: (item: GroceryItem, untilISO: string) => snoozed.run(item, { re_add_snoozed_until: untilISO }),
     /** The X's "Not now": hide the suggestion until the item is next bought. */
     hide: (item: GroceryItem) => hidden.run(item, { re_add_dismissed_at: new Date().toISOString() }),

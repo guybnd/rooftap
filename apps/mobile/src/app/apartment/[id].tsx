@@ -279,6 +279,7 @@ export default function ApartmentDetailScreen() {
   return (
     <ScreenBackground>
     <KeyboardAwareScrollView
+      keyboardShouldPersistTaps="handled"
       className="flex-1"
       contentContainerClassName="gap-7 p-4"
       contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}

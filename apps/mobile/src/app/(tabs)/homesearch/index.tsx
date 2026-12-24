@@ -430,7 +430,7 @@ export default function HomeSearchScreen() {
               return agentsExpanded ? (
                 <View className="flex-row flex-wrap items-center gap-1.5">{pills}</View>
               ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-1.5 pr-4">
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-1.5 pr-4">
                   {pills}
                 </ScrollView>
               );

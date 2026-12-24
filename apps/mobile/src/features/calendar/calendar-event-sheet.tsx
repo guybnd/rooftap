@@ -92,7 +92,7 @@ export function CalendarEventSheet({
                   <Search size={16} className="text-muted-foreground" />
                   <Input value={search} onChangeText={setSearch} placeholder="Search by address or suburb…" className="flex-1 h-9" autoFocus />
                 </View>
-                <ScrollView className="max-h-40">
+                <ScrollView keyboardShouldPersistTaps="handled" className="max-h-40">
                   {filteredApartments.length === 0 ? (
                     <Text className="p-3 text-center text-sm text-muted-foreground">No apartments found</Text>
                   ) : (

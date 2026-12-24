@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useDataCache } from "@/lib/data-cache";
+import { StatusRail } from "@/components/status-rail";
 import { Loader2Icon } from "@/components/ui/icons";
 
 // Only surfaces once a background revalidation (after an already-painted
@@ -32,7 +33,7 @@ export function RevalidatingIndicator() {
   // Hearth fast token (MO: transform/opacity only; reduced motion collapses
   // --motion-fast to 0ms).
   return (
-    <div className="pointer-events-none sticky top-0 z-20 h-0" data-testid="revalidating-rail">
+    <StatusRail data-testid="revalidating-rail">
       <div
         role="status"
         className="absolute left-1/2 top-2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border/50 bg-muted/80 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-md animate-in fade-in-0 slide-in-from-top-1 duration-[var(--motion-fast)] ease-[var(--motion-ease-out)]"
@@ -40,6 +41,6 @@ export function RevalidatingIndicator() {
         <Loader2Icon className="h-3.5 w-3.5 shrink-0 animate-spin" />
         <span>Refreshing…</span>
       </div>
-    </div>
+    </StatusRail>
   );
 }

@@ -42,6 +42,8 @@ export interface EmptyStateProps extends Omit<ViewProps, 'children'> {
   example?: React.ReactNode;
 }
 
+const STEPS = { alignSelf: 'stretch', alignItems: 'center', gap: 8 } as const;
+
 export function EmptyState({ icon: Icon, title, description, action, secondaryAction, sectionId, children, example, className, ...props }: EmptyStateProps) {
   const { pop } = useThemeMaterial();
   // Pop (audit pick empty A): centred, a big sticker of the page icon, one
@@ -54,7 +56,9 @@ export function EmptyState({ icon: Icon, title, description, action, secondaryAc
           <Text className="font-heading text-title font-semibold text-foreground">{title}</Text>
           <Text className="max-w-[280px] text-center text-body text-muted-foreground">{description}</Text>
         </View>
-        <View className="items-center gap-2">{children}</View>
+        {/* As wide as the page, a button centred in it. The Try group fills it (alignSelf stretch in FirstSteps): centred, it
+            took the width of its tiles and lost its words (HOUP-815). */}
+        <View style={STEPS}>{children}</View>
         {example != null && (
           <View className="w-full" style={{ opacity: 0.4 }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {example}

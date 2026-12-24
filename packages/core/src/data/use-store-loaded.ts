@@ -37,6 +37,10 @@ export function useStoreDrawable(...stores: Observable[]): boolean {
 
 /** One store's answer for useStoreLoaded. Tracked: call it in a Legend selector, or bare to read it once. */
 export function storeSettled(store: Observable): boolean {
+  // Opens the store before its load state is tracked. A store opens at its first read, and a saved copy that is
+  // read at once then changes that state: the page that tracks it and reads its rows next updated itself while
+  // it was drawing (HOUP-1176).
+  store.peek();
   const state = syncState(store);
   if (state.isLoaded.get() || drawnFromCopy.has(store)) return true;
   noteOpening(store);

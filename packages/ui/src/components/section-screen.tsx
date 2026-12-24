@@ -56,6 +56,7 @@ export function SectionScreen({
   return (
     <ScreenBackground>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName={cn(gap === 6 ? 'gap-6' : 'gap-4', 'p-4', className)}
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + bottomClearance }}

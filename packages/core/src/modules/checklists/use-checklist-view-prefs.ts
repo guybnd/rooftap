@@ -43,12 +43,15 @@ function readMap(): StoredMap {
   }
 }
 
-function writeMap(map: StoredMap): void {
+/** Whether the map reached the device. */
+function writeMap(map: StoredMap): boolean {
   try {
     getStoreEnvironment().keyValue.setItem(STORAGE_KEY, JSON.stringify(map));
+    return true;
   } catch {
     // Offline/unconfigured environment — this render's state already reflects
     // the change; worst case the override doesn't survive a reload.
+    return false;
   }
 }
 
@@ -85,10 +88,12 @@ export function useChecklistViewPrefs(
   const patch = useCallback(
     (next: StoredListPrefs) => {
       const map = readMap();
-      const merged = { ...map[checklistId], ...next };
-      map[checklistId] = merged;
-      writeMap(map);
-      setOverride(merged);
+      const stored = { ...map[checklistId], ...next };
+      map[checklistId] = stored;
+      // What is saved also carries a change made in another open copy of this list. When nothing
+      // could be saved, what is on screen counts: the stored map lacks the changes made since (HOUP-336).
+      const saved = writeMap(map);
+      setOverride((prev) => ({ ...prev, ...(saved ? stored : next) }));
     },
     [checklistId],
   );

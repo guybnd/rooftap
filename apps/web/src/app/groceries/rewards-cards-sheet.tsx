@@ -51,7 +51,23 @@ export function RewardsCardsSheet(props: RewardsCardsSheetProps) {
       {view.kind === 'list' && (
         <div className="space-y-3 pt-1">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Rewards cards</p>
-          <ListGroup bordered={false}>
+          <ListGroup
+            bordered={false}
+            footer={
+              <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
+                <button type="button" onClick={sheet.add} className="text-left">
+                  <ListItemLeading>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl">
+                      <Plus className="h-[18px] w-[18px] text-primary" />
+                    </span>
+                  </ListItemLeading>
+                  <ListItemContent className="self-center">
+                    <ListItemTitle className="text-primary">Add card</ListItemTitle>
+                  </ListItemContent>
+                </button>
+              </ListItem>
+            }
+          >
             {cards.map((card) => (
               <ListItem key={card.id} asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
                 <button type="button" onClick={() => sheet.show(card.id)} className="text-left">
@@ -70,18 +86,6 @@ export function RewardsCardsSheet(props: RewardsCardsSheetProps) {
                 </button>
               </ListItem>
             ))}
-            <ListItem asChild className="cursor-pointer rounded-lg hover:bg-muted/50">
-              <button type="button" onClick={sheet.add} className="text-left">
-                <ListItemLeading>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl">
-                    <Plus className="h-[18px] w-[18px] text-primary" />
-                  </span>
-                </ListItemLeading>
-                <ListItemContent className="self-center">
-                  <ListItemTitle className="text-primary">Add card</ListItemTitle>
-                </ListItemContent>
-              </button>
-            </ListItem>
           </ListGroup>
         </div>
       )}

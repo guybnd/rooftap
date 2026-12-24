@@ -212,7 +212,7 @@ export function GroceriesWidget({
         )}
 
         {overflowNames.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
             <View className="flex-row gap-1.5">
               {overflowNames.slice(0, 6).map((n) => (
                 <Text key={n} className="rounded-full bg-muted px-2.5 py-1 text-caption text-muted-foreground" style={pop ? [popChip, { color: popInk }] : undefined}>

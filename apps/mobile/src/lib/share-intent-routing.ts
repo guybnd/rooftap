@@ -15,6 +15,8 @@ export interface ShareIntentFileLike {
 export interface MinimalShareIntent {
   type: 'media' | 'file' | 'text' | 'weburl' | null;
   webUrl: string | null;
+  /** The shared words. */
+  text?: string | null;
   files: ShareIntentFileLike[] | null;
 }
 
@@ -23,6 +25,8 @@ export type ShareRouteDecision =
   | { kind: 'media'; files: ShareIntentFileLike[] }
   /** One photo with Documents off: it starts a home search listing. */
   | { kind: 'listing'; file: ShareIntentFileLike }
+  /** Words with no link in them: they wait in a new listing's paste box (HOUP-263). */
+  | { kind: 'text'; text: string }
   | { kind: 'ics'; file: ShareIntentFileLike }
   /** Every place that could take this share is in a switched-off module. */
   | { kind: 'unavailable' }
@@ -52,6 +56,9 @@ export function resolveShareRoute(
   if (intent.type === 'file' && intent.files?.length) {
     const icsFile = intent.files.find(isIcsFile);
     if (icsFile) return feature('capture.calendar-file') ? { kind: 'ics', file: icsFile } : { kind: 'unavailable' };
+  }
+  if (intent.type === 'text' && intent.text?.trim()) {
+    return feature('capture.listing') ? { kind: 'text', text: intent.text.trim() } : { kind: 'unavailable' };
   }
   return { kind: 'none' };
 }

@@ -148,6 +148,7 @@ export function CostsGlance({ pages, initial, onPage, bare }: { pages: GlancePag
       <GlanceBox bare={bare} onLayout={onLayout}>
         {width ? (
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             ref={scroller}
             horizontal
             pagingEnabled
@@ -311,7 +312,7 @@ function LatestPage({
           <RecentBars chart={detail.chart} picked={day} onPick={pickDay} />
           {detail.rows ? (
             detail.rows.length ? (
-              <ScrollView style={{ maxHeight: 312 }} nestedScrollEnabled className="border-t border-border/60">
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 312 }} nestedScrollEnabled className="border-t border-border/60">
                 <LatestRows payments={detail.rows} onOpen={onOpen} onMove={onMove} />
               </ScrollView>
             ) : (

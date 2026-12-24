@@ -1330,7 +1330,7 @@ html:not([data-look]):not([data-theme="graphite"]) [data-slot="sticker-tab"].pop
   display: none;
 }
 [data-look] .kw-mark {
-  color: var(--pop-kw);
+  color: var(--pop-kw-in, var(--pop-kw));
 }
 
 /* The roof button's mark: white with a hard ink drop, under Pop only. */
@@ -1605,6 +1605,7 @@ html:not([data-look]) .rooftap-drop {
   --card-foreground: var(--pop-ink);
   --muted-foreground: var(--look-ink-soft);
   --pop-link-text: var(--pop-ink);
+  --pop-kw-in: var(--pop-ink);
   --pop-danger-text: var(--pop-ink);
   --pop-warn-text: var(--pop-ink);
   --pop-ok-text: var(--pop-ink);
@@ -2952,6 +2953,9 @@ html:not([data-layout="classic"]) .desk-classic {
 }
 [data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button,
 [data-look="dark"] [data-slot="segmented"]:not(:has(> :nth-child(5))) button:not([aria-checked="true"]) {
+  /* The bar is a bright fill: an icon with a text class is ink on it too, not the panel's pale colour. */
+  --foreground: var(--pop-ink);
+  --muted-foreground: var(--look-ink-soft);
   background: transparent;
   border-color: var(--pop-ink);
   color: var(--pop-ink);

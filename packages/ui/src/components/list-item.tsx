@@ -162,6 +162,11 @@ export interface ListGroupProps extends ViewProps {
   cap?: number | false;
   /** Row keys that show wherever they fall in a cut list: the rows the person just added (useAddedRows). */
   keep?: ReadonlySet<string>;
+  /**
+   * A last row that belongs to the card and is no part of its list ("Add card"): it stays under the
+   * Show more row, so a long list never hides it (HOUP-1038).
+   */
+  footer?: React.ReactNode;
 }
 
 /**
@@ -179,14 +184,15 @@ const popDivider = cacheByLook((look) => ({ height: 2, backgroundColor: look.rul
 
 const GROUP_CARD = 'overflow-hidden rounded-3xl border border-border/60 bg-card';
 
-function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, cap = LIST_ROWS, keep, ...props }: ListGroupProps) {
+function ListGroup({ className, style, children, bordered = true, pressable = false, sectionId, plain = false, cap = LIST_ROWS, keep, footer, ...props }: ListGroupProps) {
   const all = React.Children.toArray(children);
   // A long list shows its first rows and a Show more row (core capped-list.ts, HOUP-1030).
   const [showAll, setShowAll] = React.useState(false);
   // A focus link opening at a row behind the cut (useFocusReveal): show all, and keep them shown.
   const revealed = useLatched(useFocusReveal());
   const { shown, hidden } = cap === false ? { shown: all, hidden: 0 } : capRows(all, cap, showAll || revealed, keep?.size ? (child) => keptChild(child, keep) : undefined);
-  const items = hidden > 0 ? [...shown, <ShowMoreRow key="show-more" label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />] : shown;
+  const items = hidden > 0 ? [...shown, <ShowMoreRow key="show-more" label={listShowMoreLabel(hidden)} onPress={() => setShowAll(true)} />] : [...shown];
+  if (footer) items.push(<React.Fragment key="footer">{footer}</React.Fragment>);
   const material = useThemeMaterial();
   // Marker sketch: an ink outline and a block in the rows' section hue; at
   // night the dividers go faint white on the plum card.

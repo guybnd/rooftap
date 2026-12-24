@@ -65,6 +65,7 @@ export function ImageCarousel({ images, alt, className }: ImageCarouselProps) {
     <View className={cn('relative h-full w-full', className)} onLayout={onLayout}>
       {width > 0 && (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={images}
           horizontal
           pagingEnabled

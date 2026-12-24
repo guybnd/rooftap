@@ -9,6 +9,7 @@ import { LEADING_TILE_SIZES, POP_BLOBS, edgeTileShadow, hardDropOf, hueSwatch, p
 import { cn } from '../lib/cn';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
 import { usePopBlock, usePopPage, useRegisterSketchHue } from '../theme/sketch';
+import { usePopBlockIconInk } from '../theme/pop-ink';
 import { useSectionId } from './section-glow';
 import { boxLine } from '../lib/ink-line';
 import { cornersOf } from '../lib/pop-drop';
@@ -177,7 +178,12 @@ const blobCornersOf = cacheByKey((key: string) => {
 /** One small keyword picture after a row title, for rows with no leading tile (Pop only). */
 export function PopKeywordMark({ text, size = 17 }: { text: string | null | undefined; size?: number }) {
   const Glyph = usePopKeywordGlyph(text);
+  return Glyph ? <KeywordMarkGlyph Glyph={Glyph} size={size} /> : null;
+}
+
+/** Drawn only for a title that calls for a picture, so other rows read nothing for it. On a bright block it is ink, like the title. */
+function KeywordMarkGlyph({ Glyph, size }: { Glyph: NonNullable<ReturnType<typeof usePopKeywordGlyph>>; size: number }) {
   const page = usePopPage();
-  if (!Glyph) return null;
-  return <Glyph size={size} color={page.tints.keywordMark} />;
+  const ink = usePopBlockIconInk(false);
+  return <Glyph size={size} color={ink ?? page.tints.keywordMark} />;
 }

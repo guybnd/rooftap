@@ -102,6 +102,7 @@ export default function RecipeDetailScreen() {
   return (
     <ScreenBackground>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerClassName="gap-4 p-4"
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 }}

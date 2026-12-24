@@ -1044,7 +1044,7 @@ export function PeoplePicker({
 }) {
   const many = selected !== undefined;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 py-1" accessibilityRole={many ? undefined : 'radiogroup'}>
+    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 py-1" accessibilityRole={many ? undefined : 'radiogroup'}>
       {people.map((p) => {
         const on = many ? (p.id ? selected.includes(p.id) : selected.length === 0) : p.id === value;
         return (

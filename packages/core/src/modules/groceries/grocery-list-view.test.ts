@@ -8,6 +8,7 @@ import {
   groceryTripTotals,
   type GroceryUndoPresenterFactory,
 } from './grocery-list-view';
+import { createUndoPatchPill } from '../../pending-actions';
 import type { GroceryItem } from '../../types';
 
 function item(overrides: Partial<GroceryItem> = {}): GroceryItem {
@@ -126,4 +127,18 @@ describe('createGroceryUndoActions', () => {
     expect(typeof runs[2].patch.re_add_dismissed_at).toBe('string');
     expect(runs[3].patch).toMatchObject({ status: 'needed', last_purchased_at: null });
   });
+});
+
+// HOUP-1180: the quantity typed with the name ("2 milk") was written beside the undo's patch, so Undo kept it.
+it('Undo takes back the quantity typed with Need it', () => {
+  let row = item({ status: 'have', quantity: 1, unit: 'L' });
+  let undo = () => {};
+  const apply = (_id: string, patch: Partial<GroceryItem>) => void (row = { ...row, ...patch });
+  const actions = createGroceryUndoActions(({ message, apply: write }) => createUndoPatchPill((_label, pill) => void (undo = pill.onUndo), { message, apply: write }), apply);
+  const before = row;
+
+  actions.needAgain(row, { quantity: 2, unit: 'kg' });
+  expect(row).toMatchObject({ status: 'needed', quantity: 2, unit: 'kg' });
+  undo();
+  expect(row).toEqual(before);
 });
