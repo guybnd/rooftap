@@ -7,9 +7,16 @@
 //
 //   npm run smoke:demo -w apps/web
 //
+// With --shots it takes pictures of the named pages instead, at phone and
+// desktop width, to look at a change or to compare two branches:
+//
+//   npm run smoke:demo -w apps/web -- --shots /tasks,/costs --out /tmp/after
+//   ... --theme pop:light,pop:dark   the looks to shoot (these two by default)
+// Each picture holds the whole page, top to bottom, up to 5000 px.
+//
 // Needs Playwright with Chromium, like landing-screens.mjs.
 import { spawnSync } from "node:child_process";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +47,19 @@ const PAGES = [
   "/assistant",
   "/settings",
 ];
+
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  if (at < 0) return null;
+  const value = process.argv[at + 1];
+  if (!value || value.startsWith("--")) throw new Error(`${name} needs a value`);
+  return value;
+};
+const list = (value) => value.split(",").map((v) => v.trim()).filter(Boolean);
+const shots = option("--shots") && list(option("--shots"));
+// npm runs this in apps/web, so a relative folder is read from where the person typed the command.
+const out = shots && resolve(process.env.INIT_CWD ?? ".", option("--out") ?? "demo-shots");
+const themes = list(option("--theme") ?? "pop:light,pop:dark");
 
 async function loadPlaywright() {
   const candidates = [process.env.PLAYWRIGHT_MODULE, "playwright", "playwright-core", "/opt/node-tools/node_modules/playwright-core/index.mjs"].filter(Boolean);
@@ -76,8 +96,8 @@ const { server, port } = await serve();
 const browser = await chromium.launch(existsSync("/opt/pw-browsers/chromium") ? { executablePath: "/opt/pw-browsers/chromium" } : {});
 const failures = [];
 
-async function open(width) {
-  const page = await browser.newPage({ viewport: { width, height: 900 } });
+async function open(width, theme = "ember-night") {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A page that never draws often says why only here: a file that did not load
@@ -90,7 +110,7 @@ async function open(width) {
   page.on("response", (r) => r.status() >= 400 && collect("response", `${r.status()} ${r.url()}`));
   page.on("crash", () => collect("page crash", "the browser tab crashed"));
   try {
-    await page.goto(`http://127.0.0.1:${port}/?live=1&theme=ember-night`);
+    await page.goto(`http://127.0.0.1:${port}/?live=1&theme=${theme}`);
     await page.waitForSelector("#root *");
   } catch (err) {
     console.error(`\nThe demo did not open at ${width} px: ${err.message.split("\n")[0]}`);
@@ -118,11 +138,41 @@ async function check(label, page, errors, expectText) {
   const text = (await page.locator("#root").innerText().catch(() => "")).trim();
   if (errors.length) failures.push(`${label}: ${errors.splice(0).join("; ")}`);
   else if (!text) failures.push(`${label}: rendered nothing`);
+  else if (text.includes("This page is not in the demo.")) failures.push(`${label}: the demo has no such page (LIVE_PAGES in landing-static/demo/scenes.tsx lists them)`);
   else if (expectText && !text.includes(expectText)) failures.push(`${label}: no "${expectText}"`);
   else console.log(`ok  ${label}`);
 }
 
-for (const width of [390, 1440]) {
+if (shots) {
+  mkdirSync(out, { recursive: true });
+  for (const theme of themes) {
+    for (const width of [390, 1440]) {
+      const { page, errors } = await open(width, theme);
+      // The hint that points at the roof button is the demo's own, not the app's.
+      await page.evaluate(() => document.documentElement.classList.add("demo-roof-found"));
+      for (const path of shots) {
+        await go(page, path);
+        await check(`${theme} ${width} ${path}`, page, errors);
+        const file = join(out, `${path.slice(1).replaceAll("/", "-")}-${theme.replace(":", "-")}-${width}.png`);
+        await page.waitForTimeout(900); // the page's arrival motion ends
+        // Pages scroll inside the app's frame, so a tall window shows what is below the fold.
+        const hidden = await page.evaluate(() =>
+          Math.max(0, ...[document.scrollingElement, ...document.querySelectorAll("*")]
+            .filter((el) => el === document.scrollingElement || /auto|scroll/.test(getComputedStyle(el).overflowY))
+            .map((el) => el.scrollHeight - el.clientHeight)),
+        );
+        await page.setViewportSize({ width, height: Math.min(900 + hidden, 5000) });
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: file });
+        await page.setViewportSize({ width, height: 900 });
+        console.log(`    ${file}`);
+      }
+      await page.close();
+    }
+  }
+}
+
+for (const width of shots ? [] : [390, 1440]) {
   const { page, errors } = await open(width);
   for (const path of PAGES) {
     await go(page, path);
@@ -181,4 +231,4 @@ if (failures.length) {
   console.error(`\n${failures.length} demo smoke failure(s):\n${failures.join("\n")}`);
   process.exit(1);
 }
-console.log("\nDemo smoke passed.");
+console.log(shots ? "\nPictures taken." : "\nDemo smoke passed.");
