@@ -5,8 +5,9 @@
 // the likely one first. Let go and the thing turns to paper, flies in and the
 // target swallows it. Hold and let go in place and the row's menu opens. While
 // something is in hand, the page's places come down at the top (HOUP-1136). Hold
-// a target and it shows what is inside (HOUP-1135). Move and the target itself is
-// carried, into another one. The numbers and sums are core's carry.ts, shared
+// a target and it shows what is inside (HOUP-1135). Slide onto one of those and let
+// go to open it. Let go beside them and they stay (HOUP-1199): tap one to open it,
+// drag one out, or drag the target itself into another one. The numbers and sums are core's carry.ts, shared
 // with the web.
 //
 // Nothing here knows what is carried. A page's `source` says what its things and
@@ -53,6 +54,7 @@ import {
   dropStrip,
   dropTileOf,
   flyTo,
+  peekPartAt,
   stageFrame,
   PAGE_HEAD,
   lookInside,
@@ -81,7 +83,7 @@ import {
 } from '@homeup/core';
 import * as haptics from '../lib/haptics';
 import { useStableFns } from '../lib/row-kit';
-import { carryStage, carryStore, type CarryStage, type CarryTile } from '../lib/carry-stage';
+import { carryStage, carryStore, peekStage, type CarryStage, type CarryTile } from '../lib/carry-stage';
 import { useLoopsAwake } from '../primitives/use-loop';
 import { usePopPage } from '../theme/sketch';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -130,8 +132,8 @@ export interface CarrySource {
   held: (key: string) => string[];
   /** A thing or a target as it is carried, with its row's or card's box while the list has drawn it. */
   item: (key: string) => CarriedItem | null;
-  /** What a held target shows, and where its picture is. */
-  look: (targetId: string) => (CarryLook & { picture: DragBox }) | null;
+  /** What a held target shows, and where all of it and its picture are. */
+  look: (targetId: string) => (CarryLook & { card: DragBox; picture: DragBox }) | null;
   /** The targets the list has drawn that can take these, and the box around them all. No keys: every target. */
   page: (keys?: string[]) => { targets: PageTarget[]; around: DragBox | null };
   /** The dock for these, or null when there is no target to offer. */
@@ -146,6 +148,8 @@ export interface CarrySource {
   onTile: (keys: string[], tileId: string, home: Promise<void>) => void;
   /** A hold that was let go in place: the row's menu. */
   onMenu: (key: string) => void;
+  /** One that was picked out of a look inside, or the target itself: opens it, as a tap on its row or card does. */
+  onOpen: (key: string) => void;
 }
 
 /** The area on the screen: its page's answers, and where its list sits in the window. */
@@ -153,6 +157,8 @@ interface Area {
   source: CarrySource;
   x: number;
   y: number;
+  /** The foot of the phone's own bar. */
+  top: number;
   sectionId: string | undefined;
   /** Motion is off for this person. */
   still: boolean;
@@ -163,6 +169,8 @@ let area: Area | null = null;
 let run = 0;
 /** A finger has the things. Kept here too: asking the UI thread would hold this one up. */
 let carrying = false;
+/** What is in hand came out of this target, which was held open: it goes back in there. */
+let cameOutOf: { id: string; picture: DragBox } | null = null;
 
 /** Everything back in its place, at once. */
 function endSession(): void {
@@ -200,7 +208,7 @@ function finishSession(back: boolean): void {
     setRowStates(session?.items.map((f) => f.key) ?? [], 'back');
   }
   // The new count rolls up as the target shuts.
-  setTargetStates(session?.page.map((f) => f.id) ?? [], 'near');
+  setTargetStates([...(session?.page.map((f) => f.id) ?? []), ...(cameOutOf ? [cameOutOf.id] : [])], 'near');
   putDockAway();
   callLanded();
   shutThen(endSession);
@@ -221,11 +229,19 @@ function wayDone(id: number | undefined, way: 'home' | 'in' | 'back' | 'inTile')
   else finishSession(way === 'back');
 }
 
+/** The cards set off to where they were lifted: their rows, or the target that one came out of. */
+function sendHome(): void {
+  if (!cameOutOf) return void runOnUI(startHome)(carryStage());
+  const { id, picture } = cameOutOf;
+  setTargetStates([id], 'taking');
+  runOnUI(startFlight)(carryStage(), `p:${id}`, openPicture(`p:${id}`, picture), 0);
+}
+
 /** Puts the things back where they were lifted: they go nowhere. */
 function takeHome(): void {
   carrying = false;
   putStripAway();
-  runOnUI(startHome)(carryStage());
+  sendHome();
   putDockAway();
 }
 
@@ -274,6 +290,7 @@ function pageOf(at: Area, keys?: string[]): { targets: PageTarget[]; around: Dra
 
 function begin(at: Area, items: CarriedItem[], dock: CarryDock | null, page: PageTarget[], strip: CarrySession<CarryTile>['strip'] = null): void {
   if (getSession()) endSession();
+  cameOutOf = null;
   const stage = carryStage();
   const lead = items.find((f) => f.box)?.box ?? { x: 0, y: 0, w: 0, h: 0 };
   const homes = items.slice(0, CARRY_HAND.shown).map((f) => poseOn(f.box ?? lead));
@@ -336,6 +353,197 @@ export function flyBackOut(keys: readonly string[], targetId: string): void {
   setTimeout(() => go(4), LAID_OUT_MS);
 }
 
+// ── In the hand ─────────────────────────────────────────────────────────────
+
+/** Picks up the thing or target of `key`, with every ticked one. `from` is the open target it was lying in, and where. */
+function carry(at: Area, key: string, from?: { id: string; picture: DragBox; box: DragBox }): void {
+  area = at;
+  const { source, still, top } = at;
+  const stage = carryStage();
+  const own = itemsOf(at, source.held(key));
+  const items = own.map((f) => (from && f.key === key ? { ...f, box: from.box } : f));
+  if (items.length === 0) return;
+  const keys = items.map((f) => f.key);
+  const { targets, around } = pageOf(at, keys);
+  const { width, height } = Dimensions.get('window');
+  const dock = targets.length > 0 && targetsSeen(around, height) ? null : source.dock(keys);
+  // The dock comes up where the keyboard is.
+  if (dock) Keyboard.dismiss();
+  begin(at, items, dock, targets, dropStrip(source.tiles(keys), { left: 0, width, top }));
+  if (from && items.length === 1) cameOutOf = from;
+  // With other ticked things in the hand, each goes to its own row, or to where the target is.
+  else if (from) stage.homes.value = own.slice(0, CARRY_HAND.shown).map((f) => poseOn(f.box ?? from.picture));
+  setRowStates(keys, 'gone');
+  if (dock) stage.barAway.value = withSpring(1, TABS_OUT);
+  stage.lift.value = 0;
+  stage.lift.value = still ? 1 : withSpring(1, LIFT);
+  stage.phase.value = CARRY_PHASE.carry;
+  carrying = true;
+}
+
+/** The finger lets go of what it carries. False when that was over nothing, so it goes home. */
+function drop({ source, still }: Area, under: string | null, x: number, y: number, dropped: boolean): boolean {
+  const session = getSession();
+  if (!session) return false;
+  const stage = carryStage();
+  const keys = session.items.map((f) => f.key);
+  const over = under ?? quickDropAt({ x, y }, { page: placesOf(session.page), docked: !!session.dock, mouse: false }, Dimensions.get('window').height);
+  const tileId = dropped ? dropTileOf(over) : null;
+  const place = session.strip?.places.find((p) => p.id === over);
+  if (tileId && place) {
+    carrying = false;
+    putStripAway();
+    const home = untilLanded();
+    if (still) endSession();
+    else if (session.strip?.tiles.find((t) => t.id === tileId)?.end === 'tile') runOnUI(startIntoTile)(stage, place);
+    else sendHome();
+    putDockAway();
+    source.onTile(keys, tileId, home);
+    return true;
+  }
+  if (dropped && over) {
+    const id = over.slice(2);
+    carrying = false;
+    putStripAway();
+    setTargetStates([id], 'taking');
+    const landed = untilLanded();
+    if (still) endSession();
+    else runOnUI(flyTo)(stage, over, picturesOf(session.page), session.dock?.targets.map((f) => f.id) ?? [], session.dock?.inner ?? false);
+    source.onDrop(keys, id, landed);
+    return true;
+  }
+  takeHome();
+  return false;
+}
+
+// ── A target that is held open ──────────────────────────────────────────────
+
+function closeInside(at: Area | null, how: 'back' | 'taken' = 'back', out?: string): boolean {
+  peekStage().open.value = null;
+  peekStage().under.value = null;
+  return lookInside.close(at?.still ? 'now' : how, out);
+}
+
+const keyOfCard = (card: number | null): string | undefined => (card === null ? undefined : lookInside.session()?.items[card]?.key);
+
+/** Opens one of the things in the open target. Not twice, for two quick taps. */
+function openFromInside(at: Area, key: string): void {
+  if (!closeInside(at)) return;
+  haptics.select();
+  at.source.onOpen(key);
+}
+
+/** Takes a card out of the fan, or the target itself, into the hand. */
+function takeFromInside(at: Area, part: number | 'target'): void {
+  const session = lookInside.session();
+  if (!session || session.away) return;
+  const { target, picture, fan } = session;
+  const key = part === 'target' ? session.key : session.items[part]?.key;
+  if (!key || !at.source.item(key)) return;
+  haptics.select();
+  if (part === 'target') {
+    closeInside(at, 'taken');
+    carry(at, key);
+    return;
+  }
+  const { width: w, height: h } = LOOK_INSIDE.card;
+  const { x, y } = fan.to[part];
+  closeInside(at, 'back', key);
+  carry(at, key, { id: target.id, picture, box: { x: x - w / 2, y: y - h / 2, w, h } });
+}
+
+/** Takes the touches while an open target waits. The view stays until its finger lifts, also with the fan long gone: the gesture lives on it. */
+function InsideHand() {
+  const session = lookInside.useSession();
+  const [down, setDown] = React.useState(false);
+  return session?.waits || down ? <InsideTouch session={session} onDown={setDown} /> : null;
+}
+
+function InsideTouch({ session, onDown }: { session: LookInsideSession | null; onDown: (down: boolean) => void }) {
+  const [stage] = React.useState(carryStage);
+  const [{ open, under }] = React.useState(peekStage);
+  const fn = useStableFns();
+  /** What the finger landed on, until it is taken. */
+  const part = useSharedValue<ReturnType<typeof peekPartAt>>(null);
+  const start = useSharedValue({ x: 0, y: 0 });
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  // The newest listener is asked first. The page may add its own again as it draws, and the session changes then.
+  React.useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => closeInside(area));
+    return () => sub.remove();
+  }, [session]);
+  const take = fn('take', (on: number | 'target') => {
+    clearTimeout(timer.current);
+    if (area && !carrying) takeFromInside(area, on);
+  });
+  const press = fn('press', (on: ReturnType<typeof peekPartAt>) => {
+    clearTimeout(timer.current);
+    // A second quick tap, when the first one has closed it: this view is on its way out.
+    if (!lookInside.session()?.waits) return;
+    onDown(true);
+    if (on !== null) timer.current = setTimeout(take, HOLD_MS, on);
+  });
+  const lift = fn('lift', (on: ReturnType<typeof peekPartAt>, moved: number, place: string | null, x: number, y: number, dropped: boolean) => {
+    clearTimeout(timer.current);
+    onDown(false);
+    if (!area) return;
+    // Held and let go in place: the card lies over other targets there, and is not meant for them.
+    if (carrying) drop(area, place, x, y, dropped && moved > LOOK_INSIDE.slidePx);
+    else if (!dropped) return;
+    else if (on === null) closeInside(area);
+    else if (moved > LOOK_INSIDE.slidePx) return;
+    else if (on !== 'target') {
+      const key = keyOfCard(on);
+      if (key) openFromInside(area, key);
+    } else {
+      const key = lookInside.session()?.key;
+      if (closeInside(area, 'taken') && key) area.source.onOpen(key);
+    }
+  });
+  const touch = React.useMemo(() => {
+    const up = (dropped: boolean) => () => {
+      'worklet';
+      under.value = null;
+      runOnJS(lift)(part.value, stage.moved.value, stage.over.value, stage.x.value, stage.y.value, dropped);
+    };
+    return Gesture.Pan()
+      .manualActivation(true)
+      .maxPointers(1)
+      .onTouchesDown((e) => {
+        'worklet';
+        const at = e.allTouches[0];
+        if (!at || e.numberOfTouches > 1) return;
+        stage.x.value = at.absoluteX;
+        stage.y.value = at.absoluteY;
+        stage.lastX.value = at.absoluteX;
+        stage.moved.value = 0;
+        start.value = { x: at.absoluteX, y: at.absoluteY };
+        const on = open.value && peekPartAt(open.value.to, open.value.card, at.absoluteX, at.absoluteY);
+        part.value = on;
+        under.value = typeof on === 'number' ? on : null;
+        runOnJS(press)(on);
+      })
+      .onTouchesMove((e) => {
+        'worklet';
+        const at = e.allTouches[0];
+        if (!at) return;
+        const before = stage.moved.value;
+        stage.x.value = at.absoluteX;
+        stage.y.value = at.absoluteY;
+        stage.moved.value = Math.max(before, Math.hypot(at.absoluteX - start.value.x, at.absoluteY - start.value.y));
+        if (part.value !== null && before <= LOOK_INSIDE.slidePx && stage.moved.value > LOOK_INSIDE.slidePx) runOnJS(take)(part.value);
+      })
+      .onTouchesUp(up(true))
+      .onTouchesCancelled(up(false));
+  }, [stage, open, under, part, start, take, press, lift]);
+  return (
+    <GestureDetector gesture={touch}>
+      <View collapsable={false} style={FILL} />
+    </GestureDetector>
+  );
+}
+
 // ── The area ────────────────────────────────────────────────────────────────
 
 type Held = NonNullable<ReturnType<CarrySource['at']>>;
@@ -357,17 +565,26 @@ export function CarryArea({ source, children }: { source: CarrySource; children:
   /** The foot of the page's folded bar, which lies over the list once it scrolls (PageHead). */
   const headBar = top + PAGE_HEAD.barPx;
   const box = React.useRef<View>(null);
-  const [here] = React.useState((): Area => ({ source, x: 0, y: 0, sectionId, still, awake }));
-  Object.assign(here, { source, sectionId, still, awake });
+  const [here] = React.useState((): Area => ({ source, x: 0, y: 0, top, sectionId, still, awake }));
+  Object.assign(here, { source, top, sectionId, still, awake });
   React.useEffect(() => {
     if (!carrying) return undefined;
     // The list lays its rows out first.
     const later = setTimeout(() => lookAgain(here), LAID_OUT_MS);
     return () => clearTimeout(later);
   }, [here, source]);
+  React.useEffect(() => {
+    const session = lookInside.session();
+    if (area !== here || !session?.waits) return;
+    // The page went on to a list without this target, or only drew itself again.
+    if (source.look(session.target.id)) lookInside.wait();
+    else lookInside.close('now');
+  }, [here, source]);
   // The page that is on the screen has it: the tabs keep their pages mounted, so the one opened last is not always the one in sight.
   React.useEffect(() => {
     if (awake) area = here;
+    // The page or the app went away with a target held open.
+    else if (area === here) lookInside.close('now');
   }, [awake, here]);
   React.useEffect(() => {
     return () => {
@@ -378,7 +595,7 @@ export function CarryArea({ source, children }: { source: CarrySource; children:
     };
   }, [here]);
 
-  const peeking = useSharedValue(false);
+  const [{ open, under }] = React.useState(peekStage);
   const on = React.useRef<Held | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopTimer = () => {
@@ -414,81 +631,37 @@ export function CarryArea({ source, children }: { source: CarrySource; children:
     if (!at) return;
     haptics.commit();
     if ('hold' in at) at.hold();
-    else if ('item' in at) carry(at.item);
+    else if ('item' in at) carry(here, at.item);
     else {
       const inside = source.look(at.target);
       if (!inside) return;
       const picture = shift(here, inside.picture);
+      const card = shift(here, inside.card);
+      const fan = peekFan(picture, Math.max(1, inside.items.length), { width: Dimensions.get('window').width, top });
+      area = here;
       setRowStates([at.key], null);
-      lookInside.open({ target: inside.target, picture, items: inside.items, line: inside.line, fan: peekFan(picture, Math.max(1, inside.items.length), { width: Dimensions.get('window').width, top }) });
-      peeking.value = true;
+      lookInside.open({ target: inside.target, key: at.key, picture, card, items: inside.items, line: inside.line, fan });
+      under.value = null;
+      // The one card of an empty target opens nothing.
+      open.value = { to: inside.items.length > 0 ? fan.to : [], card };
     }
   });
-  // The finger moved on with a target held open: the target itself comes along.
-  const pickUp = fn('pickUp', () => {
-    const at = on.current;
-    if (!at || !('target' in at) || !source.item(at.key)) return;
-    if (!lookInside.close('taken')) return;
-    haptics.select();
-    carry(at.key);
-  });
-  const carry = (key: string) => {
-    area = here;
-    const items = itemsOf(here, source.held(key));
-    if (items.length === 0) return;
-    const keys = items.map((f) => f.key);
-    const { targets, around } = pageOf(here, keys);
-    const { width, height } = Dimensions.get('window');
-    const dock = targets.length > 0 && targetsSeen(around, height) ? null : source.dock(keys);
-    // The dock comes up where the keyboard is.
-    if (dock) Keyboard.dismiss();
-    begin(here, items, dock, targets, dropStrip(source.tiles(keys), { left: 0, width, top }));
-    setRowStates(keys, 'gone');
-    if (dock) stage.barAway.value = withSpring(1, TABS_OUT);
-    stage.lift.value = 0;
-    stage.lift.value = still ? 1 : withSpring(1, LIFT);
-    stage.phase.value = CARRY_PHASE.carry;
-    carrying = true;
-  };
-  const letGo = fn('letGo', (under: string | null, x: number, y: number, moved: number, dropped: boolean) => {
+  const letGo = fn('letGo', (under: string | null, x: number, y: number, moved: number, dropped: boolean, card: number | null) => {
     stopTimer();
     const at = on.current;
     on.current = null;
-    const session = getSession();
-    lookInside.close(still ? 'now' : 'back');
-    if (!session) {
-      const key = at && heldKey(at);
-      if (key) setRowStates([key], null);
+    if (carrying) {
+      if (!drop(here, under, x, y, dropped) && dropped && at && 'item' in at && moved < CARRY_HAND.stillPx) source.onMenu(at.item);
       return;
     }
-    if (!carrying) return;
-    const keys = session.items.map((f) => f.key);
-    const over = under ?? quickDropAt({ x, y }, { page: placesOf(session.page), docked: !!session.dock, mouse: false }, Dimensions.get('window').height);
-    const tileId = dropped ? dropTileOf(over) : null;
-    const place = session.strip?.places.find((p) => p.id === over);
-    if (tileId && place) {
-      carrying = false;
-      putStripAway();
-      const home = untilLanded();
-      if (still) endSession();
-      else runOnUI(session.strip?.tiles.find((t) => t.id === tileId)?.end === 'tile' ? startIntoTile : startHome)(stage, place);
-      putDockAway();
-      source.onTile(keys, tileId, home);
+    if (at && 'target' in at && lookInside.session()?.away === null) {
+      const key = dropped ? keyOfCard(card) : undefined;
+      if (key) openFromInside(here, key);
+      else lookInside.wait();
       return;
     }
-    if (dropped && over) {
-      const id = over.slice(2);
-      carrying = false;
-      putStripAway();
-      setTargetStates([id], 'taking');
-      const landed = untilLanded();
-      if (still) endSession();
-      else runOnUI(flyTo)(stage, over, picturesOf(session.page), session.dock?.targets.map((f) => f.id) ?? [], session.dock?.inner ?? false);
-      source.onDrop(keys, id, landed);
-      return;
-    }
-    takeHome();
-    if (dropped && at && 'item' in at && moved < CARRY_HAND.stillPx) source.onMenu(at.item);
+    const key = at && heldKey(at);
+    if (key && !getSession()) setRowStates([key], null);
   });
 
   const pan = React.useMemo(
@@ -509,7 +682,7 @@ export function CarryArea({ source, children }: { source: CarrySource; children:
           stage.y.value = e.absoluteY;
           stage.lastX.value = e.absoluteX;
           stage.moved.value = 0;
-          peeking.value = false;
+          open.value = null;
           stage.charge.value = 0;
           stage.charge.value = withDelay(TREMBLE_AT_MS, withTiming(1, { duration: HOLD_MS - TREMBLE_AT_MS, easing: Easing.linear }));
           runOnJS(rest)(e.absoluteX, e.absoluteY, e.handlerTag);
@@ -527,19 +700,22 @@ export function CarryArea({ source, children }: { source: CarrySource; children:
           stage.x.value = e.absoluteX;
           stage.y.value = e.absoluteY;
           stage.moved.value = Math.max(stage.moved.value, Math.hypot(e.translationX, e.translationY));
-          if (peeking.value && stage.moved.value > LOOK_INSIDE.leavePx) {
-            peeking.value = false;
-            runOnJS(pickUp)();
-          }
+          // A finger that rests is on the target's own card, also where the fan lies over it.
+          if (!open.value || stage.moved.value <= LOOK_INSIDE.slidePx) return;
+          const part = peekPartAt(open.value.to, open.value.card, e.absoluteX, e.absoluteY);
+          const card = typeof part === 'number' ? part : null;
+          if (card === under.value) return;
+          under.value = card;
+          if (card !== null) runOnJS(tick)();
         })
         .onFinalize((_e, ended) => {
           'worklet';
           cancelAnimation(stage.charge);
           stage.charge.value = 0;
-          peeking.value = false;
-          runOnJS(letGo)(stage.over.value, stage.x.value, stage.y.value, stage.moved.value, ended);
+          runOnJS(letGo)(stage.over.value, stage.x.value, stage.y.value, stage.moved.value, ended, under.value);
+          under.value = null;
         }),
-    [head, headBar, stage, peeking, rest, lift, pickUp, letGo]
+    [head, headBar, stage, open, under, rest, lift, letGo]
   );
   // The held row's own style lives here once, for whichever row is under the finger.
   const { charge, bump } = stage;
@@ -591,7 +767,8 @@ export function CarryHost() {
   const session = useSession();
   return (
     <>
-      <LookInside />
+      <LookInside onOpen={(key) => area && openFromInside(area, key)} />
+      <InsideHand />
       {session && (
         <SectionProvider sectionId={session.sectionId ?? null}>
           <DragLayer key={session.id} />

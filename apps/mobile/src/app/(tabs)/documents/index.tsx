@@ -425,7 +425,7 @@ export default function DocumentsSectionScreen() {
   };
   const strip = useDropStrip({ page, filing, getClient: getCurrentSupabaseClient, remind: reminderLinkOn, share: (doc) => void share(doc) });
   const listHead = useAnimatedRef<Animated.View>();
-  const drag = useFileDrag({ list: listRef, head: listHead, rows: flatData, docs, folders, openId: browsing ? folderId : null, myFiles, filing, strip, onMenu: openDocumentMenu });
+  const drag = useFileDrag({ list: listRef, head: listHead, rows: flatData, docs, folders, openId: browsing ? folderId : null, myFiles, filing, strip, onMenu: openDocumentMenu, onOpen: (doc) => setSheetKey(doc.key), onOpenFolder: setFolderId });
 
   const renderItem = React.useCallback<ListRenderItem<DocRow>>(
     ({ item, index }) => {

@@ -13,7 +13,7 @@ import { ME } from './screen-state';
 import type { AppToastOptions } from '@homeup/core';
 
 type Call = (...args: unknown[]) => unknown;
-const hand = vi.hoisted(() => ({ pan: {} as Record<string, (...args: unknown[]) => unknown>, frame: null as null | ((info: { timeSincePreviousFrame: number }) => void), still: false, passed: [] as unknown[], styles: new Set<() => object>(), wrote: new Set<object>(), read: new Set<object>() }));
+const hand = vi.hoisted(() => ({ pan: {} as Record<string, (...args: unknown[]) => unknown>, touch: {} as Record<string, (...args: unknown[]) => unknown>, frame: null as null | ((info: { timeSincePreviousFrame: number }) => void), still: false, passed: [] as unknown[], styles: new Set<() => object>(), wrote: new Set<object>(), read: new Set<object>() }));
 
 vi.mock('react-native-gesture-handler', async () => {
   const { View } = await import('react-native');
@@ -22,6 +22,8 @@ vi.mock('react-native-gesture-handler', async () => {
       get: (_t, key: string) => (...args: unknown[]) => {
         if (key.startsWith('on') && typeof args[0] === 'function') made[key] = args[0] as Call;
         if (key === 'activateAfterLongPress') hand.pan = made;
+        // The touches over a folder that is held open.
+        if (key === 'manualActivation') hand.touch = made;
         return proxy;
       },
     });
@@ -66,7 +68,7 @@ const { renderScreen } = await import('./render-screen');
 const { lookInside, setAppToast } = await import('@homeup/core');
 const { LIST_STUB } = await import('./flash-list-stub');
 const { CarryHost, ThemeProvider, flyInto, flyBackOut } = await import('@homeup/ui');
-const { carryStage, carryStore } = await import('@homeup/ui/src/lib/carry-stage');
+const { carryStage, carryStore, peekStage } = await import('@homeup/ui/src/lib/carry-stage');
 const { default: Documents } = await import('../app/(tabs)/documents/index');
 
 let redraw = () => {};
@@ -527,27 +529,201 @@ describe('the places at the top (HOUP-1136)', () => {
 
 describe('a folder held on the Documents page (HOUP-1135)', () => {
   const RIGHT = 280;
-  it('shows its newest files while it is held, and nothing opens', async () => {
-    page = await renderScreen(Page, { tables: { documents: [{ ...file('rego', 'Rego'), folder_id: 'car', created_at: '2026-01-01T00:00:00Z' }, { ...file('service', 'Service log'), folder_id: 'old', created_at: '2026-02-01T00:00:00Z' }], document_folders: [folder('tax', 'Tax'), folder('car', 'Car'), folder('old', 'Old cars', 'car')] as never }, modules: ['household', 'documents'] });
+  const car = () => renderScreen(Page, { tables: { documents: [{ ...file('rego', 'Rego'), folder_id: 'car', created_at: '2026-01-01T00:00:00Z' }, { ...file('service', 'Service log'), folder_id: 'old', created_at: '2026-02-01T00:00:00Z' }], document_folders: [folder('tax', 'Tax'), folder('car', 'Car'), folder('old', 'Old cars', 'car')] as never }, modules: ['household', 'documents'] });
+  const files = () => lookInside.session()!.fan.to;
+  const touches = (x: number, y: number) => ({ numberOfTouches: 1, allTouches: [{ absoluteX: x, absoluteY: y }] });
+  const down = (x: number, y: number) => act(() => void hand.touch.onTouchesDown(touches(x, y)));
+  const slide = (x: number, y: number) => act(() => void hand.touch.onTouchesMove(touches(x, y)));
+  const up = () => act(() => void hand.touch.onTouchesUp(touches(0, 0)));
+  const tap = (x: number, y: number) => { down(x, y); up(); };
+  /** Held and let go in place: the files wait. */
+  const openCar = async () => {
+    page = await car();
+    await hold(60, rowY(1));
+    letGo();
+    expect(lookInside.session()).toMatchObject({ waits: true, away: null });
+  };
+
+  it('fans out its newest files, and they stay when the finger lifts', async () => {
+    page = await car();
     expect(page.text()).not.toContain('Service log');
     await hold(60, rowY(1));
     // What is in the folders inside counts too, the newest first.
     expect(lookInside.session()?.items.map((f) => f.title)).toEqual(['Service log', 'Rego']);
+    letGo();
+    await wait(700);
     expect(page.text()).toContain('Service log');
     expect(carryStore.session()).toBeNull();
-    letGo();
+    // A tap beside them folds them back in.
+    tap(380, 780);
     expect(lookInside.session()?.away).toBe('back');
     await wait(700);
     expect(page.text()).not.toContain('Service log');
     expect(page.text()).toContain('Tax');
   });
 
-  it('is picked up when the finger moves on, and goes into another folder', async () => {
+  it('opens the file the finger slides onto and lets go over, and never takes the folder along', async () => {
+    page = await car();
+    await hold(60, rowY(1));
+    move(files()[0].x, files()[0].y);
+    expect(peekStage().under.value).toBe(0);
+    move(files()[1].x, files()[1].y);
+    expect(peekStage().under.value).toBe(1);
+    expect(carryStore.session()).toBeNull();
+    letGo();
+    expect(lookInside.session()?.away).toBe('back');
+    // The sheet of the file that was under the finger.
+    expect(screen.getByLabelText('Open Rego')).toBeTruthy();
+  });
+
+  it('a finger that comes back off the files opens nothing', async () => {
+    page = await car();
+    await hold(60, rowY(1));
+    move(files()[0].x, files()[0].y);
+    move(380, 780);
+    expect(peekStage().under.value).toBeNull();
+    letGo();
+    expect(lookInside.session()).toMatchObject({ waits: true, away: null });
+    expect(screen.queryByLabelText(/^Open /)).toBeNull();
+  });
+
+  it('a tap opens a file, or the folder', async () => {
+    await openCar();
+    tap(files()[0].x, files()[0].y);
+    expect(screen.getByLabelText('Open Service log')).toBeTruthy();
+    page!.unmount();
+    await openCar();
+    const { card } = lookInside.session()!;
+    // Its foot: the first file lies over its top edge.
+    tap(card.x + 4, card.y + card.h - 8);
+    await wait(700);
+    expect(page!.text()).toContain('Old cars');
+    expect(page!.text()).not.toContain('Tax');
+  });
+
+  it('a file is taken out by a drag or a hold, and goes into another folder', async () => {
+    for (const how of ['drag', 'hold']) {
+      await openCar();
+      const at = files()[1];
+      down(at.x, at.y);
+      if (how === 'drag') slide(at.x, at.y - 20);
+      else await wait(450);
+      expect(lookInside.session()).toMatchObject({ away: 'back', out: 'store:rego' });
+      expect(carryStore.session()!.items.map((f) => f.title)).toEqual(['Rego']);
+      // It lifts from where it lay in the fan. Its own folder does not take it.
+      expect(carryStage().homes.value[0]).toMatchObject({ x: at.x, y: at.y });
+      expect(carryStore.session()!.page.map((f) => f.id)).toEqual(['tax']);
+      const tax = carryStore.session()!.page[0].card;
+      // The fan is long gone, and the finger still has the file.
+      await wait(700);
+      expect(lookInside.session()).toBeNull();
+      slide(tax.x + 60, tax.y + 40);
+      frames(3);
+      up();
+      frames(60);
+      await wait(450);
+      expect(carryStore.session()).toBeNull();
+      expect(page!.text()).toContain('Tax1 document');
+      page!.unmount();
+    }
+  });
+
+  it('a file that is let go over nothing flies back into its folder', async () => {
+    await openCar();
+    down(files()[0].x, files()[0].y);
+    slide(200, 700);
+    frames(3);
+    up();
+    expect(carryStage().taking.value).toBe('p:car');
+    frames(60);
+    await wait(450);
+    expect(carryStore.session()).toBeNull();
+    expect(page!.text()).toContain('Car2 documents');
+  });
+
+  it('a file that is held and let go in place goes back, not into the folder behind it', async () => {
+    // Two rows of cards: the fan of a folder in the second row lies over the first.
+    page = await renderScreen(Page, { tables: { documents: [{ ...file('rego', 'Rego'), folder_id: 'f3' }], document_folders: ['f1', 'f2', 'f3', 'f4'].map((id) => folder(id, id.toUpperCase())) as never }, modules: ['household', 'documents'] });
+    await hold(60, rowY(2));
+    letGo();
+    expect(lookInside.session()?.target.id).toBe('f3');
+    const at = files()[0];
+    down(at.x, at.y);
+    await wait(450);
+    expect(carryStore.session()?.items.map((f) => f.title)).toEqual(['Rego']);
+    frames(5);
+    up();
+    expect(carryStage().taking.value).toBe('p:f3');
+    frames(60);
+    await wait(450);
+    expect(page.text()).toContain('F31 document');
+  });
+
+  it('a touch that the phone takes away puts the file back, and leaves nothing over the page', async () => {
+    await openCar();
+    down(files()[0].x, files()[0].y);
+    slide(60, rowY(1) + 12);
+    act(() => void hand.touch.onTouchesCancelled(touches(0, 0)));
+    expect(carryStage().taking.value).toBe('p:car');
+    frames(60);
+    await wait(700);
+    expect(carryStore.session()).toBeNull();
+    // A second quick tap, on a view that is already on its way out, starts nothing.
+    const late = hand.touch;
+    act(() => void late.onTouchesDown(touches(60, 60)));
+    expect(hand.touch).toBe(late);
+  });
+
+  it('with ticked files in the hand, each goes home to its own row', async () => {
+    page = await renderScreen(Page, { tables: { documents: [{ ...file('rego', 'Rego'), folder_id: 'car' }, file('service', 'Service log')], document_folders: [folder('tax', 'Tax'), folder('car', 'Car')] as never }, modules: ['household', 'documents'] });
+    await hold(60, rowY(3));
+    letGo();
+    frames(60);
+    act(() => screen.getByText('Select').click());
+    await wait(20);
+    await hold(60, rowY(1));
+    letGo();
+    // In select mode a tap on a file ticks it.
+    tap(files()[0].x, files()[0].y);
+    expect(page.text()).toContain('2 selected');
+    await wait(700);
+    await hold(60, rowY(1));
+    letGo();
+    const { picture } = lookInside.session()!;
+    down(files()[0].x, files()[0].y);
+    slide(200, 700);
+    expect(carryStore.session()!.items.map((f) => f.title)).toEqual(['Rego', 'Service log']);
+    expect(carryStage().homes.value[0]).toMatchObject({ x: picture.x + picture.w / 2, y: picture.y + picture.h / 2 });
+    up();
+    frames(60);
+    expect(page.text()).toContain('2 selected');
+  });
+
+  it('opens a file with motion turned off', async () => {
+    hand.still = true;
+    page = await car();
+    await hold(60, rowY(1));
+    move(files()[0].x, files()[0].y);
+    letGo();
+    expect(lookInside.session()).toBeNull();
+    expect(screen.getByLabelText('Open Service log')).toBeTruthy();
+  });
+
+  it('Back closes it', async () => {
+    await openCar();
+    act(() => void expect(back()).toBe(true));
+    expect(lookInside.session()?.away).toBe('back');
+  });
+
+  it('is carried itself by a drag while it is open, into another folder', async () => {
     page = await open([folder('tax', 'Tax'), folder('car', 'Car')]);
     await hold(RIGHT, rowY(1));
     expect(lookInside.session()?.target.id).toBe('tax');
     expect(page.text()).toContain('Empty');
-    move(60, rowY(1) + 12);
+    letGo();
+    const { card } = lookInside.session()!;
+    down(card.x + 20, card.y + 20);
+    slide(60, rowY(1) + 12);
     expect(lookInside.session()?.away).toBe('taken');
     const session = carryStore.session()!;
     expect(session.items.map((f) => f.title)).toEqual(['Tax']);
@@ -556,11 +732,13 @@ describe('a folder held on the Documents page (HOUP-1135)', () => {
     expect(session.strip).toBeNull();
     frames(3);
     expect(page.text()).toContain('TaxEmpty');
-    letGo();
-    // Its card leaves the page at once; the count waits for it to land.
-    expect(page.text()).not.toContain('TaxEmpty');
+    up();
+    // Its card stays until it is in: the page must not move under the folder it flies to.
+    frames(3);
+    expect(page.text()).toContain('TaxEmpty');
     frames(60);
     await wait(450);
+    expect(page.text()).not.toContain('TaxEmpty');
     expect(carryStore.session()).toBeNull();
   });
 });

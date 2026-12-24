@@ -42,9 +42,10 @@ let root: Root;
 const source = {
   held: (key: string) => [key],
   item: (key: string) => plant(key),
-  look: (id: string) => ({ target: room(id), items: [plant("moss")], line: "1 plant" }),
+  look: (id: string) => ({ target: room(id), key: `room ${id}`, items: [plant("moss")], line: "1 plant" }),
   canDrop: (keys: readonly string[], into: string | null) => keys[0] !== `room ${into}`,
   onDrop: vi.fn(),
+  onOpen: vi.fn(),
   tiles: () => [{ id: "water", label: "Water it", colour: "blue" as const, Icon: X }],
   onTile: vi.fn(),
   ticked: () => new Set<string>(),

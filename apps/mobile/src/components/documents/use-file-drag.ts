@@ -59,13 +59,22 @@ export interface FileDragOptions extends Omit<DragItemsInput, 'iconOf'> {
   /** Share, Remind me, Just me and Bin (HOUP-1136). */
   strip: DropStripActions;
   onMenu: (doc: UnifiedDocument) => void;
+  /** What a tap on a file does, outside select mode. */
+  onOpen: (doc: UnifiedDocument) => void;
+  onOpenFolder: (id: string) => void;
 }
 
-export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items }: FileDragOptions): CarrySource {
+export function useFileDrag({ list, head, rows, openId, strip, onMenu, onOpen, onOpenFolder, ...items }: FileDragOptions): CarrySource {
   const { pop } = useThemeMaterial();
   const { docs, folders, filing: { select } } = items;
   const { held, item, peek, canDrop, onDrop } = dragItems({ ...items, iconOf: (doc) => DOC_TYPE_GLYPH[doc.docType] ?? FileText });
   const byKey = (key: string) => docs.find((d) => d.key === key);
+
+  /** In select mode every press ticks. */
+  const press = (key: string, then: (doc: UnifiedDocument) => void) => {
+    const doc = byKey(key);
+    if (doc) (select.on ? select.toggle : then)(doc);
+  };
 
   /** Asks the phone once where the rows are, then answers for any of them. */
   const boxes = () => {
@@ -126,7 +135,7 @@ export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items 
     look: (id) => {
       const at = cardsInView().find((c) => c.id === id);
       const inside = at && peek(id);
-      return inside ? { target: folderTarget({ ...inside.folder, id, name: '' }), items: inside.files.map(docFace), line: inside.line, picture: folderCardPictureBox(at.box, pop) } : null;
+      return inside ? { target: folderTarget({ ...inside.folder, id, name: '' }), items: inside.files.map(docFace), line: inside.line, card: at.box, picture: folderCardPictureBox(at.box, pop) } : null;
     },
     page: (keys) => {
       const cards = cardsInView();
@@ -150,11 +159,11 @@ export function useFileDrag({ list, head, rows, openId, strip, onMenu, ...items 
     onDrop,
     tiles: (keys) => strip.offer(keys).map((action) => ({ ...DROP_ACTIONS[action], Icon: DROP_ICONS[action] })),
     onTile: (keys, tile, home) => strip.run(keys, tile as DropAction, home),
-    onMenu: (key) => {
-      const doc = byKey(key);
-      if (!doc) return;
-      if (select.on) select.toggle(doc);
-      else onMenu(doc);
+    onMenu: (key) => press(key, onMenu),
+    onOpen: (key) => {
+      const folder = folderIdOfKey(key);
+      if (folder) onOpenFolder(folder);
+      else press(key, onOpen);
     },
   };
 }

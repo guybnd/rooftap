@@ -55,7 +55,7 @@ const source = {
   at: (_x: number, y: number) => (y >= 400 ? { item: 'fern' } : y >= 200 ? { target: 'porch', key: 'room porch' } : null),
   held: (key: string) => [key],
   item: plant,
-  look: (id: string) => ({ target: room(id), items: [plant('moss')], line: '1 plant', picture: { x: 20, y: 210, w: 40, h: 40 } }),
+  look: (id: string) => ({ target: room(id), items: [plant('moss')], line: '1 plant', card: { x: 16, y: 200, w: 170, h: 60 }, picture: { x: 20, y: 210, w: 40, h: 40 } }),
   page: () => ({ targets: porch ? [{ id: 'porch', card: porch, picture: { ...porch, w: 40, h: 40 } }] : [], around: porch }),
   dock: (): CarryDock => ({ key: 'rooms', targets: [room('attic'), room('porch')], bestId: 'attic', inner: false }),
   inside: () => null,
@@ -63,9 +63,11 @@ const source = {
   tiles: () => [{ id: 'water', label: 'Water it', colour: 'blue' as const, Icon: X }],
   onTile: vi.fn(),
   onMenu: vi.fn(),
+  onOpen: vi.fn(),
 };
 const head = Object.assign(() => null, { current: null }) as never;
 
+const { lookInside } = await import('@homeup/core');
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const event = (x: number, y: number) => ({ handlerTag: 7, absoluteX: x, absoluteY: y, translationX: 0, translationY: 0 });
 const hold = async (y: number) => {
@@ -81,7 +83,7 @@ describe('plants carried into rooms', () => {
   let page: ReturnType<typeof render>;
   beforeEach(() => {
     porch = box(200);
-    for (const fn of [source.onDrop, source.onTile, source.onMenu]) fn.mockReset();
+    for (const fn of [source.onOpen, source.onDrop, source.onTile, source.onMenu]) fn.mockReset();
     page = render(
       <>
         <CarryArea source={{ ...source, head }}>
@@ -122,10 +124,13 @@ describe('plants carried into rooms', () => {
     expect(source.onTile).toHaveBeenCalledWith(['fern'], 'water', expect.any(Promise));
   });
 
-  it('a room that is held shows what is in it', async () => {
+  it('a room that is held shows what is in it, and the page opens the one the finger lets go over', async () => {
     await hold(230);
     expect(screen.getByText('The moss')).toBeTruthy();
+    const { x, y } = lookInside.session()!.fan.to[0];
+    move(x, y);
     letGo();
+    expect(source.onOpen).toHaveBeenCalledWith('moss');
     expect(source.onDrop).not.toHaveBeenCalled();
   });
 });

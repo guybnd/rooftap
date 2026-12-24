@@ -353,7 +353,9 @@ export function useDocumentFiling(opts: DocumentFilingOptions) {
     // One whose row and folder are both in view flies there instead.
     const landed = given ?? (rowKey && destination ? (opts.flight?.out([rowKey], destination) ?? null) : null);
     if (landed && rowKey) {
-      applyMove(target, destination);
+      // A folder that leaves the page moves the cards after it up, also the one it flies to. So it leaves once it is in.
+      if (target.kind === 'folder') void landed.then(() => applyMove(target, destination));
+      else applyMove(target, destination);
       say(landed);
       return;
     }

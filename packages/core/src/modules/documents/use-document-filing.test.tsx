@@ -248,6 +248,18 @@ describe('files that fly into a folder in view (HOUP-1130)', () => {
     expect(toasts.map((t) => t.text)).toEqual(['Moved to Folder home']);
   });
 
+  it('a carried folder leaves the page once it is in, so the card it flies to stays where it is', async () => {
+    const { r, filing } = open({ docs: [], folders: [folder('home'), folder('tax')], flight: flight() });
+    const parent = () => r.result.current.folders.find((x) => x.id === 'tax')?.parent_id ?? null;
+    let land = () => {};
+    act(() => filing().dropFolder('tax', 'home', new Promise<void>((done) => (land = done))));
+    await settle();
+    expect(parent()).toBeNull();
+    land();
+    await settle();
+    expect(parent()).toBe('home');
+  });
+
   it('ticks set in one go start the selecting, and none ends it', () => {
     const { filing } = open({ docs: [doc('a'), doc('b')], folders: [] });
     act(() => filing().select.set(['store:a', 'store:b']));

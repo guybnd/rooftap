@@ -2,9 +2,10 @@
 
 // Hold a target to look inside (HOUP-1135, HOUP-1196, Guy's pick x3 of Dec 23
 // 2026): it opens and up to four of the things in it fan out over the dimmed
-// page while the finger is down. Let go and they fold back in. The numbers are
-// the pick page's own. Each app only draws them (ui and web `LookInside`), and
-// a page says what is in it.
+// page. Slide onto one and let go to open it. Let go anywhere else and they stay
+// (HOUP-1199): a tap opens one, a drag takes one out or takes the target itself,
+// and a tap beside them folds them back in. The numbers are the pick page's own.
+// Each app only draws them (ui and web `LookInside`), and a page says what is in it.
 import { useSyncExternalStore } from 'react';
 import { popSpring } from '../pop-motion';
 import type { DragBox } from './carry';
@@ -28,10 +29,12 @@ export const LOOK_INSIDE = {
   /** A card leaves the target this small. */
   from: 0.2,
   scrim: { light: 'rgba(22,22,22,0.4)', dark: 'rgba(4,0,10,0.62)', opacity: 0.75, inMs: 160, outMs: 200 },
-  /** All of it is gone this long after the finger lifts. */
+  /** All of it is gone this long after it starts to close. */
   goneMs: 640,
-  /** Move this far with the finger down and the target itself is picked up. */
-  leavePx: 14,
+  /** Less than this is a finger that rests or taps. More slides onto a card, or drags what it landed on. */
+  slidePx: 14,
+  /** The card under the finger: how much bigger, and how strong its tint. */
+  under: { grow: 0.05, tint: 0.16, ms: 120 },
 } as const;
 
 /** Where the cards come out of, and where the middle of each one stands. */
@@ -62,18 +65,40 @@ export function peekPose(from: PeekFan['from'], to: PeekFan['to'][number], v: nu
   return { x: from.x + (to.x - from.x) * v, y: from.y + (to.y - from.y) * v, lean: to.lean * v, scale: small + (1 - small) * v, opacity: Math.min(1, Math.max(0, v * 3)) };
 }
 
+const inBox = (box: DragBox, x: number, y: number) => {
+  'worklet';
+  return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+};
+
+/** What is under a point while a target is open: a card of the fan by its number, the target itself, or neither. The cards lie on top, and there is no gap from one to the next. */
+export function peekPartAt(to: PeekFan['to'], target: DragBox, x: number, y: number): number | 'target' | null {
+  'worklet';
+  const { card, step } = LOOK_INSIDE;
+  const at = to.findIndex((c) => inBox({ x: c.x - card.width / 2, y: c.y - step / 2, w: card.width, h: step }, x, y));
+  if (at >= 0) return at;
+  return inBox(target, x, y) ? 'target' : null;
+}
+
 /** What is shown now. */
 export interface LookInsideSession {
   id: number;
   target: CarryTarget;
   picture: DragBox;
+  /** All of the target on the page: a drag that starts here takes the target. */
+  card: DragBox;
+  /** The target's own key. */
+  key: string;
   /** What is in it, the first one nearest the target. */
   items: Omit<CarryFace, 'sheet'>[];
   /** What the one card says when there is nothing in it ("Empty", "2 folders"). */
   line: string;
   fan: PeekFan;
-  /** `back`: the finger is up and everything goes back in. `taken`: the target itself was picked up. */
+  /** The finger is up and nothing was picked yet: the cards wait for a tap or a drag. */
+  waits: boolean;
+  /** `back`: everything goes back in. `taken`: the target itself was picked up. */
   away: 'back' | 'taken' | null;
+  /** The one that was taken out: it is in the hand now, and the others go back in. */
+  out: string | null;
 }
 
 export function createLookInsideStore() {
@@ -96,17 +121,21 @@ export function createLookInsideStore() {
   const get = () => session;
   return {
     session: get,
-    open(next: Omit<LookInsideSession, 'id' | 'away'>): void {
+    open(next: Omit<LookInsideSession, 'id' | 'waits' | 'away' | 'out'>): void {
       stop();
-      set({ ...next, id: ++run, away: null });
+      set({ ...next, id: ++run, waits: false, away: null, out: null });
     },
-    /** Folds it back in, or `now` with no motion. False when nothing is open. */
-    close(how: 'back' | 'taken' | 'now' = 'back'): boolean {
+    /** The finger is up with nothing picked: it stays open. */
+    wait(): void {
+      if (session && !session.away) set({ ...session, waits: true });
+    },
+    /** Folds it back in, or `now` with no motion. `out` is the thing that was taken out of it. False when nothing is open. */
+    close(how: 'back' | 'taken' | 'now' = 'back', out: string | null = null): boolean {
       if (!session || session.away) return false;
       stop();
       if (how === 'now') set(null);
       else {
-        set({ ...session, away: how });
+        set({ ...session, waits: false, away: how, out });
         timer = setTimeout(() => set(null), LOOK_INSIDE.goneMs);
       }
       return true;

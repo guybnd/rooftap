@@ -1,12 +1,13 @@
 // Hold a target to look inside (HOUP-1135, HOUP-1196, Guy's pick x3 of Dec 23
-// 2026): the page dims, the target opens and what is in it fans out while the
-// finger is down. CarryArea (carry.tsx) opens and closes it, CarryHost draws
-// this over the app, and nothing at rest. The numbers and sums are core's
+// 2026): the page dims, the target opens and what is in it fans out. The card
+// under the finger stands out. CarryArea (carry.tsx) opens and closes it and has
+// every touch, CarryHost draws this over the app, and nothing at rest. The numbers and sums are core's
 // look-inside.ts. Web twin: apps/web components/ui/look-inside.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { CARRY_FLIGHT, LOOK_INSIDE, CARRY_PIVOT, lookInside, gulpAt, peekPose, springPhysics, type LookInsideSession, type PeekFan } from '@homeup/core';
+import { peekStage } from '../lib/carry-stage';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { CARRY_CARD_CORNERS, CarryCardFace, useFloatStyle } from './carry-dock';
 import { Text } from './text';
@@ -15,14 +16,16 @@ const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as c
 const IN = springPhysics(LOOK_INSIDE.in);
 const OUT = springPhysics(LOOK_INSIDE.out);
 const EASE_OUT = Easing.out(Easing.quad);
+const ACTIVATE = [{ name: 'activate' }];
 
-export function LookInside() {
+/** `onOpen`: a screen reader opened a card of the fan. */
+export function LookInside({ onOpen }: { onOpen: (key: string) => void }) {
   const session = lookInside.useSession();
-  return session && <PeekLayer key={session.id} session={session} />;
+  return session && <PeekLayer key={session.id} session={session} onOpen={onOpen} />;
 }
 
-function PeekLayer({ session }: { session: LookInsideSession }) {
-  const { target, picture, items, line, fan, away } = session;
+function PeekLayer({ session, onOpen }: { session: LookInsideSession; onOpen: (key: string) => void }) {
+  const { target, picture, items, line, fan, waits, away, out } = session;
   const { scheme } = useThemeMaterial();
   const { scrim } = LOOK_INSIDE;
   const dim = useSharedValue(0);
@@ -37,7 +40,7 @@ function PeekLayer({ session }: { session: LookInsideSession }) {
     return { transform: [{ scaleX: x }, { scaleY: y }] };
   });
   return (
-    <View pointerEvents="none" style={FILL} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View pointerEvents="none" style={FILL} accessibilityElementsHidden={!waits} importantForAccessibility={waits ? 'auto' : 'no-hide-descendants'}>
       <Animated.View style={[FILL, { backgroundColor: scheme === 'dark' ? scrim.dark : scrim.light }, shade]} />
       {/* A target that was picked up is in the hand now. */}
       {away !== 'taken' && (
@@ -45,14 +48,15 @@ function PeekLayer({ session }: { session: LookInsideSession }) {
           {target.picture({ place: `k:${target.id}`, size: picture.w, open: !away })}
         </Animated.View>
       )}
-      {/* The first card is drawn last, on top. */}
-      {fan.to.map((_, i) => fan.to.length - 1 - i).map((i) => <PeekCard key={i} index={i} fan={fan} item={items[i]} line={line} away={!!away} />)}
+      {/* The first card is drawn last, on top. One that was taken out is in the hand. */}
+      {fan.to.map((_, i) => fan.to.length - 1 - i).map((i) => (out && items[i]?.key === out ? null : <PeekCard key={i} index={i} fan={fan} item={items[i]} line={line} away={!!away} onOpen={onOpen} />))}
     </View>
   );
 }
 
-function PeekCard({ index, fan, item, line, away }: { index: number; fan: PeekFan; item: LookInsideSession['items'][number] | undefined; line: string; away: boolean }) {
-  const { card, staggerMs } = LOOK_INSIDE;
+function PeekCard({ index, fan, item, line, away, onOpen }: { index: number; fan: PeekFan; item: LookInsideSession['items'][number] | undefined; line: string; away: boolean; onOpen: (key: string) => void }) {
+  const { card, staggerMs, under: mark } = LOOK_INSIDE;
+  const [{ under }] = React.useState(peekStage);
   const float = useFloatStyle(CARRY_CARD_CORNERS);
   const v = useSharedValue(0);
   React.useEffect(() => {
@@ -60,14 +64,23 @@ function PeekCard({ index, fan, item, line, away }: { index: number; fan: PeekFa
   }, [away, index, staggerMs, v]);
   const { from } = fan;
   const to = fan.to[index];
+  const on = useDerivedValue(() => withTiming(under.value === index ? 1 : 0, { duration: mark.ms, easing: EASE_OUT }), [index]);
   const move = useAnimatedStyle(() => {
     const pose = peekPose(from, to, v.value);
-    return { opacity: pose.opacity, transform: [{ translateX: pose.x }, { translateY: pose.y }, { rotate: `${pose.lean}deg` }, { scale: pose.scale }] };
+    return { opacity: pose.opacity, transform: [{ translateX: pose.x }, { translateY: pose.y }, { rotate: `${pose.lean}deg` }, { scale: pose.scale * (1 + mark.grow * on.value) }] };
   }, [from, to]);
+  const tint = useAnimatedStyle(() => ({ opacity: mark.tint * on.value }));
   return (
-    <Animated.View className={float.className} style={[float.style, { position: 'absolute', left: -card.width / 2, top: -card.height / 2, width: card.width, height: card.height }, move]}>
+    <Animated.View
+      {...(item && { accessible: true, accessibilityRole: 'button' as const, accessibilityLabel: item.title, accessibilityActions: ACTIVATE, onAccessibilityAction: () => onOpen(item.key) })}
+      className={float.className}
+      style={[float.style, { position: 'absolute', left: -card.width / 2, top: -card.height / 2, width: card.width, height: card.height }, move]}
+    >
       {item ? (
-        <CarryCardFace item={item} />
+        <>
+          <Animated.View className="bg-primary" style={[FILL, CARRY_CARD_CORNERS, tint]} />
+          <CarryCardFace item={item} />
+        </>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Text className="text-muted-foreground" style={{ fontSize: 14 }}>

@@ -3553,6 +3553,11 @@ html:not([data-layout="classic"]) .desk-classic {
 [data-dragging="items"], [data-dragging="items"] * { cursor: grabbing !important; }
 .carry-card { background: var(--card); border: 1px solid var(--border); box-shadow: var(--card-shadow); }
 [data-look] .carry-card { background: var(--look-panel); border: 2.5px solid var(--look-ink); }
+/* A card of a target that is held open, under the mouse or the finger (components/ui/look-inside.tsx, which has the numbers). */
+.peek-card { transition: scale var(--under-ms); }
+.peek-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--primary); opacity: 0; transition: opacity var(--under-ms); }
+.peek-card:is([data-under], :hover, :focus-visible) { scale: var(--under-grow); }
+.peek-card:is([data-under], :hover, :focus-visible)::before { opacity: var(--under-tint); }
 .carry-badge { background: var(--primary); color: var(--primary-foreground); transition: opacity 140ms cubic-bezier(0.5, 1, 0.89, 1); }
 [data-off] > .carry-badge { opacity: 0; }
 /* A bright sticker in the look's main colour: how many are carried, and "Ask Rooftap" under a search (components/ui/ask-row.tsx). */

@@ -248,7 +248,7 @@ function DocumentsView() {
   const strip = useDropStrip({ page, filing, getClient: createClient, remind: reminderLinkOn, share: shareDroppedDocument });
   // The file that is open, by list key: in the wide explorer's preview pane, else in a sheet.
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const drag = useFileDrag({ docs, folders, myFiles, filing, strip, openKey: activeKey });
+  const drag = useFileDrag({ docs, folders, myFiles, filing, strip, openKey: activeKey, onOpen: setActiveKey, onOpenFolder: (id) => (wide ? openInTree : setFolderId)(id) });
   // Tidy (HOUP-1133): the chip over the files, and the list of what it changed.
   const tidy = useTidy({ api, getClient: createClient, groupId, rows: nativeDocs, folders, folderId, filing });
   const [tidyingId, setTidyingId] = useState<string | null>(null);

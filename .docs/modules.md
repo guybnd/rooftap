@@ -509,7 +509,8 @@ To carry things on a page:
 2. Return each thing as a `CarryFace`: a key, a title, the tile on its card (`lead`), and the sheet of paper that flies in (`sheet`, drawn with `SheetOfPaper`).
 3. Draw each target as two halves with `OpeningPicture`, so that its front can open. Give it 62 of height for every 76 of width, because the dock and the dust are cut for that.
 4. On the phone, put `useCarriedRowStyle` on the moving view of each row. On the web, put `dragItem`, `dragTarget` and `dropPlace` on the rows and targets.
-5. Save at once in `onDrop`. `TargetLine` and `TargetPicture` keep the old count until the things are in. `landed` resolves at that moment, so show the Undo message then.
+5. Return what a held target shows from `look`, and open a thing or a target by its key in `onOpen`. The parts do the rest: a finger that slides onto a card and lets go opens it, and a finger that lets go beside the cards leaves them open for a tap or a drag. A target is dragged while it is open.
+6. Save at once in `onDrop`. `TargetLine` and `TargetPicture` keep the old count until the things are in. `landed` resolves at that moment, so show the Undo message then.
 
 `use-file-drag.ts` in each app is the example for Documents. `carry-any-page.test.tsx` (web) and `carry-any-page.screen.test.tsx` (phone) show the smallest page, with plants and rooms.
 

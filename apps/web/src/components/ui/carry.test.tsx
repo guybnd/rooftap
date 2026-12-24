@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { carryStore } from "@/lib/carry-stage";
+import { carryStage, carryStore } from "@/lib/carry-stage";
 
 vi.mock("@/components/theme-provider", () => ({ useTheme: () => ({ theme: "pop-day" }) }));
 
@@ -106,11 +106,12 @@ beforeEach(async () => {
     item: vi.fn((key: string) => docFace(key.startsWith("folder:") ? { key, title: key, folder: { icon: "tax", colour: "lemon", filled: false } } : { key, title: key, Icon: () => null, hue: "slate" })),
     look: vi.fn((id: string) =>
       id === "tax"
-        ? { target: folderTarget({ id, icon: "tax", colour: "lemon", filled: true }), items: [docFace({ key: "x", title: "Tax return", Icon: () => null, hue: "slate" })], line: "1 document" }
-        : { target: folderTarget({ id, icon: "car", colour: "pink", filled: false }), items: [], line: "Empty" }
+        ? { target: folderTarget({ id, icon: "tax", colour: "lemon", filled: true }), key: `folder:${id}`, items: [docFace({ key: "x", title: "Tax return", Icon: () => null, hue: "slate" })], line: "1 document" }
+        : { target: folderTarget({ id, icon: "car", colour: "pink", filled: false }), key: `folder:${id}`, items: [], line: "Empty" }
     ),
     canDrop: vi.fn((keys: readonly string[], into: string | null) => keys[0] !== `folder:${into}`),
     onDrop: vi.fn(),
+    onOpen: vi.fn(),
     tiles: vi.fn((keys: string[]) => (keys[0].startsWith("folder:") ? [] : [DROP_ACTIONS.share, DROP_ACTIONS.bin].map((t) => ({ ...t, Icon: X })))),
     onTile: vi.fn(),
     ticked: vi.fn(() => ticked),
@@ -433,7 +434,19 @@ describe("a folder that is held (HOUP-1135)", () => {
   const shown = () => document.querySelector("[data-look-inside]")?.textContent ?? null;
   const press = (pointerType: string) => send("pointerdown", at("#card-tax"), 400, 230, { pointerType });
 
-  it("shows what is inside while the press lasts, by finger or mouse, and is not opened by it", async () => {
+  const fan = () => lookInside.session()!.fan.to;
+  const fileCard = () => document.querySelector<HTMLElement>("[data-peek-card='0']")!;
+  /** Held and let go in place: what is inside waits. */
+  const openTax = async (pointerType = "mouse") => {
+    await press(pointerType);
+    await wait(450);
+    await send("pointerup", window, 400, 230, { pointerType });
+    await send("click", at("#card-tax"), 400, 230);
+    expect(lookInside.session()).toMatchObject({ waits: true, away: null });
+    await wait(100);
+  };
+
+  it("shows what is inside, by finger or mouse, keeps it when the press ends, and is not opened by it", async () => {
     for (const pointerType of ["touch", "mouse"]) {
       await press(pointerType);
       await wait(300);
@@ -442,16 +455,118 @@ describe("a folder that is held (HOUP-1135)", () => {
       expect(shown()).toBe("Tax return");
       await send("pointerup", window, 400, 230, { pointerType });
       await send("click", at("#card-tax"), 400, 230);
+      await wait(700);
+      expect(shown()).toBe("Tax return");
+      // A click beside it folds it back in.
+      await send("click", document.querySelector("[data-look-inside]")!, 900, 700);
       expect(lookInside.session()?.away).toBe("back");
       await wait(700);
       expect(shown()).toBeNull();
     }
     expect(click).not.toHaveBeenCalled();
+    expect(source.onOpen).not.toHaveBeenCalled();
     // A plain click still opens it.
     await press("mouse");
     await send("pointerup", window, 400, 230);
     await send("click", at("#card-tax"), 400, 230);
     expect(click).toHaveBeenCalledWith("folder:tax");
+  });
+
+  it("opens the file the press ends on, and never takes the folder along", async () => {
+    for (const pointerType of ["touch", "mouse"]) {
+      await press(pointerType);
+      await wait(450);
+      const { x, y } = fan()[0];
+      await send("pointermove", window, x, y, { pointerType });
+      expect(fileCard().hasAttribute("data-under")).toBe(true);
+      expect(carried()).toBeNull();
+      await send("pointerup", window, x, y, { pointerType });
+      expect(source.onOpen).toHaveBeenLastCalledWith("x");
+      expect(lookInside.session()?.away).toBe("back");
+      await wait(700);
+    }
+    expect(source.onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("a click opens a file or the folder, and Escape closes it", async () => {
+    await openTax("touch");
+    await act(async () => fileCard().click());
+    expect(source.onOpen).toHaveBeenLastCalledWith("x");
+    await wait(700);
+    await openTax();
+    await act(async () => document.querySelector<HTMLElement>("[data-look-inside] [data-drag-item='folder:tax']")!.click());
+    expect(source.onOpen).toHaveBeenLastCalledWith("folder:tax");
+    await wait(700);
+    await openTax();
+    await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })));
+    expect(lookInside.session()?.away).toBe("back");
+  });
+
+  it("a file is dragged out into another folder, or back into its own when it is let go over nothing", async () => {
+    await openTax();
+    await send("pointerdown", fileCard(), 400, 160);
+    await send("pointermove", window, 420, 180);
+    expect(lookInside.session()).toMatchObject({ away: "back", out: "x" });
+    expect(carried()).toEqual(["x"]);
+    await wait(700);
+    await send("pointermove", window, 600, 230);
+    await wait(100);
+    await send("pointerup", window, 600, 230);
+    expect(source.onDrop).toHaveBeenCalledWith(["x"], "car", expect.any(Promise));
+    await wait(1500);
+    await openTax();
+    await send("pointerdown", fileCard(), 400, 160);
+    await send("pointermove", window, 700, 700);
+    await wait(100);
+    await send("pointerup", window, 700, 700);
+    expect(carryStage.taking.value).toBe("p:tax");
+    await wait(1500);
+    expect(carried()).toBeNull();
+    expect(source.onDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it("a finger drags a file out too", async () => {
+    await openTax("touch");
+    await send("pointerdown", fileCard(), 400, 160, { pointerType: "touch" });
+    await send("pointermove", window, 600, 240, { pointerType: "touch" });
+    await wait(100);
+    expect(carried()).toEqual(["x"]);
+    await send("pointerup", window, 600, 240, { pointerType: "touch" });
+    expect(source.onDrop).toHaveBeenCalledWith(["x"], "car", expect.any(Promise));
+  });
+
+  it("a target that cannot be carried stays, and a drag on it is no click", async () => {
+    source.item = vi.fn(() => null);
+    await openTax();
+    const card = document.querySelector<HTMLElement>("[data-look-inside] [data-drag-item='folder:tax']")!;
+    await send("pointerdown", card, 400, 230);
+    await send("pointermove", window, 440, 230);
+    expect(document.documentElement.hasAttribute("data-dragging")).toBe(false);
+    await send("pointerup", window, 440, 230);
+    await send("click", card, 440, 230);
+    expect(source.onOpen).not.toHaveBeenCalled();
+    expect(lookInside.session()?.waits).toBe(true);
+  });
+
+  it("has the keys while it waits, and goes when the page moves on", async () => {
+    at("#card-tax").tabIndex = 0;
+    at("#card-tax").focus();
+    await openTax();
+    expect(document.activeElement).toBe(document.querySelector("[data-look-inside]"));
+    source = { ...source };
+    await act(async () => at("[data-hold-target='tax']").removeAttribute("data-hold-target"));
+    await draw();
+    expect(lookInside.session()).toBeNull();
+  });
+
+  it("Escape with the button still down closes it, and is not the page's", async () => {
+    await press("mouse");
+    await wait(450);
+    const key = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    await act(async () => void window.dispatchEvent(key));
+    expect(key.defaultPrevented).toBe(true);
+    expect(lookInside.session()?.away).toBe("back");
+    await send("pointerup", window, 400, 230);
   });
 
   it("says when a folder has nothing in it", async () => {
@@ -461,9 +576,14 @@ describe("a folder that is held (HOUP-1135)", () => {
     await send("pointerup", window, 600, 230);
   });
 
-  it("is dragged when the mouse moves on, and stays shut when a finger scrolls", async () => {
+  it("is dragged with it open or shut, and stays shut when a finger scrolls", async () => {
     await press("mouse");
-    await wait(450);
+    await send("pointermove", window, 420, 260);
+    expect(carried()).toEqual(["folder:tax"]);
+    await send("pointerup", window, 700, 700);
+    await wait(1500);
+    await openTax();
+    await send("pointerdown", document.querySelector("[data-look-inside] [data-drag-item='folder:tax']")!, 400, 230);
     await send("pointermove", window, 420, 260);
     expect(lookInside.session()?.away).toBe("taken");
     expect(carried()).toEqual(["folder:tax"]);
