@@ -2,12 +2,14 @@
 // picture view can't draw one. It now shows the server's picture of the first
 // page, and keeps the icon when the server has none.
 import * as React from 'react';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { configureDocumentStorage, type UnifiedDocument } from '@homeup/core';
 
 vi.mock('expo-image', () => ({
-  Image: ({ source, contentPosition }: { source: { uri: string }; contentPosition?: string }) => <img alt="picture" src={source.uri} data-from={contentPosition} />,
+  Image: ({ source, contentPosition, onLoad, onError }: { source: { uri: string }; contentPosition?: string; onLoad?: () => void; onError?: () => void }) => (
+    <img alt="picture" src={source.uri} data-from={contentPosition} onLoad={onLoad} onError={onError} />
+  ),
 }));
 
 const { renderScreen } = await import('./render-screen');
@@ -49,6 +51,19 @@ it('keeps the icon when the server has no picture', async () => {
     throw Object.assign(new Error('404'), { status: 404 });
   });
   const page = await renderScreen(sheet('policy.pdf'), {});
+  expect(await screen.findByText('Tap to open')).toBeTruthy();
+  expect(screen.queryByAltText('picture')).toBeNull();
+  page.unmount();
+});
+
+it('waits for the picture itself, and falls back to the icon when it does not come', async () => {
+  server(() => ({ url: 'https://files/page-one.webp' }));
+  const page = await renderScreen(sheet('policy.pdf'), {});
+  const picture = await screen.findByAltText('picture');
+  expect(screen.queryByRole('progressbar')).toBeTruthy();
+  fireEvent.load(picture);
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  fireEvent.error(picture);
   expect(await screen.findByText('Tap to open')).toBeTruthy();
   expect(screen.queryByAltText('picture')).toBeNull();
   page.unmount();

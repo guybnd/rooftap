@@ -98,7 +98,11 @@ export function DocumentFileSheet({
     if (doc) setShown(doc);
   }, [doc]);
 
-  const picture = useFilePicture(getCurrentSupabaseClient, shown);
+  const link = useFilePicture(getCurrentSupabaseClient, shown);
+  // The link can come and its picture still not: no signal, or an old link. Then the icon shows, never an empty box.
+  const [answer, setAnswer] = React.useState<{ of: string; drawn: boolean } | null>(null);
+  const drawn = link && answer?.of === link ? answer.drawn : undefined;
+  const picture = drawn === false ? null : link;
 
   if (!shown) return null;
   const d = shown;
@@ -141,8 +145,18 @@ export function DocumentFileSheet({
           className="h-52 items-center justify-center overflow-hidden rounded-2xl bg-muted/60"
         >
           {picture ? (
-            // A page reads from its top; a photo shows its middle.
-            <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition={isPdfFilename(d.filename) ? 'top' : 'center'} />
+            <>
+              {/* A page reads from its top; a photo shows its middle. */}
+              <Image
+                source={{ uri: picture }}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="cover"
+                contentPosition={isPdfFilename(d.filename) ? 'top' : 'center'}
+                onLoad={() => setAnswer({ of: picture, drawn: true })}
+                onError={() => setAnswer({ of: picture, drawn: false })}
+              />
+              {drawn ? null : <ActivityIndicator style={{ position: 'absolute' }} />}
+            </>
           ) : picture === undefined ? (
             <ActivityIndicator />
           ) : (
