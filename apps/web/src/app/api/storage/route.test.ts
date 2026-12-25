@@ -172,7 +172,7 @@ describe("POST /api/storage, by path (apps from before the gate)", () => {
 
   it("lets a member delete their household's leftover file that no row names", async () => {
     expect((await call({ op: "delete", bucket: "documents", path: `${MINE}/${NEW_DOC}/left.pdf` })).json).toEqual({ provider: "r2", ok: true });
-    expect(removed).toEqual([`s3:documents/${MINE}/${NEW_DOC}/left.pdf`]);
+    expect(removed).toEqual([`s3:documents/${MINE}/${NEW_DOC}/left.pdf`, `s3:file-previews/documents/${MINE}/${NEW_DOC}/left.pdf.webp`]);
   });
 
   it("never deletes a file whose document still exists, even when its row was pointed elsewhere", async () => {
@@ -239,7 +239,7 @@ describe("POST /api/storage, by path (v: 2, the apps' lists)", () => {
     expect((await call({ v: 2, op: "delete", bucket: "documents", path: THEIR_PATH })).status).toBe(404);
     expect(removed).toEqual([]);
     expect(await call({ v: 2, op: "delete", bucket: "documents", path: PATH })).toEqual({ status: 200, json: { ok: true } });
-    expect(removed).toEqual([`s3:documents/${PATH}`, `supabase:documents/${PATH}`]);
+    expect(removed).toEqual([`s3:documents/${PATH}`, `supabase:documents/${PATH}`, `s3:file-previews/documents/${PATH}.webp`, `supabase:file-previews/documents/${PATH}.webp`]);
   });
 
   it("refuses too many paths in one request", async () => {

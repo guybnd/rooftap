@@ -10,6 +10,7 @@ import {
 } from "@homeup/core";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { isHouseholdFile } from "@/lib/files/moved";
+import { removeFiles } from "@/lib/files/previews";
 import { defaultStores, type FileStore, type GateStores } from "@/lib/files/store";
 
 // Server-side reads and writes of documents-store files, for the routes and
@@ -83,5 +84,5 @@ export async function removeStoredDocumentFile(
   stores: GateStores = defaultStores(admin),
 ): Promise<void> {
   const store = stores.primary.name === where ? stores.primary : stores.fallback;
-  await store?.remove([`${DOCUMENTS_BUCKET}/${path}`]);
+  if (store) await removeFiles({ primary: store, fallback: null }, [`${DOCUMENTS_BUCKET}/${path}`]);
 }

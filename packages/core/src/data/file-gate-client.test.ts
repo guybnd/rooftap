@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureDocumentStorage } from '../modules/documents/document-storage';
 import { setErrorSink } from '../report';
-import { gateAvailable, gateFileUrl, gateFileUrls, gateRemoveFile, gateUpload, putToUploadLink, removeStoredFile, UPLOAD_FAILED_ERROR } from './file-gate-client';
+import { gateAvailable, gateFileUrl, gateFileUrls, gatePreviewUrl, gateRemoveFile, gateUpload, putToUploadLink, removeStoredFile, UPLOAD_FAILED_ERROR } from './file-gate-client';
 
 // The apps' side of the file gate (HOUP-849): what each answer of
 // POST /api/storage means, and when the apps fall back to Supabase Storage
@@ -27,6 +27,16 @@ describe('file gate client', () => {
     expect(await gateFileUrl('documents', 'g/d/f.pdf')).toBeUndefined();
     expect(await gateUpload('document', { groupId: 'g', itemId: 'd', filename: 'f.pdf', mimeType: 'application/pdf', sizeBytes: 1 })).toBeUndefined();
     expect(await putToUploadLink('https://put', {}, { body: 'x' })).toBe(false);
+  });
+
+  it("asks for a PDF's picture, and has none on an older server, offline or when refused", async () => {
+    const { postJson } = server(() => ({ url: 'https://gate/picture' }));
+    expect(await gatePreviewUrl('documents', 'g/d/f.pdf')).toBe('https://gate/picture');
+    expect(postJson).toHaveBeenCalledWith('/api/storage/preview', { bucket: 'documents', path: 'g/d/f.pdf' });
+    for (const error of [fail(404), fail(404, { gate: true }), new Error('offline')]) {
+      server(() => { throw error; });
+      expect(await gatePreviewUrl('documents', 'g/d/f.pdf')).toBeNull();
+    }
   });
 
   it('reads a link, a 404 as "not for you", and a server from before the gate as "ask Supabase"', async () => {

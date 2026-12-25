@@ -187,7 +187,7 @@ Two features need a request on a timer. Set `CRON_SECRET` in `.env` and send it 
 |---|---|---|
 | `GET /api/shopper/refresh` | Checks prices for watched Shopper items. See [shopper-sources.md](shopper-sources.md). | Daily |
 | `GET /api/money/summaries` | Posts the money summaries people ask for in Costs to the household's Assistant chat: a weekly note on Sunday and a monthly recap on the 1st. It runs for households with the Assistant, Costs and Money insights. A shared Up Bank connection gives the weekly note on its own. | Daily, in the morning |
-| `GET /api/uploads/cleanup` | Removes files that a connected app started to send by link and did not finish. It only touches uploads that started more than 24 hours ago. | Daily |
+| `GET /api/uploads/cleanup` | Removes files that a connected app started to send by link and did not finish. It only touches uploads that started more than 24 hours ago. It also removes pictures of PDFs that were deleted. | Daily |
 
 For example, in the host's crontab:
 

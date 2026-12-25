@@ -1,6 +1,6 @@
 // The Documents file sheet: a tap on a file shows it here before anything
-// opens. The file drawn small (an image inline, anything else as its type
-// glyph), its verbs (Open, Tidy, Edit, Share, Move), its expiry and reminder,
+// opens. The file drawn small (a photo, or a PDF's first page; anything else
+// as its type glyph), its verbs (Open, Tidy, Edit, Share, Move), its expiry and reminder,
 // and its details. The web explorer's preview pane shows the same facts
 // (apps/web/src/components/documents/document-inspector.tsx), from the same
 // core helpers.
@@ -13,9 +13,9 @@ import {
   documentDetailRows,
   documentExpiryNote,
   serviceLabel,
-  isImageFilename,
+  isPdfFilename,
   SOURCE_LABEL,
-  useSignedFile,
+  useFilePicture,
   type DocumentFolder,
   type DocumentLink,
   type UnifiedDocument,
@@ -98,9 +98,7 @@ export function DocumentFileSheet({
     if (doc) setShown(doc);
   }, [doc]);
 
-  // An image draws inline from a signed link: undefined while the link is on its way, null when there is none.
-  const image = !!shown && isImageFilename(shown.filename);
-  const url = useSignedFile(getCurrentSupabaseClient, image ? shown.storagePath : null, shown?.bucket ?? null);
+  const picture = useFilePicture(getCurrentSupabaseClient, shown);
 
   if (!shown) return null;
   const d = shown;
@@ -142,9 +140,10 @@ export function DocumentFileSheet({
           accessibilityLabel={`Open ${d.title || d.filename}`}
           className="h-52 items-center justify-center overflow-hidden rounded-2xl bg-muted/60"
         >
-          {image && url ? (
-            <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-          ) : image && url === undefined ? (
+          {picture ? (
+            // A page reads from its top; a photo shows its middle.
+            <Image source={{ uri: picture }} style={{ width: '100%', height: '100%' }} contentFit="cover" contentPosition={isPdfFilename(d.filename) ? 'top' : 'center'} />
+          ) : picture === undefined ? (
             <ActivityIndicator />
           ) : (
             <View className="items-center gap-2">

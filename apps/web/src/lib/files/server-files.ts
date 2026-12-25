@@ -1,3 +1,4 @@
+import { removeFiles } from "./previews";
 import { defaultStores, type FileStore, type GateStores } from "./store";
 
 // Files that server code names itself (HOUP-849): an Assistant photo slot, a
@@ -62,12 +63,7 @@ export function serverFiles(admin: Admin, stores: GateStores = defaultStores(adm
 
     /** Deletes from every store; a file that is already gone is fine. */
     async remove(area: string, paths: readonly string[]): Promise<void> {
-      if (!paths.length) return;
-      const keys = paths.map((p) => key(area, p));
-      // Each store on its own, so one that fails doesn't keep the other's copy.
-      const results = await Promise.allSettled(all.map((store) => store.remove(keys)));
-      const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-      if (failed) throw failed.reason;
+      await removeFiles(stores, paths.map((p) => key(area, p)));
     },
 
     /** Paths (relative to the area) under a folder, from every store, without repeats. */

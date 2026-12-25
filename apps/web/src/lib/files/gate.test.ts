@@ -74,6 +74,7 @@ function fakeStore(name: FileStore["name"], keys: string[]): FileStore & { keys:
     uploadUrl: async (key) => ({ url: `${name}://put/${key}`, headers: {} }),
     viewUrl: async (key) => `${name}://get/${key}`,
     exists: async (key) => set.has(key),
+    size: async (key) => (set.has(key) ? 1 : null),
     get: async (key) => (set.has(key) ? new ArrayBuffer(1) : null),
     put: async (key) => void set.add(key),
     remove: async (keys) => keys.forEach((k) => set.delete(k)),

@@ -36,6 +36,8 @@ export interface FileStore {
   viewUrl(key: string, expiresIn: number): Promise<string | null>;
   /** True when the object is there. An outage throws, so it is never read as "missing". */
   exists(key: string): Promise<boolean>;
+  /** The file's size in bytes, or null when it isn't there. Asked before a file is held in memory. */
+  size(key: string): Promise<number | null>;
   /** The file's bytes, or null when it isn't there. */
   get(key: string): Promise<ArrayBuffer | null>;
   put(key: string, bytes: Uint8Array, mimeType: string): Promise<void>;
@@ -116,9 +118,12 @@ export function s3Store(config: S3Config, fetchImpl: typeof fetch = fetch): File
       return sign("GET", key, expiresIn);
     },
     async exists(key) {
+      return (await this.size(key)) !== null;
+    },
+    async size(key) {
       const res = await fetchImpl(sign("HEAD", key), { method: "HEAD", signal: AbortSignal.timeout(TIMEOUT_MS) });
-      if (res.ok) return true;
-      if (res.status === 404) return false;
+      if (res.ok) return Number(res.headers.get("content-length") ?? NaN);
+      if (res.status === 404) return null;
       // AWS S3 answers 403 for a missing key when the keys can't list the bucket.
       if (res.status === 403) throw new Error("file store HEAD refused (403): check the keys, the server clock, and that the keys may list the bucket");
       throw new Error(`file store HEAD failed: ${res.status}`);
@@ -198,13 +203,17 @@ export function supabaseStore(admin: Admin): FileStore {
       return error || !data ? null : data.signedUrl;
     },
     async exists(key) {
+      return (await this.size(key)) !== null;
+    },
+    async size(key) {
       const { bucket, path } = splitKey(key);
       const slash = path.lastIndexOf("/");
       const { data, error } = await admin.storage
         .from(bucket)
         .list(slash < 0 ? "" : path.slice(0, slash), { search: path.slice(slash + 1), limit: 100 });
       if (error) throw new Error(`Supabase list failed: ${error.message}`);
-      return (data ?? []).some((o) => o.name === path.slice(slash + 1));
+      const found = (data ?? []).find((o) => o.name === path.slice(slash + 1));
+      return found ? Number((found.metadata as { size?: number } | null)?.size ?? NaN) : null;
     },
     async get(key) {
       const { bucket, path } = splitKey(key);

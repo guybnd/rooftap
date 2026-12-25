@@ -50,6 +50,7 @@ function store(name: FileStore["name"], files: Record<string, string> = {}) {
     uploadUrl: async () => ({ url: "", headers: {} }),
     viewUrl: async () => null,
     exists: async (k) => k in files,
+    size: async (k) => (k in files ? 1 : null),
     get: async (k) => (k in files ? (bytes(files[k]).buffer as ArrayBuffer) : null),
     put: async (k, b) => void (puts.push(k), (files[k] = new TextDecoder().decode(b))),
     remove: async (keys) => keys.forEach((k) => delete files[k]),

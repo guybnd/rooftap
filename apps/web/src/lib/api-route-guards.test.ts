@@ -127,6 +127,7 @@ const ROUTES: Record<string, RouteRule> = {
   "shopper/sources": { auth: "session", module: "shopper" },
 
   storage: { auth: "session", module: null, why: "file uploads for Documents, photos and receipts" },
+  "storage/preview": { auth: "session", module: null, why: "a picture of a file's first page, for any file the gate opens" },
 
   "bank-import": { auth: "session", module: null, why: "bank statement import is a connector in Settings, not a module" },
   "up-bank": { auth: "session", module: null, why: "Up Bank is a connector in Settings, not a module" },

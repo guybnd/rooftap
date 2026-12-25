@@ -6,6 +6,7 @@ import { documentUploadRefusal } from "@/lib/document-files";
 import { COST_DOCUMENTS_AREA, FILE_KINDS, homePhotoGroups, isLegacyPdfPath, type FileKind, type FileKindId, type FileRef, type FoundFile } from "./kinds";
 import { householdOfPath } from "./moved";
 import { isUuid, safeFileName, safePathParts } from "./paths";
+import { NO_PREVIEW, PREVIEW_MAX_BYTES, PREVIEW_TYPE, previewKey, removeFiles } from "./previews";
 import { defaultStores, type FileStore, type GateStores } from "./store";
 
 export type { GateStores };
@@ -265,6 +266,41 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
     },
 
     /**
+     * A short-lived link to a picture of a PDF's first page, for whoever may
+     * open the PDF. The first ask draws it and keeps it. Null when the person
+     * can't open the file, or it gets no picture (not a PDF, too big, can't
+     * be drawn).
+     */
+    async preview(area: string, path: string, draw: (load: () => Promise<ArrayBuffer | null>) => Promise<Uint8Array | null | undefined>): Promise<string | null> {
+      const file = await findPath(area, path);
+      const picture = file?.rows ? previewKey(file.key) : null;
+      if (!file || !picture) return null;
+      let bytes = await stores.primary.size(picture);
+      if (bytes === null) {
+        const store = await holder(file.key);
+        const size = store ? await store.size(file.key) : null;
+        if (!store || size === null || !(size <= PREVIEW_MAX_BYTES)) return null;
+        // Files wait their turn, so another ask may have drawn this one by then.
+        const made = await draw(async () => ((await stores.primary.size(picture)) === null ? store.get(file.key) : null));
+        if (made === undefined) bytes = await stores.primary.size(picture);
+        else {
+          const kept = made ?? NO_PREVIEW;
+          await stores.primary.put(picture, kept, PREVIEW_TYPE);
+          bytes = kept.length;
+        }
+        if (bytes === null) return null;
+        // Deleted while it was drawn: its picture goes too.
+        if (!(await holder(file.key))) {
+          await stores.primary.remove([picture]);
+          return null;
+        }
+        // Made "Just me" while it was drawn.
+        if (!(await findPath(area, path))?.rows) return null;
+      }
+      return bytes === NO_PREVIEW.length ? null : stores.primary.viewUrl(picture, SIGNED_URL_TTL_SECONDS);
+    },
+
+    /**
      * Deletes a file named by bucket and path from every store: one the person
      * may open, or a leftover in their household that no row names.
      */
@@ -272,8 +308,7 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
       const file = await findPath(area, path);
       if (!file) return false;
       if (file.rows === 0 && !(await isLeftover(area, file.groupId, path))) return false;
-      await stores.primary.remove([file.key]);
-      if (stores.fallback) await stores.fallback.remove([file.key]);
+      await removeFiles(stores, [file.key]);
       return true;
     },
 
@@ -290,8 +325,7 @@ export function fileGate(admin: Admin, userId: string, stores: GateStores = defa
     async remove(kind: FileKindId, ref: FileRef): Promise<boolean> {
       const file = await find(kind, ref);
       if (!file) return false;
-      await stores.primary.remove([file.key]);
-      if (stores.fallback) await stores.fallback.remove([file.key]);
+      await removeFiles(stores, [file.key]);
       return true;
     },
 

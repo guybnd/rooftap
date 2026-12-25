@@ -5,6 +5,7 @@ import { fileGate, UPLOAD_URL_TTL_SECONDS } from "@/lib/files/gate";
 import { isFileKind } from "@/lib/files/kinds";
 import { householdOfPath } from "@/lib/files/moved";
 import { groupIdFromPath, isUuid, safePathParts } from "@/lib/files/paths";
+import { removeFiles } from "@/lib/files/previews";
 import { defaultStores } from "@/lib/files/store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refuse, sessionRoute } from "@/lib/api-route";
@@ -157,7 +158,8 @@ async function byPath(admin: Admin, userId: string, op: Op, body: Body) {
     // file and no document has the id in its folder name. Any other file
     // goes through the gate, so an edited row can't free someone's file.
     if (!open && !(named.length === 0 && (await isLeftover(admin, groupId, userId, path)))) return notFound();
-    await stores.primary.remove([key]);
+    // The Supabase copy is the app's to delete (.docs/r2-storage.md).
+    await removeFiles({ primary: stores.primary, fallback: null }, [key]);
     return NextResponse.json({ provider: "r2", ok: true });
   }
 

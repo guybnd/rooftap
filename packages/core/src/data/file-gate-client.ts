@@ -57,11 +57,11 @@ function statusOf(e: unknown): number | undefined {
 }
 
 /** The server's reply, `'denied'` for its 404, or undefined when the gate can't be asked. */
-async function ask(body: Reply): Promise<Reply | 'denied' | undefined> {
+async function ask(body: Reply, route = '/api/storage'): Promise<Reply | 'denied' | undefined> {
   const env = getDocumentStorage();
   if (!env) return undefined;
   try {
-    const reply = (await env.postJson('/api/storage', body)) as Reply | null;
+    const reply = (await env.postJson(route, body)) as Reply | null;
     if (!reply || typeof reply !== 'object' || 'provider' in reply) return undefined;
     return reply;
   } catch (e) {
@@ -77,6 +77,12 @@ export async function gateFileUrl(bucket: string, path: string): Promise<string 
   const reply = await ask({ v: 2, op: 'view', bucket, path });
   if (reply === 'denied') return null;
   return typeof reply?.url === 'string' ? reply.url : undefined;
+}
+
+/** A short-lived link to a picture of a PDF's first page. null when there is none: no such picture, an older server, or offline. */
+export async function gatePreviewUrl(bucket: string, path: string): Promise<string | null> {
+  const reply = await ask({ bucket, path }, '/api/storage/preview');
+  return reply && reply !== 'denied' && typeof reply.url === 'string' ? reply.url : null;
 }
 
 /** Links for many files at once, by path. A path with no link has no entry. */

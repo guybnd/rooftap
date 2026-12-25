@@ -124,6 +124,12 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ["pdfjs-dist"],
+  // pdf.js loads its canvas package, fonts and image decoders at run time, so
+  // tracing can't see them, nor the script that draws in its own process. Without
+  // the fonts a PDF that carries none draws as a blank page (lib/pdf-picture.ts).
+  outputFileTracingIncludes: {
+    "/api/storage/preview": ["./src/lib/pdf-picture-child.mjs", "../../node_modules/pdfjs-dist/{package.json,legacy/build/pdf.mjs,legacy/build/pdf.worker.mjs,standard_fonts/**,cmaps/**,wasm/**,iccs/**}", "../../node_modules/@napi-rs/canvas*/**"],
+  },
   // Security audit (2026-10-22): no other site may frame the app. Without
   // this, a page could load the MCP sign-in consent screen in a hidden frame
   // and trick a signed-in person into clicking Allow. Same-origin frames
