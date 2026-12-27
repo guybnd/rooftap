@@ -31,7 +31,6 @@ const OWN_ADDRESS: Record<string, [number, string]> = {
   "lib/gateways/web-search.ts": [3, "the search providers"],
   "lib/google-calendar.ts": [9, "Google"],
   "lib/push.ts": [2, "Expo, and browser push services through publicHttpsAgent"],
-  "lib/r2-storage.ts": [3, "the operator's file store"],
   "lib/server-update.ts": [1, "GitHub releases, handed to gateways/github.ts"],
   "lib/shopper/lookup.ts": [1, "the price sources, from their manifests"],
   "lib/up-bank.ts": [1, "Up Bank"],

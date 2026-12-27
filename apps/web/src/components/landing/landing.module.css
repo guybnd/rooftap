@@ -1230,11 +1230,6 @@
   background: #fff;
   box-shadow: 0 0 0 0.3em #1c1713, 0 0 0 0.5em #fff;
 }
-.cardStack {
-  display: grid;
-  gap: 10px;
-}
-
 /* ---------- plain sections ---------- */
 .section {
   padding-block: 112px;

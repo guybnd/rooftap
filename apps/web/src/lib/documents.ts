@@ -9,7 +9,7 @@
 // Land here first for anything touching document storage from web code —
 // mirrors the warranty-files.ts template; additive, does not replace the
 // legacy cost_documents / warranty_files / grocery receipt silos (FLUX-106
-// unifies via `listUnifiedDocuments`, re-exported below).
+// unifies via core's `listUnifiedDocuments`).
 
 import {
   uploadDocument as coreUploadDocument,
@@ -19,41 +19,21 @@ import {
 } from '@homeup/core';
 
 export {
-  DOC_TYPE_META,
   docTypeLabel,
   DOC_TYPE_PICKER_OPTIONS,
-  DOCUMENTS_BUCKET,
-  DOCUMENT_MAX_BYTES,
-  DOCUMENT_MAX_LABEL,
-  DOCUMENT_ACCEPTED_TYPES,
   SIGNED_URL_TTL_SECONDS,
-  normalizeTags,
   registerDocument,
   linkDocument,
   unlinkDocument,
-  listDocuments,
-  listDocumentTags,
-  listLinksForGroup,
   listDocumentsForEntity,
   listCostDocumentPaths,
-  listUnifiedDocuments,
   documentBucket,
   signedDocumentUrl,
   signedUrlForDocument,
-  renameDocument,
-  documentMetadataPatch,
-  updateDocumentMetadata,
-  deleteDocument,
-  adoptLegacyDocument,
-  deleteLegacyDocument,
 } from '@homeup/core';
 
 export type {
-  RegisterDocumentArgs,
-  LinkDocumentArgs,
-  ListDocumentsFilters,
   UnifiedDocument,
-  UpdateDocumentMetadataArgs,
 } from '@homeup/core';
 
 // `accept` attribute for <input type="file"> (images + PDF) — web-only, no RN equivalent.

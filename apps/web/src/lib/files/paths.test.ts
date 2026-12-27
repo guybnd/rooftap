@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupIdFromPath, isPathInGroup } from "./r2-storage";
+import { groupIdFromPath, pathInGroup } from "./paths";
 
 const G1 = "11111111-1111-4111-8111-111111111111";
 const G2 = "22222222-2222-4222-8222-222222222222";
@@ -33,9 +33,9 @@ describe("groupIdFromPath", () => {
     expect(groupIdFromPath(path)).toBeNull();
   });
 
-  it("isPathInGroup checks the household too", () => {
-    expect(isPathInGroup(`${G1}/a.pdf`, G1)).toBe(true);
-    expect(isPathInGroup(`${G2}/a.pdf`, G1)).toBe(false);
-    expect(isPathInGroup(null, G1)).toBe(false);
+  it("pathInGroup checks the household too", () => {
+    expect(pathInGroup(`${G1}/a.pdf`, G1)).toBe(true);
+    expect(pathInGroup(`${G2}/a.pdf`, G1)).toBe(false);
+    expect(pathInGroup(null, G1)).toBe(false);
   });
 });

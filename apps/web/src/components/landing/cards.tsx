@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { sectionHue } from "@homeup/core";
 import { sectionIconFor } from "@/lib/section-icons";
 import { cn } from "@/lib/utils";
@@ -217,8 +216,4 @@ export function CameraScreen({ title, lines }: { title: string; lines: readonly 
       </div>
     </div>
   );
-}
-
-export function CardStack({ children }: { children: ReactNode }) {
-  return <div className={styles.cardStack}>{children}</div>;
 }

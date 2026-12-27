@@ -33,9 +33,6 @@ export function pathInGroup(path: unknown, groupId: string): path is string {
   return groupIdFromPath(path) === groupId;
 }
 
-/** The same check under the name older callers use. */
-export const isPathInGroup = pathInGroup;
-
 /** A file name safe to put in a path: letters, digits, dot, dash and underscore. */
 export function safeFileName(name: string): string {
   const cleaned = name.replace(/[^\w.-]/g, "_").replace(/^\.+/, "_").slice(-120);

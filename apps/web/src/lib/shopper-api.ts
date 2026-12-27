@@ -9,12 +9,6 @@ export const shopperApi = createShopperApi((path, init) =>
 );
 
 export const {
-  lookupWant,
-  addManualPrice,
-  removeManualPrice,
-  wantDeals,
-  shopperSources,
-  lookupWhenSynced,
   startScout,
   scoutRun,
   watchScoutPick,

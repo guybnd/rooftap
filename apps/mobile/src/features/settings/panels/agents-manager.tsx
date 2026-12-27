@@ -6,12 +6,8 @@
 // composes AgentDetailPopup — this ticket's sibling port — for the
 // tap-through detail view, exactly like web composes AgentDetailPopup inline.
 //
-// agent-selector.tsx/agent-filter.tsx/multi-agent-selector.tsx (also ported
-// this ticket) are NOT used by this manager: on web they aren't either — the
-// manager IS the CRUD surface agents are picked *from*, not a picker itself.
-// They're ported standalone, fully working and independently exported, for
-// future consumers (apartment/appointment forms, a listings filter bar) per
-// the ticket's plan — see each file's own header comment.
+// multi-agent-selector.tsx (the listing forms' picker) is not used by this
+// manager: the manager is the CRUD surface agents are picked *from*.
 import { View } from 'react-native';
 import { Check, Contact, Pencil, Plus, Trash2, X } from '@homeup/ui/src/icons';
 import {

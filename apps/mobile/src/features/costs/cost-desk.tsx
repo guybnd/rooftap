@@ -4,30 +4,10 @@
 // Web twin: apps/web/src/app/costs/cost-desk.tsx.
 import * as React from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Text, cn, StatTile, useThemeMaterial, usePopInk } from '@homeup/ui';
 import { changeLabel, costCategoryLabel, formatMoney, type CostKpis, POP_GOOD_FILL, POP_UP_FILL } from '@homeup/core';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
-
-/** A small trend line, oldest to newest; the last point is marked. */
-export function Spark({ values, color }: { values: number[]; color: string }) {
-  if (values.length < 2) return null;
-  const w = 96;
-  const h = 20;
-  const min = Math.min(...values);
-  // A flat line says nothing: no change, no chart.
-  if (Math.max(...values) === min) return null;
-  const span = Math.max(...values) - min || 1;
-  const pts = values.map((v, i) => [2 + (i * (w - 4)) / (values.length - 1), h - 3 - ((v - min) / span) * (h - 6)] as const);
-  const [lx, ly] = pts[pts.length - 1];
-  return (
-    <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-      <Polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
-      <Circle cx={lx} cy={ly} r={2.2} fill={color} />
-    </Svg>
-  );
-}
 
 /** "+18%" in a small chip: amber when up, green when down. */
 export function ChangeChip({ percent }: { percent: number }) {

@@ -11,17 +11,9 @@
 // `@/app/tasks/moving-tasks` call sites across the app (event-modal.tsx,
 // task-row.tsx, etc.) don't all need to switch to `@homeup/core` just for
 // these.
-// HOUP-122: generateMovingTasks/findOutOfSyncTasks/syncMovingTaskDates moved
-// to packages/core/src/modules/household/moving-tasks.ts so apps/mobile can reuse them —
-// re-exported here so page.tsx's import path doesn't change.
+// The moving-template helpers live in core modules/household/moving-tasks.ts.
 export {
   todayISO,
-  toISODate,
   addDaysISO,
   daysBetweenISO,
-  generateMovingTasks,
-  fetchTaskTemplateKeys,
-  findOutOfSyncTasks,
-  syncMovingTaskDates,
-  isMovingActive,
 } from '@homeup/core';

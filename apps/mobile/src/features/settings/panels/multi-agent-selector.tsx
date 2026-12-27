@@ -1,7 +1,7 @@
 // HOUP-84: native port of apps/web/src/components/multi-agent-selector.tsx —
 // a multi-agent combobox (removable chips + inline "add new agent"
-// creation). Same SearchablePicker-doesn't-fit reasoning as agent-selector.tsx
-// (no multi-select support there either), same BottomSheet-for-popover swap.
+// creation). Not built on @homeup/ui's SearchablePicker, which has no
+// multi-select and no inline create; web's popover is a BottomSheet here.
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Plus, X } from '@homeup/ui/src/icons';

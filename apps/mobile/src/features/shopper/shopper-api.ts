@@ -6,12 +6,6 @@ import { api } from '@/lib/api-client';
 export const shopperApi = createShopperApi((path, init) => api.fetch(path, init, { timeoutMs: AI_TIMEOUT_MS }));
 
 export const {
-  lookupWant,
-  addManualPrice,
-  removeManualPrice,
-  wantDeals,
-  shopperSources,
-  lookupWhenSynced,
   startScout,
   scoutRun,
   watchScoutPick,
