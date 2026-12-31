@@ -58,6 +58,8 @@ const PERSONAL = new Set([
   "group_invitations.invited_by",
   "group_invitations.invited_user_id",
   "group_members.user_id",
+  "health_days.user_id",
+  "health_workouts.user_id",
   "household_task_comments.user_id",
   "insurance_policy_comments.user_id",
   "morning_reminder_pushes.user_id",

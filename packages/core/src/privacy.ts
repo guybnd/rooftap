@@ -75,6 +75,8 @@ export const TABLE_PRIVACY = {
   shopper_wants: KEPT,
   wishlist_items: HOUSEHOLD,
   cars: HOUSEHOLD,
+  health_workouts: { kind: 'own', owner: 'user_id' },
+  health_days: { kind: 'own', owner: 'user_id' },
   health_checks: { kind: 'private', owner: 'created_by', shared: 'shared_with' },
   // new-module:privacy-table (scripts/new-module.mjs adds above this line)
 } as const satisfies Record<string, PrivacyRule>;

@@ -24,6 +24,9 @@ export const healthModule = defineModule({
   },
   slots: ['calendar', 'search'],
   tables: {
+    // The person's own body data: the Assistant has no access.
+    health_workouts: { reach: { none: "The person's own body data, which only they see." } },
+    health_days: { reach: { none: "The person's own body data, which only they see." } },
     health_checks: { reach: { tools: ['get_health_checks', 'add_health_check', 'update_health_check'] }, sync: ['health'] },
   },
   reminders: [

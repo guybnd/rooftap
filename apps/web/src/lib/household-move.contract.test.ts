@@ -99,6 +99,8 @@ function everything(g: string, u: string): [string, Row][] {
     ["insurance_policies", { id: ids.policy, group_id: g, title: "Home", premium_cents: 1200, renews_on: day, created_by: u, document_id: ids.doc }],
     ["insurance_policy_comments", { group_id: g, insurance_policy_id: ids.policy, user_id: u, content: "Called" }],
     ["care_jobs", { group_id: g, title: "Filter", next_due: day, created_by: u }],
+    ["health_workouts", { group_id: g, user_id: u, kind: "run", day, minutes: 31 }],
+    ["health_days", { group_id: g, user_id: u, day, steps: 8420 }],
     ["health_checks", { group_id: g, title: "Dentist", kind: "dentist", next_due: day, created_by: u }],
     ["events", { group_id: g, title: "Dentist", starts_at: at, created_by: u }],
     ["recipes", { id: ids.recipe, group_id: g, title: "Soup", created_by: u, photo_path: `${g}/${ids.recipe}/p.jpg` }],
@@ -871,6 +873,10 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
     ]);
     const path = `${owner.home}/${doc}/mine.pdf`;
     await insert("documents", { id: doc, group_id: owner.home, storage_path: path, filename: "mine.pdf", uploaded_by: me.id, private: true });
+    for (const who of [me, owner]) {
+      await insert("health_workouts", { group_id: owner.home, user_id: who.id, kind: "run", day: "2026-12-31", minutes: 31 });
+      await insert("health_days", { group_id: owner.home, user_id: who.id, day: "2026-12-31", steps: 8420 });
+    }
     await insert("contacts", { group_id: owner.home, name: "Plumber", created_by: me.id });
     await insert("device_push_tokens", { group_id: owner.home, user_id: me.id, expo_push_token: `t-${id()}`, platform: "ios" });
 
@@ -882,6 +888,8 @@ describe.skipIf(!URL_ || !KEY)("changing household on a real database", () => {
     expect((await rows("group_modules", "group_id", fresh)).map((m) => [m.module_id, m.enabled])).toEqual([["cars", true]]);
     expect([(await byId("household_tasks", mine)).group_id, (await byId("household_tasks", shared)).group_id]).toEqual([fresh, owner.home]);
     expect((await rows("contacts", "group_id", owner.home)).map((c) => c.name)).toEqual(["Plumber"]);
+    for (const table of ["health_workouts", "health_days"])
+      expect([(await rows(table, "group_id", fresh)).map((r) => r.user_id), (await rows(table, "group_id", owner.home)).map((r) => r.user_id)], table).toEqual([[me.id], [owner.id]]);
     const opens = (who: Person) => must(who.db.rpc("in_storage_file_household", { p_name: path }));
     expect([await opens(me), await opens(owner)]).toEqual([true, false]);
     expect((await rows("device_push_tokens", "user_id", me.id)).map((r) => r.group_id)).toEqual([fresh]);

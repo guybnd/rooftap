@@ -153,9 +153,18 @@ describe("changing household moves every table", () => {
   });
 
   it("knows whose each Just me row is, as core privacy.ts does", () => {
-    const own = Object.entries(TABLE_PRIVACY).flatMap(([table, rule]) => (rule.kind === "private" && schema.household.has(table) ? [`${table}.${rule.owner}`] : []));
+    const own = Object.entries(TABLE_PRIVACY).flatMap(([table, rule]) => ((rule.kind === "private" || (rule.kind === "own" && rules.some((r) => r.table === table && r.owner))) && schema.household.has(table) ? [`${table}.${rule.owner}`] : []));
     const listed = rules.filter((r) => r.owner && r.table in TABLE_PRIVACY).map((r) => `${r.table}.${r.owner}`);
     expect(listed.sort()).toEqual(own.sort());
+  });
+
+  it("moves the rows that only their person ever sees along with that person", () => {
+    const body = newestFunction("move_just_me");
+    const left = Object.entries(TABLE_PRIVACY).flatMap(([table, rule]) =>
+      rule.kind === "own" && schema.household.has(table) && !rules.some((r) => r.table === table && r.owner === rule.owner) && !body.includes(`update ${table} `) ? [table] : [],
+    );
+    // A cook under way belongs to a recipe, and that stays with its household.
+    expect(left).toEqual(["cook_sessions"]);
   });
 
   it("would catch a new table's unique rule and a household link by another name", () => {
