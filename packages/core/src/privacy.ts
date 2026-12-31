@@ -14,8 +14,8 @@
 export type PrivacyRule =
   /** Every member sees every row. */
   | { kind: 'household' }
-  /** A row marked private ("Just me") is only for the member in `owner`. */
-  | { kind: 'private'; owner: 'assigned_to' | 'created_by' | 'uploaded_by' | 'private_to' }
+  /** A row marked private ("Just me") is only for the member in `owner`, and for the members in `shared` when its table has that list. */
+  | { kind: 'private'; owner: 'assigned_to' | 'created_by' | 'uploaded_by' | 'private_to'; shared?: 'shared_with' }
   /** A row is hidden from the members in `hidden_from` (a surprise). */
   | { kind: 'kept' }
   /** Each row is one member's own, in `owner`. */
@@ -75,6 +75,7 @@ export const TABLE_PRIVACY = {
   shopper_wants: KEPT,
   wishlist_items: HOUSEHOLD,
   cars: HOUSEHOLD,
+  health_checks: { kind: 'private', owner: 'created_by', shared: 'shared_with' },
   // new-module:privacy-table (scripts/new-module.mjs adds above this line)
 } as const satisfies Record<string, PrivacyRule>;
 
@@ -100,7 +101,8 @@ export function canSee(table: PrivacyTable, item: object, viewer: PrivacyViewer)
       return true;
     case 'private':
       if (!row.private) return true;
-      return !viewer.shared && row[rule.owner] === viewer.userId;
+      if (viewer.shared || !viewer.userId) return false;
+      return row[rule.owner] === viewer.userId || (!!rule.shared && ((row[rule.shared] as string[] | null | undefined) ?? []).includes(viewer.userId));
     case 'kept': {
       const kept = (row.hidden_from as string[] | null | undefined) ?? [];
       if (viewer.shared) return kept.length === 0;

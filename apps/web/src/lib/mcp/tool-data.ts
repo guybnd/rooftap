@@ -75,6 +75,7 @@ export const TOOL_TABLES = {
   asset_links: { rule: TABLE_PRIVACY.asset_links },
   place_rent_months: { rule: TABLE_PRIVACY.place_rent_months },
   cars: { rule: TABLE_PRIVACY.cars },
+  health_checks: { rule: TABLE_PRIVACY.health_checks },
   // new-module:tool-table (scripts/new-module.mjs adds above this line)
 } satisfies Record<string, { rule: PrivacyRule; soft?: false }>;
 
@@ -104,7 +105,7 @@ export function canSee(table: ToolTable, item: object, viewer: Viewer): boolean 
 /** The columns a rule needs, added to a narrow select so the check can run. */
 function ruleColumns(table: ToolTable): string[] {
   const rule = ruleOf(table);
-  if (rule.kind === "private") return ["private", rule.owner];
+  if (rule.kind === "private") return ["private", rule.owner, ...(rule.shared ? [rule.shared] : [])];
   if (rule.kind === "kept") return ["hidden_from"];
   if (rule.kind === "own") return [rule.owner];
   return [];
@@ -117,11 +118,17 @@ type Query = any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 type Result = { data: unknown; error: { message: string } | null };
 
-/** Adds the rule to a write as filters, so a write can't reach a row the person can't see. */
-function guardWrite(q: Query, table: ToolTable, viewer: Viewer): Query {
+/**
+ * Adds the rule to a write as filters, so a write can't reach a row the person
+ * can't see. `owned`: a delete, which a private row shared with someone keeps
+ * for the person who added it.
+ */
+function guardWrite(q: Query, table: ToolTable, viewer: Viewer, owned = false): Query {
   const rule = ruleOf(table);
   if (rule.kind === "private") {
-    return viewer.shared ? q.eq("private", false) : q.or(`private.eq.false,${rule.owner}.eq.${viewer.userId}`);
+    if (viewer.shared) return q.eq("private", false);
+    const shared = rule.shared && !owned ? `,${rule.shared}.cs.{${viewer.userId}}` : "";
+    return q.or(`private.eq.false,${rule.owner}.eq.${viewer.userId}${shared}`);
   }
   if (rule.kind === "kept") {
     return viewer.shared ? q.eq("hidden_from", "{}") : q.not("hidden_from", "cs", `{${viewer.userId}}`);
@@ -140,6 +147,9 @@ function checkOwn(table: ToolTable, row: Row, viewer: Viewer): void {
       : "Only the person who added it can make it Just me.",
   );
 }
+
+/** Someone a private row is shared with may change it, but not this. */
+const OWNER_SAYS = "Only the person who added it can delete it or say who sees it.";
 
 function check(res: Result): void {
   if (res.error) throw new Error(res.error.message);
@@ -181,12 +191,20 @@ export function toolData(admin: Admin, viewer: Viewer) {
    */
   async function ownPatch(table: ToolTable, ids: string[], patch: object): Promise<object> {
     const rule = ruleOf(table);
-    if (rule.kind !== "private" || !("private" in patch || rule.owner in patch)) return patch;
+    if (rule.kind !== "private" || !("private" in patch || rule.owner in patch || (rule.shared && (rule.shared in patch || "deleted" in patch)))) return patch;
     const mine =
       (patch as Row).private === true && rule.owner === "assigned_to" && !("assigned_to" in patch)
         ? { ...patch, ...assigneePatch([viewer.userId], table === "household_tasks") }
         : patch;
-    for (const r of await rows<Row>(table, (q) => q.in("id", ids))) checkOwn(table, { ...r, ...mine }, viewer);
+    for (const r of await rows<Row>(table, (q) => q.in("id", ids))) {
+      if (rule.shared && r[rule.owner] !== viewer.userId) {
+        const change = patch as Row;
+        const says = ["private", rule.owner, rule.shared].some((k) => k in change && JSON.stringify(change[k]) !== JSON.stringify(r[k]));
+        if (says || (change.deleted && r.private)) throw new Error(OWNER_SAYS);
+        continue;
+      }
+      checkOwn(table, { ...r, ...mine }, viewer);
+    }
     return mine;
   }
 
@@ -236,7 +254,10 @@ export function toolData(admin: Admin, viewer: Viewer) {
      * row that has its id. For rows whose id is worked out from another row's.
      */
     async put(table: ToolTable, list: readonly { id: string }[]): Promise<void> {
+      const rule = ruleOf(table);
       for (const item of list) {
+        // A whole row says who sees it too.
+        if (rule.kind === "private" && rule.shared) await ownPatch(table, [item.id], item);
         // The database stamps the times.
         const row: Row = { ...item, group_id: viewer.groupId };
         delete row.created_at;
@@ -251,8 +272,9 @@ export function toolData(admin: Admin, viewer: Viewer) {
     async remove(table: ToolTable, ids: string | readonly string[]): Promise<void> {
       const list = typeof ids === "string" ? [ids] : [...ids];
       if (list.length === 0) return;
+      await ownPatch(table, list, { deleted: true });
       const q = from(table).update({ deleted: true }).eq("group_id", viewer.groupId).in("id", list);
-      check((await guardWrite(q, table, viewer)) as Result);
+      check((await guardWrite(q, table, viewer, true)) as Result);
     },
 
     /** Deletes rows by id from a table with no `deleted` column (a link), under the same rule as update. */

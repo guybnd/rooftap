@@ -99,6 +99,7 @@ function everything(g: string, u: string): [string, Row][] {
     ["insurance_policies", { id: ids.policy, group_id: g, title: "Home", premium_cents: 1200, renews_on: day, created_by: u, document_id: ids.doc }],
     ["insurance_policy_comments", { group_id: g, insurance_policy_id: ids.policy, user_id: u, content: "Called" }],
     ["care_jobs", { group_id: g, title: "Filter", next_due: day, created_by: u }],
+    ["health_checks", { group_id: g, title: "Dentist", kind: "dentist", next_due: day, created_by: u }],
     ["events", { group_id: g, title: "Dentist", starts_at: at, created_by: u }],
     ["recipes", { id: ids.recipe, group_id: g, title: "Soup", created_by: u, photo_path: `${g}/${ids.recipe}/p.jpg` }],
     ["recipe_ingredients", { group_id: g, recipe_id: ids.recipe, name: "Water" }],

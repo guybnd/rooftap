@@ -88,6 +88,10 @@ describe("canSee", () => {
     ["a gift idea kept from someone else", "gift_ideas", { hidden_from: [OTHER] }, true, false],
     ["my cook", "cook_sessions", { user_id: ME }, true, true],
     ["someone's cook", "cook_sessions", { user_id: OTHER }, false, false],
+    ["my health check", "health_checks", { private: true, created_by: ME, shared_with: [OTHER] }, true, false],
+    ["a check shared with me", "health_checks", { private: true, created_by: OTHER, shared_with: [ME] }, true, false],
+    ["someone's own check", "health_checks", { private: true, created_by: OTHER, shared_with: [] }, false, false],
+    ["a check the household sees", "health_checks", { private: false, created_by: OTHER, shared_with: [] }, true, true],
     ["a cost line", "cost_items", { assigned_to: OTHER }, true, true],
   ];
   it.each(cases)("%s", (_label, table, row, inPrivate, inShared) => {
@@ -132,6 +136,28 @@ describe("toolData", () => {
     await db.remove("shopper_wants", ["w1", "w2"]);
     expect(data.household_tasks.map((t) => t.title)).toEqual(["Changed", "Theirs", "Changed", "Gone", "Next door"]);
     expect(data.shopper_wants.map((w) => w.deleted)).toEqual([false, true]);
+  });
+
+  // HOUP-1222: sharing a check lets someone change it, not delete it or share it on.
+  it("lets someone a check is shared with change it, but not delete it or say who sees it", async () => {
+    const data = {
+      health_checks: [
+        { id: "h1", group_id: "g1", title: "Shared", private: true, created_by: OTHER, shared_with: [ME], deleted: false },
+        { id: "h2", group_id: "g1", title: "Theirs", private: true, created_by: OTHER, shared_with: [], deleted: false },
+        { id: "h3", group_id: "g1", title: "Leo's", private: false, created_by: OTHER, shared_with: [], deleted: false },
+      ],
+    };
+    const db = toolData(fakeAdmin(data), viewer());
+    expect((await db.rows<{ id: string }>("health_checks")).map((h) => h.id)).toEqual(["h1", "h3"]);
+    await db.update("health_checks", ["h1", "h2"], { title: "Changed" });
+    await expect(db.remove("health_checks", "h1")).rejects.toThrow("Only the person who added it");
+    await expect(db.update("health_checks", "h1", { deleted: true })).rejects.toThrow("Only the person who added it");
+    const wider = { ...data.health_checks[0], shared_with: [ME, "u3"] };
+    await expect(db.put("health_checks", [wider])).rejects.toThrow("Only the person who added it");
+    await db.put("health_checks", [{ ...data.health_checks[0] }]);
+    await db.remove("health_checks", ["h2", "h3"]);
+    expect(data.health_checks.map((h) => [h.title, h.deleted])).toEqual([["Changed", false], ["Theirs", false], ["Leo's", true]]);
+    await expect(db.update("health_checks", "h1", { private: false })).rejects.toThrow("Only the person who added it");
   });
 
   // HOUP-1072: the database refuses these to a person in the app; the admin client skips that check.

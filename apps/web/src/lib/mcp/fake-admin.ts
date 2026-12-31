@@ -7,12 +7,13 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Row = Record<string, unknown>;
 
-/** One `col.op.value` part of an or() filter (only eq, gte and is are used). */
+/** One `col.op.value` part of an or() filter (only eq, gte, is and cs are used). */
 function orPart(r: Row, part: string): boolean {
   const [k, op, ...rest] = part.split(".");
   const v = rest.join(".");
   if (op === "gte") return r[k] != null && String(r[k]) >= v;
   if (op === "is" && v === "null") return r[k] == null;
+  if (op === "cs") return Array.isArray(r[k]) && v.slice(1, -1).split(",").every((x) => (r[k] as unknown[]).includes(x));
   if (op !== "eq") throw new Error(`fake admin: no or() op ${op}`);
   return String(r[k] ?? (v === "false" ? false : null)) === v;
 }

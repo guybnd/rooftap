@@ -11,6 +11,9 @@ import { parseReminderKey } from "@homeup/core";
 
 const DIR = path.resolve(__dirname, "../../../../supabase/migrations");
 
+/** Written by a table whose module is not in the app yet (HOUP-1220 adds Health and empties this). */
+const MODULE_TO_COME = ["health-reminder"];
+
 /** Every `prefix:` a migration puts in front of a row's id, or matches a template_key by. */
 function migrationPrefixes(): string[] {
   const found = new Set<string>();
@@ -27,6 +30,6 @@ describe("reminders a migration writes", () => {
     const prefixes = migrationPrefixes();
     expect(prefixes).toEqual(expect.arrayContaining(["care-reminder", "insurance-renewal"]));
     // A miss: add it to `reminders` in the manifest of the module that writes it.
-    expect(prefixes.filter((p) => parseReminderKey(`${p}:a:b`) === null)).toEqual([]);
+    expect(prefixes.filter((p) => !MODULE_TO_COME.includes(p) && parseReminderKey(`${p}:a:b`) === null)).toEqual([]);
   });
 });
