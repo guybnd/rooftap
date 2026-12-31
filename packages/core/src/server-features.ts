@@ -250,6 +250,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261231030000_health_activity',
     label: 'keeping your workouts in Health',
   },
+  'health.phone': {
+    minSchema: '20261231060000_health_disconnected_at',
+    label: 'reading workouts, steps and sleep from your phone',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

@@ -260,12 +260,15 @@ export const SettingsSwitchRow = memoRow(SettingsSwitchRowView);
 
 /** An on/off setting: title + optional caption, the app's Switch trailing. Tapping the row flips it too. */
 function SettingsSwitchRowView({
+  leading,
   title,
   description,
   checked,
   onChange,
   disabled,
 }: {
+  /** A picture in front, such as a LeadingTile. */
+  leading?: React.ReactNode;
   title: string;
   description?: string;
   checked: boolean;
@@ -285,6 +288,7 @@ function SettingsSwitchRowView({
       accessibilityState={{ checked, disabled: !!disabled }}
       className={cn('min-h-[52px] items-center px-3.5', disabled && 'opacity-60')}
     >
+      {leading && <ListItemLeading className="mt-0">{leading}</ListItemLeading>}
       <ListItemContent>
         <Text className="text-sm font-medium text-foreground">{title}</Text>
         {description ? <Text className="text-caption text-muted-foreground">{description}</Text> : null}

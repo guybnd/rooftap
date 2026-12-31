@@ -5,12 +5,14 @@ import { useActivitySettings } from '@homeup/core';
 import { SegmentedControl, Text } from '@homeup/ui';
 import { Dumbbell } from '@homeup/ui/src/icons';
 import { useDataCache } from '@/lib/data-cache';
+import { PhoneHealthSettings } from './phone-health-settings';
 import { SettingsInset, SettingsLabel, SettingsPanel, SettingsSwitchRow } from './settings-panel';
 
 export function HealthActivitySettings() {
   const { userSettings } = useDataCache();
   const s = useActivitySettings(userSettings);
   return (
+    <>
     <SettingsPanel icon={Dumbbell} title="Activity" description="Your workouts, next to your checks. Only you see them.">
       {s.note ? (
         <Text className="px-1 text-caption text-muted-foreground">{s.note}</Text>
@@ -26,5 +28,7 @@ export function HealthActivitySettings() {
         </>
       )}
     </SettingsPanel>
+    {s.server && s.on && <PhoneHealthSettings />}
+    </>
   );
 }

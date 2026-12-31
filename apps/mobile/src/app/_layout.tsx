@@ -63,7 +63,8 @@ import { ShareIntentHandler } from '@/components/share-intent-handler';
 import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet';
 import { NotificationAsk } from '@/components/notification-ask';
 import { DataCacheProvider, useDataCache } from '@/lib/data-cache';
-import { useStartSyncedStores } from '@homeup/core';
+import { useActivityOn, useModules, usePhoneHealthSync, useStartSyncedStores } from '@homeup/core';
+import { phoneHealth } from '@/lib/device/phone-health';
 import { CommentsSheetHost } from '@/components/comments/comments-sheet-host';
 import { PRE_AUTH_ROUTES } from '@/lib/pre-auth-routes';
 import { AppThemeProvider } from '@/lib/theme-context';
@@ -111,6 +112,15 @@ function UpdateToasts() {
 function UnsentChanges() {
   const { group } = useDataCache();
   useStartSyncedStores(group?.id, true);
+  return null;
+}
+
+// Workouts, steps and sleep from the phone's health store, for a person who turned them on in Settings > Health.
+function PhoneHealthSync() {
+  const { group, currentUserId, userSettings } = useDataCache();
+  const modules = useModules();
+  const on = useActivityOn(userSettings) && modules.isEnabled('health') && modules.server('health.phone');
+  usePhoneHealthSync({ phone: phoneHealth, groupId: on ? group?.id : undefined, currentUserId });
   return null;
 }
 
@@ -251,6 +261,7 @@ function AppShell() {
                 <WidgetSync />
                 <UpdateToasts />
                 <UnsentChanges />
+                <PhoneHealthSync />
                 <AssistantAnswers />
                 <CookAlarms />
                 <ModuleRouteGuard />

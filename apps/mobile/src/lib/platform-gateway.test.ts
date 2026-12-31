@@ -35,6 +35,7 @@ const GATED = [
   'expo-task-manager',
   'expo-updates',
   'expo-web-browser',
+  'react-native-health-connect',
 ];
 const GATEWAY_DIRS = ['apps/mobile/src/lib/platform/', 'apps/mobile/src/lib/device/'];
 const OTHER_GATEWAYS = new Set(['packages/ui/src/lib/haptics.native.ts']);

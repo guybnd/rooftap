@@ -445,6 +445,8 @@ export * from './modules/places/use-place-form';
 export * from './modules/cars/use-car-form';
 export * from './modules/cars/use-cars';
 export * from './modules/health/use-activity';
+export * from './modules/health/phone-health';
+export * from './modules/health/use-phone-health';
 export * from './modules/health/use-health';
 export * from './modules/health/use-health-form';
 export * from './modules/health/use-health-sheet';

@@ -52,6 +52,15 @@ const config: ExpoConfig = {
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Health's Activity reads these from Health Connect once the person turns
+    // each kind on (lib/device/phone-health.ts). Google reviews every one, so
+    // nothing here that the app does not read. Native: next APK.
+    permissions: [
+      'android.permission.health.READ_EXERCISE',
+      'android.permission.health.READ_DISTANCE',
+      'android.permission.health.READ_STEPS',
+      'android.permission.health.READ_SLEEP',
+    ],
   },
   web: {
     output: 'static',
@@ -113,6 +122,9 @@ const config: ExpoConfig = {
     // after every frame, 21% of the main thread on switches to Home. Native: next APK.
     './plugins/content-capture-off',
     './plugins/props-diffing',
+    // Health Connect: the library's own plugin lets its permission page start the app, and ours then opens the privacy page.
+    'react-native-health-connect',
+    ['./plugins/health-connect-privacy', { privacyUrl: `${process.env.EXPO_PUBLIC_OFFICIAL_SERVER_URL || 'https://homeup.vercel.app'}/privacy` }],
     [
       'expo-splash-screen',
       {
@@ -209,10 +221,11 @@ config.android!.versionCode = verMajor * 10000 + verMinor * 100 + verPatch;
 const GRADLE_JVM_ARGS =
   '-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8';
 
+// Health Connect's library needs Android 8 (API 26); Expo's own floor is 24.
+const GRADLE_PROPERTIES: Record<string, string> = { 'org.gradle.jvmargs': GRADLE_JVM_ARGS, 'android.minSdkVersion': '26' };
+
 export default withGradleProperties(config, (cfg) => {
-  cfg.modResults = cfg.modResults.filter(
-    (item) => !(item.type === 'property' && item.key === 'org.gradle.jvmargs'),
-  );
-  cfg.modResults.push({ type: 'property', key: 'org.gradle.jvmargs', value: GRADLE_JVM_ARGS });
+  cfg.modResults = cfg.modResults.filter((item) => !(item.type === 'property' && item.key in GRADLE_PROPERTIES));
+  for (const [key, value] of Object.entries(GRADLE_PROPERTIES)) cfg.modResults.push({ type: 'property', key, value });
   return cfg;
 });
