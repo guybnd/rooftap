@@ -90,16 +90,17 @@ export interface ReplyBlock {
   n?: number;
 }
 
-// Links: http(s), or an app route (a single leading slash, then a path).
-const INLINE = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[a-z][\w\-/]*)\)/g;
+// Links: http(s), or an app route (a single leading slash, then a path, and only values that show something: `?focus=<id>`).
+const INLINE = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[((?:[^[\]]|\[[^[\]]*\])+)\]\((https?:\/\/[^\s)]+|\/[a-z][\w\-/]*(?:\?(?:focus|open|date|folder|policy|view|tab)=[\w\-.~%:]+(?:&(?:focus|open|date|folder|policy|view|tab)=[\w\-.~%:]+)*)?)\)/g;
 
 function inline(text: string): ReplySpan[] {
   const spans: ReplySpan[] = [];
   let last = 0;
   for (const m of text.matchAll(INLINE)) {
     if (m.index! > last) spans.push({ text: text.slice(last, m.index) });
-    if (m[1] ?? m[2]) spans.push({ text: (m[1] ?? m[2])!, bold: true });
-    else if (m[3] ?? m[4]) spans.push({ text: (m[3] ?? m[4])!, italic: true });
+    // A link can stand inside bold or italic words.
+    if (m[1] ?? m[2]) spans.push(...inline((m[1] ?? m[2])!).map((s) => ({ ...s, bold: true })));
+    else if (m[3] ?? m[4]) spans.push(...inline((m[3] ?? m[4])!).map((s) => ({ ...s, italic: true })));
     else spans.push({ text: m[5]!, href: m[6]! });
     last = m.index! + m[0].length;
   }
@@ -134,7 +135,7 @@ export function parseReply(text: string): ReplyBlock[] {
       blocks.push({ type: 'number', spans: inline(number[1]), n: prev?.type === 'number' ? prev.n! + 1 : 1 });
     } else if (heading) {
       flush();
-      blocks.push({ type: 'paragraph', spans: [{ text: heading[1].replace(/\*\*/g, ''), bold: true }] });
+      blocks.push({ type: 'paragraph', spans: inline(heading[1].replace(/\*\*/g, '')).map((s) => ({ ...s, bold: true })) });
     } else paragraph.push(line);
   }
   flush();

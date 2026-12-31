@@ -1,8 +1,8 @@
 import { z } from "zod";
 import {
+  dueInWords,
   HEALTH_KINDS,
   healthDonePatch,
-  healthDueText,
   healthGroups,
   healthKind,
   healthNotice,
@@ -56,7 +56,7 @@ export function healthTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_health_checks",
     {
       description:
-        "Health: the checkups this person can see (dentist, eye test, blood work, yearly checkup), most urgent first. Each has an id, who it is for, how often, next_due, last_done, the booked visit, its files (referrals and results, with their expiry) and its clinic. Use it for when something was last done or is due next. Never guess medical advice from it. search narrows by title, person or kind.",
+        "Health: the checkups this person can see (dentist, eye test, blood work, yearly checkup), most urgent first. Each has an id, who it is for, how often, next_due, last_done, the booked visit, its files (referrals and results, with their expiry) and its clinic. When you name a file, link it with the file's own link. Use it for when something was last done or is due next. Never guess medical advice from it. search narrows by title, person or kind.",
       inputSchema: { search: z.string().max(100).optional(), include_paused: z.boolean().optional() },
     },
     async ({ search, include_paused }) => {
@@ -82,7 +82,7 @@ export function healthTools(ctx: HouseholdToolContext): HouseholdTool[] {
               status: g.label,
               every: repeatEveryLabel(c),
               next_due: c.next_due,
-              due: c.next_due && c.state === "active" ? healthDueText(c.next_due, today) : undefined,
+              due: c.next_due && c.state === "active" ? dueInWords(c.next_due, today) : undefined,
               last_done: c.last_done,
               booked_on: c.booked_on,
               booked_time: c.booked_time,

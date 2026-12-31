@@ -7,7 +7,7 @@
 import { useCallback, useMemo } from 'react';
 import { useReconnectSync, useStoreHelpers } from '../data/create-group-store';
 import { useRows } from '../data/use-rows';
-import { apartments$, checklistItems$, checklists$, recipes$, shopperWants$ } from '../data/stores';
+import { apartments$, checklistItems$, checklists$, documents$, recipes$, shopperWants$ } from '../data/stores';
 import { useModules } from '../modules-store';
 import { syncedGroupId } from '../store-modules';
 import { replyItemRefs, replyItemRows, type ReplyItemRow } from '../assistant-reply-items';
@@ -34,6 +34,8 @@ export function useReplyItems(
   const itemsStore$ = checklistItems$(open('checklist', checklistItems$));
   const wantsStore$ = shopperWants$(open('watch', shopperWants$));
   const listingsStore$ = apartments$(open('listing', apartments$));
+  const documentsStore$ = documents$(open('document', documents$));
+  useReconnectSync(documentsStore$);
   useReconnectSync(recipesStore$);
   useReconnectSync(checklistsStore$);
   useReconnectSync(itemsStore$);
@@ -44,7 +46,7 @@ export function useReplyItems(
   // their identity until one of those rows changes, so the rows below rebuild on a real change, including
   // an edit Legend makes in place, and a change to any other row redraws nothing.
   const linked = useMemo(() => {
-    const ids = { recipe: new Set<string>(), checklist: new Set<string>(), watch: new Set<string>(), listing: new Set<string>() };
+    const ids = { recipe: new Set<string>(), checklist: new Set<string>(), watch: new Set<string>(), listing: new Set<string>(), document: new Set<string>() };
     for (const ref of refs) (ids as Record<string, Set<string> | undefined>)[ref.kind]?.add(ref.id);
     return ids;
   }, [refs]);
@@ -53,6 +55,8 @@ export function useReplyItems(
   const items = useRows(itemsStore$, (i) => linked.checklist.has(i.checklist_id));
   const watchRows = useRows(wantsStore$, (w) => linked.watch.has(w.id));
   const listingRows = useRows(listingsStore$, (a) => linked.listing.has(a.id));
+  const { document: linkedFiles } = linked;
+  const documentRows = useRows(documentsStore$, (d) => linkedFiles.has(d.id));
 
   const rows = useMemo(
     () =>
@@ -62,8 +66,10 @@ export function useReplyItems(
         checklistItems: items,
         watches: byId(watchRows),
         listings: byId(listingRows),
+        documents: byId(documentRows),
+        viewer: currentUserId,
       }),
-    [refs, recipeRows, checklistRows, items, watchRows, listingRows],
+    [refs, recipeRows, checklistRows, items, watchRows, listingRows, documentRows, currentUserId],
   );
 
   const { patchRow } = useStoreHelpers(recipesStore$, currentUserId);

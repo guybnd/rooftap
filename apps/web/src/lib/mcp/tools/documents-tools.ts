@@ -28,6 +28,7 @@ import {
   tidyUndoPatch,
   type Document,
   type DocumentFolder,
+  itemLink,
 } from "@homeup/core";
 import { personTimeZone, todayIn } from "@/lib/person-time-zone";
 import { documentUploadRefusal, readDocumentFile, removeStoredDocumentFile, storeDocumentFile } from "@/lib/document-files";
@@ -112,7 +113,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "find_documents",
     {
       description:
-        "Documents: find the household's filed papers (warranties, receipts, manuals, insurance, leases...) by words in the title, file name, tag or folder, or by type. expiring_within_days lists ones whose expiry date falls in that many days (and ones already expired in the last 30). Gives the id, title, type, expiry, tags and folder, and a link that opens the folder in the app, and folders, every folder's path. just_me marks a file only the person asking can see. To read what a PDF says, pass its id to read_document.",
+        "Documents: find the household's filed papers (warranties, receipts, manuals, insurance, leases...) by words in the title, file name, tag or folder, or by type. expiring_within_days lists ones whose expiry date falls in that many days (and ones already expired in the last 30). Gives the id, title, type, expiry, tags and folder, and a link that opens the file in the app, and folders, every folder's path. just_me marks a file only the person asking can see. To read what a PDF says, pass its id to read_document.",
       inputSchema: {
         query: z.string().optional(),
         doc_type: z.enum(DOC_TYPES).optional(),
@@ -156,7 +157,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
             pinned: d.pinned_at ? true : null,
             just_me: d.private || null,
             added: localDateTime(d.created_at, timeZone).date,
-            link: d.folder_id ? `/documents?folder=${d.folder_id}` : "/documents",
+            link: itemLink("document", d.id),
           }),
         ),
         folders: folderPaths.slice(0, FOLDERS_LISTED),
@@ -272,7 +273,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
             type: doc_type ?? "other",
             folder: folderId ? names.join(" / ") : null,
             folders_made: made.length ? made : null,
-            link: folderId ? `/documents?folder=${folderId}` : "/documents",
+            link: itemLink("document", id),
           }),
         );
       } catch (err) {
@@ -337,7 +338,7 @@ export function documentsTools(ctx: HouseholdToolContext): HouseholdTool[] {
           expiry_date: doc.expiry_date,
           tags: doc.tags,
           already_filed: done.already || null,
-          link: doc.folder_id ? `/documents?folder=${doc.folder_id}` : "/documents",
+          link: itemLink("document", doc.id),
         }),
       );
     },

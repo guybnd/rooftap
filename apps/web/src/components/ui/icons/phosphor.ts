@@ -75,6 +75,10 @@ import {
   StudentIcon as StudentGlyph,
   TelevisionIcon as TelevisionGlyph,
   ToiletPaperIcon as ToiletPaperGlyph,
+  EyeIcon as EyeGlyph,
+  StethoscopeIcon as StethoscopeGlyph,
+  SyringeIcon as SyringeGlyph,
+  TestTubeIcon as TestTubeGlyph,
   ToothIcon as ToothGlyph,
   TrainIcon as TrainGlyph,
   TrashIcon as TrashGlyph,
@@ -164,6 +168,10 @@ export const PhSquaresFour = /* @__PURE__ */ defineIcon(SquaresFourGlyph);
 export const PhStudent = /* @__PURE__ */ defineIcon(StudentGlyph);
 export const PhTelevision = /* @__PURE__ */ defineIcon(TelevisionGlyph);
 export const PhToiletPaper = /* @__PURE__ */ defineIcon(ToiletPaperGlyph);
+export const PhEye = /* @__PURE__ */ defineIcon(EyeGlyph);
+export const PhStethoscope = /* @__PURE__ */ defineIcon(StethoscopeGlyph);
+export const PhSyringe = /* @__PURE__ */ defineIcon(SyringeGlyph);
+export const PhTestTube = /* @__PURE__ */ defineIcon(TestTubeGlyph);
 export const PhTooth = /* @__PURE__ */ defineIcon(ToothGlyph);
 export const PhTrain = /* @__PURE__ */ defineIcon(TrainGlyph);
 export const PhTrash = /* @__PURE__ */ defineIcon(TrashGlyph);

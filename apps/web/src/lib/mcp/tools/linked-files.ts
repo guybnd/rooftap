@@ -1,4 +1,4 @@
-import type { Document, DocumentEntityType, DocumentLink } from "@homeup/core";
+import { itemLink, type Document, type DocumentEntityType, type DocumentLink } from "@homeup/core";
 import type { ToolData } from "../tool-data";
 
 // HOUP-835: the files linked to items (to-dos, policies), for the tools that
@@ -8,6 +8,8 @@ import type { ToolData } from "../tool-data";
 export interface LinkedFile {
   id: string;
   title: string;
+  /** Opens the file in the app. */
+  link: string;
   /** The file's own expiry date (YYYY-MM-DD), only when it has one. */
   expiry_date?: string;
 }
@@ -26,7 +28,7 @@ export async function linkedFiles(db: ToolData, entityType: DocumentEntityType, 
     const d = byId.get(l.document_id);
     if (!d) continue;
     const list = out.get(l.entity_id) ?? [];
-    list.push(d.expiry_date ? { id: d.id, title: d.title || d.filename, expiry_date: d.expiry_date } : { id: d.id, title: d.title || d.filename });
+    list.push({ id: d.id, title: d.title || d.filename, link: itemLink("document", d.id), ...(d.expiry_date ? { expiry_date: d.expiry_date } : {}) });
     out.set(l.entity_id, list);
   }
   return out;

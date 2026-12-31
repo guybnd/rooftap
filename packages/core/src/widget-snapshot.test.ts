@@ -418,6 +418,18 @@ describe('the Upcoming feed (Hearth v2 widget)', () => {
     expect(widgetRowWhen(items[0], TODAY)).toEqual({ kind: 'overdue', text: '2d overdue' });
   });
 
+  it('says when a check is due on its reminder, and calls it late only once it is', () => {
+    const [ask] = upcoming([task({ id: 'ask', due_date: '2026-07-29', template_key: 'health-reminder:c1:book:2026-08-20' })]);
+    expect(widgetRowWhen(ask, TODAY)).toEqual({ kind: 'wasDue', text: 'In 3 weeks' });
+    // Drawn after midnight from this snapshot, and weeks later.
+    expect(isWidgetItemOverdue(ask, '2026-08-01')).toBe(false);
+    expect(widgetRowWhen(ask, '2026-09-01')).toEqual({ kind: 'overdue', text: '12 days late' });
+    expect(isWidgetItemOverdue(ask, '2026-09-01')).toBe(true);
+    // Booked meanwhile: the same to-do is the visit now, on its own day.
+    const [visit] = upcoming([task({ id: 'ask', due_date: '2026-08-02', template_key: 'health-reminder:c1:visit:2026-08-02' })]);
+    expect(widgetRowWhen(mergeWidgetTaskRows([ask], [visit])[0], TODAY)).toBeNull();
+  });
+
   it('counts the lede as Home does: overdue, due today or finished today, never undated (HOUP-1124)', () => {
     const items = upcoming([
       task({ id: 'overdue', due_date: '2026-07-29' }),

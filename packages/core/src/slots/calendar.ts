@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { useModules } from '../modules-store';
 import { toISODate } from '../date-utils';
 import { binsCalendarSource } from '../modules/bins/slots';
+import { healthCalendarSource } from '../modules/health/slots';
 import { occasionsCalendarSource } from '../modules/occasions/slots';
 // A module's calendar source is imported above this line and listed below.
 import type { CalendarEntry, CalendarRange, CalendarSource } from './types';
@@ -20,6 +21,7 @@ import type { CalendarEntry, CalendarRange, CalendarSource } from './types';
 /** In the order their all-day entries lead a day. Each module listing 'calendar' in its manifest's slots has one. */
 export const CALENDAR_SOURCES: readonly CalendarSource[] = [
   binsCalendarSource,
+  healthCalendarSource,
   occasionsCalendarSource,
 ];
 

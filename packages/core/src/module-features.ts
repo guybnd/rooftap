@@ -43,6 +43,10 @@ export const MODULE_FEATURES = {
     modules: ['calendar', 'bins'],
     what: 'Bin collection days on the calendar.',
   },
+  'calendar.health': {
+    modules: ['calendar', 'health'],
+    what: 'Booked checkups on the calendar.',
+  },
   'calendar.occasions': {
     modules: ['calendar', 'occasions'],
     what: 'Birthdays and other occasions on the calendar.',

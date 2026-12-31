@@ -78,7 +78,7 @@ describe("cars tools", () => {
     expect(c.cost_lines).toEqual([{ id: "ci1", name: "Fuel", role: "fuel", cents_a_month: 16200 }]);
     expect(c.care_jobs).toEqual([expect.objectContaining({ id: "j1", title: "Check the oil" })]);
     expect(c.policies).toEqual([{ id: "p1", title: "Car insurance" }]);
-    expect(c.files).toEqual([{ id: "d1", title: "Rego paper", expiry_date: "2099-01-03" }]);
+    expect(c.files).toEqual([{ id: "d1", title: "Rego paper", link: "/documents?open=store%3Ad1", expiry_date: "2099-01-03" }]);
     expect(JSON.stringify(body)).not.toContain("SECRET");
   });
 

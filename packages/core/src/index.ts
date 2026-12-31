@@ -302,6 +302,7 @@ export * from './data/group-admin';
 export * from './data/setup-stores';
 export * from './hero';
 export * from './assignees';
+export * from './due-in-words';
 export * from './feed';
 export * from './modules/search/photos';
 export * from './modules/search/listing-data';

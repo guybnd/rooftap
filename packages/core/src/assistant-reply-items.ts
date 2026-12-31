@@ -3,12 +3,15 @@
 // item from the household's own stores, so a row shows what is true now
 // (a ticked checklist item, a recipe kept from To try), not what the reply
 // said at the time. Pure: useReplyItems (hooks/use-reply-items.ts) feeds it. It sits outside
-// modules/ because it reads four modules' rows.
+// modules/ because it reads five modules' rows.
 
-import type { Apartment, Checklist, ChecklistTaskItem, Recipe } from './types';
+import type { Apartment, Checklist, ChecklistTaskItem, Document, Recipe } from './types';
 import type { ShopperWant } from './modules/shopper/shopper';
 import { ITEM_LINK_MODULE, parseItemLink, type ItemLinkKind } from './modules/assistant/assistant-links';
 import { parseReply } from './modules/assistant/assistant-view';
+import { fileRunsOut } from './modules/documents/document-parts';
+import { visibleTo } from './privacy';
+import { todayISO } from './date-utils';
 import { formatMoney } from './money-format';
 
 /** At most this many rows under one reply; the rest stay plain links. */
@@ -46,6 +49,9 @@ export interface ReplyItemSources {
   checklistItems?: ChecklistTaskItem[];
   watches?: Record<string, ShopperWant | undefined>;
   listings?: Record<string, Apartment | undefined>;
+  documents?: Record<string, Document | undefined>;
+  /** Who reads the reply: somebody else's private file gets no row. */
+  viewer?: string | null;
 }
 
 export interface ReplyItemRow {
@@ -103,6 +109,11 @@ export function replyItemRows(refs: ReplyItemRef[], src: ReplyItemSources): Repl
       if (!a) continue;
       const meta = [a.suburb || null, a.rent_per_week != null ? `${formatMoney(a.rent_per_week * 100)}/wk` : null].filter(Boolean).join(' · ');
       rows.push({ ...base, title: a.address || a.suburb || 'Listing', meta: meta || null, good: false });
+    } else if (ref.kind === 'document') {
+      const d = live(src.documents?.[ref.id]);
+      if (!d || !visibleTo('documents', src.viewer)(d)) continue;
+      const out = fileRunsOut(d.expiry_date, todayISO());
+      rows.push({ ...base, title: d.title || d.filename, meta: out && capital(out), good: false });
     }
   }
   return rows;

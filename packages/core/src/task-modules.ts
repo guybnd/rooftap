@@ -22,9 +22,12 @@ export function reminderOwnerSection(owner: ReminderOwner): string {
   return reminderOwnerSource(owner).section ?? owner;
 }
 
-/** The screen a reminder's owning module opens to (Costs, Documents), or null. */
-export function ownerScreenHref(owner: ModuleId): string | null {
-  return isReminderOwner(owner) ? (reminderOwnerSource(owner).href ?? null) : null;
+/** Where a reminder opens in the module that wrote it: the item itself where that screen can open one. Null for a plain to-do. */
+export function reminderHref(task: { template_key: string | null }): string | null {
+  const parsed = parseReminderKey(task.template_key);
+  if (!parsed) return null;
+  const { href, itemParam } = reminderSourceOf(parsed.kind);
+  return href ? (itemParam ? `${href}?${itemParam}=${parsed.originId}` : href) : null;
 }
 
 /** The module a task belongs to. */
@@ -45,9 +48,9 @@ export function taskReminderOrigin(
 ): { label: string; href: string } | null {
   const parsed = parseReminderKey(task.template_key);
   if (!parsed) return null;
-  const { label, href, itemParam, module } = reminderSourceOf(parsed.kind);
-  if (!href || !enabled.has(module)) return null;
-  return { label, href: itemParam ? `${href}?${itemParam}=${parsed.originId}` : href };
+  const { label, module } = reminderSourceOf(parsed.kind);
+  const href = reminderHref(task);
+  return href && enabled.has(module) ? { label, href } : null;
 }
 
 /** A to-do from the moving list: the only ones placed by days from the move. Any other template_key is a reminder's. */
@@ -62,7 +65,7 @@ export function isTaskOwnerEnabled(task: { template_key: string | null }, enable
 
 /**
  * Where a task opens from outside the Tasks list (a push, the hub): the task
- * itself while Tasks is on, otherwise its owning module's screen. Null when
+ * itself while Tasks is on, otherwise its place in the owning module. Null when
  * the task has nowhere to open (its owner is off).
  */
 export function taskOpenHref(
@@ -72,7 +75,7 @@ export function taskOpenHref(
   if (enabled.has('household')) return `/tasks?focus=${task.id}`;
   const owner = taskOwnerModule(task);
   if (!enabled.has(owner)) return null;
-  return ownerScreenHref(owner);
+  return reminderHref(task);
 }
 
 /**

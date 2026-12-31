@@ -6,13 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroupEvent, HouseholdTask } from '../../types';
 
 type Table = 'events' | 'tasks' | 'viewings' | 'homes' | 'agents' | 'costs';
-const state = vi.hoisted(() => ({ stores: {} as Record<string, unknown>, empty: undefined as unknown, off: new Set<string>(), loaded: true }));
+const state = vi.hoisted(() => ({ stores: {} as Record<string, unknown>, empty: undefined as unknown, off: new Set<string>(), loaded: true, entries: [] as object[] }));
 const pick = (table: Table) => (groupId?: string) => (groupId ? state.stores[table] : state.empty);
 vi.mock('../../data/stores', () => ({ groupEvents$: pick('events'), householdTasks$: pick('tasks'), appointments$: pick('viewings'), apartments$: pick('homes'), agents$: pick('agents'), costItems$: pick('costs') }));
 vi.mock('../../data/create-group-store', async (original) => ({ ...(await original<object>()), useReconnectSync: () => {} }));
 vi.mock('../../data/use-store-loaded', () => ({ useStoreLoaded: () => state.loaded }));
-vi.mock('../../slots/calendar', async (original) => ({ ...(await original<object>()), useCalendarEntries: () => [] }));
-vi.mock('../../modules-store', () => ({ useModules: () => ({ feature: (id: string) => !state.off.has(id), server: () => true, enabled: new Set(['calendar', 'household']) }) }));
+vi.mock('../../slots/calendar', async (original) => ({ ...(await original<object>()), useCalendarEntries: () => state.entries }));
+vi.mock('../../modules-store', () => ({ useModules: () => ({ feature: (id: string) => !state.off.has(id), server: () => true, enabled: new Set(['calendar', 'household', 'health']) }) }));
 
 const { useCalendarPage } = await import('./use-calendar-page');
 
@@ -28,13 +28,15 @@ const api = {
   status: vi.fn(async () => ({ connected: true })),
   events: vi.fn(async () => [event('pulled', 12)]),
 } as never;
-const mount = () => renderHook(() => useCalendarPage({ group: { id: 'g' }, currentUserId: 'me', loading: false, exitMs: 0, api, days })).result;
+const openHref = vi.fn();
+const mount = () => renderHook(() => useCalendarPage({ group: { id: 'g' }, currentUserId: 'me', loading: false, exitMs: 0, api, days, openHref })).result;
 
 beforeEach(() => {
   for (const t of ['events', 'tasks', 'viewings', 'homes', 'agents', 'costs'] as const) state.stores[t] = observable({});
   state.empty = observable({});
   state.off = new Set();
   state.loaded = true;
+  state.entries = [];
   put('events', event('Dinner', 18));
   put('tasks', task);
   put('homes', { id: 'flat', address: '1 High St' } as never);
@@ -49,6 +51,23 @@ describe('useCalendarPage', () => {
     expect(page.current.agendaOn(day).map((i) => i.kind).sort()).toEqual(['appointment', 'calendarEvent', 'event', 'task']);
     expect(page.current.dayHasItems(day)).toBe(true);
     expect(page.current.dayHasItems(new Date(2027, 0, 10))).toBe(false);
+  });
+
+  it("shows a module's entry in place of the open to-do it stands for", () => {
+    const visit = { ...task, id: 'visit', title: 'Dentist, 9:30', template_key: 'health-reminder:c1:visit:2027-01-09' };
+    put('tasks', visit as never);
+    state.entries = [{ key: 'health-c1', moduleId: 'health', date: '2027-01-09', time: '09:30', title: 'Dentist', href: '/health?open=c1', category: 'medical', standsFor: visit.template_key }];
+    const page = mount();
+    expect(page.current.tasks.map((t) => t.id)).toEqual(['t']);
+    expect(page.current.agendaOn(day).map((i) => i.key).filter((k) => /c1/.test(k))).toHaveLength(1);
+    // The grids draw it as an event that opens the check, not the event sheet.
+    const drawn = page.current.groupEvents.find((e) => e.id === 'health-c1')!;
+    expect(drawn).toMatchObject({ category: 'medical', is_all_day: false, starts_at: new Date(2027, 0, 9, 9, 30).toISOString() });
+    act(() => page.current.openEvent(drawn));
+    expect(openHref).toHaveBeenCalledWith('/health?open=c1');
+    expect(page.current.eventSheet.shown).toBe(false);
+    act(() => put('tasks', { ...visit, done: true } as never));
+    expect(page.current.tasks.map((t) => t.id).sort()).toEqual(['t', 'visit']);
   });
 
   it('reads nothing from a feature that is off', () => {

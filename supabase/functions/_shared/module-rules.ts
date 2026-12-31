@@ -86,6 +86,9 @@ const OWNER_HREF: Record<string, string> = {
   health: "/health",
 };
 
+/** The query that opens the very item, for a screen that takes one (core itemParam). */
+const OWNER_ITEM_PARAM: Record<string, string> = { insurance: "policy", health: "open" };
+
 /** The module a task belongs to: a bill or document reminder's origin, otherwise Tasks. */
 export function taskOwnerModule(task: { template_key: string | null }): string {
   const key = task.template_key ?? "";
@@ -95,12 +98,16 @@ export function taskOwnerModule(task: { template_key: string | null }): string {
   return REMINDER_OWNER[key.slice(0, idx)] ?? "household";
 }
 
-/** Where a task's push opens: the task while Tasks is on, else its owner's screen; null when its owner is off. */
+/** Where a task's push opens: the task while Tasks is on, else its place on its owner's screen; null when its owner is off. */
 export function taskOpenHref(task: { id: string; template_key: string | null }, enabled: ReadonlySet<string>): string | null {
   if (enabled.has("household")) return `/tasks?focus=${task.id}`;
   const owner = taskOwnerModule(task);
   if (!enabled.has(owner)) return null;
-  return OWNER_HREF[owner] ?? null;
+  const href = OWNER_HREF[owner];
+  if (!href) return null;
+  const param = OWNER_ITEM_PARAM[owner];
+  const key = task.template_key ?? "";
+  return param ? `${href}?${param}=${key.split(":")[1]}` : href;
 }
 
 /** Whether Google Calendar push may carry this item: Google Calendar is on, and so is the item's module (a task's owner, Home Search for a viewing). */

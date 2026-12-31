@@ -12,7 +12,7 @@ export const healthModule = defineModule({
   askStarters: ['When was my last blood test?'],
   iconId: 'heart-pulse',
   defaultEnabled: false,
-  enhances: ['household', 'documents', 'contacts'],
+  enhances: ['household', 'calendar', 'documents', 'contacts'],
   minSchema: '20261231004600_health',
   section: {
     label: 'Health',
@@ -22,13 +22,13 @@ export const healthModule = defineModule({
     navItems: [{ href: '/health', label: 'Health', iconId: 'heart-pulse', accent: true }],
     hue: '#FF7A9C',
   },
-  slots: ['search'],
+  slots: ['calendar', 'search'],
   tables: {
     health_checks: { reach: { tools: ['get_health_checks', 'add_health_check', 'update_health_check'] }, sync: ['health'] },
   },
   reminders: [
     // The database writes these (20261231004600_health.sql).
-    { kind: 'health', prefix: 'health-reminder', href: '/health', section: 'health', feedLabel: 'Health' },
+    { kind: 'health', prefix: 'health-reminder', href: '/health', itemParam: 'open', aboutSub: 'book', section: 'health', feedLabel: 'Health' },
   ],
   tools: [
     { name: 'get_health_checks', kind: 'read' },

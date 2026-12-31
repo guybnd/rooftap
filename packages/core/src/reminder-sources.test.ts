@@ -4,7 +4,7 @@ import { ALL_MODULE_IDS } from './modules';
 import { REMINDER_OWNERS, REMINDER_SOURCES } from './reminder-sources';
 import { reminderKey } from './reminders';
 import { isStoreSynced } from './store-modules';
-import { isMovingListTask, reminderOwnerSection, taskOwnerModule, taskReminderOrigin } from './task-modules';
+import { isMovingListTask, reminderOwnerSection, taskOpenHref, taskOwnerModule, taskReminderOrigin } from './task-modules';
 import { buildWidgetSnapshotItems, readWidgetModuleFlags, widgetHeroVisibility, widgetModuleFlags } from './widget-snapshot';
 import type { HouseholdTask } from './types';
 // The notify-* edge functions' twin of the owners and screens.
@@ -34,12 +34,16 @@ describe('where a reminder came from', () => {
     }
   });
 
+  it("reads the item's id from a key with more than one part after it", () => {
+    const visit = { id: 'v', template_key: 'health-reminder:c1:visit:2027-01-12' } as HouseholdTask;
+    expect(taskOpenHref(visit, allOnBut('household'))).toBe('/health?open=c1');
+    expect(twin.taskOpenHref(visit, allOnBut('household'))).toBe('/health?open=c1');
+  });
+
   it('keeps the edge functions on the same owners and screens', () => {
     for (const t of REMINDERS) {
       expect(twin.taskOwnerModule(t), t.id).toBe(taskOwnerModule(t));
-      expect(twin.taskOpenHref(t, allOnBut('household')), t.id).toBe(
-        REMINDER_SOURCES.find((s) => s.kind === t.id)?.href ?? null,
-      );
+      expect(twin.taskOpenHref(t, allOnBut('household')), t.id).toBe(taskOpenHref(t, allOnBut('household')));
     }
   });
 

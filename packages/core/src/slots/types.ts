@@ -11,7 +11,7 @@ import type { ModuleFeatureId } from '../module-features';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HeroItem } from '../hero';
 import type { GlobalHit } from '../hooks/use-global-search-index';
-import type { Document } from '../types';
+import type { Document, EventCategory } from '../types';
 
 /** The days a calendar screen has on view, as YYYY-MM-DD, both ends included. */
 export interface CalendarRange {
@@ -33,8 +33,19 @@ export interface CalendarEntry {
   title: string;
   /** The agenda row's meta line after the time. */
   subtitle?: string;
+  /**
+   * Set for an appointment, a thing the person goes to: the grids then draw it
+   * as an event of this kind, and it counts as one. Without it an entry is a
+   * note on its day, in the agenda and the all-day band only.
+   */
+  category?: EventCategory;
   /** The week grid's all-day chip, when shorter than the title says it better ("Bins: red and green"). */
   chipTitle?: string;
+  /**
+   * The template_key of the module's open reminder to-do for this same thing.
+   * The calendar shows the entry in its place, never both.
+   */
+  standsFor?: string;
   /** Where a tap goes: the module's own screen. */
   href: string;
   /**

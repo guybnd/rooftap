@@ -22,7 +22,7 @@ import { isTaskOwnerEnabled } from '../../task-modules';
 import type { Appointment, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from '../../types';
 import { useViewings } from '../search/listings';
 import type { CalendarApi } from './calendar-api';
-import { calendarAgenda, calendarDayHasItems } from './calendar-view';
+import { calendarAgenda, calendarDayHasItems, entryEvents, type CalendarGridEvent } from './calendar-view';
 import { eventTravelLegs } from './event-legs';
 import { useCalendarOverlay } from './use-calendar-overlay';
 import { useEventSave } from './use-event-save';
@@ -39,6 +39,8 @@ export interface CalendarPageInput {
   days: readonly Date[];
   /** Days other modules' entries are read for too, when a list shows more than `days`. */
   moreDays?: readonly Date[];
+  /** Opens a route of the app: a module's own page, from its entry on a grid. */
+  openHref: (href: string) => void;
   /** After a pulled event was dismissed or imported. */
   onEventClosed?: () => void;
 }
@@ -48,7 +50,7 @@ const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.
 const NO_PULLED: GoogleCalendarEventWithAttribution[] = [];
 const NO_DAYS: readonly Date[] = [];
 
-export function useCalendarPage({ group, currentUserId, loading, exitMs, api, days, moreDays = NO_DAYS, onEventClosed }: CalendarPageInput) {
+export function useCalendarPage({ group, currentUserId, loading, exitMs, api, days, moreDays = NO_DAYS, openHref, onEventClosed }: CalendarPageInput) {
   const groupId = group?.id;
   const modules = useModules();
   // Each of these needs a second module (module-features.ts). Off, its store
@@ -74,9 +76,16 @@ export function useCalendarPage({ group, currentUserId, loading, exitMs, api, da
   const apartments = useRows(homes$);
   const agents = useRows(people$);
   const appointments = useViewings(useRows(viewings$), apartments);
+  // Other modules' entries (bin night, occasions), each gated on its own feature.
+  const range = useMemo(() => calendarRangeOf([...days, ...moreDays]), [days, moreDays]);
+  const entries = useCalendarEntries(groupId, currentUserId, range);
   const allTasks = useRows(tasks$);
-  // A bill or document reminder whose module is off stays off the calendar.
-  const tasks = useMemo(() => allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled)), [allTasks, modules.enabled]);
+  // A bill or document reminder whose module is off stays off the
+  // calendar, and so does one an entry already stands for (a booked visit).
+  const tasks = useMemo(() => {
+    const shown = new Set(entries.flatMap((e) => e.standsFor ?? []));
+    return allTasks.filter((t) => isTaskOwnerEnabled(t, modules.enabled) && (t.done || !t.template_key || !shown.has(t.template_key)));
+  }, [allTasks, modules.enabled, entries]);
   const allEvents = useRows(events$);
   const groupEvents = useMemo(() => allEvents.filter(visibleTo('events', currentUserId)), [allEvents, currentUserId]);
   /** The trips between back-to-back events with places, each on the later one's agenda row. */
@@ -102,13 +111,15 @@ export function useCalendarPage({ group, currentUserId, loading, exitMs, api, da
     onClosed: onEventClosed,
   });
   const calendarEvents = overlay.connected ? overlay.events : NO_PULLED;
-  // Other modules' entries (bin night, occasions), each gated on its own feature.
-  const range = useMemo(() => calendarRangeOf([...days, ...moreDays]), [days, moreDays]);
-  const entries = useCalendarEntries(groupId, currentUserId, range);
 
-  const sources = useMemo(() => ({ appointments, groupEvents, tasks, calendarEvents }), [appointments, groupEvents, tasks, calendarEvents]);
+  /** The household's events and other modules' appointments: what the grids draw and the dots and counts hold. */
+  const gridEvents = useMemo<CalendarGridEvent[]>(() => {
+    const booked = groupId ? entryEvents(entries, groupId) : [];
+    return booked.length ? [...groupEvents, ...booked] : groupEvents;
+  }, [groupEvents, entries, groupId]);
+  const sources = useMemo(() => ({ appointments, groupEvents: gridEvents, tasks, calendarEvents }), [appointments, gridEvents, tasks, calendarEvents]);
   const dayHasItems = useCallback((day: Date) => calendarDayHasItems(day, sources), [sources]);
-  const agendaOn = useCallback((day: Date) => calendarAgenda(day, { ...sources, apartments, entries }), [sources, apartments, entries]);
+  const agendaOn = useCallback((day: Date) => calendarAgenda(day, { ...sources, groupEvents, apartments, entries }), [sources, groupEvents, apartments, entries]);
 
   // An empty value is a new event or to-do.
   const eventSheet = useSheetValue<{ event?: GroupEvent }>({ exitMs });
@@ -140,7 +151,7 @@ export function useCalendarPage({ group, currentUserId, loading, exitMs, api, da
     apartments,
     agents,
     appointments,
-    groupEvents,
+    groupEvents: gridEvents,
     tasks,
     /** Pulled Google events; none while Google Calendar is not connected. */
     calendarEvents,
@@ -153,7 +164,7 @@ export function useCalendarPage({ group, currentUserId, loading, exitMs, api, da
     overlay,
     deleteEvent,
 
-    openEvent: (shown: GroupEvent) => eventSheet.show({ event: shown }),
+    openEvent: (shown: CalendarGridEvent) => (shown.entry ? openHref(shown.entry.href) : eventSheet.show({ event: shown })),
     openTask: (shown: HouseholdTask) => taskSheet.show({ task: shown }),
     openViewing: viewingSheet.show,
 

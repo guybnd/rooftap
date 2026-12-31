@@ -204,6 +204,7 @@ export const tasks: HouseholdTask[] = [
   task("t-plants", "Water the plants", { due_date: day(1), assigned_to: NOA, recurrence_days: 3 }),
   task("t-insurance", "Home insurance contract ends", { due_date: day(0), template_key: "cost-reminder:c-insurance:contract", notes: "Compare quotes before it renews." }),
   task("t-lease", "Renew the lease or give notice", { due_date: day(21), template_key: `lease-reminder:${GROUP}:notice`, notes: `The lease ends on ${day(63)}; 42 days' notice.` }),
+  task("t-checkup", "Book: Yearly checkup", { due_date: day(-12), assigned_to: AVA, private: true, template_key: "health-reminder:hc-checkup:book:2026-12-01" }),
   task("t-warranty", "Renew Dishwasher warranty", { due_date: day(4), template_key: "doc-reminder:d-warranty:expiry", notes: "Check the dishwasher before the warranty ends." }),
   task("t-gym", "Gym membership contract ends", { due_date: day(7), template_key: "cost-reminder:c-gym:contract" }),
   task("t-hosting", "Hosting Saturday", { due_date: day(SATURDAY), assigned_to: NOA, assignees: [NOA, AVA], linked_checklist_id: "cl-hosting" }),

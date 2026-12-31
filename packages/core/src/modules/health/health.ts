@@ -10,6 +10,7 @@
 // Health advises nothing: how often a check comes round is the person's to
 // say, and every kind starts at once a year.
 import { addDaysISO, daysBetweenISO, formatTime12h } from '../../date-utils';
+import { dueInWords } from '../../due-in-words';
 import { firstName, type MemberProfiles } from '../../household-people';
 import { formatDate } from '../../locale';
 import { isoDayParts, REPEAT_LOG_MAX, REPEAT_SOON_DAYS, repeatDone, repeatEveryLabel, repeatWear, type IntervalUnit, type Wear } from '../../repeats';
@@ -158,18 +159,6 @@ const dateOf = (iso: string) => {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const lowerFirst = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text);
 
-/** "12 days late", "Today", "In 3 weeks", "March", "March 2028". */
-export function healthDueText(dateISO: string, todayISO: string): string {
-  const days = daysBetweenISO(todayISO, dateISO);
-  if (days < 0) return -days < 60 ? `${plural(-days, 'day')} late` : `${plural(Math.floor(-days / 30), 'month')} late`;
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  if (days < 14) return `In ${days} days`;
-  if (days < 56) return `In ${Math.round(days / 7)} weeks`;
-  // From eleven months on, a bare month could be this one.
-  return formatDate(dateOf(dateISO), days < 335 ? { month: 'long' } : { month: 'long', year: 'numeric' });
-}
-
 /** "14 June", with its year when it is not within the next eleven months. */
 function dayText(dateISO: string, todayISO: string): string {
   const days = daysBetweenISO(todayISO, dateISO);
@@ -229,7 +218,7 @@ export function healthLede(checks: readonly HealthCheck[], todayISO: string, vie
 
 /** A due text in the middle of a line: "in 3 weeks", but still "March". */
 function dueInLine(dateISO: string, todayISO: string): string {
-  const text = healthDueText(dateISO, todayISO);
+  const text = dueInWords(dateISO, todayISO);
   return /^(In \d|Today|Tomorrow)/.test(text) ? lowerFirst(text) : text;
 }
 
@@ -258,7 +247,7 @@ export function healthRowView(check: HealthCheck, todayISO: string, viewer: Heal
     return { before, when: bookedText(check, todayISO), late: past, rest: past ? 'done?' : null };
   }
   if (!day) return { before, when: 'No date yet', late: false, rest: before ? null : repeatEveryLabel(check) };
-  return { before, when: before ? dueInLine(day, todayISO) : healthDueText(day, todayISO), late: day < todayISO, rest: before ? null : repeatEveryLabel(check) };
+  return { before, when: before ? dueInLine(day, todayISO) : dueInWords(day, todayISO), late: day < todayISO, rest: before ? null : repeatEveryLabel(check) };
 }
 
 /** How far a check is through its interval; a paused one shows no bar. */

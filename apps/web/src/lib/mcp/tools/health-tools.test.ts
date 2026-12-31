@@ -95,7 +95,7 @@ describe("health tools", () => {
       },
     });
     const { body, text } = await run("get_health_checks");
-    expect(body.checks![0]).toMatchObject({ last_done: "2098-06-14", files: [{ id: "d1", title: "Referral, Dr Chen", expiry_date: "2099-02-10" }] });
+    expect(body.checks![0]).toMatchObject({ last_done: "2098-06-14", files: [{ id: "d1", title: "Referral, Dr Chen", link: "/documents?open=store%3Ad1", expiry_date: "2099-02-10" }] });
     expect(text).not.toContain("SECRET");
   });
 

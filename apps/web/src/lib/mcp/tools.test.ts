@@ -216,7 +216,7 @@ describe("read tools", () => {
     };
     const { body } = await run(tables, "find_documents", { expiring_within_days: 60 });
     expect(body.documents).toEqual([
-      { id: "d1", title: "Dishwasher warranty", type: "warranty", expiry_date: addDaysISO(today, 20), tags: ["kitchen"], folder: "Appliances", added: "2026-01-01", link: "/documents?folder=f1" },
+      { id: "d1", title: "Dishwasher warranty", type: "warranty", expiry_date: addDaysISO(today, 20), tags: ["kitchen"], folder: "Appliances", added: "2026-01-01", link: "/documents?open=store%3Ad1" },
     ]);
     expect((await run(tables, "find_documents", { query: "applian" })).body.total).toBe(1);
   });

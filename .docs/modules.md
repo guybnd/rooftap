@@ -466,13 +466,15 @@ A slot has two parts:
 - A contract in `packages/core/src/slots/types.ts`: the shape of one entry, and the source a module writes.
 - A registry in `packages/core/src/slots/`. It lists the sources, and it gives the screen one hook that merges them.
 
-The calendar slot is the first one. Bin night and Occasions fill it.
+The calendar slot is the first one. Bin night, Health and Occasions fill it.
 
 To put a module on the calendar:
 
 1. Add a feature `calendar.<id>` that names `calendar` and the module (`module-features.ts`).
 2. Write the source in `slots.ts` in the module's folder. Its `useEntries` hook returns a `CalendarEntry` for each date in the range: a title, a subtitle, a time (or none for all day) and the route a tap opens. Keep the logic in a pure function next to it, and test that function.
 3. Add `slots: ['calendar']` to the manifest, and list the source in `CALENDAR_SOURCES` (`slots/calendar.ts`).
+
+When the module also has a reminder to-do for the same thing, set `standsFor` to the `template_key` of that to-do. The calendar then shows the entry and leaves the open to-do out. Health does this for a booked visit.
 
 Both calendar screens draw each entry with one generic row in the module's colour and glyph. All-day entries also show in the week grid's all-day band. A module that needs a special look adds a trailing part in `module-row-parts.tsx` in each app. Bin night does this for its lid colours. Every slot row shows that part.
 
@@ -481,6 +483,8 @@ Both calendar screens draw each entry with one generic row in the module's colou
 The items of the calendar itself (household events, Google events, to-dos and viewings) do not use the slot. A person edits, drags and books them in place, and a slot entry only opens its module.
 
 The Home agenda slot works the same way. A source (`HomeAgendaSource`) gives feed items with `module` set: the module id, the route a tap opens, and whether a slide finishes the item. `useHomeAgenda` merges the items into the feed and the Now card. It sends a finish or an undo back to the source of the item. A source shows while its `hub.*` feature is on and the person has not hidden its section. Bin night fills this slot with "Bins out tonight". Occasions fills it with the birthdays and other days of the coming weeks, and Home's range picks which ones show. To add a module, add `'home-agenda'` to the slots of its manifest and list its source in `HOME_AGENDA_SOURCES` (`slots/home.ts`). `slots/home.test.tsx` runs the same checks as the calendar test.
+
+A module can remind a person before the day that a reminder is about, for example weeks before a checkup. Set `aboutSub` on the reminder in the manifest, and write that day in the `template_key` of the to-do (`<prefix>:<id>:<aboutSub>:<YYYY-MM-DD>`). Home and the widget then show how far off that day is, for example "12 days late" or "In 3 weeks". They show the to-do as late only after that day. Such a reminder needs no Home agenda source.
 
 Home's Spaces, the cards and tiles under the feed, need no hook. A module lists its Spaces in `spaces` in its manifest. Each Space has a key, a label for the desktop grid, a size (`card` or `tile`), and an optional shortcut (`lens`) and Customize switch (`setting`). `homeSpaces` in `slots/home-spaces.ts` decides which Spaces show: the module is on and not hidden, and then either the shortcut picks the Space or its switch is on. Each app draws a Space with the component that `home-spaces.tsx` keeps under its key. TypeScript fails while an app has no component for a key. Add a new Space to `DEFAULT_DESK_ITEMS` too, or the desktop grid has no place for it. `desk-arrangement.test.ts` checks this.
 

@@ -1,3 +1,4 @@
+import { eventLink, focusLink, itemLink } from './assistant-links';
 import { describe, expect, it } from 'vitest';
 import type { AssistantConversation } from './assistant-api';
 import { voiceErrorText, voiceLevel, voiceSegments, askGreeting, askStarters, assistantModules, popupStatus, conversationTitle, formatCents, formatMicros, groupConversations, looksLikeQuestion, minutesLeft, parseReply, replyPreview } from './assistant-view';
@@ -76,6 +77,17 @@ describe('parseReply', () => {
   it('leaves non-http links as text', () => {
     expect(parseReply('[x](javascript:alert(1))')).toEqual([{ type: 'paragraph', spans: [{ text: '[x](javascript:alert(1))' }] }]);
     expect(parseReply('[Open Scout](/shopper/scout/abc-1)')).toEqual([{ type: 'paragraph', spans: [{ text: 'Open Scout', href: '/shopper/scout/abc-1' }] }]);
+    // Every link a tool hands out, also one that opens an item in its list.
+    for (const href of [focusLink('task', 'a-1'), eventLink('e-1', '2026-12-31'), itemLink('document', 'd-1'), '/documents?folder=f-1', '/health?open=c-1', '/insurance?policy=p-1', '/setup?view=care&focus=j-1'])
+      expect(parseReply(`[Open](${href})`), href).toEqual([{ type: 'paragraph', spans: [{ text: 'Open', href }] }]);
+    // Also inside bold or italic words, a heading, and with brackets in a file's name.
+    const file = itemLink('document', 'd-1');
+    expect(parseReply(`**[Referral](${file})**`)[0]!.spans).toEqual([{ text: 'Referral', href: file, bold: true }]);
+    expect(parseReply(`*see [Referral](${file})*`)[0]!.spans).toEqual([{ text: 'see ', italic: true }, { text: 'Referral', href: file, italic: true }]);
+    expect(parseReply(`## [Referral](${file})`)[0]!.spans).toEqual([{ text: 'Referral', href: file, bold: true }]);
+    expect(parseReply(`[scan_[1].pdf](${file})`)[0]!.spans).toEqual([{ text: 'scan_[1].pdf', href: file }]);
+    // A value that could do something on arrival is no link.
+    expect(parseReply('[x](/join?token=abc)')[0]!.spans).toEqual([{ text: '[x](/join?token=abc)' }]);
     expect(parseReply('[x](//evil.example)')).toEqual([{ type: 'paragraph', spans: [{ text: '[x](//evil.example)' }] }]);
   });
 });

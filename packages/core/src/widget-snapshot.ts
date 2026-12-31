@@ -11,7 +11,7 @@ import { countsToday, homeFeedGates, localDateISO, type HeroItem, type HeroItemT
 import { hiddenWithDisabledModules } from './modules';
 import { reminderVisibility, type ReminderVisibility } from './reminder-sources';
 import { daysBetweenISO } from './date-utils';
-import { groupByFeedDay, heroItemEndsAt, heroItemOpenTarget, heroItemSectionId, isMine, type FeedRowWhen } from './feed';
+import { aboutDayWhen, groupByFeedDay, heroItemEndsAt, heroItemOpenTarget, heroItemSectionId, isMine, type FeedRowWhen } from './feed';
 import { compareIso, compareStrings } from './sort';
 import { wasDueLabel } from './waiting-on';
 import { isWaitingHeld } from './modules/household/household-tasks';
@@ -61,6 +61,8 @@ export interface WidgetTaskSnapshotItem {
   doneOn?: string;
   /** When a timed event or viewing is over (ISO), so it counts as done from then on. */
   endsAt?: string;
+  /** The day a reminder is about, when it comes before it (hero.ts aboutDate). Older snapshots lack it. */
+  aboutDate?: string;
 }
 
 export interface WidgetGrocerySnapshotItem {
@@ -294,6 +296,7 @@ export function buildWidgetSnapshotItems(
         openPath: item.task ? null : openPathFor(item),
         ...(item.task && isWaitingHeld(item.task) ? { held: true } : {}),
         ...(item.done && item.task?.completed_at ? { doneOn: localDateISO(new Date(item.task.completed_at)) } : {}),
+        ...(item.aboutDate ? { aboutDate: item.aboutDate } : {}),
         ...(endsAt ? { endsAt: endsAt.toISOString() } : {}),
       };
     })
@@ -314,7 +317,7 @@ export function mergeWidgetTaskRows(
 
 /** A task or reminder past its day and still open. Events and viewings never run late. */
 export function isWidgetItemOverdue(item: WidgetTaskSnapshotItem, todayISO: string): boolean {
-  return item.toggleable && !item.done && !item.held && !!item.due_date && item.due_date < todayISO;
+  return item.toggleable && !item.done && !item.held && !!item.due_date && item.due_date < todayISO && !(item.aboutDate && item.aboutDate >= todayISO);
 }
 
 /** The row's one trailing fact, as feed.ts feedRowWhen: how late, its time, or nothing. */
@@ -322,6 +325,7 @@ export function widgetRowWhen(
   item: WidgetTaskSnapshotItem,
   todayISO: string,
 ): FeedRowWhen {
+  if (item.aboutDate && !item.done) return aboutDayWhen(item.aboutDate, todayISO);
   if (isWidgetItemOverdue(item, todayISO)) {
     const days = daysBetweenISO(item.due_date!, todayISO);
     return { kind: 'overdue', text: days >= 1 ? `${days}d overdue` : 'Overdue' };

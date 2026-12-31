@@ -21,6 +21,10 @@ import {
   PhShieldCheck,
   PhStudent,
   PhTooth,
+  PhEye,
+  PhStethoscope,
+  PhSyringe,
+  PhTestTube,
   PhTrash,
   type PhIcon,
   PhSpotifyLogo,
@@ -66,7 +70,7 @@ const ICONS: Record<PopKeywordIcon, PhIcon> = {
   Bank: PhBank, Barbell: PhBarbell, BatteryFull: PhBatteryFull, Bed: PhBed, Books: PhBooks,
   Cake: PhCake, Car: PhCar, Coffee: PhCoffee, Confetti: PhConfetti, Headphones: PhHeadphones,
   Key: PhKey, PawPrint: PhPawPrint, Plant: PhPlant, Scissors: PhScissors,
-  ShieldCheck: PhShieldCheck, Student: PhStudent, Tooth: PhTooth, Trash: PhTrash,
+  ShieldCheck: PhShieldCheck, Student: PhStudent, Tooth: PhTooth, Eye: PhEye, Stethoscope: PhStethoscope, Syringe: PhSyringe, TestTube: PhTestTube, Trash: PhTrash,
   SpotifyLogo: PhSpotifyLogo, GooglePlayLogo: PhGooglePlayLogo, Newspaper: PhNewspaper, Cloud: PhCloud, Television: PhTelevision, MusicNotes: PhMusicNotes, WifiHigh: PhWifiHigh, Phone: PhPhone, Lightning: PhLightning, Flame: PhFlame, Drop: PhDrop, GasPump: PhGasPump, Train: PhTrain, Airplane: PhAirplane, FilmSlate: PhFilmSlate, Pill: PhPill, Baby: PhBaby, Egg: PhEgg, Cow: PhCow, Cheese: PhCheese, Bread: PhBread, Carrot: PhCarrot, Orange: PhOrange, Avocado: PhAvocado, Pepper: PhPepper, Fish: PhFish, Shrimp: PhShrimp, Grains: PhGrains, Cookie: PhCookie, Wine: PhWine, BeerBottle: PhBeerBottle, ToiletPaper: PhToiletPaper, SprayBottle: PhSprayBottle, Dog: PhDog, Cat: PhCat,
 };
 

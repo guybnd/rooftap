@@ -11,6 +11,13 @@ const phone = (route: string) => [join(root, "apps/mobile/src/app", route), join
 describe("assistant links", () => {
   it("every item route has a detail screen on web and phone", () => {
     for (const prefix of Object.values(ITEM_LINK_ROUTES)) {
+      // A file opens over its list, so its screen is the list's own.
+      const [list, query] = prefix.split("?");
+      if (query) {
+        expect(existsSync(join(web(list), "page.tsx")), `web ${list}`).toBe(true);
+        expect(phone(list).some((p) => existsSync(join(p, "index.tsx"))), `phone ${list}`).toBe(true);
+        continue;
+      }
       const route = `${prefix}[id]`;
       expect(existsSync(join(web(route), "page.tsx")), `web ${route}`).toBe(true);
       expect(phone(route).some((p) => existsSync(`${p}.tsx`)), `phone ${route}`).toBe(true);

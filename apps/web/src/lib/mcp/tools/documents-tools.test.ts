@@ -76,8 +76,8 @@ describe("upload_document", () => {
     const [ins, migdal] = tables.document_folders.slice(1);
     expect(ins).toMatchObject({ name: "Insurance", parent_id: "f-il", group_id: G, created_by: ME });
     expect(migdal).toMatchObject({ name: "Migdal", parent_id: ins.id });
-    expect(body.link).toBe(`/documents?folder=${migdal.id}`);
     const doc = tables.documents[0];
+    expect(body.link).toBe(`/documents?open=store%3A${doc.id}`);
     expect(doc).toMatchObject({
       id: body.id,
       group_id: G,
@@ -96,7 +96,7 @@ describe("upload_document", () => {
 
   it("files at the root with no folder, and reuses a folder of the same name", async () => {
     const { tables, run } = setup();
-    expect((await run("upload_document", { file_base64: b64(pdf("x")), filename: "a.pdf", title: "A" })).body).toMatchObject({ ok: true, link: "/documents" });
+    expect((await run("upload_document", { file_base64: b64(pdf("x")), filename: "a.pdf", title: "A" })).body).toMatchObject({ ok: true, link: expect.stringMatching(/^\/documents\?open=store%3A/) });
     expect(tables.documents[0].folder_id).toBeNull();
     await run("upload_document", { file_base64: b64(pdf("y")), filename: "b.pdf", title: "B", folder: "ISRAEL" });
     expect(tables.document_folders).toHaveLength(1);

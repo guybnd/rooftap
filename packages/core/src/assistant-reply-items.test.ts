@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { itemLink, parseItemLink } from './modules/assistant/assistant-links';
 import { formatMoney } from './money-format';
 import { MAX_REPLY_ITEMS, replyItemRefs, replyItemRows } from './assistant-reply-items';
-import type { Apartment, Checklist, ChecklistTaskItem, Recipe } from './types';
+import { addDaysISO, todayISO } from './date-utils';
+import type { Apartment, Checklist, ChecklistTaskItem, Document, Recipe } from './types';
 import type { ShopperWant } from './modules/shopper/shopper';
 
 describe('parseItemLink', () => {
@@ -12,6 +13,9 @@ describe('parseItemLink', () => {
     expect(parseItemLink('/shopper/w1')).toEqual({ kind: 'watch', id: 'w1' });
     expect(parseItemLink('/shopper/scout/s1')).toEqual({ kind: 'scout', id: 's1' });
     expect(parseItemLink('/apartment/a1')).toEqual({ kind: 'listing', id: 'a1' });
+    expect(parseItemLink(itemLink('document', 'd-1'))).toEqual({ kind: 'document', id: 'd-1' });
+    expect(parseItemLink('/documents?folder=f1&open=store:d-1')).toEqual({ kind: 'document', id: 'd-1' });
+    expect(parseItemLink('/documents?folder=f1')).toBeNull();
     expect(parseItemLink(itemLink('recipe', 'a b'))).toEqual({ kind: 'recipe', id: 'a b' });
   });
 
@@ -44,6 +48,20 @@ describe('replyItemRefs', () => {
 });
 
 describe('replyItemRows', () => {
+  it('gives a linked file its row, with when it runs out', () => {
+    const refs = replyItemRefs(`The referral is good: [Referral, Dr Chen](${itemLink('document', 'd1')})`);
+    const file = { id: 'd1', title: 'Referral, Dr Chen', filename: 'r.pdf', expiry_date: addDaysISO(todayISO(), 42), deleted: false } as Document;
+    expect(replyItemRows(refs, { documents: { d1: file } })).toEqual([
+      { key: 'document:d1', kind: 'document', id: 'd1', href: '/documents?open=store%3Ad1', module: 'documents', title: 'Referral, Dr Chen', meta: 'Runs out in 6 weeks', good: false },
+    ]);
+    expect(replyItemRows(refs, { documents: {} })).toEqual([]);
+    // A private file shows to the person who added it, and to nobody else.
+    const mine = { ...file, private: true, uploaded_by: 'me' } as Document;
+    expect(replyItemRows(refs, { documents: { d1: mine }, viewer: 'me' })).toHaveLength(1);
+    expect(replyItemRows(refs, { documents: { d1: mine }, viewer: 'sam' })).toEqual([]);
+    expect(replyItemRows(refs, { documents: { d1: mine } })).toEqual([]);
+  });
+
   const recipe = (over: Partial<Recipe>) => ({ id: 'r1', title: 'Okonomiyaki', cuisines: ['japanese'], draft: false, deleted: false, ...over }) as Recipe;
   const item = (id: string, is_done: boolean) => ({ id, checklist_id: 'c1', is_done, deleted: false }) as ChecklistTaskItem;
 

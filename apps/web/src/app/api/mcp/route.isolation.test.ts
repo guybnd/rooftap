@@ -229,7 +229,7 @@ describe("MCP tool handlers — cross-household isolation and visibility (assemb
 
   it("get_tasks lists a to-do's linked files from this household only", async () => {
     const [task] = await callTool("get_tasks", { done: false });
-    expect(task.files).toEqual([{ id: "d-visible", title: "Renewal form" }]);
+    expect(task.files).toEqual([{ id: "d-visible", title: "Renewal form", link: "/documents?open=store%3Ad-visible" }]);
     moduleOff = ["documents"];
     const [noDocs] = await callTool("get_tasks", { done: false });
     expect(noDocs.files).toBeUndefined();

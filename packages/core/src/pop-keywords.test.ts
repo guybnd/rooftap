@@ -8,6 +8,13 @@ describe('popKeywordIcon', () => {
     expect(popKeywordIcon("Mia's birthday")).toBe('Cake');
     expect(popKeywordIcon('Return library books')).toBe('Books');
   });
+  it('knows the health checks, and leaves the vet to the vet', () => {
+    expect(popKeywordIcon('Book: Yearly checkup')).toBe('Stethoscope');
+    expect(popKeywordIcon('Blood work')).toBe('TestTube');
+    expect(popKeywordIcon('Eye test (Leo)')).toBe('Eye');
+    expect(popKeywordIcon('Flu shot')).toBe('Syringe');
+    expect(popKeywordIcon('Vet checkup')).toBe('PawPrint');
+  });
   it('skips words inside other words', () => {
     expect(popKeywordIcon('Invest savings')).toBeNull();
     expect(popKeywordIcon('Rental bond')).toBeNull();

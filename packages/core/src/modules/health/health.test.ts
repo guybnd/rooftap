@@ -1,10 +1,10 @@
+import { dueInWords } from '../../due-in-words';
 import { describe, expect, it } from 'vitest';
 import { addDaysISO } from '../../date-utils';
 import { fileRunsOut } from '../documents/document-parts';
 import { arrangeRowActions } from '../../row-actions';
 import {
   healthDonePatch,
-  healthDueText,
   healthFaces,
   healthFilesSeen,
   healthGroups,
@@ -97,11 +97,11 @@ describe('health', () => {
   });
 
   it('says when it is due', () => {
-    const at = (days: number) => healthDueText(addDaysISO(TODAY, days), TODAY);
+    const at = (days: number) => dueInWords(addDaysISO(TODAY, days), TODAY);
     expect([at(-12), at(-1), at(0), at(1), at(13), at(21)]).toEqual(['12 days late', '1 day late', 'Today', 'Tomorrow', 'In 13 days', 'In 3 weeks']);
-    expect(healthDueText('2027-03-20', TODAY)).toBe('March');
+    expect(dueInWords('2027-03-20', TODAY)).toBe('March');
     // A bare "December" would read as this month.
-    expect(healthDueText('2027-12-20', TODAY)).toBe('December 2027');
+    expect(dueInWords('2027-12-20', TODAY)).toBe('December 2027');
   });
 
   it("writes the row's line as in the mock", () => {

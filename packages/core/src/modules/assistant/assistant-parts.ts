@@ -37,6 +37,7 @@ export const REPLY_ITEM_LABEL: Record<ReplyItemRow['kind'], string> = {
   watch: 'Watch',
   scout: 'Scout',
   listing: 'Listing',
+  document: 'File',
 };
 
 /** A titled group's header link ("Re-add all"), for the helper's brief. */

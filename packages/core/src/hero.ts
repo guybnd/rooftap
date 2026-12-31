@@ -6,12 +6,12 @@
 import type { HouseholdTask, Appointment, GoogleCalendarEventWithAttribution, GroupEvent } from './types';
 import type { ModuleFeatureId } from './module-features';
 import type { ModuleId } from './modules';
-import { taskOwnerModule, ownerScreenHref, isMovingListTask, isReminderOwner, reminderOwnerSection, type ReminderOwner, type ReminderVisibility } from './task-modules';
-import { parseReminderKey } from './reminders';
+import { taskOwnerModule, reminderHref, isMovingListTask, isReminderOwner, reminderOwnerSection, type ReminderOwner, type ReminderVisibility } from './task-modules';
+import { parseReminderKey, reminderAboutDay } from './reminders';
 import { reminderSourceOf, reminderVisibility } from './reminder-sources';
 import { addDaysISO, daysBetweenISO, pad2 } from './date-utils';
 import { eventDays, type EventSpan } from './event-days';
-import { DEFAULT_UPCOMING_WINDOW_DAYS, isTaskOverdue } from './modules/household/household-tasks';
+import { DEFAULT_UPCOMING_WINDOW_DAYS, isTaskOverdue, isWaitingHeld } from './modules/household/household-tasks';
 import { assigneesOf } from './assignees';
 import { canSee } from './privacy';
 
@@ -98,6 +98,8 @@ export interface HeroItem {
    * no task actions beyond ticking it done.
    */
   opensAt?: string | null;
+  /** The day a reminder is about, when it comes before it: what the row says about when (feedRowWhen). */
+  aboutDate?: string;
   task?: HouseholdTask; // present for task/reminder (mutable)
   appointment?: Appointment; // present for appointments (inert)
   googleEvent?: GoogleCalendarEventWithAttribution; // present for pulled calendar events (inert)
@@ -208,6 +210,9 @@ export function buildHeroItems(opts: {
       }
       const parsed = parseReminderKey(t.template_key);
       const isReminder = parsed !== null;
+      // A reminder that comes before the day it is about is not late until that day has passed: until then it is for today. One held by a wait stays held.
+      const about = isWaitingHeld(t, today) ? null : reminderAboutDay(t.template_key);
+      const early = !!about && about >= today && !!t.due_date && t.due_date < today;
       // A to-do created for a dated checklist deep-links to the checklist and
       // shows its live completion, instead of the generic Tasks page.
       const checklistLink = t.linked_checklist_id ? checklistByTaskId[t.id] : undefined;
@@ -216,9 +221,9 @@ export function buildHeroItems(opts: {
         type: isReminder ? 'reminder' : 'task',
         ownerSection: 'household',
         title: t.title,
-        dueDate: t.due_date,
+        dueDate: early ? today : t.due_date,
         dueTime: t.due_time,
-        overdue: isTaskOverdue(t, today),
+        overdue: !early && isTaskOverdue(t, today),
         done: t.done,
         assignedTo: t.assigned_to,
         assignees: assigneesOf(t),
@@ -232,7 +237,8 @@ export function buildHeroItems(opts: {
         checklistHref: checklistLink?.href ?? null,
         completionLabel: checklistLink?.completionLabel ?? null,
         completionRatio: checklistLink?.completion ?? null,
-        opensAt: householdVisible ? null : ownerScreenHref(owner),
+        opensAt: householdVisible ? null : reminderHref(t),
+        aboutDate: (!t.done && about) || undefined,
         task: t,
       };
       if (t.done) {

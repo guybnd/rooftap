@@ -51,6 +51,7 @@ import {
   calendarEntriesOn,
   legText,
   type EventLeg,
+  type CalendarGridEvent,
   computeDayOverlapLayout,
   getEventsForDay as getEventsForDayCore,
   isAllDayOn,
@@ -183,6 +184,7 @@ function CalendarPage() {
     exitMs: 0,
     api: calendarApi,
     days,
+    openHref: router.push,
     onEventClosed: () => {
       setCalendarDetailOpen(false);
       setImportApartmentPickerOpen(false);
@@ -412,14 +414,14 @@ function CalendarPage() {
       { id: "copy", label: "Copy address", group: "share", icon: "copy", run: () => void navigator.clipboard?.writeText(p) },
     ];
   };
-  const groupEventMenu = (ev: GroupEvent): RowMenu => ({
+  const groupEventMenu = (ev: CalendarGridEvent): RowMenu => ({
     title: ev.title,
-    kind: "Event",
+    kind: ev.entry?.subtitle ?? "Event",
     actions: [
       { id: "open", label: "Open", group: "open", icon: "open", run: () => openEventDetail(ev) },
       ...placeActions(ev.location, ev.travel_mode),
-      { id: "edit", label: "Edit event", group: "edit", icon: "edit", run: () => openEventDetail(ev) },
-      {
+      !ev.entry && { id: "edit", label: "Edit event", group: "edit", icon: "edit", run: () => openEventDetail(ev) },
+      !ev.entry && {
         id: "delete",
         label: "Delete",
         group: "danger",
@@ -545,7 +547,7 @@ function CalendarPage() {
   type AllDayChip = { key: string; title: string; classes: string; block?: string; onClick: () => void };
   const getAllDayChips = (day: Date): AllDayChip[] => [
     ...calendarEntriesOn(entries, toISODate(day))
-      .filter((entry) => entry.time === null)
+      .filter((entry) => entry.time === null && !entry.category)
       .map((entry) => ({
         key: entry.key,
         title: entry.chipTitle ?? entry.title,

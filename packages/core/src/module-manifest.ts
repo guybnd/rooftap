@@ -185,6 +185,13 @@ export interface ManifestReminder {
   href?: string;
   /** The query that opens the very item the reminder is about, when the screen takes one. */
   itemParam?: string;
+  /**
+   * For a reminder that comes before the day it is about, weeks ahead of a
+   * checkup: its `<sub>` is `<aboutSub>:<YYYY-MM-DD>` with that day. Home and
+   * the widget then say how far off that day is, and call the to-do late only
+   * when that day has passed.
+   */
+  aboutSub?: string;
   /** The section whose tile it wears, when the module has none of its own. */
   section?: string;
   /** The word Home and the widget say for it. "Reminder" when unset. */

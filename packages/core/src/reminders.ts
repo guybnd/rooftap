@@ -30,9 +30,18 @@ export function parseReminderKey(
   const kind = reminderSourceByPrefix(prefix)?.kind;
   if (!kind) return null;
   const rest = templateKey.slice(idx + 1);
-  const lastColon = rest.lastIndexOf(':');
-  if (lastColon < 0) return null;
-  return { kind, originId: rest.slice(0, lastColon), sub: rest.slice(lastColon + 1) };
+  // An id never holds a colon, but what follows it may (Health's `book:<due>`).
+  const end = rest.indexOf(':');
+  if (end < 0) return null;
+  return { kind, originId: rest.slice(0, end), sub: rest.slice(end + 1) };
+}
+
+/** The day a reminder is about when it comes before it (a check to book, asked weeks ahead), from its key. Null for the rest. */
+export function reminderAboutDay(templateKey: string | null): string | null {
+  const parsed = parseReminderKey(templateKey);
+  const sub = parsed && reminderSourceOf(parsed.kind).aboutSub;
+  const day = sub && parsed.sub.startsWith(`${sub}:`) ? parsed.sub.slice(sub.length + 1) : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
 /** The reminder due date: REMINDER_LEAD_DAYS before expiry, or today if that's past. */

@@ -15,6 +15,8 @@ export type PopKeywordIcon =
   | 'Tooth' | 'Trash' | 'Plant' | 'Bed' | 'Books' | 'BatteryFull' | 'Headphones' | 'Bank'
   | 'Coffee' | 'Cake' | 'Key' | 'Barbell' | 'Student' | 'PawPrint' | 'ShieldCheck' | 'Confetti'
   | 'Car' | 'Scissors'
+  // Health checks
+  | 'Stethoscope' | 'TestTube' | 'Eye' | 'Syringe'
   // Bills and subscriptions (cost lines)
   | 'SpotifyLogo' | 'GooglePlayLogo' | 'Newspaper' | 'Cloud' | 'Television' | 'MusicNotes' | 'WifiHigh'
   | 'Phone' | 'Lightning' | 'Flame' | 'Drop' | 'GasPump' | 'Train' | 'Airplane' | 'FilmSlate'
@@ -26,7 +28,11 @@ export type PopKeywordIcon =
 /** Each icon with the whole words that call it, first match wins. */
 export const POP_KEYWORDS: readonly { icon: PopKeywordIcon; words: readonly string[] }[] = [
   { icon: 'Tooth', words: ['dentist', 'dental', 'orthodontist'] },
+  { icon: 'TestTube', words: ['blood work', 'blood test', 'blood tests', 'bloods', 'pathology'] },
+  { icon: 'Eye', words: ['eye test', 'eye exam', 'optometrist', 'optician'] },
+  { icon: 'Syringe', words: ['vaccine', 'vaccines', 'vaccination', 'vaccinations', 'flu shot'] },
   { icon: 'PawPrint', words: ['vet', 'vets', 'vet\'s'] },
+  { icon: 'Stethoscope', words: ['checkup', 'check-up', 'doctor', 'gp'] },
   { icon: 'Trash', words: ['bins', 'bin night', 'rubbish', 'recycling'] },
   { icon: 'Plant', words: ['plants', 'water the plants', 'garden'] },
   { icon: 'Bed', words: ['bed sheets', 'sheets', 'make the bed'] },

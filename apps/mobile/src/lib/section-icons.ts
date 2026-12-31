@@ -69,6 +69,10 @@ import {
   PhWallet,
   PhWrench,
   PhTooth,
+  PhEye,
+  PhStethoscope,
+  PhSyringe,
+  PhTestTube,
   PhSpotifyLogo,
   PhGooglePlayLogo,
   PhNewspaper,
@@ -229,6 +233,10 @@ setRowMenuSectionGlyph(sectionIconFor);
 // Pop keyword pictures (core pop-keywords.ts), drawn in Phosphor Duotone.
 const KEYWORD_ICONS: Record<PopKeywordIcon, PhosphorIcon> = {
   Tooth: PhTooth,
+  Eye: PhEye,
+  Stethoscope: PhStethoscope,
+  Syringe: PhSyringe,
+  TestTube: PhTestTube,
   PawPrint: PhPawPrint,
   Trash: PhTrash,
   Plant: PhPlant,

@@ -6,6 +6,7 @@ import type { HeroItem, HeroItemType, HeroRange } from './hero';
 import { countsToday, parseLocalISODate } from './hero';
 import { addDaysISO, daysBetweenISO } from './date-utils';
 import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-modules';
+import { dueInWords } from './due-in-words';
 import { compareIso, compareStrings } from './sort';
 import { wasDueLabel } from './waiting-on';
 import { feedGroupTone, type FeedRowTone } from './pop-theme';
@@ -54,7 +55,13 @@ export interface FeedGroup {
  */
 export type FeedRowWhen = { kind: 'overdue'; text: string } | { kind: 'wasDue'; text: string } | { kind: 'time'; time: string } | null;
 
+/** What a reminder says when it comes before its day: how far off that day is, late in the late tone. */
+export function aboutDayWhen(aboutISO: string, todayISO: string): NonNullable<FeedRowWhen> {
+  return { kind: aboutISO < todayISO ? 'overdue' : 'wasDue', text: dueInWords(aboutISO, todayISO) };
+}
+
 export function feedRowWhen(item: HeroItem, todayISO: string): FeedRowWhen {
+  if (item.aboutDate && !item.done) return aboutDayWhen(item.aboutDate, todayISO);
   if (item.overdue) {
     const days = item.dueDate ? daysBetweenISO(item.dueDate, todayISO) : 0;
     return { kind: 'overdue', text: days >= 1 ? `${days}d overdue` : 'Overdue' };

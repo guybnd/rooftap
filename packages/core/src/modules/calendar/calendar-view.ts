@@ -65,6 +65,36 @@ export interface CalendarDaySources {
   tasks?: HouseholdTask[];
 }
 
+/** An event on the grids. One that a module's entry stands behind opens that entry, never the event sheet. */
+export type CalendarGridEvent = GroupEvent & { entry?: CalendarEntry };
+
+/** Other modules' appointments (a booked checkup) as events, so every grid, dot and count holds them. */
+export function entryEvents(entries: readonly CalendarEntry[], groupId: string): CalendarGridEvent[] {
+  return entries.flatMap((entry) =>
+    entry.category
+      ? [
+          {
+            id: entry.key,
+            group_id: groupId,
+            created_by: null,
+            title: entry.title,
+            category: entry.category,
+            starts_at: new Date(`${entry.date}T${entry.time ?? '00:00'}:00`).toISOString(),
+            ends_at: null,
+            is_all_day: entry.time === null,
+            location: null,
+            notes: null,
+            private: false,
+            created_at: '',
+            updated_at: '',
+            deleted: false,
+            entry,
+          },
+        ]
+      : [],
+  );
+}
+
 function appointmentsOn(appointments: Appointment[], date: Date): Appointment[] {
   return appointments.filter((a) => isSameLocalDay(new Date(a.scheduled_at), date));
 }

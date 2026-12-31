@@ -114,7 +114,7 @@ export default function CalendarSectionScreen() {
     [span, currentDate, weekDays]
   );
   const spanDays = React.useMemo(() => calendarSpanDays(span, currentDate), [span, currentDate]);
-  const page = useCalendarPage({ group, currentUserId, loading: cacheLoading, api: calendarApi, days: overlayDays, moreDays: spanDays });
+  const page = useCalendarPage({ group, currentUserId, loading: cacheLoading, api: calendarApi, days: overlayDays, moreDays: spanDays, openHref: openRoute });
   const { shows, apartments, appointments, groupEvents, calendarEvents, legs, agendaOn, dayHasItems, overlay, chooser, eventSheet, taskSheet, viewingSheet, bookingSheet, openEvent, openTask } = page;
   const openAppointment = viewingSheet.show;
   const durationMinutes = viewingMinutes(userSettings);
