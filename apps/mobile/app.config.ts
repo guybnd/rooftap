@@ -60,6 +60,8 @@ const config: ExpoConfig = {
       'android.permission.health.READ_DISTANCE',
       'android.permission.health.READ_STEPS',
       'android.permission.health.READ_SLEEP',
+      // A serving of a meal the person cooked, when they say so.
+      'android.permission.health.WRITE_NUTRITION',
     ],
   },
   web: {

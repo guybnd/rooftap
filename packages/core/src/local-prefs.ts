@@ -77,6 +77,7 @@ export const LOCAL_PREFS = {
   'costs.sortSkipped': { key: 'homeup-costs-sort-skipped', of: 'person', purpose: 'Shops skipped in this month\'s sorting' },
   'costs.cheered': { key: 'homeup-under-goal-cheered', of: 'person', purpose: 'Months under the goal already cheered' },
   'costs.insightsSeen': { key: 'homeup-insights-seen', of: 'person', purpose: 'Money insights already seen' },
+  'health.meals': { key: 'rooftap.health-meals', of: 'person', purpose: "If a meal you cooked is added to this phone's health store" },
   'health.phone': { key: 'rooftap.phone-health', of: 'person', purpose: "What Health reads from this phone's health store, and when it last did" },
   'setup.statusFilter': { key: 'setup_status_filters', of: 'person', purpose: 'The status shown in the Home Setup list' },
   'nav.speed': { key: 'homeup-nav-speed', of: 'device', purpose: 'How fast pages slide' },

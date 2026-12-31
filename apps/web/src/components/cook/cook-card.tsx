@@ -184,7 +184,7 @@ export function CookCard({
         {last ? (
           <button
             type="button"
-            onClick={() => cooks.finish(id)}
+            onClick={() => cooks.cooked(id)}
             className="inline-flex h-12 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/85"
           >
             <ChefHat className="h-4 w-4" />

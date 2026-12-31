@@ -123,9 +123,19 @@ export interface UseCooks {
   resume: (cookId: string, timerId: string) => void;
   addMinute: (cookId: string, timerId: string) => void;
   stopTimer: (cookId: string, timerId: string) => void;
+  /** Ends a cook before it is done; restore undoes it. */
   finish: (cookId: string) => void;
+  /** Ends a cook whose meal is ready, and tells who listens (onCooked). */
+  cooked: (cookId: string) => void;
   /** Undo a finish made in this app session. */
   restore: (cookId: string) => void;
+}
+
+const cookedListeners = new Set<(cook: RunningCook) => void>();
+/** Hears of every meal that is ready, wherever its Finish button is. Returns the way to stop. */
+export function onCooked(listen: (cook: RunningCook) => void): () => void {
+  cookedListeners.add(listen);
+  return () => void cookedListeners.delete(listen);
 }
 
 /** Cooks finished in this app session, so Undo can bring them back. */
@@ -213,6 +223,12 @@ export function useCooks(groupId: string | null | undefined, userId: string | nu
     [byId, patchRow],
   );
 
+  const finish = (cookId: string) => {
+    const cook = byId(cookId);
+    if (cook) finished.set(cookId, cook.session);
+    softDeleteRow(cookId);
+  };
+
   return {
     enabled,
     cooks,
@@ -240,10 +256,11 @@ export function useCooks(groupId: string | null | undefined, userId: string | nu
     addMinute: (cookId, timerId) =>
       setTimers(cookId, (timers, now) => addTimerMinute(timers, timerId, cookDeviceId(), now)),
     stopTimer: (cookId, timerId) => setTimers(cookId, (timers) => stopTimer(timers, timerId)),
-    finish: (cookId) => {
+    finish,
+    cooked: (cookId) => {
       const cook = byId(cookId);
-      if (cook) finished.set(cookId, cook.session);
-      softDeleteRow(cookId);
+      finish(cookId);
+      if (cook) cookedListeners.forEach((listen) => listen(cook));
     },
     // The finished row may already have left the store (a synced delete
     // drops it), so Undo starts the same cook again as a new row.

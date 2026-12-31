@@ -12,6 +12,9 @@ function pretend(granted: ReturnType<typeof read>[] = [], status = 3) {
   const calls: Record<string, unknown[]> = {};
   const hc = {
     SdkAvailabilityStatus: { SDK_AVAILABLE: 3 },
+    MealType: { BREAKFAST: 1, LUNCH: 2, DINNER: 3 },
+    RecordingMethod: { RECORDING_METHOD_MANUAL_ENTRY: 3 },
+    insertRecords: vi.fn(async () => ['id']),
     initialize: vi.fn(async () => true),
     getSdkStatus: async () => status,
     getGrantedPermissions: async () => granted,
@@ -75,6 +78,20 @@ describe('Health Connect', () => {
     await phone.granted();
     await phone.granted();
     expect(hc.initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds one serving of a meal, once per cook, and asks for that alone', async () => {
+    const { hc, phone } = pretend([read('Steps')]);
+    expect(await phone.askMeals()).toBe(false);
+    expect(hc.requestPermission).toHaveBeenCalledWith([{ accessType: 'write', recordType: 'Nutrition' }]);
+    const at = new Date(2026, 11, 31, 19, 5);
+    await phone.addMeal({ id: 'cook', name: 'Steak', at, kcal: 640, protein_g: 46, carbs_g: null, fat_g: 0 });
+    expect(hc.insertRecords).toHaveBeenCalledWith([
+      expect.objectContaining({ recordType: 'Nutrition', name: 'Steak', mealType: 3, endTime: at.toISOString(), energy: { value: 640, unit: 'kilocalories' }, protein: { value: 46, unit: 'grams' }, totalCarbohydrate: undefined, totalFat: { value: 0, unit: 'grams' }, metadata: { clientRecordId: 'rooftap-meal-cook', recordingMethod: 3 } }),
+    ]);
+    const may = pretend([{ accessType: 'write', recordType: 'Nutrition' }]);
+    expect(await may.phone.askMeals()).toBe(true);
+    expect(may.hc.requestPermission).not.toHaveBeenCalled();
   });
 
   it('opens the app shop when the store is missing, else its settings', async () => {

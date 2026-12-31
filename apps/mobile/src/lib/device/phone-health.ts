@@ -2,7 +2,8 @@
 // Fitbit and others share what they measured. Core phone-health.ts says what
 // Rooftap asks for; this turns that into Health Connect's calls. It asks for
 // workouts with their distance, steps and sleep, and never for heart rate,
-// routes, or reading while the app is closed.
+// routes, or reading while the app is closed. It writes one thing: a serving of
+// a meal the person cooked, when they say so.
 //
 // An app from before this has no native part, and importing the package there
 // throws, so it is loaded only once the native module is found. Then, and on an
@@ -58,8 +59,40 @@ export function healthConnect(load: () => HealthConnect): PhoneHealth {
     return out;
   };
 
+  const mayAddMeals = async () => {
+    await start();
+    return (await load().getGrantedPermissions()).some((g) => g.accessType === 'write' && g.recordType === 'Nutrition');
+  };
+
   return {
     name: 'Health Connect',
+    mayAddMeals,
+    askMeals: async () => {
+      if (await mayAddMeals()) return true;
+      await load().requestPermission([{ accessType: 'write', recordType: 'Nutrition' }]);
+      return mayAddMeals();
+    },
+    addMeal: async ({ id, name, at, kcal, protein_g, carbs_g, fat_g }) => {
+      await start();
+      const hc = load();
+      const hour = at.getHours();
+      const grams = (value: number | null) => (value == null ? undefined : ({ value, unit: 'grams' } as const));
+      await hc.insertRecords([
+        {
+          recordType: 'Nutrition',
+          // A meal takes time in Health Connect, and it may not end later than now.
+          startTime: new Date(at.getTime() - 60_000).toISOString(),
+          endTime: at.toISOString(),
+          name,
+          mealType: hour < 11 ? hc.MealType.BREAKFAST : hour < 16 ? hc.MealType.LUNCH : hc.MealType.DINNER,
+          energy: kcal == null ? undefined : { value: kcal, unit: 'kilocalories' },
+          protein: grams(protein_g),
+          totalCarbohydrate: grams(carbs_g),
+          totalFat: grams(fat_g),
+          metadata: { clientRecordId: `rooftap-meal-${id}`, recordingMethod: hc.RecordingMethod.RECORDING_METHOD_MANUAL_ENTRY },
+        },
+      ]);
+    },
     status: async () => {
       const hc = load();
       const now = await hc.getSdkStatus();

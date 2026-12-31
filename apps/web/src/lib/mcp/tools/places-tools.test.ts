@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MCP_TOOL_BY_NAME } from "@homeup/core";
+import { DEFAULT_TIME_ZONE, MCP_TOOL_BY_NAME } from "@homeup/core";
+import { todayIn } from "@/lib/person-time-zone";
 import { fakeAdmin } from "../fake-admin";
 import { placesTools } from "./places-tools";
 
@@ -12,7 +13,8 @@ const G = "g1";
 const ME = "u1";
 const live = { deleted: false };
 const on = new Set(["places", "costs", "household", "insurance", "documents", "contacts"]);
-const thisMonth = new Date().toISOString().slice(0, 7);
+// The tool counts days in the person's time zone, and this person has the default one.
+const thisMonth = todayIn(DEFAULT_TIME_ZONE).slice(0, 7);
 
 const flat = { id: "pl1", group_id: G, name: "Tel Aviv flat", country: "IL", role: "we_are_paid", sort_order: 0, created_by: ME, ...live };
 const rent = { id: "ci1", group_id: G, name: "Flat rent", category: "income", amount: 400000, cadence: "monthly", archived: false, ...live };

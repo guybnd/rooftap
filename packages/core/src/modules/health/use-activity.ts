@@ -64,7 +64,7 @@ export function useActivitySettings(userSettings: UserSettings | null | undefine
     setOn,
     goal: picked,
     setGoal: (next: string) => setGoal(Number(next) || null),
-    goals: choices.map((value) => ({ value, label: value === 'none' ? 'None' : value })),
+    goals: choices.map((value) => ({ value, label: value === 'none' ? 'Off' : value })),
   };
 }
 

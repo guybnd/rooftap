@@ -253,7 +253,7 @@ export default function CookModePage() {
           <button
             type="button"
             onClick={() => {
-              if (cook) cooks.finish(cook.session.id);
+              if (cook) cooks.cooked(cook.session.id);
               leave();
             }}
             aria-label="Finish cooking"

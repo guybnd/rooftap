@@ -32,6 +32,18 @@ export interface PhoneWorkout {
   metres: number | null;
 }
 
+/** One serving of a meal, for the phone's store. */
+export interface PhoneMeal {
+  /** The cook it came from: the same one sent twice is one meal there. */
+  id: string;
+  name: string;
+  at: Date;
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+}
+
 /** What the phone answers for the kinds that were asked; a kind that was not asked is missing. */
 export interface PhoneReading {
   workouts?: PhoneWorkout[];
@@ -53,6 +65,10 @@ export interface PhoneHealth {
   granted(): Promise<PhoneHealthKind[]>;
   /** From `since` (the start of a local day) until now. */
   read(kinds: readonly PhoneHealthKind[], since: Date): Promise<PhoneReading>;
+  mayAddMeals(): Promise<boolean>;
+  /** Asks the person to let Rooftap add meals, unless it already may. Answers if it may now. */
+  askMeals(): Promise<boolean>;
+  addMeal(meal: PhoneMeal): Promise<void>;
   /** The store's own page, where access can be given back; its page in the app shop when it is missing. */
   open(): void;
 }

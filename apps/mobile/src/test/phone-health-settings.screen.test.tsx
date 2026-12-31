@@ -20,6 +20,7 @@ const phone = vi.hoisted(() => {
       }),
       read: vi.fn(async () => ({ steps: [] })),
       open: vi.fn(),
+      mayAddMeals: vi.fn(async () => false),
     },
   };
 });

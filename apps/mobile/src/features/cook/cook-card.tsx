@@ -200,7 +200,7 @@ function CookCardView({
           <Button
             onPress={() => {
               haptics.success();
-              cooks.finish(id);
+              cooks.cooked(id);
             }}
             className="h-12 flex-[1.4] rounded-xl"
           >

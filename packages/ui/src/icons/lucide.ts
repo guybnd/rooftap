@@ -180,6 +180,7 @@ import {
   Signature as SignatureGlyph,
   SkipForward as SkipForwardGlyph,
   SlidersHorizontal as SlidersHorizontalGlyph,
+  Smartphone as SmartphoneGlyph,
   Sofa as SofaGlyph,
   Sparkles as SparklesGlyph,
   Square as SquareGlyph,
@@ -404,6 +405,7 @@ export const ShoppingCart = defineIcon(ShoppingCartGlyph);
 export const Signature = defineIcon(SignatureGlyph);
 export const SkipForward = defineIcon(SkipForwardGlyph);
 export const SlidersHorizontal = defineIcon(SlidersHorizontalGlyph);
+export const Smartphone = defineIcon(SmartphoneGlyph);
 export const Sofa = defineIcon(SofaGlyph);
 export const Sparkles = defineIcon(SparklesGlyph);
 export const Square = defineIcon(SquareGlyph);

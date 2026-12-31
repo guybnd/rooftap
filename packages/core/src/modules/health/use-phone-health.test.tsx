@@ -15,6 +15,7 @@ const st = vi.hoisted(() => ({
 }));
 const says = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock('../../app-toast', () => ({ appToast: says }));
+vi.mock('../recipes/use-cooks', () => ({ onCooked: () => () => {} }));
 vi.mock('../../data/create-group-store', () => ({ createGroupStore: () => () => ({}), syncStoreNow: () => void (st.pulled += 1) }));
 vi.mock('../../dialog-store', async (original) => ({ ...(await original<object>()), dialog: { confirm: async () => st.sure } }));
 vi.mock('../../data/store-environment', () => {
@@ -58,6 +59,9 @@ function pretendPhone(over: Partial<PhoneHealth> = {}) {
     ask: vi.fn(async (kinds: readonly PhoneHealthKind[]) => (given = [...new Set([...given, ...kinds])])),
     read: vi.fn(async (kinds: readonly PhoneHealthKind[]): Promise<PhoneReading> => (kinds.includes('workouts') ? reading() : {})),
     open: vi.fn(),
+    mayAddMeals: vi.fn(async () => false),
+    askMeals: vi.fn(async () => false),
+    addMeal: vi.fn(async () => {}),
   };
   Object.assign(phone, over);
   return { phone, takeBack: () => (given = []) };
@@ -213,6 +217,25 @@ describe('Health data', () => {
     const again = await page(phone);
     expect(again.now().rows[0].checked).toBe(false);
     expect(again.now().access?.label).toBe('Open Health Connect');
+  });
+
+  it('has a switch for cooked meals that says if the phone allows them', async () => {
+    let may = false;
+    const { phone } = pretendPhone({ mayAddMeals: vi.fn(async () => may), askMeals: vi.fn(async () => (may = true)) });
+    const show = async () => {
+      const r = renderHook(() => usePhoneHealthSettings({ phone, groupId: 'g', currentUserId: 'u', meals: true }));
+      await waitFor(() => expect(r.result.current).not.toBeNull());
+      return r;
+    };
+    const p = await show();
+    expect(p.result.current!.meals?.checked).toBe(false);
+    await act(async () => p.result.current!.meals!.onChange(true));
+    expect(p.result.current!.meals?.checked).toBe(true);
+    p.unmount();
+    may = false;
+    const again = await show();
+    expect(again.result.current!.meals?.checked).toBe(false);
+    expect(again.result.current!.access?.label).toBe('Open Health Connect');
   });
 
   it('is not there without a store, and offers to get a missing one', async () => {

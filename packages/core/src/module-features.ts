@@ -143,6 +143,10 @@ export const MODULE_FEATURES = {
     modules: ['recipes'],
     what: 'Running cooks: step timers, the cooking heads over every screen, and cook mode.',
   },
+  'recipes.health-meals': {
+    modules: ['recipes', 'health'],
+    what: "Adding your serving of a meal you cooked to the phone's health store.",
+  },
   'recipes.meal-plan': {
     modules: ['recipes', 'meals'],
     what: 'The "This week" tab in Recipes, and the meal plan assistant tools.',

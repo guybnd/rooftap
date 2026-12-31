@@ -164,7 +164,7 @@ export default function CookModeScreen() {
             <Button
               onPress={() => {
                 haptics.success();
-                if (cook) cooks.finish(cook.session.id);
+                if (cook) cooks.cooked(cook.session.id);
                 leave();
               }}
               className="h-14 flex-1 rounded-full"

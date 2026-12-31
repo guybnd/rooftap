@@ -24,6 +24,7 @@ import { useAppAwake, useAwakeInterval } from '../../hooks/use-awake-interval';
 import { onLocalPrefsPersonChange, readLocalPrefJson, removeLocalPref, writeLocalPrefJson } from '../../local-prefs';
 import { timeAgo } from '../../relative-time';
 import type { SectionHue } from '../../section-hues';
+import { keepMealsChoice, useMealsChoice } from './use-cooked-meal';
 import { firstDay, PHONE_HEALTH_KINDS, planPhoneSync, type HealthOwner, type HeldHealth, type PhoneHealth, type PhoneHealthKind, type PhoneHealthStatus } from './phone-health';
 
 interface Kept {
@@ -140,6 +141,8 @@ export interface PhoneHealthInput {
   phone: PhoneHealth | null;
   groupId: string | undefined;
   currentUserId: string | null | undefined;
+  /** Recipes are on, so the page also has the switch for cooked meals. */
+  meals?: boolean;
 }
 
 /** Mounted once in the phone app: reads the phone when the app opens and while it is open. */
@@ -173,11 +176,13 @@ const ROWS: { id: PhoneHealthKind; label: string; hue: SectionHue }[] = [
 const agoText = (iso: string) => (timeAgo(iso) ?? '').toLowerCase().replace(/^(\d+)m ago$/, '$1 min ago');
 
 /** Settings > Health > Health data. */
-export function usePhoneHealthSettings({ phone, groupId, currentUserId }: PhoneHealthInput) {
+export function usePhoneHealthSettings({ phone, groupId, currentUserId, meals = false }: PhoneHealthInput) {
   const { on, last } = useKept();
+  const mealsChoice = useMealsChoice();
   const awake = useAppAwake();
   const [status, setStatus] = useState<PhoneHealthStatus | null>(null);
   const [allowed, setAllowed] = useState<PhoneHealthKind[] | null>(null);
+  const [mayAdd, setMayAdd] = useState(true);
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -189,7 +194,9 @@ export function usePhoneHealthSettings({ phone, groupId, currentUserId }: PhoneH
       .status()
       .then(async (s) => {
         const now = s === 'ready' ? await phone.granted() : [];
+        const add = s === 'ready' && (await phone.mayAddMeals());
         if (!here) return;
+        setMayAdd(add);
         setStatus(s);
         setAllowed(now);
       })
@@ -227,6 +234,21 @@ export function usePhoneHealthSettings({ phone, groupId, currentUserId }: PhoneH
     }
   };
 
+  const turnMeals = async (next: boolean) => {
+    if (!phone) return;
+    setRefused(false);
+    if (!next) return keepMealsChoice(false);
+    try {
+      const may = await phone.askMeals();
+      setMayAdd(may);
+      if (!may) return setRefused(true);
+      keepMealsChoice(true);
+      feel('commit');
+    } catch (err) {
+      appToast.error(errorText(err, `Could not open ${phone.name}.`));
+    }
+  };
+
   const disconnect = async () => {
     const sure = await dialog.confirm({
       title: `Disconnect ${phone?.name}?`,
@@ -242,6 +264,7 @@ export function usePhoneHealthSettings({ phone, groupId, currentUserId }: PhoneH
     try {
       await running?.catch(() => {} /* its own caller says what failed */);
       failed((await getStoreEnvironment().supabase.rpc('health_disconnect')).error);
+      keepMealsChoice(false);
       if (groupId) pullStores(groupId);
       appToast.success('Disconnected');
     } catch (err) {
@@ -254,14 +277,16 @@ export function usePhoneHealthSettings({ phone, groupId, currentUserId }: PhoneH
 
   if (!phone || !status) return null;
   const readable = (k: PhoneHealthKind) => on.includes(k) && (!allowed || allowed.includes(k));
-  const lost = !!allowed && on.some((k) => !allowed.includes(k));
+  const lost = (!!allowed && on.some((k) => !allowed.includes(k))) || (meals && mealsChoice === 'on' && !mayAdd);
   return {
     title: 'Health data',
     description: `From ${phone.name} on this phone. Only you see it.`,
     missing: status === 'missing' ? { note: `This phone needs ${phone.name} first.`, label: `Get ${phone.name}`, open: phone.open } : null,
     rows: ROWS.map((r) => ({ ...r, checked: readable(r.id), onChange: (next: boolean) => void turn(r.id, next) })),
+    /** The one thing that goes the other way: a serving of what you cooked, into the phone's store. */
+    meals: meals ? { label: 'Add meals I cook', checked: mealsChoice === 'on' && mayAdd, onChange: (next: boolean) => void turnMeals(next) } : null,
     /** Access was refused or taken back: Android asks only twice, and then only the store's own page can give it. */
-    access: refused || lost ? { note: `${phone.name} does not let Rooftap read this.`, label: `Open ${phone.name}`, open: phone.open } : null,
+    access: refused || lost ? { note: `${phone.name} does not let Rooftap do this.`, label: `Open ${phone.name}`, open: phone.open } : null,
     last: last ? `Last update: ${agoText(last)}` : null,
     busy,
     update: on.length ? () => void sync() : null,

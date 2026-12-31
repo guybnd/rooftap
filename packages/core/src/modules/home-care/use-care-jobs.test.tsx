@@ -4,7 +4,7 @@
 // take back the finish before the one it was shown for.
 import { observable, type Observable } from '@legendapp/state';
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CareJob } from './home-care';
 
 const store = vi.hoisted(() => ({}) as { rows$: Observable<Record<string, never>> });
@@ -22,9 +22,12 @@ const gutters = {
 } as unknown as CareJob;
 const row = () => (store.rows$.peek() as unknown as Record<string, CareJob>).j;
 
+// A date is written with its year only when that is not this year, so the day is fixed.
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) });
   store.rows$ = observable({ j: structuredClone(gutters) }) as never;
 });
+afterEach(() => vi.useRealTimers());
 
 it('undo after Done brings back the due date, the last done day and every log entry', () => {
   const { result } = renderHook(() => useCareJobs('g', 'ava', null));

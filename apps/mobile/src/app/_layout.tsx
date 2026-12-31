@@ -64,6 +64,7 @@ import { WhatsNewSheet } from '@/components/whats-new/whats-new-sheet';
 import { NotificationAsk } from '@/components/notification-ask';
 import { DataCacheProvider, useDataCache } from '@/lib/data-cache';
 import { useActivityOn, useModules, usePhoneHealthSync, useStartSyncedStores } from '@homeup/core';
+import { CookedMealSheet } from '@/features/cook/cooked-meal-sheet';
 import { phoneHealth } from '@/lib/device/phone-health';
 import { CommentsSheetHost } from '@/components/comments/comments-sheet-host';
 import { PRE_AUTH_ROUTES } from '@/lib/pre-auth-routes';
@@ -262,6 +263,7 @@ function AppShell() {
                 <UpdateToasts />
                 <UnsentChanges />
                 <PhoneHealthSync />
+                <CookedMealSheet />
                 <AssistantAnswers />
                 <CookAlarms />
                 <ModuleRouteGuard />

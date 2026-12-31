@@ -5,7 +5,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { useModules, usePhoneHealthSettings } from '@homeup/core';
 import { Button, LeadingTile, Text } from '@homeup/ui';
-import { Dumbbell, Footprints, HeartPulse, Moon, RefreshCw } from '@homeup/ui/src/icons';
+import { Dumbbell, Footprints, HeartPulse, Moon, RefreshCw, Utensils } from '@homeup/ui/src/icons';
 import { useDataCache } from '@/lib/data-cache';
 import { phoneHealth } from '@/lib/device/phone-health';
 import { SettingsInset, SettingsPanel, SettingsSwitchRow } from './settings-panel';
@@ -14,7 +14,8 @@ const ICONS = { workouts: Dumbbell, steps: Footprints, sleep: Moon };
 
 export function PhoneHealthSettings() {
   const { group, currentUserId } = useDataCache();
-  const s = usePhoneHealthSettings({ phone: useModules().server('health.phone') ? phoneHealth : null, groupId: group?.id, currentUserId });
+  const modules = useModules();
+  const s = usePhoneHealthSettings({ phone: modules.server('health.phone') ? phoneHealth : null, groupId: group?.id, currentUserId, meals: modules.feature('recipes.health-meals') });
   if (!s) return null;
   const ask = s.missing ?? s.access;
   return (
@@ -24,6 +25,7 @@ export function PhoneHealthSettings() {
           {s.rows.map((r) => (
             <SettingsSwitchRow key={r.id} leading={<LeadingTile hue={r.hue} Icon={ICONS[r.id]} size="md" />} title={r.label} checked={r.checked} onChange={r.onChange} disabled={s.busy} />
           ))}
+          {s.meals && <SettingsSwitchRow leading={<LeadingTile hue="sun" Icon={Utensils} size="md" />} title={s.meals.label} checked={s.meals.checked} onChange={s.meals.onChange} disabled={s.busy} />}
         </SettingsInset>
       )}
       {ask && (
