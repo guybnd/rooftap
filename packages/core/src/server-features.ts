@@ -133,6 +133,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261206050000_recipe_photos',
     label: 'pictures for recipes',
   },
+  'recipes.nutrition': {
+    minSchema: '20261231050000_recipe_nutrition',
+    label: 'calories and protein on recipes',
+  },
   'meals.multi-dish': {
     minSchema: '20261023190000_meal_plan_dishes',
     label: 'several dishes on one night in the meal plan',

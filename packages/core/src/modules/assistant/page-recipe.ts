@@ -6,6 +6,7 @@
 // behind a consent wall. Pure helpers; the tool is in
 // apps/web/src/lib/assistant/web-tools.ts.
 
+import { nutritionFromSchema, type NutritionNumbers } from '../recipes/nutrition';
 import { pageText, webPageUrl } from './web-lookup';
 
 /** A recipe as a page describes it, shaped for save_recipe. */
@@ -25,6 +26,8 @@ export interface PageRecipe {
   author: string | null;
   /** The recipe's picture as the page links it (schema.org image, else the page's og:image); null without one. */
   image: string | null;
+  /** One serving's calories, protein, carbs and fat as the page gives them; null without any. */
+  nutrition: NutritionNumbers | null;
 }
 
 /** A link on a page that read_page may open next. */
@@ -177,7 +180,13 @@ function fromJsonLd(o: Record<string, unknown>): PageRecipe | null {
     categories: names(o.recipeCategory, 8),
     author: author(o.author),
     image: imageUrl(o.image),
+    nutrition: numbers(o.nutrition),
   };
+}
+
+function numbers(value: unknown): NutritionNumbers | null {
+  const n = nutritionFromSchema(value);
+  return n && { kcal: n.kcal, protein_g: n.protein_g, carbs_g: n.carbs_g, fat_g: n.fat_g };
 }
 
 /** The first http(s) link in a schema.org image value: a string, an ImageObject or a list of either. */
@@ -288,6 +297,7 @@ function microdataRecipe(html: string): PageRecipe | null {
       const m = /<img\b[^>]*\bitemprop=["']image["'][^>]*>/i.exec(scope)?.[0];
       return imageUrl(m ? /\bsrc=["']([^"']+)["']/i.exec(m)?.[1] : meta('image'));
     })(),
+    nutrition: numbers(Object.fromEntries(['calories', 'proteinContent', 'carbohydrateContent', 'fatContent'].map((p) => [p, plain(meta(p))]))),
   };
 }
 

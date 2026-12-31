@@ -54,11 +54,13 @@ import {
   useRecipePage,
   ingredientAmount,
 } from '@homeup/core';
+import { api } from '@/lib/api-client';
 import { useDataCache } from '@/lib/data-cache';
 import { NoGroupScreen } from '@/components/no-group-screen';
 import { RecipeFormSheet } from '@/features/recipes/recipe-form-sheet';
 import { IngredientQuickEditorSheet } from '@/features/recipes/ingredient-quick-editor-sheet';
 import { RecipeSteps } from '@/features/recipes/recipe-steps';
+import { PerServing } from '@/features/recipes/nutrition-card';
 import { AddMissingSheet } from '@/features/recipes/add-missing-sheet';
 import { LiveCookCard } from '@/features/cook/cook-card';
 import { LiveStepTimerChip } from '@/features/cook/step-timer-chip';
@@ -75,6 +77,7 @@ export default function RecipeDetailScreen() {
     groupId: group?.id,
     currentUserId,
     recipeId,
+    api,
     onDeleted: () => openRoute('/recipes'),
     askTimerAlerts: askTimerNotificationPermission,
   });
@@ -234,6 +237,8 @@ export default function RecipeDetailScreen() {
           </Card>
         )}
 
+        <PerServing view={page.nutrition} />
+
         {page.canStart && (
           <Button onPress={page.startCooking} className="h-12 rounded-xl">
             <ChefHat size={16} className="text-primary-foreground" />
@@ -289,6 +294,12 @@ export default function RecipeDetailScreen() {
             currentStep={cook?.step ?? null}
             renderTimer={cooks.enabled ? (t, stepIndex, timerIndex) => <LiveStepTimerChip {...page.stepTimer(t, stepIndex, timerIndex)} /> : undefined}
           />
+        )}
+
+        {page.nutrition.canAdd && (
+          <Pressable onPress={page.nutrition.openSheet} accessibilityRole="button" className="min-h-11 justify-center self-start">
+            <Text className="text-sm font-medium text-primary underline">Add calories and protein</Text>
+          </Pressable>
         )}
 
         {/* The way into To try: quiet, under the recipe; the card above takes it back out. */}

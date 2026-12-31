@@ -22,7 +22,7 @@ export const recipesModule = defineModule({
     hue: 'peach',
   },
   tables: {
-    recipes: { reach: { tools: ['get_recipes', 'save_recipe', 'set_recipe_steps', 'set_recipe_photo', 'add_recipe_to_groceries', 'get_meal_plan'] }, sync: ['recipes'] },
+    recipes: { reach: { tools: ['get_recipes', 'save_recipe', 'set_recipe_steps', 'set_recipe_nutrition', 'set_recipe_photo', 'add_recipe_to_groceries', 'get_meal_plan'] }, sync: ['recipes'] },
     recipe_ingredients: { reach: { tools: ['get_recipes', 'save_recipe', 'add_recipe_to_groceries'] }, sync: ['recipes'] },
     recipe_staples: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'], minSchema: '20261023180000_recipe_scan_match' },
     ingredient_aliases: { reach: { tools: ['add_recipe_to_groceries'] }, sync: ['recipes'], minSchema: '20261023180000_recipe_scan_match' },
@@ -36,6 +36,7 @@ export const recipesModule = defineModule({
     { name: 'start_timer', kind: 'write' },
     { name: 'save_recipe', kind: 'write' },
     { name: 'set_recipe_steps', kind: 'write' },
+    { name: 'set_recipe_nutrition', kind: 'write' },
     { name: 'set_recipe_photo', kind: 'write' },
   ],
   slots: ['search'],

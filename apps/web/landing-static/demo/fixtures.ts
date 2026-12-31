@@ -547,6 +547,7 @@ export const recipes: Recipe[] = [
     servings: 2,
     prep_minutes: 10,
     cook_minutes: 30,
+    nutrition: { kcal: 640, protein_g: 46, carbs_g: 52, fat_g: 28, from: "estimate" },
     source: null,
     source_type: "manual",
     draft: false,

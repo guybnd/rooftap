@@ -54,6 +54,7 @@ export * from './components/section-search-bar';
 export * from './components/progress-bar';
 export * from './components/meter-track';
 export * from './components/wear-bar';
+export * from './components/unit-field';
 export * from './components/hue-block';
 export * from './components/list-item';
 export * from './components/show-more-row';

@@ -198,6 +198,7 @@ export function useRecipesPage({ groupId, currentUserId, isOnline, api, openReci
         staples: match.staples,
         aliases: match.aliases,
         withSteps: book.stepsOn,
+        withNutrition: book.nutritionOn,
       });
       saveRecipe(recipe, ingredients);
       // The match step first, while Groceries is on: it shows what the scan

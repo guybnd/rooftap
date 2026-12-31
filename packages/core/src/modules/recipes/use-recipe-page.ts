@@ -5,6 +5,7 @@
 // app keeps its layout and its way out of the page.
 
 import { useMemo, useRef, useState } from 'react';
+import type { ApiClient } from '../../api-client';
 import type { GroceryItem, Recipe, RecipeIngredient } from '../../types';
 import { appToast } from '../../app-toast';
 import { pageReady } from '../../data/page-ready';
@@ -19,6 +20,7 @@ import { cuisinesOf, ingredientMatchKey, recipeLineWrite, recipeShoppingLines, t
 import { methodFields } from './steps';
 import { useCooks } from './use-cooks';
 import { useRecipeBook, useRecipeRow, useRecipeStepList } from './use-recipe-book';
+import { useRecipeNutrition } from './use-recipe-nutrition';
 import type { NewIngredientItem } from './use-recipe-form';
 import { useStepEditor } from './use-step-editor';
 
@@ -26,13 +28,14 @@ export interface RecipePageInput {
   groupId: string | null | undefined;
   currentUserId: string | null | undefined;
   recipeId: string;
+  api: ApiClient;
   /** Leaves the page once the recipe is deleted. */
   onDeleted: () => void;
   /** Asks to show timer alerts, before the first timer starts. */
   askTimerAlerts: () => void;
 }
 
-export function useRecipePage({ groupId, currentUserId, recipeId, onDeleted, askTimerAlerts }: RecipePageInput) {
+export function useRecipePage({ groupId, currentUserId, recipeId, api, onDeleted, askTimerAlerts }: RecipePageInput) {
   const book = useRecipeBook(groupId, currentUserId);
   const { groceriesLinked, groceryItems, staples, patchRecipe, patchIngredient } = book;
   const recipe = useRecipeRow(book.recipes$, recipeId);
@@ -77,6 +80,8 @@ export function useRecipePage({ groupId, currentUserId, recipeId, onDeleted, ask
   const onCookTimer = (run: (cookId: string, timerId: string) => void) => (timerId: string | null | undefined) => {
     if (cook && timerId) run(cook.session.id, timerId);
   };
+
+  const nutrition = useRecipeNutrition({ on: book.nutritionOn, api, recipe, ingredients, save: (patch) => recipe && patchRecipe(recipe.id, patch) });
 
   // ── Sheets ───────────────────────────────────────────────────────────────
   const [editing, setEditing] = useState(false);
@@ -177,6 +182,7 @@ export function useRecipePage({ groupId, currentUserId, recipeId, onDeleted, ask
       onResume: onCookTimer(cooks.resume),
       onDismiss: onCookTimer(cooks.stopTimer),
     }),
+    nutrition,
     editing,
     setEditing,
     cuisineSuggestions,

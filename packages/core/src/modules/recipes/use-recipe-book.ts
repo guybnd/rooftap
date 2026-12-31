@@ -80,6 +80,7 @@ export function useRecipeBook(groupId: string | null | undefined, currentUserId:
     toTryOn: modules.server('recipes.to-try'),
     photosOn: modules.server('recipes.photos'),
     stepsOn: modules.server('recipes.steps'),
+    nutritionOn: modules.server('recipes.nutrition'),
     loaded,
     allIngredients,
     groceryItems,

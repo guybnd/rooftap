@@ -36,6 +36,8 @@ import {
   methodFields,
   newStep,
   type RecipeMethod,
+  cleanNutrition,
+  withBasis,
 } from "@homeup/core";
 import { basic, fail, ok, toolRegistrar, type HouseholdTool, type HouseholdToolContext } from "../tool-kit";
 import { type ToolData } from "../tool-data";
@@ -56,6 +58,20 @@ export async function loadRecipeMatch(db: ToolData) {
     db.rows<IngredientAlias>("ingredient_aliases"),
   ]);
   return { staples: stapleKeys(stapleRows), aliases: aliasMap(aliasRows) };
+}
+
+/** One serving's numbers, as save_recipe and set_recipe_nutrition take them. */
+const NUTRITION = {
+  kcal: z.number().nonnegative().max(5000).nullish(),
+  protein_g: z.number().nonnegative().max(500).nullish(),
+  carbs_g: z.number().nonnegative().max(500).nullish(),
+  fat_g: z.number().nonnegative().max(500).nullish(),
+};
+
+/** A recipe's numbers for a tool's answer. */
+function nutritionOf(recipe: Recipe) {
+  const n = cleanNutrition(recipe.nutrition);
+  return n ? { per_serving: { ...basic(n, ["kcal", "protein_g", "carbs_g", "fat_g"] as const), from: n.from === "hand" ? "person" : n.from } } : {};
 }
 
 export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
@@ -84,7 +100,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "get_recipes",
     {
       description:
-        "The household's saved recipes. With no arguments, a short list (title, cuisines, method, times, ingredient names). Pass query to filter by a word in the title, a cuisine or an ingredient. Pass recipe_id for one recipe in full: ingredients with quantities, and the steps. to_try marks a recipe tagged To try (an idea nobody has cooked yet).",
+        "The household's saved recipes. With no arguments, a short list (title, cuisines, method, times, ingredient names). Pass query to filter by a word in the title, a cuisine or an ingredient. Pass recipe_id for one recipe in full: ingredients with quantities, and the steps. per_serving is one serving's calories (kcal), protein, carbs and fat, with where they came from: the recipe's page, an estimate, or the person. to_try marks a recipe tagged To try (an idea nobody has cooked yet).",
       inputSchema: {
         query: z.string().optional(),
         recipe_id: z.string().optional(),
@@ -108,6 +124,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
           cuisines: recipeCuisines(recipe),
           ingredients: (byRecipe.get(recipe.id) ?? []).map((i) => basic(i, ["name", "quantity", "unit"] as const)),
           steps: stepsFromInstructions(recipe.instructions),
+          ...nutritionOf(recipe),
           ...(recipe.to_try ? { to_try: true } : {}),
           link: itemLink("recipe", recipe.id),
         };
@@ -119,6 +136,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
           ...basic(r, ["id", "title", "method", "servings", "prep_minutes", "cook_minutes"] as const),
           cuisines: recipeCuisines(r),
           ingredients: (byRecipe.get(r.id) ?? []).map((i) => i.name),
+          ...nutritionOf(r),
           ...(r.to_try ? { to_try: true } : {}),
           link: itemLink("recipe", r.id),
         }))
@@ -132,7 +150,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
     "save_recipe",
     {
       description:
-        "Recipes: save a new recipe to the household's book, from what the person typed or pasted, or from a web page read_page opened (use its `recipe` as it is, with the page link as source_url and its image as photo_url). ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry, with times written out in the text (\"simmer for 10 minutes\") so they become timers. Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
+        "Recipes: save a new recipe to the household's book, from what the person typed or pasted, or from a web page read_page opened (use its `recipe` as it is, with the page link as source_url and its image as photo_url). ingredients each have the line as written (name, e.g. \"2 cups arborio rice\"), and when you can tell them, the plain grocery item (item, e.g. \"arborio rice\"), quantity and unit. steps are the method, one per entry, with times written out in the text (\"simmer for 10 minutes\") so they become timers. nutrition is one serving's numbers: the page's own (its recipe's nutrition, with estimate false), else your careful estimate from the ingredients and servings (estimate true). Check get_recipes first so you don't save the same one twice. Leave to_try off by default: a recipe the person asks you to save goes in the main book. Set to_try (the To try tag) only when the person says in words that it is something to try later. In your reply, say where it went (the result's saved_to) and give its link.",
       inputSchema: {
         title: z.string().min(1).max(200),
         ingredients: z
@@ -153,6 +171,7 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         method: z.enum(["cooking", "baking", "roasting", "other"]).optional(),
         source_url: z.string().url().optional(),
         photo_url: z.string().url().max(2000).optional(),
+        nutrition: z.object({ ...NUTRITION, estimate: z.boolean() }).nullish(),
         to_try: z.boolean().optional(),
       },
     },
@@ -177,15 +196,6 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
       });
       // Structured steps, so the timers each step's text names ("simmer 10 minutes") are ready in cook mode.
       const steps = (args.steps ?? []).map(newStep).filter((st) => st.text);
-      const row = { ...recipe, ...methodFields(steps, true) };
-      try {
-        await db.insert("recipes", row);
-      } catch (e) {
-        // A server whose database predates the added_via column saves without it.
-        if (!String((e as Error).message).includes("added_via")) throw e;
-        const { added_via: _skip, ...rest } = row;
-        await db.insert("recipes", rest);
-      }
       const ingredients = args.ingredients.map((i, position) =>
         buildRecipeIngredient({
           recipeId: recipe.id,
@@ -197,6 +207,18 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
           position,
         }),
       );
+      const numbers = cleanNutrition(args.nutrition, args.nutrition?.estimate ? "estimate" : "page");
+      const nutrition = numbers ? withBasis(numbers, recipe.servings, ingredients) : null;
+      const row = { ...recipe, ...methodFields(steps, true), ...(nutrition ? { nutrition } : {}) };
+      try {
+        await db.insert("recipes", row);
+      } catch (e) {
+        // A server whose database predates one of these columns saves without it.
+        const text = String((e as Error).message);
+        if (!text.includes("added_via") && !text.includes("nutrition")) throw e;
+        const { added_via: _via, nutrition: _numbers, ...rest } = row;
+        await db.insert("recipes", rest);
+      }
       if (ingredients.length) {
         await db.insert("recipe_ingredients", ingredients);
       }
@@ -240,6 +262,37 @@ export function recipesTools(ctx: HouseholdToolContext): HouseholdTool[] {
         timers: next.reduce((n, s) => n + s.timers.length, 0),
         link: itemLink("recipe", recipe_id),
       });
+    },
+    null,
+  );
+
+  tool(
+    "set_recipe_nutrition",
+    {
+      description:
+        "Recipes: set one serving's calories (kcal), protein, carbs and fat on a saved recipe. from says where the numbers come from: person (they told you the numbers), page (the recipe's own page gives them) or estimate (you worked them out from its ingredients and servings: read the recipe with get_recipes first). Numbers the person set stay: only from person replaces those. To change one number, send all four. remove takes the numbers off.",
+      inputSchema: {
+        recipe_id: z.string(),
+        ...NUTRITION,
+        from: z.enum(["person", "page", "estimate"]).optional(),
+        remove: z.boolean().optional(),
+      },
+    },
+    async ({ recipe_id, from, remove, ...numbers }) => {
+      const recipe = await liveRecipe(recipe_id);
+      if (!recipe) return fail("Recipe not found");
+      if (remove) {
+        await db.update("recipes", recipe_id, { nutrition: null });
+        return ok({ ok: true, id: recipe_id, title: recipe.title, per_serving: "removed", link: itemLink("recipe", recipe_id) });
+      }
+      if (!from) return fail("Say where the numbers come from: person, page or estimate.");
+      const next = cleanNutrition(numbers, from === "person" ? "hand" : from);
+      if (!next) return fail("Pass at least one number.");
+      if (from !== "person" && cleanNutrition(recipe.nutrition)?.from === "hand") return fail("The person set these numbers themselves. Ask before you change them.");
+      const lines = from === "estimate" ? await db.rows<RecipeIngredient>("recipe_ingredients", (q) => q.eq("recipe_id", recipe_id)) : [];
+      const nutrition = withBasis(next, recipe.servings, lines);
+      await db.update("recipes", recipe_id, { nutrition });
+      return ok({ ok: true, id: recipe_id, title: recipe.title, ...nutritionOf({ ...recipe, nutrition }), link: itemLink("recipe", recipe_id) });
     },
     null,
   );

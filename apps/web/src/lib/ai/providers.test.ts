@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toGeminiSchema } from "@/lib/ai/providers";
+import { isFullyRequiredSchema, toGeminiSchema } from "@/lib/ai/providers";
 
 describe("toGeminiSchema — canonical JSON Schema -> Gemini responseSchema dialect", () => {
   it("uppercases primitive types", () => {
@@ -102,5 +102,16 @@ describe("toGeminiSchema — canonical JSON Schema -> Gemini responseSchema dial
     const ingredientItem = ingredients.items as Record<string, unknown>;
     expect(ingredientItem.propertyOrdering).toEqual(["name", "item", "quantity", "unit"]);
     expect(ingredientItem.required).toEqual(["name", "item"]);
+  });
+});
+
+describe("isFullyRequiredSchema", () => {
+  // OpenAI answers 400 to a strict schema with an open object or an optional field.
+  it("is strict only when every object is closed and lists all its fields", () => {
+    const closed = { type: "object", properties: { a: { type: "number" } }, required: ["a"], additionalProperties: false };
+    expect(isFullyRequiredSchema(closed)).toBe(true);
+    expect(isFullyRequiredSchema({ ...closed, required: [] })).toBe(false);
+    expect(isFullyRequiredSchema({ ...closed, additionalProperties: undefined })).toBe(false);
+    expect(isFullyRequiredSchema({ ...closed, properties: { a: { type: "array", items: { ...closed, additionalProperties: undefined } } } })).toBe(false);
   });
 });

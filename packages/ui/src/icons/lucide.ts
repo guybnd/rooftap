@@ -72,6 +72,7 @@ import {
   CornerUpRight as CornerUpRightGlyph,
   Cpu as CpuGlyph,
   Download as DownloadGlyph,
+  Droplet as DropletGlyph,
   Dumbbell as DumbbellGlyph,
   Ellipsis as EllipsisGlyph,
   Equal as EqualGlyph,
@@ -217,6 +218,7 @@ import {
   Wallet as WalletGlyph,
   WalletCards as WalletCardsGlyph,
   Waves as WavesGlyph,
+  Wheat as WheatGlyph,
   Wifi as WifiGlyph,
   WifiOff as WifiOffGlyph,
   Wind as WindGlyph,
@@ -294,6 +296,7 @@ export const Copy = defineIcon(CopyGlyph);
 export const CornerUpRight = defineIcon(CornerUpRightGlyph);
 export const Cpu = defineIcon(CpuGlyph);
 export const Download = defineIcon(DownloadGlyph);
+export const Droplet = defineIcon(DropletGlyph);
 export const Dumbbell = defineIcon(DumbbellGlyph);
 export const Ellipsis = defineIcon(EllipsisGlyph);
 export const Equal = defineIcon(EqualGlyph);
@@ -439,6 +442,7 @@ export const Volume2 = defineIcon(Volume2Glyph);
 export const Wallet = defineIcon(WalletGlyph);
 export const WalletCards = defineIcon(WalletCardsGlyph);
 export const Waves = defineIcon(WavesGlyph);
+export const Wheat = defineIcon(WheatGlyph);
 export const Wifi = defineIcon(WifiGlyph);
 export const WifiOff = defineIcon(WifiOffGlyph);
 export const Wind = defineIcon(WindGlyph);

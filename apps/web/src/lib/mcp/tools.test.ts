@@ -185,6 +185,25 @@ describe("checklist, recipe and setup tools", () => {
     expect((await run(tables, "set_recipe_steps", { recipe_id: "nope", steps: ["x"] })).res.isError).toBe(true);
   });
 
+  it("keeps one serving's numbers on a recipe, and a person's own over an estimate", async () => {
+    const tables: Record<string, Row[]> = {};
+    const steak = { kcal: 640, protein_g: 46, carbs_g: 52, fat_g: 28 };
+    const { body: saved } = await run(tables, "save_recipe", { title: "Steak", servings: 2, ingredients: [{ name: "2 steaks" }], nutrition: { ...steak, estimate: true } });
+    expect(tables.recipes[0].nutrition).toMatchObject({ ...steak, from: "estimate", basis: expect.any(String) });
+    expect((await run(tables, "get_recipes", { recipe_id: saved.id })).body.per_serving).toEqual({ ...steak, from: "estimate" });
+
+    const mine = await run(tables, "set_recipe_nutrition", { recipe_id: saved.id, ...steak, kcal: 700, from: "person" });
+    expect(mine.body.per_serving).toMatchObject({ kcal: 700, from: "person" });
+    expect((await run(tables, "set_recipe_nutrition", { recipe_id: saved.id, ...steak, from: "estimate" })).res.isError).toBe(true);
+    expect(tables.recipes[0].nutrition).toMatchObject({ kcal: 700, from: "hand" });
+    expect((await run(tables, "set_recipe_nutrition", { recipe_id: saved.id, from: "person" })).res.isError).toBe(true);
+    await run(tables, "set_recipe_nutrition", { recipe_id: saved.id, remove: true });
+    expect(tables.recipes[0].nutrition).toBeNull();
+    // What read_page gives for a page with the energy alone.
+    await run(tables, "save_recipe", { title: "Soup", ingredients: [{ name: "leek" }], nutrition: { kcal: 270, protein_g: null, carbs_g: null, fat_g: null, estimate: false } });
+    expect(tables.recipes[1].nutrition).toMatchObject({ kcal: 270, protein_g: null, from: "page" });
+  });
+
   it("saves a recipe onto the To try list, with a link to it", async () => {
     const tables: Record<string, Row[]> = {};
     const { body } = await run(tables, "save_recipe", { title: "Cabbage salad", ingredients: [{ name: "1 cabbage" }], to_try: true });

@@ -121,12 +121,13 @@ export function toGeminiSchema(schema: Record<string, unknown>): Record<string, 
 // schemas already satisfy this; the recipe schema deliberately doesn't (its
 // partial `required` is a Gemini decoding-stability guard — see parser.ts),
 // so send it non-strict rather than 400ing on every OpenAI/OpenRouter call.
-function isFullyRequiredSchema(schema: Record<string, unknown>): boolean {
+// Strict also wants every object closed (`additionalProperties: false`).
+export function isFullyRequiredSchema(schema: Record<string, unknown>): boolean {
   if (schema.type === "object" && schema.properties && typeof schema.properties === "object") {
     const properties = schema.properties as Record<string, Record<string, unknown>>;
     const keys = Object.keys(properties);
     const required = Array.isArray(schema.required) ? schema.required : [];
-    if (required.length !== keys.length || !keys.every((k) => required.includes(k))) return false;
+    if (required.length !== keys.length || !keys.every((k) => required.includes(k)) || schema.additionalProperties !== false) return false;
     return keys.every((k) => isFullyRequiredSchema(properties[k]));
   }
   if (schema.type === "array" && schema.items && typeof schema.items === "object") {

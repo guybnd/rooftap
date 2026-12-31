@@ -103,6 +103,7 @@ const ROUTES: Record<string, RouteRule> = {
   },
   "meal-plan/draft": { auth: "session", module: "meals" },
   "parse-recipe": { auth: "session", module: "recipes" },
+  "recipe-nutrition": { auth: "session", module: "recipes" },
   "recipe-photo": { auth: "session", module: "recipes" },
 
   "notify/morning-summary": { auth: "signed", module: null, why: "only the notify-morning-summary function calls it, with the notify secret; the assistant module is checked for the person it names" },

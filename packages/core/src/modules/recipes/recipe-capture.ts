@@ -17,6 +17,7 @@ import {
   validateDocumentMeta,
   type DocumentUploadInput,
 } from '../documents/documents';
+import { cleanNutrition, withBasis } from './nutrition';
 import type { CaptureRecipeResult, ParsedRecipeIngredient } from './recipe-parts';
 import { buildRecipe, buildRecipeIngredient, instructionsFromSteps, itemMatchLibrary } from './recipes';
 import { scannedItemName, stapleKeys } from './scan-match';
@@ -34,6 +35,8 @@ export interface ParsedRecipe {
   prep_minutes?: number;
   cook_minutes?: number;
   source?: string;
+  /** One serving's numbers, printed on the page or estimated. */
+  nutrition?: unknown;
 }
 
 /** The photo as the app read it: once for the parser, once for the upload. */
@@ -57,13 +60,15 @@ export interface RecipeScanContext {
   aliases?: ReadonlyMap<string, string>;
   /** The server has the `recipes.steps` column, so keep the parsed timers and links. */
   withSteps?: boolean;
+  /** The server has the `recipes.nutrition` column, so keep the numbers for one serving. */
+  withNutrition?: boolean;
 }
 
 /** The draft a parsed page becomes. */
 export function draftFromParsed(
   parsed: ParsedRecipe,
   filename: string,
-  { groupId, createdBy, groceryItems, existingIngredients, staples, aliases, withSteps }: Omit<RecipeScanContext, 'api' | 'supabase'>,
+  { groupId, createdBy, groceryItems, existingIngredients, staples, aliases, withSteps, withNutrition }: Omit<RecipeScanContext, 'api' | 'supabase'>,
 ): CaptureRecipeResult {
   // A row links by itself only on a safe match (the same name, one or many)
   // or a name the household taught. Any other keeps the parser's guess, which
@@ -107,6 +112,8 @@ export function draftFromParsed(
 
   const steps = withSteps ? stepsFromParsed(parsed.structuredSteps, (at) => idAt.get(at)) : null;
   if (steps) Object.assign(recipe, methodFields(steps, true));
+  const nutrition = withNutrition ? cleanNutrition(parsed.nutrition) : null;
+  if (nutrition) recipe.nutrition = withBasis(nutrition, recipe.servings, ingredients);
   return { recipe, ingredients };
 }
 

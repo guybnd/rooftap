@@ -15,6 +15,7 @@ describe('pageRecipe', () => {
       recipeCuisine: 'British, Comfort',
       author: { '@type': 'Person', name: 'Sam' },
       image: [{ '@type': 'ImageObject', url: 'https://cdn.example/pie.jpg' }],
+      nutrition: { '@type': 'NutritionInformation', calories: '640 kcal', proteinContent: '46 g' },
       recipeIngredient: ['2 leeks, <b>sliced</b>', '500 g chicken thighs'],
       recipeInstructions: [
         { '@type': 'HowToSection', name: 'Filling', itemListElement: [{ '@type': 'HowToStep', text: 'Fry the leeks for 5 minutes.' }, { '@type': 'HowToStep', text: 'Add the chicken.' }] },
@@ -34,6 +35,7 @@ describe('pageRecipe', () => {
       categories: [],
       author: 'Sam',
       image: 'https://cdn.example/pie.jpg',
+      nutrition: { kcal: 640, protein_g: 46, carbs_g: null, fat_g: null },
     });
   });
 

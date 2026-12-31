@@ -275,7 +275,7 @@ export type WebWhere = 'device' | 'home' | null;
 export function webLookupText(where: WebWhere = null, home: string | null = null, search = true): string {
   const recipes =
     ` For a recipe, ${READ_PAGE_TOOL} gives the page's own recipe data in \`recipe\`: save it with save_recipe as it is (ingredients, ` +
-    'steps with their times written out, servings, prep and cook minutes, the page link as source_url), without asking the person to paste it. ' +
+    'steps with their times written out, servings, prep and cook minutes, its nutrition, the page link as source_url), without asking the person to paste it. ' +
     `When a page lists several recipes, or links to the recipe instead of showing it, open the right one from its \`links\` with ${READ_PAGE_TOOL}; ` +
     'when the person did not say which, list a few by name and ask. If a page shows nothing (it needs a browser, a sign-in or a cookie choice), ' +
     'say so and try another result, or ask for the recipe text or a photo.';

@@ -1,6 +1,6 @@
 import { resolveParsingProvider } from "@/lib/admin-config";
 import { runStructuredParse, type AiCallKey } from "@/lib/ai/providers";
-import type { ParsedRecipeIngredient } from "@homeup/core";
+import { cleanNutrition, type ParsedRecipeIngredient, type RecipeNutrition } from "@homeup/core";
 
 // HOUP-43: parsing now routes through `runStructuredParse`, which resolves
 // the owner's selected provider (`resolveParsingProvider`) and translates
@@ -224,9 +224,11 @@ export interface ParsedRecipe {
   prep_minutes?: number;
   cook_minutes?: number;
   source?: string;
+  /** One serving's numbers, printed on the page or estimated. */
+  nutrition?: RecipeNutrition;
 }
 
-const RECIPE_SYSTEM_PROMPT = `You are a recipe parser. Given photo(s) of a recipe (cookbook page, handwritten card, or screenshot), extract structured data. Put ONLY the recipe's name in "title" — a few words, never ingredients, steps, or commentary. Every ingredient goes in the "ingredients" array as its own object: "name" is the full line as written, including prep/descriptor words (e.g. "thinly sliced blood oranges, peeled"); "item" is the base grocery item you'd actually buy for it, stripped of prep/descriptor words (e.g. "blood oranges" — but keep meaningful qualifiers that change what you'd buy, like "brown sugar" vs "sugar"). When a list of existing household item names is provided, reuse one of them verbatim for "item" ONLY when it genuinely is the item called for — never force a match. Also include optional quantity as a number + optional unit. Every instruction goes in the "steps" array as its own object — split multi-step paragraphs into separate steps, one action or a few closely linked actions each. For each step: "original" is the wording exactly as printed; "text" is the same step rewritten neatly in short plain sentences (keep every quantity, time and temperature, add nothing new); "timers" lists each wait the cook would time, with a short "label" naming what is timed (one or two words, e.g. "Simmer", "Rest") and "seconds" (use the low end of a range; no timers for vague waits like "until golden"); "ingredients" lists the positions (0-based) in the ingredients array of the ingredients this step uses; "temp" is an oven or pan temperature if the step states one, as written (e.g. "200°C"). Extract servings (a number if stated), prep_minutes and cook_minutes (numbers, converting hours to minutes if needed) when visible; omit optional fields you can't determine. Transcribe exactly what's on the page — no invented values. If the image is not a recipe, return an empty title and empty arrays.`;
+const RECIPE_SYSTEM_PROMPT = `You are a recipe parser. Given photo(s) of a recipe (cookbook page, handwritten card, or screenshot), extract structured data. Put ONLY the recipe's name in "title" — a few words, never ingredients, steps, or commentary. Every ingredient goes in the "ingredients" array as its own object: "name" is the full line as written, including prep/descriptor words (e.g. "thinly sliced blood oranges, peeled"); "item" is the base grocery item you'd actually buy for it, stripped of prep/descriptor words (e.g. "blood oranges" — but keep meaningful qualifiers that change what you'd buy, like "brown sugar" vs "sugar"). When a list of existing household item names is provided, reuse one of them verbatim for "item" ONLY when it genuinely is the item called for — never force a match. Also include optional quantity as a number + optional unit. Every instruction goes in the "steps" array as its own object — split multi-step paragraphs into separate steps, one action or a few closely linked actions each. For each step: "original" is the wording exactly as printed; "text" is the same step rewritten neatly in short plain sentences (keep every quantity, time and temperature, add nothing new); "timers" lists each wait the cook would time, with a short "label" naming what is timed (one or two words, e.g. "Simmer", "Rest") and "seconds" (use the low end of a range; no timers for vague waits like "until golden"); "ingredients" lists the positions (0-based) in the ingredients array of the ingredients this step uses; "temp" is an oven or pan temperature if the step states one, as written (e.g. "200°C"). Extract servings (a number if stated), prep_minutes and cook_minutes (numbers, converting hours to minutes if needed) when visible; omit optional fields you can't determine. Transcribe exactly what's on the page — no invented values, except "nutrition", which is your estimate of one serving when the page prints no such numbers. If the image is not a recipe, return an empty title and empty arrays.`;
 
 const RECIPE_SCHEMA_NAME = "parsed_recipe";
 
@@ -294,6 +296,18 @@ const RECIPE_SCHEMA = {
     servings: { type: "number", description: "Number of servings" },
     prep_minutes: { type: "number", description: "Preparation time in minutes" },
     cook_minutes: { type: "number", description: "Cook time in minutes" },
+    nutrition: {
+      type: "object",
+      description: "Nutrition of ONE serving: the numbers printed on the page, else your estimate from the ingredients. Leave out when there are no ingredients.",
+      properties: {
+        kcal: { type: "number", description: "Energy in kcal" },
+        protein_g: { type: "number", description: "Protein in grams" },
+        carbs_g: { type: "number", description: "Carbohydrate in grams" },
+        fat_g: { type: "number", description: "Fat in grams" },
+        printed: { type: "boolean", description: "True only when these numbers are printed on the page" },
+      },
+      required: ["kcal", "protein_g", "carbs_g", "fat_g", "printed"],
+    },
   },
   required: ["title", "ingredients", "steps"],
 };
@@ -376,6 +390,9 @@ export async function parseRecipeFromImages(dataUrls: string[], libraryNames: st
   if (parsed.prep_minutes != null && !Number.isNaN(Number(parsed.prep_minutes))) result.prep_minutes = Number(parsed.prep_minutes);
   if (parsed.cook_minutes != null && !Number.isNaN(Number(parsed.cook_minutes))) result.cook_minutes = Number(parsed.cook_minutes);
   if (parsed.source) result.source = String(parsed.source);
+  const printed = (parsed.nutrition as { printed?: unknown } | undefined)?.printed === true;
+  const nutrition = cleanNutrition(parsed.nutrition, printed ? "page" : "estimate");
+  if (nutrition?.kcal && result.ingredients?.length) result.nutrition = nutrition;
 
   return result;
 }

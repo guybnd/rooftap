@@ -82,6 +82,7 @@ import {
   Cpu as CpuGlyph,
   DollarSign as DollarSignGlyph,
   Download as DownloadGlyph,
+  Droplet as DropletGlyph,
   Dumbbell as DumbbellGlyph,
   Ellipsis as EllipsisGlyph,
   Equal as EqualGlyph,
@@ -245,6 +246,7 @@ import {
   WalletCards as WalletCardsGlyph,
   Waves as WavesGlyph,
   WeightIcon as WeightIconGlyph,
+  Wheat as WheatGlyph,
   Wifi as WifiGlyph,
   WifiOffIcon as WifiOffIconGlyph,
   Wind as WindGlyph,
@@ -333,6 +335,7 @@ export const CornerUpRight = /* @__PURE__ */ defineIcon(CornerUpRightGlyph);
 export const Cpu = /* @__PURE__ */ defineIcon(CpuGlyph);
 export const DollarSign = /* @__PURE__ */ defineIcon(DollarSignGlyph);
 export const Download = /* @__PURE__ */ defineIcon(DownloadGlyph);
+export const Droplet = /* @__PURE__ */ defineIcon(DropletGlyph);
 export const Dumbbell = /* @__PURE__ */ defineIcon(DumbbellGlyph);
 export const Ellipsis = /* @__PURE__ */ defineIcon(EllipsisGlyph);
 export const Equal = /* @__PURE__ */ defineIcon(EqualGlyph);
@@ -496,6 +499,7 @@ export const Wallet = /* @__PURE__ */ defineIcon(WalletGlyph);
 export const WalletCards = /* @__PURE__ */ defineIcon(WalletCardsGlyph);
 export const Waves = /* @__PURE__ */ defineIcon(WavesGlyph);
 export const WeightIcon = /* @__PURE__ */ defineIcon(WeightIconGlyph);
+export const Wheat = /* @__PURE__ */ defineIcon(WheatGlyph);
 export const Wifi = /* @__PURE__ */ defineIcon(WifiGlyph);
 export const WifiOffIcon = /* @__PURE__ */ defineIcon(WifiOffIconGlyph);
 export const Wind = /* @__PURE__ */ defineIcon(WindGlyph);

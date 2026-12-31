@@ -26,6 +26,7 @@ import {
   ChefHat,
   Play,
 } from "@/components/ui/icons";
+import { api } from '@/lib/api-client';
 import { useDataCache } from '@/lib/data-cache';
 import {
   INGREDIENT_STATUS_META,
@@ -44,6 +45,7 @@ import { EntityPhotoThumbnail } from '@/components/documents/entity-photo-thumbn
 import { RecipeFormSheet } from '../recipe-form-sheet';
 import { RecipeSteps } from '../recipe-steps';
 import { RecipePhoto } from '../recipe-photo';
+import { PerServing } from '../nutrition-card';
 import { LiveCookCard } from '@/components/cook/cook-card';
 import { LiveStepTimerChip } from '@/components/cook/step-timer-chip';
 import { askTimerNotificationPermission } from '@/components/cook/cook-alarms';
@@ -83,6 +85,7 @@ export default function RecipeDetailPage() {
     groupId: group?.id,
     currentUserId,
     recipeId,
+    api,
     onDeleted: () => router.push('/recipes'),
     askTimerAlerts: askTimerNotificationPermission,
   });
@@ -228,6 +231,8 @@ export default function RecipeDetailPage() {
         </div>
       )}
 
+      <PerServing view={page.nutrition} />
+
       {/* Hearth §13.7 "Desktop shell": on a wide screen the ingredients and
           the method sit side by side, the method holding still as you scroll. */}
       <div className={wide ? 'grid grid-cols-2 items-start gap-6' : 'space-y-4'}>
@@ -302,6 +307,18 @@ export default function RecipeDetailPage() {
       )}
       </div>
 
+      {/* Quiet links under the recipe: what it does not have yet. */}
+      <div className="flex flex-wrap gap-x-5">
+      {page.nutrition.canAdd && (
+        <button
+          type="button"
+          onClick={page.nutrition.openSheet}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+        >
+          Add calories and protein
+        </button>
+      )}
+
       {/* The way into To try: quiet, under the recipe; the card above takes it back out. */}
       {page.toTryOn && !recipe.to_try && (
         <button
@@ -312,6 +329,7 @@ export default function RecipeDetailPage() {
           Tag as To try
         </button>
       )}
+      </div>
 
       <RecipeFormSheet
         key={page.editing ? 'edit-open' : 'edit-closed'}

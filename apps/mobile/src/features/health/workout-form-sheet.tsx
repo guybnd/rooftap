@@ -2,22 +2,11 @@
 // and rules come from core useWorkoutForm.
 // Web twin: apps/web/src/components/health/workout-form-sheet.tsx.
 import * as React from 'react';
-import { View } from 'react-native';
 import { useToday, useWorkoutForm, workoutDay, type ActivityPage } from '@homeup/core';
-import { CountInput, DatePicker, Input, ItemFormSheet, PropertyGroup, PropertyIcon, PropertyRow, SegmentedControl, Text } from '@homeup/ui';
+import { CountInput, DatePicker, Input, ItemFormSheet, PropertyGroup, PropertyIcon, PropertyRow, SegmentedControl, UnitField } from '@homeup/ui';
 import { CalendarDays, Clock, HeartPulse, MapPin } from '@homeup/ui/src/icons';
 
 const SECTION = { id: 'health', Icon: HeartPulse };
-
-/** A number typed at the end of its row, with its unit. */
-function Amount({ unit, children }: { unit: string; children: React.ReactNode }) {
-  return (
-    <View className="flex-row items-center gap-2">
-      <View className="w-20">{children}</View>
-      <Text className="w-7 text-sm text-muted-foreground">{unit}</Text>
-    </View>
-  );
-}
 
 export function WorkoutFormSheet({ form: page }: { form: ActivityPage['form'] }) {
   const f = useWorkoutForm(page);
@@ -43,9 +32,9 @@ export function WorkoutFormSheet({ form: page }: { form: ActivityPage['form'] })
           label="How long"
           error={f.timeError}
           control={
-            <Amount unit="min">
+            <UnitField unit="min">
               <CountInput value={form.minutes} onChangeText={f.setMinutes} label="How long, in minutes" />
-            </Amount>
+            </UnitField>
           }
         />
         <PropertyRow id="day" leading={<PropertyIcon Icon={CalendarDays} />} label="When" value={workoutDay(form.day, today)}>
@@ -58,9 +47,9 @@ export function WorkoutFormSheet({ form: page }: { form: ActivityPage['form'] })
             label="Distance"
             error={f.kmError}
             control={
-              <Amount unit="km">
+              <UnitField unit="km">
                 <Input value={form.km} onChangeText={f.setKm} keyboardType="decimal-pad" selectTextOnFocus maxLength={7} accessibilityLabel="Distance, in kilometres" />
-              </Amount>
+              </UnitField>
             }
           />
         )}

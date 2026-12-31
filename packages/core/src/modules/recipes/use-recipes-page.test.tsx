@@ -180,7 +180,7 @@ describe('a scan', () => {
 describe("a recipe's page", () => {
   const openPage = () => {
     const onDeleted = vi.fn();
-    return { ...renderHook(() => useRecipePage({ groupId: 'g', currentUserId: 'me', recipeId: 'Pasta', onDeleted, askTimerAlerts: vi.fn() })), onDeleted };
+    return { ...renderHook(() => useRecipePage({ groupId: 'g', currentUserId: 'me', recipeId: 'Pasta', api: { fetch: vi.fn(), json: vi.fn() }, onDeleted, askTimerAlerts: vi.fn() })), onDeleted };
   };
   beforeEach(() => {
     state.rows.ingredients = [line('basil', 'Pasta', { position: 1 }), line('tomato', 'Pasta'), line('flour', 'Pasta', { position: 2 })];
