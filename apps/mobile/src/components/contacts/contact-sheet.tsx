@@ -6,7 +6,7 @@
 // Web twin: apps/web/src/components/contacts/contact-sheet.tsx.
 import * as React from "react";
 import { Linking, Pressable, View } from "react-native";
-import { Clock, Contact as ContactIcon, Car, House, Mail, MapPin, Phone, Shield } from '@homeup/ui/src/icons';
+import { HeartPulse, Clock, Contact as ContactIcon, Car, House, Mail, MapPin, Phone, Shield } from '@homeup/ui/src/icons';
 import {
   BottomSheet,
   BottomSheetScrollView,
@@ -136,6 +136,8 @@ export function ContactSheet({
                     <LeadingTile sectionId="places" Icon={House} size="sm" />
                   ) : item.glyph === "car" ? (
                     <LeadingTile sectionId="cars" Icon={Car} size="sm" />
+                  ) : item.glyph === "heart" ? (
+                    <LeadingTile sectionId="health" Icon={HeartPulse} size="sm" />
                   ) : item.glyph === "shield" ? (
                     <LeadingTile
                       sectionId="insurance"

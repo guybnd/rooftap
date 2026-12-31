@@ -32,6 +32,7 @@ import {
   Contact,
   House,
   Car,
+  HeartPulse,
 } from "@/components/ui/icons";
 import {
   PhBookOpen,
@@ -75,6 +76,7 @@ export type IconComponent = React.ComponentType<{ className?: string }>;
 // platform-neutral `iconId`, covering all 19 iconIds used across sections
 // and their nav items.
 const LUCIDE: Record<string, IconComponent> = {
+  "heart-pulse": HeartPulse,
   car: Car,
   house: House,
   contact: Contact,

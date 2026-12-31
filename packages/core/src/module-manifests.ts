@@ -29,6 +29,7 @@ import { insuranceModule } from './modules/insurance/manifest';
 import { contactsModule } from './modules/contacts/manifest';
 import { placesModule } from './modules/places/manifest';
 import { carsModule } from './modules/cars/manifest';
+import { healthModule } from './modules/health/manifest';
 // new-module:manifest-import (scripts/new-module.mjs adds above this line)
 
 export const MODULE_MANIFESTS = [
@@ -51,6 +52,7 @@ export const MODULE_MANIFESTS = [
   contactsModule,
   placesModule,
   carsModule,
+  healthModule,
   // new-module:manifest (scripts/new-module.mjs adds above this line)
   // Integrations: modules with no section of their own.
   moneyInsightsModule,

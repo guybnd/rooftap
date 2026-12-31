@@ -9,6 +9,7 @@ import {
   FormSection,
   FieldRow,
   DetailsDisclosure,
+  CountInput,
   Input,
   SegmentedControl,
   SearchablePicker,
@@ -24,7 +25,7 @@ import {
   type CareJobEdit,
   type GroupMember,
   type MemberProfiles,
-  CARE_UNIT_OPTIONS,
+  INTERVAL_UNIT_OPTIONS,
   useCareJobForm,
   CARE_CADENCE_OPTIONS,
   CARE_AREAS,
@@ -111,16 +112,12 @@ export function CareJobSheet({
           <View className="flex-row gap-3">
             <View className="w-24">
               <FieldRow label="Every">
-                <Input
-                  keyboardType="number-pad"
-                  value={String(form.every_n)}
-                  onChangeText={setEvery}
-                />
+                <CountInput value={form.every_n} onChangeText={setEvery} label="Every" />
               </FieldRow>
             </View>
             <View className="flex-1">
               <FieldRow label="Unit">
-                <SegmentedControl options={CARE_UNIT_OPTIONS} value={form.every_unit} onChange={(every_unit) => set({ every_unit })} size="sm" accessibilityLabel="Unit" />
+                <SegmentedControl options={INTERVAL_UNIT_OPTIONS} value={form.every_unit} onChange={(every_unit) => set({ every_unit })} size="sm" accessibilityLabel="Unit" />
               </FieldRow>
             </View>
           </View>

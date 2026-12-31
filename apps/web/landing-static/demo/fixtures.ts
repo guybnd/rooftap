@@ -42,6 +42,9 @@ import type {
   BinStream,
   BinPlan,
   CareJob,
+  Contact,
+  ContactLink,
+  HealthCheck,
   CookSession,
   InsurancePolicy,
 } from "@homeup/core";
@@ -1459,6 +1462,23 @@ export const careJobs: CareJob[] = [
   care("cj-dishwasher", null, "Clean the dishwasher filter", "kitchen", "Kitchen", 1, "month", day(9), done(...[300, 266, 240, 205, 175, 150, 118, 85, 52, 21].map((ago, i): [number, string, number] => [ago, i % 3 ? NOA : MIA, i % 4 ? 0 : 2]))),
   care("cj-service", "aircon-service", "Service the air conditioner", "climate", "Whole house", 1, "year", day(40)),
 ];
+
+const check = (id: string, title: string, kind: string, every_n: number, every_unit: HealthCheck["every_unit"], next_due: string, last_done: string | null, extra: Partial<HealthCheck> = {}): HealthCheck => ({
+  ...base, ...who, id, title, kind, person_name: null, state: "active", every_n, every_unit, next_due, last_done, booked_on: null, booked_time: null, remind: true, remind_days_before: 21, done_log: [], notes: null, private: true, shared_with: [], ...extra,
+});
+/** Ava's own checks, the one Noa shares with Ava, and a child's with no account. Only the live demo and the demo account get them. */
+export const healthChecks: HealthCheck[] = [
+  check("hc-checkup", "Yearly checkup", "checkup", 1, "year", day(-12), day(-377)),
+  check("hc-dentist", "Dentist", "dentist", 6, "month", day(21), day(-161), { shared_with: [NOA] }),
+  check("hc-eyes", "Eye test", "eyes", 2, "year", day(100), day(-630), { created_by: NOA, shared_with: [AVA] }),
+  check("hc-leo-dentist", "Dentist", "dentist", 6, "month", day(102), day(-80), { person_name: "Leo", private: false }),
+  check("hc-blood", "Blood work", "blood", 1, "year", day(165), day(-200)),
+];
+/** The blood work's referral and its clinic. */
+export const bloodReferral = doc("d-referral", "Referral, Dr Chen", "medical", { expiry_date: day(42), private: true, created_at: at(-20, "10:00"), updated_at: at(-20, "10:00") });
+export const bloodReferralLink: DocumentLink = { id: "dl-referral", document_id: "d-referral", group_id: GROUP, entity_type: "health_check", entity_id: "hc-blood", link_role: null, created_at: STAMP };
+export const clinic: Contact = { ...base, ...who, id: "ct-clinic", name: "Northside Pathology", role: "Pathology", country: "AU", phone: "0355501234", email: null, office: "Brunswick", notes: null, private: false };
+export const clinicLink: ContactLink = { ...base, ...who, id: "cl-clinic", contact_id: "ct-clinic", entity_type: "health_check", entity_id: "hc-blood" };
 
 /** Ava is on step 4 of the lasagne, with the bake timer running. */
 export const cookSessions: CookSession[] = [

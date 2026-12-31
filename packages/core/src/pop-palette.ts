@@ -25,6 +25,16 @@ export function popEventFill(kind: string): string {
 /** Soft fills for a dashboard's stat tiles (Occasions, Guy's pick A, Dec 7). */
 export const POP_SOFT_FILL = { cherry: '#FFBDC2', sun: '#FCEA7F', mint: '#ABF0D2', sky: '#B5E2FF' } as const;
 
+/**
+ * A list label's stroke when it says how urgent its list is: what to do now,
+ * and what can wait (Health, Guy's pick, Dec 31). Other labels wear the page's.
+ */
+export const GROUP_LABEL_TONES = {
+  now: { day: POP_SOFT_FILL.cherry, night: '#851958' },
+  later: { day: POP_SOFT_FILL.sky, night: '#006071' },
+} as const satisfies Record<string, PopPair>;
+export type GroupLabelTone = keyof typeof GROUP_LABEL_TONES;
+
 /** Each cost category's strong colour (blocks, chart columns, sticker chips). No brown, no amber. */
 export const POP_COST_FILL: Record<CostCategory | 'rest', string> = {
   rent: '#4D8DFF',

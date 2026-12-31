@@ -205,12 +205,14 @@ import {
   SquareMousePointer as SquareMousePointerGlyph,
   SquarePen as SquarePenGlyph,
   Star as StarGlyph,
+  Stethoscope as StethoscopeGlyph,
   StickyNote as StickyNoteGlyph,
   Store as StoreGlyph,
   Sun as SunGlyph,
   Sunset as SunsetGlyph,
   Tag as TagGlyph,
   Target as TargetGlyph,
+  TestTube as TestTubeGlyph,
   Thermometer as ThermometerGlyph,
   Ticket as TicketGlyph,
   Timer as TimerGlyph,
@@ -450,12 +452,14 @@ export const Square = /* @__PURE__ */ defineIcon(SquareGlyph);
 export const SquareMousePointer = /* @__PURE__ */ defineIcon(SquareMousePointerGlyph);
 export const SquarePen = /* @__PURE__ */ defineIcon(SquarePenGlyph);
 export const Star = /* @__PURE__ */ defineIcon(StarGlyph);
+export const Stethoscope = /* @__PURE__ */ defineIcon(StethoscopeGlyph);
 export const StickyNote = /* @__PURE__ */ defineIcon(StickyNoteGlyph);
 export const Store = /* @__PURE__ */ defineIcon(StoreGlyph);
 export const Sun = /* @__PURE__ */ defineIcon(SunGlyph);
 export const Sunset = /* @__PURE__ */ defineIcon(SunsetGlyph);
 export const Tag = /* @__PURE__ */ defineIcon(TagGlyph);
 export const Target = /* @__PURE__ */ defineIcon(TargetGlyph);
+export const TestTube = /* @__PURE__ */ defineIcon(TestTubeGlyph);
 export const Thermometer = /* @__PURE__ */ defineIcon(ThermometerGlyph);
 export const Ticket = /* @__PURE__ */ defineIcon(TicketGlyph);
 export const Timer = /* @__PURE__ */ defineIcon(TimerGlyph);

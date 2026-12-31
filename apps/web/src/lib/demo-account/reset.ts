@@ -114,8 +114,8 @@ type Row = Record<string, unknown>;
 /** The tables the demo fills, in an order that mostly suits foreign keys (the writer retries the rest). */
 export function seedTables(F: Fixtures): [table: string, rows: Row[]][] {
   const pdf = (d: Row): Row => ({ ...d, mime_type: "application/pdf", filename: `${d.title as string}.pdf`, size_bytes: null });
-  const documents = [...F.documents, F.jazzTicket, F.lasagnePhoto, F.fridgeReceipt].map((d) => pdf(d as unknown as Row));
-  const links = [...F.documentLinks, F.jazzTicketLink, ...F.mapDocumentLinks].filter((l) => l.entity_type !== "grocery_session");
+  const documents = [...F.documents, F.jazzTicket, F.lasagnePhoto, F.fridgeReceipt, F.bloodReferral].map((d) => pdf(d as unknown as Row));
+  const links = [...F.documentLinks, F.jazzTicketLink, ...F.mapDocumentLinks, F.bloodReferralLink].filter((l) => l.entity_type !== "grocery_session");
   const household = F.assistantConversations.find((c) => c.kind === "household")!;
   const authorIds: Record<string, string> = { Ava: "user-ava", Noa: "user-noa", Mia: "user-mia" };
   const thread = F.householdThread
@@ -175,6 +175,9 @@ export function seedTables(F: Fixtures): [table: string, rows: Row[]][] {
     ["bin_streams", F.binStreams as unknown as Row[]],
     ["bin_plans", F.binPlans as unknown as Row[]],
     ["care_jobs", F.careJobs as unknown as Row[]],
+    ["health_checks", F.healthChecks as unknown as Row[]],
+    ["contacts", [F.clinic] as unknown as Row[]],
+    ["contact_links", [F.clinicLink] as unknown as Row[]],
     ["insurance_policies", F.insurancePolicies as unknown as Row[]],
     ["assistant_conversations", [{ ...household, group_id: GROUP_FIXTURE_ID, owner_id: null, last_active_at: lastMessage, deleted: false }] as unknown as Row[]],
     ["assistant_messages", thread],

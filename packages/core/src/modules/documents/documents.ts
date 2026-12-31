@@ -1095,6 +1095,7 @@ export function serviceLabel(type: DocumentEntityType, id: string, costNames: Re
     case 'insurance_policy': return 'Policy';
     case 'place': return 'Place';
     case 'car': return 'Car';
+    case 'health_check': return 'Health';
     default: return type;
   }
 }
@@ -1133,6 +1134,7 @@ export function documentLinkHref(link: Pick<DocumentLink, 'entity_type' | 'entit
     case 'insurance_policy': return '/insurance';
     case 'place': return `/places?open=${link.entity_id}`;
     case 'car': return `/cars?open=${link.entity_id}`;
+    case 'health_check': return `/health?open=${link.entity_id}`;
   }
 }
 
@@ -1151,6 +1153,7 @@ const DOCUMENT_LINK_FEATURE: Record<DocumentEntityType, ModuleFeatureId> = {
   insurance_policy: 'documents.insurance',
   place: 'places.documents',
   car: 'cars.documents',
+  health_check: 'health.documents',
 };
 
 /** The links to show on a document: a link into a switched-off module is

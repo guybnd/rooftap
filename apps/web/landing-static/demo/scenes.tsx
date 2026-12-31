@@ -64,6 +64,7 @@ const Apartment = lazy(() => import("../../src/app/apartment/[id]/page"));
 const MapView = lazy(() => import("../../src/app/map/page"));
 const SearchChecklist = lazy(() => import("../../src/app/checklist/page"));
 const ShelfLife = lazy(() => import("../../src/app/groceries/shelf-life/page"));
+const Health = lazy(() => import("../../src/app/health/page"));
 const Occasions = lazy(() => import("../../src/app/occasions/page"));
 const Bins = lazy(() => import("../../src/app/bins/page"));
 const Cook = lazy(() => import("../../src/app/recipes/cook/[id]/page"));
@@ -603,6 +604,7 @@ const LIVE_PAGES: ReadonlyArray<[path: string, page: LazyExoticComponent<Compone
   ["/shopper", Shopper],
   ["/rewards", Rewards],
   ["/occasions", Occasions],
+  ["/health", Health],
   ["/bins", Bins],
   ["/insurance", Insurance],
   ["/setup", Setup],

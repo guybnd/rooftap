@@ -182,11 +182,13 @@ import {
   SquareMousePointer as SquareMousePointerGlyph,
   SquarePen as SquarePenGlyph,
   Star as StarGlyph,
+  Stethoscope as StethoscopeGlyph,
   StickyNote as StickyNoteGlyph,
   Store as StoreGlyph,
   Sun as SunGlyph,
   Sunset as SunsetGlyph,
   Target as TargetGlyph,
+  TestTube as TestTubeGlyph,
   Thermometer as ThermometerGlyph,
   Ticket as TicketGlyph,
   Timer as TimerGlyph,
@@ -397,11 +399,13 @@ export const SquareCheck = defineIcon(SquareCheckGlyph);
 export const SquareMousePointer = defineIcon(SquareMousePointerGlyph);
 export const SquarePen = defineIcon(SquarePenGlyph);
 export const Star = defineIcon(StarGlyph);
+export const Stethoscope = defineIcon(StethoscopeGlyph);
 export const StickyNote = defineIcon(StickyNoteGlyph);
 export const Store = defineIcon(StoreGlyph);
 export const Sun = defineIcon(SunGlyph);
 export const Sunset = defineIcon(SunsetGlyph);
 export const Target = defineIcon(TargetGlyph);
+export const TestTube = defineIcon(TestTubeGlyph);
 export const Thermometer = defineIcon(ThermometerGlyph);
 export const Ticket = defineIcon(TicketGlyph);
 export const Timer = defineIcon(TimerGlyph);

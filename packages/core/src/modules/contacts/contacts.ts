@@ -32,9 +32,9 @@ export interface Contact {
 }
 
 /** The kinds of item a contact can be linked from. */
-export type ContactEntityType = 'household_task' | 'insurance_policy' | 'place' | 'car';
+export type ContactEntityType = 'household_task' | 'insurance_policy' | 'place' | 'car' | 'health_check';
 
-export const CONTACT_ENTITY_TYPES: readonly ContactEntityType[] = ['household_task', 'insurance_policy', 'place', 'car'];
+export const CONTACT_ENTITY_TYPES: readonly ContactEntityType[] = ['household_task', 'insurance_policy', 'place', 'car', 'health_check'];
 
 export interface ContactLink {
   id: string;
@@ -198,9 +198,9 @@ export interface ContactLinkedItem {
   title: string;
   /** "Policy", "9 days", "Done". */
   value: string;
-  /** The tile's section and glyph: a policy wears Insurance's shield, a to-do a clock, a place a house, a car a car. */
-  sectionId: 'insurance' | 'household' | 'places' | 'cars';
-  glyph: 'shield' | 'clock' | 'house' | 'car';
+  /** The tile's section and glyph: a policy wears Insurance's shield, a to-do a clock, a place a house, a car a car, a health check a heart. */
+  sectionId: 'insurance' | 'household' | 'places' | 'cars' | 'health';
+  glyph: 'shield' | 'clock' | 'house' | 'car' | 'heart';
   /** Where it opens. */
   href: string;
 }
@@ -217,7 +217,7 @@ export function contactTaskDueValue(task: { done: boolean; due_date: string | nu
 }
 
 /**
- * A contact's "Linked" list: the items this person can see, places and cars first,
+ * A contact's "Linked" list: the items this person can see, places, cars and health checks first,
  * then policies (as in the mock), then to-dos by due date. A link whose item is not here
  * (not synced yet, someone's "Just me" item, deleted) is left out.
  */
@@ -229,6 +229,7 @@ export function contactLinkedItems(
     policies: readonly { id: string; title: string; deleted?: boolean }[];
     places?: readonly { id: string; name: string; deleted?: boolean }[];
     cars?: readonly { id: string; name: string; deleted?: boolean }[];
+    checks?: readonly { id: string; title: string; deleted?: boolean }[];
   },
   daysUntil: (iso: string) => number,
 ): ContactLinkedItem[] {
@@ -236,6 +237,7 @@ export function contactLinkedItems(
   const policies = new Map(items.policies.filter((p) => !p.deleted).map((p) => [p.id, p]));
   const places = new Map((items.places ?? []).filter((p) => !p.deleted).map((p) => [p.id, p]));
   const cars = new Map((items.cars ?? []).filter((c) => !c.deleted).map((c) => [c.id, c]));
+  const checks = new Map((items.checks ?? []).filter((c) => !c.deleted).map((c) => [c.id, c]));
   const placeRows: ContactLinkedItem[] = [];
   const policyRows: ContactLinkedItem[] = [];
   const taskRows: (ContactLinkedItem & { due: string })[] = [];
@@ -246,6 +248,9 @@ export function contactLinkedItems(
     } else if (l.entity_type === 'car') {
       const c = cars.get(l.entity_id);
       if (c) placeRows.push({ linkId: l.id, entityType: l.entity_type, entityId: c.id, title: c.name, value: 'Car', sectionId: 'cars', glyph: 'car', href: `/cars?open=${c.id}` });
+    } else if (l.entity_type === 'health_check') {
+      const c = checks.get(l.entity_id);
+      if (c) placeRows.push({ linkId: l.id, entityType: l.entity_type, entityId: c.id, title: c.title, value: 'Check', sectionId: 'health', glyph: 'heart', href: `/health?open=${c.id}` });
     } else if (l.entity_type === 'insurance_policy') {
       const p = policies.get(l.entity_id);
       if (p) policyRows.push({ linkId: l.id, entityType: l.entity_type, entityId: p.id, title: p.title, value: 'Policy', sectionId: 'insurance', glyph: 'shield', href: `/insurance?policy=${p.id}` });

@@ -26,6 +26,7 @@ export const MODULE_DEFAULTS: ReadonlyArray<{ id: string; defaultEnabled: boolea
   { id: "contacts", defaultEnabled: false, requires: [] },
   { id: "places", defaultEnabled: false, requires: [] },
   { id: "cars", defaultEnabled: false, requires: [] },
+  { id: "health", defaultEnabled: false, requires: [] },
   // new-module:module-defaults (scripts/new-module.mjs adds above this line)
   { id: "money-insights", defaultEnabled: true, requires: [] },
   { id: "home-care", defaultEnabled: false, requires: ["setup"] },
@@ -74,6 +75,7 @@ const REMINDER_OWNER: Record<string, string> = {
   "lease-reminder": "household",
   "care-reminder": "home-care",
   "insurance-renewal": "insurance",
+  "health-reminder": "health",
 };
 
 const OWNER_HREF: Record<string, string> = {
@@ -81,6 +83,7 @@ const OWNER_HREF: Record<string, string> = {
   documents: "/documents",
   "home-care": "/setup?view=care",
   insurance: "/insurance",
+  health: "/health",
 };
 
 /** The module a task belongs to: a bill or document reminder's origin, otherwise Tasks. */

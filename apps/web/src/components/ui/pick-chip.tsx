@@ -3,10 +3,9 @@
 // A small sticker in the theme's picked colour (30 px, one icon and one or two
 // words): the folder sheet's Automatic switch, Documents' Tidy, the types and
 // folders to pick from. `on={false}` draws it quiet: off, or not the one picked. Phone twin: PickChip in @homeup/ui.
-import type { ReactNode } from "react";
-import { ACCENT_WASH, isPopTheme } from "@homeup/core";
+import type { ComponentType, ReactNode } from "react";
+import { ACCENT_WASH, isPopTheme, PICK_CHIP_SIZES, type PickChipSize } from "@homeup/core";
 import { useTheme } from "@/components/theme-provider";
-import type { IconComponent } from "@/components/ui/icons";
 import { stickerAttrs } from "@/components/ui/sticker";
 import { usePopLook } from "@/hooks/use-pop-look";
 import { cn } from "@/lib/utils";
@@ -23,8 +22,9 @@ export function PickChip({
   on = true,
   role,
   hint,
+  size = "sm",
 }: {
-  Icon?: IconComponent;
+  Icon?: ComponentType<{ className?: string }>;
   /** Another picture in front of the words, drawn in the chip's ink. */
   glyph?: (ink: string) => ReactNode;
   label: string;
@@ -34,10 +34,13 @@ export function PickChip({
   role?: "switch" | "radio";
   /** What a press does, when the label does not say. */
   hint?: string;
+  size?: PickChipSize;
 }) {
   const look = usePopLook();
   const pop = isPopTheme(useTheme().theme);
-  const box = "inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-2xl px-3 text-[13px] font-semibold normal-case tracking-normal tabular-nums";
+  const box = "inline-flex shrink-0 items-center gap-1.5 font-semibold normal-case tracking-normal tabular-nums";
+  const { height, padX, radius, font } = PICK_CHIP_SIZES[size];
+  const px = { height, paddingInline: padX, borderRadius: radius, fontSize: font };
   const lit = on && pop;
   const fill = look.dark ? look.blocks[look.fixed.accent] : look.today;
   return (
@@ -47,8 +50,8 @@ export function PickChip({
       title={hint}
       onClick={onClick}
       {...(lit
-        ? stickerAttrs({ drop: "s" }, box, { backgroundColor: fill, color: look.ink, border: `2px solid ${look.ink}` })
-        : { className: cn(box, on ? [ACCENT_WASH.box, ACCENT_WASH.text] : QUIET_FILL) })}
+        ? stickerAttrs({ drop: "s" }, box, { ...px, backgroundColor: fill, color: look.ink, border: `2px solid ${look.ink}` })
+        : { className: cn(box, on ? [ACCENT_WASH.box, ACCENT_WASH.text] : QUIET_FILL), style: px })}
     >
       {Icon && <Icon aria-hidden className="size-3.5" />}
       {glyph?.(lit ? look.ink : "currentColor")}

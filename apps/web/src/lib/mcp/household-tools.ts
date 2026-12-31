@@ -20,6 +20,7 @@ import { insuranceTools } from "./tools/insurance-tools";
 import { contactsTools } from "./tools/contacts-tools";
 import { placesTools } from "./tools/places-tools";
 import { carsTools } from "./tools/cars-tools";
+import { healthTools } from "./tools/health-tools";
 // new-module:tool-import (scripts/new-module.mjs adds above this line)
 
 // The household tool handlers behind both the public MCP server (/api/mcp)
@@ -58,6 +59,7 @@ export function householdTools(ctx: HouseholdToolContext): HouseholdTool[] {
     ...contactsTools(ctx),
     ...placesTools(ctx),
     ...carsTools(ctx),
+    ...healthTools(ctx),
     // new-module:tool-push (scripts/new-module.mjs adds above this line)
   ];
 }

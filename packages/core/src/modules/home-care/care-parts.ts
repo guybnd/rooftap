@@ -1,17 +1,8 @@
 // What the web and phone screens of Home care share: labels, options, tones, prop
 // types and small helpers. One copy, so a change lands on both
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
-import { careDateLabel, careEveryLabel, type CareUnit, type CareJob } from './home-care';
+import { careDateLabel, careEveryLabel, type CareJob } from './home-care';
 import type { CareJobEdit } from './use-care-jobs';
-
-export const CARE_WEAR_FILL_CLASS = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;
-
-export const CARE_UNIT_OPTIONS: { value: CareUnit; label: string }[] = [
-  { value: 'day', label: 'Days' },
-  { value: 'week', label: 'Weeks' },
-  { value: 'month', label: 'Months' },
-  { value: 'year', label: 'Years' },
-];
 
 export function blankCareJob(): CareJobEdit {
   return {

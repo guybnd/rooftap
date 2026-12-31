@@ -7,9 +7,10 @@
 // apps/mobile/src/components/documents/linked-file-list.tsx.
 import { useRef } from 'react';
 import { FileText, Loader2, Plus, X } from "@/components/ui/icons";
-import type { Document } from '@homeup/core';
+import { fileRunsOut, linkedFileMenu, todayISO, type Document } from '@homeup/core';
 import { docTypeLabel, DOCUMENT_ACCEPT_ATTR } from '@/lib/documents';
 import { LeadingTile } from '@/components/ui/leading-tile';
+import { useRowContextMenu } from '@/components/ui/row-context-menu';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 
 export interface LinkedFileListProps {
@@ -29,9 +30,11 @@ export interface LinkedFileListProps {
   showType?: boolean;
   /** A line under the list. */
   note?: string;
+  /** Each file in a box of its own, with when it runs out in place of a remove button (a check's sheet). */
+  boxed?: boolean;
 }
 
-export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove', candidates, onPick, onUpload, busy, loading, showType, note }: LinkedFileListProps) {
+export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove', candidates, onPick, onUpload, busy, loading, showType, note, boxed }: LinkedFileListProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   if (loading) {
     return (
@@ -42,7 +45,7 @@ export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove'
   }
   return (
     <div className="space-y-1.5">
-      {files.map((doc) => (
+      {files.map((doc) => boxed ? <FileBox key={doc.id} doc={doc} onOpen={onOpen} onRemove={onRemove} removeLabel={removeLabel} /> : (
         <div key={doc.id} className="flex min-h-9 items-center gap-2">
           <button
             type="button"
@@ -109,6 +112,28 @@ export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove'
         </div>
       )}
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+/** One file in a box: its name, and when it runs out. A right-click takes it off, and a cross where there is no right-click. */
+function FileBox({ doc, onOpen, onRemove, removeLabel }: { doc: Document } & Pick<LinkedFileListProps, 'onOpen' | 'onRemove' | 'removeLabel'>) {
+  const name = doc.title || doc.filename;
+  const ends = fileRunsOut(doc.expiry_date, todayISO());
+  const rowMenu = useRowContextMenu(() => linkedFileMenu(name, removeLabel, () => onOpen(doc), onRemove && (() => onRemove(doc))));
+  return (
+    <div onContextMenu={rowMenu.onContextMenu} className="file-box flex items-center rounded-[14px] bg-(--muted) text-[13.5px] font-semibold text-foreground">
+      <button type="button" onClick={() => onOpen(doc)} aria-label={`Open ${name}`} className="flex min-w-0 flex-1 items-center gap-[9px] px-[11px] py-[9px] text-left">
+        <FileText className="size-[17px] shrink-0 text-(--file-box-icon,var(--primary))" />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {ends && <span className="shrink-0 text-[12.5px] text-warning">{ends}</span>}
+      </button>
+      {onRemove && (
+        <button type="button" onClick={() => onRemove(doc)} aria-label={removeLabel} className="shrink-0 py-2 pr-3 pl-1 text-muted-foreground [@media(pointer:fine)]:hidden">
+          <X className="size-4" />
+        </button>
+      )}
+      {rowMenu.menu}
     </div>
   );
 }

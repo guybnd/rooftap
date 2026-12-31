@@ -58,6 +58,22 @@ export const STAT_TONE_CLASS = { up: 'text-warning', down: 'text-success' } as c
 /** The picked colour as a soft wash: the Ask row, a picked chip. Pop draws both as stickers. */
 export const ACCENT_WASH: PartTone = { box: 'bg-primary/15', text: 'text-primary' };
 
+/** A pick chip in px: sm among a sheet's controls, md as a page's filter (Health, Guy's pick, Dec 31). */
+export const PICK_CHIP_SIZES = {
+  sm: { height: 30, padX: 12, radius: 16, font: 13 },
+  md: { height: 34, padX: 13, radius: 17, font: 13.5 },
+} as const;
+export type PickChipSize = keyof typeof PICK_CHIP_SIZES;
+
+/** A list sunk into a sheet at night, between the page's ground and its panels (the Health sheet's mock). */
+export const SHEET_WELL_NIGHT = '#25084A';
+
+/** A property row by size: its box (the list item's own for md), and the words of its label. */
+export const PROPERTY_ROW_SIZES = {
+  md: { box: '', label: 'font-medium' },
+  lg: { box: 'min-h-16 gap-3 px-[13px] py-[9px]', label: 'text-[15px] font-semibold' },
+} as const satisfies Record<string, { box: string; label: string }>;
+
 /** One segment of the pick-one switch. */
 export const SEGMENT_SIZES = {
   sm: { box: 'px-2 py-1', text: 'text-xs' },

@@ -8,7 +8,7 @@
 import * as React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Contact as ContactIcon, Phone, Plus, X } from '@homeup/ui/src/icons';
+import { Contact as ContactIcon, MapPin, Phone, Plus, X } from '@homeup/ui/src/icons';
 import {
   CONTACT_LINK_FEATURE,
   contactPickerChoices,
@@ -20,7 +20,7 @@ import {
   type ContactEntityType,
   CONTACT_ITEM_WORD,
 } from '@homeup/core';
-import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyRow, Text, haptics, memoRow } from '@homeup/ui';
+import { Button, ChoiceChips, Input, LeadingTile, PropertyGroup, PropertyIcon, PropertyRow, Text, haptics, memoRow } from '@homeup/ui';
 import { useDataCache } from '@/lib/data-cache';
 
 /** Draws again only when what it shows changes (ui memoRow), not on every render of the screen around it. */
@@ -35,6 +35,7 @@ function ContactRowView({
   value,
   privateItem,
   onNavigate,
+  summary,
 }: {
   groupId: string | null | undefined;
   entityType: ContactEntityType;
@@ -49,6 +50,8 @@ function ContactRowView({
   privateItem?: boolean;
   /** Closes the sheet this row sits in before a contact's page opens (a sheet stays on top of the next screen). */
   onNavigate?: () => void;
+  /** The row says the contact itself with a call button, on a sheet of 'lg' rows (a check's clinic). `summary` is what it says with none. */
+  summary?: string;
 }) {
   const router = useRouter();
   const { currentUserId } = useDataCache();
@@ -72,12 +75,25 @@ function ContactRowView({
     setPhone('');
   };
 
+  const first = c.linked[0];
+  const more = c.linked.length - 1;
+  const call = first?.phone ? (
+    <Pressable accessibilityRole="link" accessibilityLabel={`Call ${first.name}`} onPress={() => void Linking.openURL(telHref(first.phone!))} hitSlop={12}>
+      <Phone size={18} className="text-muted-foreground" />
+    </Pressable>
+  ) : undefined;
   const row = (
     <PropertyRow
       id="contact"
-      leading={<LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />}
-      label={label}
-      value={value ?? contactRowValue(c.linked)}
+      {...(summary
+        ? {
+            size: 'lg' as const,
+            leading: <PropertyIcon Icon={MapPin} bare />,
+            label: first ? `${first.name}${more > 0 ? ` and ${more} more` : ''}` : summary,
+            sub: 'From Contacts',
+            action: call,
+          }
+        : { leading: <LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />, label, value: value ?? contactRowValue(c.linked) })}
       valueSet={c.linked.length > 0}
     >
       <View className="gap-1.5">

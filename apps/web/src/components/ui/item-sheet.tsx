@@ -31,6 +31,8 @@ import {
   weekStrip,
   weekStripMonth,
   weekStripOffsetFor,
+  PROPERTY_ROW_SIZES,
+  SHEET_WELL_NIGHT,
   type ItemSheetQuickField,
   type ItemSheetTitleMark,
   type PropertyRowProps,
@@ -41,6 +43,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { commit, tick, warn } from "@/lib/haptics";
+import { usePopLook } from "@/hooks/use-pop-look";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { prefersStillMotion } from "@/lib/still-motion";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
@@ -524,7 +527,8 @@ interface RowSlot {
 const RowSlotContext = React.createContext<RowSlot | null>(null);
 
 /** A ListGroup of PropertyRows, with an optional micro label above it. In a sheet's PropertyRows, set rows first (S3). */
-export function PropertyGroup({ label, children }: { label?: string; children: React.ReactNode }) {
+export function PropertyGroup({ label, well = false, children }: { label?: string; /** Sunk into its sheet at night: a shade darker than the panel. */ well?: boolean; children: React.ReactNode }) {
+  const look = usePopLook();
   const shared = React.useContext(PropertyGroupContext);
   const setFirst = React.useContext(SetFirstContext);
   const [ownOpen, setOwnOpen] = React.useState<string | null>(null);
@@ -556,7 +560,7 @@ export function PropertyGroup({ label, children }: { label?: string; children: R
       {label && <p className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>}
       <PropertyGroupContext.Provider value={value}>
         <SetFirstContext.Provider value={false}>
-          {setItems.length > 0 && <ListGroup>{setFirst ? setItems.map((el) => inSlot("set", el)) : children}</ListGroup>}
+          {setItems.length > 0 && <ListGroup style={well && look?.dark ? ({ "--pop-card-fill": SHEET_WELL_NIGHT } as React.CSSProperties) : undefined}>{setFirst ? setItems.map((el) => inSlot("set", el)) : children}</ListGroup>}
           {unsetItems.length > 0 && (
             <div className="space-y-1.5 pt-2">
               <p data-slot="property-not-set-label" className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -609,7 +613,7 @@ export function useClosePropertyRow(): () => void {
 }
 
 /** A line item that states one property and opens its editor in place (E2, E3). */
-export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending }: PropertyRowProps) {
+export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending, sub, action, size = "md" }: PropertyRowProps) {
   const ctx = React.useContext(PropertyGroupContext);
   const isOpen = ctx?.openId === id;
   const opens = !control && children != null;
@@ -624,6 +628,7 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
   const quiet = slot?.place === "unset";
   // Only in a sheet's set-first list (S3); a row on its own keeps its short value.
   const showDetail = !!detail && !!slot && valueSet && !isOpen && !quiet;
+  const lg = size === "lg";
   const bodyId = `property-${id}`;
   const toggle = () => {
     if (!opens || !ctx) return;
@@ -634,14 +639,18 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
     <>
       <ListItemLeading className="mt-0">{leading}</ListItemLeading>
       <ListItemContent>
-        <span className={cn("font-medium text-foreground", quiet ? "text-[14px] opacity-75" : "text-sm")}>{label}</span>
+        <span className={cn("text-foreground", quiet ? "text-[14px] font-medium opacity-75" : cn("text-sm", PROPERTY_ROW_SIZES[size].label))}>{label}</span>
+        {sub && <span className="block text-[13px] text-muted-foreground">{sub}</span>}
         {error && <span className="block text-xs text-destructive">{error}</span>}
         {showDetail && <div className="mt-1">{detail}</div>}
       </ListItemContent>
       <ListItemTrailing className="mt-0 max-w-[60%]">
         {quiet && !control ? (
           <Plus className="size-4 text-muted-foreground" aria-hidden />
-        ) : control ?? (
+        ) : control ?? (action ? (
+          // The real button lies over this space: a button can't hold another.
+          <span className="size-9" aria-hidden />
+        ) : lg ? null : (
           <>
             {value != null && !showDetail && (
               <span
@@ -655,14 +664,14 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
             )}
             {opens && <ChevronRight className={cn("size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} />}
           </>
-        )}
+        ))}
       </ListItemTrailing>
     </>
   );
   // S3 mock, a row under "Not set": 44px high, 6px padding.
-  const height = quiet ? "min-h-[44px] py-1.5" : "min-h-[55px]";
+  const height = quiet ? "min-h-[44px] py-1.5" : lg ? PROPERTY_ROW_SIZES.lg.box : "min-h-[55px]";
   return (
-    <div className={cn(quiet && "border-t-[1.5px] border-border first:border-t-0")} data-slot={quiet ? "property-not-set-row" : undefined}>
+    <div className={cn("relative", quiet && "border-t-[1.5px] border-border first:border-t-0")} data-slot={quiet ? "property-not-set-row" : undefined}>
       {opens ? (
         <ListItem asChild expanded={isOpen} className={cn(height, showDetail && "items-start")}>
           <button type="button" aria-expanded={isOpen} aria-controls={bodyId} aria-label={quiet ? `${label}: not set` : undefined} onClick={toggle}>
@@ -672,6 +681,7 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
       ) : (
         <ListItem className={cn(height, "hover:bg-transparent")}>{content}</ListItem>
       )}
+      {action && <div className={cn("absolute right-[13px] top-0 flex items-center", lg ? "h-16" : "h-[55px]")}>{action}</div>}
       {opens && isOpen && (
         <ListItemBody id={bodyId} expanded className="bg-muted/40 [&>div]:pl-[52px]">
           {/* An editor's own rows are not this row: they never report into its list. */}
@@ -716,9 +726,10 @@ export function PropertyDetailChips({ items }: { items: { key: string; label: st
   );
 }
 
-export function PropertyIcon({ Icon }: { Icon: IconComponent }) {
+export function PropertyIcon({ Icon, bare }: { Icon: IconComponent; /** No tile: the icon alone, for an 'lg' row. */ bare?: boolean }) {
   // Under "Not set" the tile drops its fill (S3 mock: 26px, transparent).
   const quiet = React.useContext(RowSlotContext)?.place === "unset";
+  if (bare) return <Icon className="size-[18px] text-muted-foreground" />;
   return (
     <span className={cn("grid place-items-center rounded-[9px] text-muted-foreground", quiet ? "size-[26px]" : "size-7 bg-muted")}>
       <Icon className="size-[15px]" strokeWidth={2.1} />

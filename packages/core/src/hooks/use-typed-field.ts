@@ -30,6 +30,24 @@ export function useNumberField(value: number, { min, max, onSave }: { min: numbe
   };
 }
 
+/**
+ * A whole number in a form that stays valid on each key: `onText` gets the
+ * digits at once, and the field keeps its own text until the person leaves it.
+ * Without that a cleared field snaps back to "1", and typing 6 gives 16.
+ */
+export function useCountText(value: number, onText: (digits: string) => void): TypedField {
+  const [typed, setTyped] = useState<string | null>(null);
+  return {
+    text: typed ?? String(value),
+    type: (t) => {
+      const digits = t.replace(/\D/g, '');
+      setTyped(digits);
+      onText(digits);
+    },
+    leave: () => setTyped(null),
+  };
+}
+
 const centsText = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
 
 /** An amount in cents, or null when the field is empty. */

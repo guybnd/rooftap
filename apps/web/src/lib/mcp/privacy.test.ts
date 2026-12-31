@@ -122,6 +122,11 @@ function fixture(): Record<string, Row[]> {
       { group_id: base.group_id, id: "pu1", insurance_policy_id: "ip1", user_id: ME, content: "Open policy update", created_at: "2026-12-02T00:00:00Z" },
       { group_id: base.group_id, id: "pu2", insurance_policy_id: "ip2", user_id: OTHER, content: "SECRET policy update", created_at: "2026-12-02T00:00:00Z" },
     ],
+    // HOUP-1222: a check someone shares with the caller, and one they keep to themselves.
+    health_checks: [
+      { ...base, id: "h1", title: "Open dentist", kind: "dentist", person_name: null, state: "active", every_n: 1, every_unit: "year", next_due: today, last_done: null, booked_on: null, booked_time: null, remind: true, remind_days_before: 21, done_log: [], notes: null, private: true, shared_with: [ME], created_by: OTHER },
+      { ...base, id: "h2", title: "SECRET scan", kind: "other", person_name: null, state: "active", every_n: 1, every_unit: "year", next_due: today, last_done: null, booked_on: null, booked_time: null, remind: true, remind_days_before: 21, done_log: [], notes: "SECRET note", private: true, shared_with: [], created_by: OTHER },
+    ],
     // HOUP-836: a place with someone else's Just me to-do and policy assigned,
     // someone else's Just me contact and file linked to it.
     places: [{ ...base, id: "pl1", name: "Open flat", country: "IL", role: "we_are_paid", sort_order: 0, created_by: ME }],
@@ -168,6 +173,7 @@ function withOwnPrivateRows(tables: Record<string, Row[]>): Record<string, Row[]
   add("insurance_policies", { id: "m6", title: "MINEONLY policy", kind: "life", status: "active", private: true, created_by: ME, premium_period: "year", quotes: [] });
   add("contacts", { id: "m7", name: "MINEONLY contact", role: "MINEONLY role", private: true, created_by: ME });
   add("documents", { id: "m8", title: "MINEONLY payslip", filename: "MINEONLY.pdf", doc_type: "other", source: "upload", storage_path: `${G}/m8/x.pdf`, tags: [], metadata: {}, folder_id: null, expiry_date: null, private: true, uploaded_by: ME });
+  add("health_checks", { id: "m9", title: "MINEONLY check", kind: "checkup", state: "active", every_n: 1, every_unit: "year", next_due: today, remind: true, remind_days_before: 21, done_log: [], private: true, shared_with: [], created_by: ME });
   return tables;
 }
 

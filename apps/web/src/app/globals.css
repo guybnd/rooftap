@@ -1373,6 +1373,15 @@ html:not([data-look]) .rooftap-drop {
   background: var(--pop-accent);
   border-right: 2px solid var(--pop-ink);
 }
+/* A wear bar in the colour of its item's tile (Health): the bar's own height, no edge on the fill. */
+[data-look] [data-slot="wear-bar"][data-hue] {
+  height: var(--wear-h);
+  border-radius: 6px;
+}
+[data-look] [data-slot="wear-bar"][data-hue] > * {
+  background: var(--pop-tile);
+  border-right: 0;
+}
 /* Costs budget bar: 22px with a hard shadow and ink dividers. */
 [data-look] div[class~="h-3"][class~="rounded-full"][class~="bg-muted"] {
   height: 22px;
@@ -1743,6 +1752,26 @@ html:not([data-look]) .rooftap-drop {
   transform: rotate(1.2deg);
 }
 
+/* A label with a tone of its own keeps its stroke in a sheet too (ui/group-label.tsx). */
+[data-look] [role="dialog"] h2[data-tone] {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 9px;
+  margin-left: -6px;
+}
+[data-look] [role="dialog"] h2[data-tone]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px -3px;
+  pointer-events: none;
+  background: var(--pop-mk-label);
+  mask: var(--pop-mk-l0) center / 100% 100% no-repeat;
+  transform: rotate(-1deg);
+}
+
 /* Section titles (h2 outside cards, "Upcoming"): one pale accent stroke under the lower part. */
 [data-look] h2[class~="font-heading"]:not(:is([data-slot="card"], [data-slot="list-group"], [class~="bg-card"], [role="dialog"], header) *) {
   position: relative;
@@ -1923,6 +1952,10 @@ html[data-look="dark"] body {
 [data-look="dark"] :is([class~="bg-destructive"], [class~="bg-primary/10"], [class~="bg-destructive/10"]) {
   background-color: var(--primary);
 }
+/* A file in its box (linked-file-list.tsx): the glyph in the cyan block colour. */
+[data-look="dark"] .file-box {
+  --file-box-icon: var(--look-cyan);
+}
 /* Warning: lemon text on panels, ink on blocks; lemon chips with ink text. */
 [data-look="dark"] :is([class~="text-warning"], [class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) {
   color: var(--pop-warn-text);
@@ -1932,7 +1965,7 @@ html[data-look="dark"] body {
   color: var(--pop-ok-text, var(--success));
 }
 /* Bars: ink track, mint fill. */
-[data-look="dark"] [class~="h-[3px]"] > * {
+[data-look="dark"] [class~="h-[3px]"]:not([data-hue]) > * {
   background: var(--look-meter);
 }
 [data-look="dark"] svg polyline {

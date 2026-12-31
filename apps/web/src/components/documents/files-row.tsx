@@ -8,9 +8,10 @@ import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
 import { FileText, Paperclip } from "@/components/ui/icons";
 import { LoadFailed } from '@/components/load-failed';
-import { useEntityFiles, useModules, type EntityFiles, type Document, type DocumentEntityType, FILES_ROW_FEATURE, FILES_ROW_ITEM_WORD } from '@homeup/core';
+import { useEntityFiles, useModules, type EntityFiles, type EntityUploadOptions, type Document, type DocumentEntityType, FILES_ROW_FEATURE, FILES_ROW_ITEM_WORD } from '@homeup/core';
 import { createClient } from '@/lib/supabase/client';
 import { fileUploadInput, signedUrlForDocument, validateDocumentFile } from '@/lib/documents';
+import { GroupLabel } from '@/components/ui/group-label';
 import { LeadingTile } from '@/components/ui/leading-tile';
 import { PropertyDetailChips, PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
 import { LinkedFileList } from './linked-file-list';
@@ -24,6 +25,7 @@ export function FilesRow({
   value,
   files,
   privateItem,
+  section,
 }: {
   groupId: string | null | undefined;
   entityType: DocumentEntityType;
@@ -38,6 +40,8 @@ export function FilesRow({
   files?: EntityFiles;
   /** A "Just me" item: its files still sit in the household's Documents, so say so. */
   privateItem?: boolean;
+  /** Draw a part of the sheet in place of a row: a label with who sees the files, and each file in a box. A file added here takes `upload`. */
+  section?: { seenBy: (files: readonly Document[]) => string; upload?: EntityUploadOptions };
 }) {
   const modules = useModules();
   const feature = FILES_ROW_FEATURE[entityType];
@@ -59,13 +63,42 @@ export function FilesRow({
       return;
     }
     try {
-      await f.upload(fileUploadInput(file));
+      await f.upload(fileUploadInput(file), section?.upload);
       toast.success('Saved in Documents.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Upload failed. Please try again.');
     }
   };
   const pick = (id: string) => void f.link(id).catch(() => toast.error('Could not link the document.'));
+
+  const list = f.loadFailed ? (
+    <LoadFailed message="Couldn't load files" onRetry={f.reload} />
+  ) : (
+    <LinkedFileList
+      boxed={!!section}
+      files={f.files}
+      loading={f.loading}
+      busy={f.busy}
+      onOpen={(d) => void open(d)}
+      onRemove={(d) => void f.unlink(d).catch(() => toast.error('Could not remove the file.'))}
+      removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? 'item'}`}
+      candidates={f.candidates}
+      onPick={pick}
+      note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}
+      onUpload={(file) => void upload(file)}
+    />
+  );
+  if (section) {
+    return (
+      <div>
+        <div className="mb-[9px] mt-4 flex items-center justify-between">
+          <GroupLabel tone="later">{label}</GroupLabel>
+          {!f.loading && <span className="text-[13px] text-muted-foreground">{section.seenBy(f.files)}</span>}
+        </div>
+        {list}
+      </div>
+    );
+  }
 
   const row = (
     <PropertyRow
@@ -77,22 +110,7 @@ export function FilesRow({
       pending={f.loading}
       detail={<PropertyDetailChips items={f.files.map((doc) => ({ key: doc.id, label: doc.title || doc.filename, Icon: FileText }))} />}
     >
-      {f.loadFailed ? (
-        <LoadFailed message="Couldn't load files" onRetry={f.reload} />
-      ) : (
-        <LinkedFileList
-          files={f.files}
-          loading={f.loading}
-          busy={f.busy}
-          onOpen={(d) => void open(d)}
-          onRemove={(d) => void f.unlink(d).catch(() => toast.error('Could not remove the file.'))}
-          removeLabel={`Remove from this ${FILES_ROW_ITEM_WORD[entityType] ?? 'item'}`}
-          candidates={f.candidates}
-          onPick={pick}
-          note={privateItem ? 'Files here are kept in Documents, where everyone in the household can see them.' : undefined}
-          onUpload={(file) => void upload(file)}
-        />
-      )}
+      {list}
     </PropertyRow>
   );
   return standalone ? <PropertyGroup>{row}</PropertyGroup> : row;

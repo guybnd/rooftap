@@ -3,4 +3,4 @@
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
 import type { ContactEntityType } from './contacts';
 
-export const CONTACT_ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car' };
+export const CONTACT_ITEM_WORD: Record<ContactEntityType, string> = { household_task: 'to-do', insurance_policy: 'policy', place: 'place', car: 'car', health_check: 'check' };

@@ -68,7 +68,7 @@ describe("assistantTools", () => {
     // Only what members type themselves. A new read tool goes here, or gets `outside` in its manifest.
     const OWN_WORDS = [
       "get_bin_night", "get_care_jobs", "get_cars", "get_checklist_templates", "get_checklists", "get_contacts",
-      "get_grocery_items", "get_occasions", "get_places", "get_rewards", "get_setup_items", "get_tasks",
+      "get_grocery_items", "get_health_checks", "get_occasions", "get_places", "get_rewards", "get_setup_items", "get_tasks",
     ];
     const reads = MCP_TOOLS.filter((t) => t.kind === "read");
     expect(reads.filter((t) => !t.outside).map((t) => t.name).sort()).toEqual(OWN_WORDS);

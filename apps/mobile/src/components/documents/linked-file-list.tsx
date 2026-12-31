@@ -6,8 +6,8 @@
 import * as React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { FileText, Plus, X } from '@homeup/ui/src/icons';
-import { docTypeLabel, type Document } from '@homeup/core';
-import { LeadingTile, SearchablePicker, Text } from '@homeup/ui';
+import { docTypeLabel, fileRunsOut, todayISO, type Document } from '@homeup/core';
+import { ActionMenu, LeadingTile, SearchablePicker, Text, useThemeMaterial, type ActionMenuAnchor } from '@homeup/ui';
 
 export interface LinkedFileListProps {
   files: Document[];
@@ -26,13 +26,15 @@ export interface LinkedFileListProps {
   showType?: boolean;
   /** A line under the list. */
   note?: string;
+  /** Each file in a box of its own, with when it runs out in place of a remove button (a check's sheet). */
+  boxed?: boolean;
 }
 
-export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove', candidates, onPick, onUpload, busy, loading, showType, note }: LinkedFileListProps) {
+export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove', candidates, onPick, onUpload, busy, loading, showType, note, boxed }: LinkedFileListProps) {
   if (loading) return <ActivityIndicator size="small" className="py-2" />;
   return (
-    <View className="gap-1">
-      {files.map((doc) => (
+    <View className={boxed ? "gap-[7px]" : "gap-1"}>
+      {files.map((doc) => boxed ? <FileBox key={doc.id} doc={doc} onOpen={onOpen} onRemove={onRemove} removeLabel={removeLabel} /> : (
         <View key={doc.id} className="min-h-11 flex-row items-center gap-2">
           <Pressable
             className="min-w-0 flex-1 flex-row items-center gap-2"
@@ -85,5 +87,52 @@ export function LinkedFileList({ files, onOpen, onRemove, removeLabel = 'Remove'
       )}
       {!!note && <Text className="text-xs text-muted-foreground">{note}</Text>}
     </View>
+  );
+}
+
+/** One file in a box: its name, and when it runs out. A long press takes it off. */
+function FileBox({ doc, onOpen, onRemove, removeLabel }: { doc: Document } & Pick<LinkedFileListProps, 'onOpen' | 'onRemove' | 'removeLabel'>) {
+  const { pop, look } = useThemeMaterial();
+  const name = doc.title || doc.filename;
+  const ends = fileRunsOut(doc.expiry_date, todayISO());
+  const [anchor, setAnchor] = React.useState<ActionMenuAnchor | null>(null);
+  const box = React.useRef<View>(null);
+  const hold = () => box.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }));
+  return (
+    <>
+      <Pressable
+        ref={box}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${name}`}
+        accessibilityActions={onRemove ? [{ name: 'remove', label: removeLabel }] : undefined}
+        onAccessibilityAction={() => onRemove?.(doc)}
+        onPress={() => onOpen(doc)}
+        onLongPress={onRemove ? hold : undefined}
+        className="flex-row items-center gap-[9px] rounded-[14px] bg-muted px-[11px] py-[9px]"
+      >
+        <FileText size={17} color={pop && look.dark ? look.blocks?.cyan : undefined} className={pop && look.dark ? undefined : 'text-primary'} />
+        <Text numberOfLines={1} className="flex-1 text-[13.5px] font-semibold text-foreground">
+          {name}
+        </Text>
+        {!!ends && <Text className="text-[12.5px] font-semibold text-warning">{ends}</Text>}
+      </Pressable>
+      {anchor && (
+        <ActionMenu
+          anchor={anchor}
+          onClose={() => setAnchor(null)}
+          items={[
+            {
+              key: 'remove',
+              label: removeLabel ?? 'Remove',
+              Icon: X,
+              onPress: () => {
+                setAnchor(null);
+                onRemove?.(doc);
+              },
+            },
+          ]}
+        />
+      )}
+    </>
   );
 }

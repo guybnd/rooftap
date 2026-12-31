@@ -268,6 +268,17 @@ export const MODULE_FEATURES = {
     what: 'Contacts (the mechanic, the dealer) on a car, and cars on a contact\'s Linked list.',
   },
 
+  'contacts.health': {
+    modules: ['contacts', 'health'],
+    what: 'The clinic on a check, and checks on a contact\'s Linked list.',
+  },
+
+  // ── Health ───────────────────────────────────────────────────────────────
+  'health.documents': {
+    modules: ['health', 'documents'],
+    what: 'Files (referrals, results) on a check.',
+  },
+
   // ── Cars ─────────────────────────────────────────────────────────────────
   'cars.costs': {
     modules: ['cars', 'costs'],

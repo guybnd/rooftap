@@ -47,8 +47,6 @@ const PLATFORM_TABLES: Record<string, Reach> = {
   oauth_authorization_codes: { none: ACCOUNT },
   oauth_tokens: { none: ACCOUNT },
   oauth_rate_limits: { none: SERVER },
-  // Moves to the Health module's manifest with its screens and tools (HOUP-1220, HOUP-1230).
-  health_checks: { none: 'Nothing writes it yet: the Health module brings the tools with its screens.' },
   app_feedback: { tools: ['send_feedback'] },
 };
 

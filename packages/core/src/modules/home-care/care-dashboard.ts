@@ -1,5 +1,5 @@
 // Home care as gear that wears down (Guy's pick B, 2026-12-04). Each job has a
-// wear bar: how far it is through its interval. Three headline numbers come
+// wear bar: how far it is through its interval (core repeatWear). Three headline numbers come
 // from the done log (kept on time, done this year, on time in a row), and a
 // strip shows a year of upkeep, one cell a week. Both apps render these.
 //
@@ -8,7 +8,9 @@
 
 import type { ScreenPanel } from '../../screen-panels';
 import { addDaysISO, daysBetweenISO } from '../../date-utils';
-import { CARE_SOON_DAYS, addIntervalISO, type CareJob } from './home-care';
+import type { CareJob } from './home-care';
+
+export { repeatWear as careWear, type Wear as CareWear } from '../../repeats';
 
 /** The Care view's panels. The job list always shows. */
 export const CARE_PANELS: ScreenPanel[] = [
@@ -19,42 +21,6 @@ export const CARE_PANELS: ScreenPanel[] = [
 
 /** A job done up to this many days after its due date still counts as on time. */
 export const CARE_ON_TIME_GRACE_DAYS = 7;
-
-export type CareWearTone = 'ok' | 'soon' | 'overdue';
-
-export interface CareWear {
-  /** 0 to 1: how far through its interval. 1 when due or overdue. */
-  worn: number;
-  tone: CareWearTone;
-}
-
-/**
- * How far a job is through its interval. It starts at its last done date, or
- * one interval before it is due when it has never been done. Null when it has
- * no due date.
- */
-export function careWear(job: Pick<CareJob, 'next_due' | 'last_done' | 'every_n' | 'every_unit' | 'season_month'>, todayISO: string): CareWear | null {
-  if (!job.next_due) return null;
-  const left = daysBetweenISO(todayISO, job.next_due);
-  const tone: CareWearTone = left < 0 ? 'overdue' : left <= CARE_SOON_DAYS ? 'soon' : 'ok';
-  if (left <= 0) return { worn: 1, tone };
-  // A season job comes round once a year; any other comes round each interval.
-  const start =
-    job.last_done && job.last_done < job.next_due
-      ? job.last_done
-      : job.season_month
-        ? addDaysISO(job.next_due, -365)
-        : backOneInterval(job.next_due, job.every_n, job.every_unit);
-  const span = Math.max(1, daysBetweenISO(start, job.next_due));
-  const worn = Math.min(1, Math.max(0, (span - left) / span));
-  return { worn, tone };
-}
-
-function backOneInterval(dueISO: string, n: number, unit: CareJob['every_unit']): string {
-  // addIntervalISO goes forward; step back by the same number of days.
-  const ahead = addIntervalISO(dueISO, n, unit);
-  return addDaysISO(dueISO, -daysBetweenISO(dueISO, ahead));
-}
 
 interface Done {
   on: string;

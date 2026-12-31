@@ -1,7 +1,7 @@
 // Rows only the live demo gets: a full today, so each main tab opens on
 // something. The screenshot scenes keep the plainer household their stories
 // were written against.
-import { AVA, MIA, NOA, HOUSEHOLD, appointment, at, event } from "./fixtures";
+import { AVA, MIA, NOA, HOUSEHOLD, appointment, at, bloodReferral, bloodReferralLink, clinic, clinicLink, documentLinks, event, healthChecks, seedTable } from "./fixtures";
 
 export function seedLiveExtras() {
   const add = (collection: string, rows: { id: string }[]) => {
@@ -22,6 +22,12 @@ export function seedLiveExtras() {
     event("e-parent", "Parent-teacher meeting", at(1, "17:30"), at(1, "18:00"), { created_by: AVA, location: "Brunswick Primary" }),
     event("e-market", "Farmers market", at(-1, "09:00"), at(-1, "10:30"), { created_by: MIA }),
   ]);
+  // Health: the checks, with the blood work's referral and clinic.
+  add("health_checks", healthChecks);
+  add("documents", [bloodReferral]);
+  add("contacts", [clinic]);
+  add("contact_links", [clinicLink]);
+  seedTable("document_links", [...documentLinks, { ...bloodReferralLink, documents: bloodReferral }]);
   // A viewing later today, so the map's day plan has a stop today.
   add("appointments", [appointment("vw-today", "ap-wattle", slot(6, 15), { notes: "Agent: Priya, 0412 555 019" })]);
 }

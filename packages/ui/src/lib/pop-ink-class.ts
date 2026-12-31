@@ -6,7 +6,7 @@
 // icon is as light on a night button (New folder on cyan, Dec 23), so it takes
 // the soft ink that a muted label beside it already has.
 
-const LIGHT_TEXT = /(^|\s)text-(primary-foreground|white|background|foreground|muted-foreground)(?=\s|$)/g;
+const LIGHT_TEXT = /(^|\s)text-(primary-foreground|secondary-foreground|white|background|foreground|muted-foreground)(?=\s|$)/g;
 
 /** The className without its light text colour, and whether that was the muted one. Null when it has none (leave the child alone). */
 export function inkClassName(className: unknown): { className: string; soft: boolean } | null {

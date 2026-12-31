@@ -15,9 +15,34 @@
 
 import { addDaysISO, daysBetweenISO } from '../../date-utils';
 import { compareStrings } from '../../sort';
-import { formatDate } from '../../locale';
+import {
+  addIntervalISO,
+  addMonthsISO,
+  isoDay,
+  isoDayParts,
+  monthShort,
+  nextDueAfter,
+  nextMonthStartAfter,
+  REPEAT_LOG_MAX,
+  intervalDateLabel,
+  repeatDone,
+  repeatLabel,
+  type IntervalUnit,
+} from '../../repeats';
 
-export type CareUnit = 'day' | 'week' | 'month' | 'year';
+// The dates and how they read are shared with everything else that comes round (core repeats.ts).
+export {
+  addMonthsISO,
+  monthShort,
+  nextDueAfter,
+  REPEAT_SOON_DAYS as CARE_SOON_DAYS,
+  REPEAT_LOG_MAX as CARE_LOG_MAX,
+  intervalDateLabel as careDateLabel,
+  repeatDue as careDue,
+  type RepeatDue as CareDue,
+  type RepeatDueTone as CareDueTone,
+  type IntervalUnit as CareUnit,
+} from '../../repeats';
 
 /** active: scheduled. paused: kept, not scheduled. hidden: "we don't have this". */
 export type CareJobState = 'active' | 'paused' | 'hidden';
@@ -45,7 +70,7 @@ export interface CareJob {
   state: CareJobState;
   /** Every `every_n` `every_unit`s. Ignored while season_month is set. */
   every_n: number;
-  every_unit: CareUnit;
+  every_unit: IntervalUnit;
   /** Once a year in this month (1-12), e.g. the month before summer. */
   season_month: number | null;
   next_due: string | null;
@@ -101,12 +126,6 @@ export function seasonBeforeMonth(month: number, southern: boolean): Season | nu
   return SEASONS.find((s) => monthBeforeSeason(s, southern) === month) ?? null;
 }
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-export function monthShort(month: number): string {
-  return MONTH_SHORT[(month - 1 + 12) % 12];
-}
-
 export function seasonLabel(season: Season): string {
   return season[0].toUpperCase() + season.slice(1);
 }
@@ -115,54 +134,6 @@ export function seasonLabel(season: Season): string {
 export function seasonMonthsLabel(season: Season, southern: boolean): string {
   const start = seasonStartMonth(season, southern);
   return `${monthShort(start)} to ${monthShort(((start + 1) % 12) + 1)}`;
-}
-
-// ── Dates ───────────────────────────────────────────────────────────────────
-
-function parts(iso: string): [number, number, number] {
-  const [y, m, d] = iso.split('-').map(Number);
-  return [y, m, d];
-}
-
-function iso(y: number, m: number, d: number): string {
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/** Add whole months, clamping the day to the target month's length (Jan 31 + 1 month = Feb 28). */
-export function addMonthsISO(dateISO: string, months: number): string {
-  const [y, m, d] = parts(dateISO);
-  const total = y * 12 + (m - 1) + months;
-  const ty = Math.floor(total / 12);
-  const tm = (total % 12) + 1;
-  const last = new Date(ty, tm, 0).getDate();
-  return iso(ty, tm, Math.min(d, last));
-}
-
-/** One interval on from a date. */
-export function addIntervalISO(dateISO: string, n: number, unit: CareUnit): string {
-  const k = Math.max(1, Math.round(n));
-  if (unit === 'day') return addDaysISO(dateISO, k);
-  if (unit === 'week') return addDaysISO(dateISO, k * 7);
-  if (unit === 'month') return addMonthsISO(dateISO, k);
-  return addMonthsISO(dateISO, k * 12);
-}
-
-/** The first day of `month` that falls after `afterISO`. */
-export function nextMonthStartAfter(month: number, afterISO: string): string {
-  const [y] = parts(afterISO);
-  let candidate = iso(y, month, 1);
-  while (candidate <= afterISO) candidate = addMonthsISO(candidate, 12);
-  return candidate;
-}
-
-/**
- * When a job is next due after it was done on `doneISO`: one interval on from
- * that day, or the next start of its season month. The database trigger in
- * 20261023090000_home_care.sql applies the same rule.
- */
-export function nextDueAfter(job: Pick<CareJob, 'every_n' | 'every_unit' | 'season_month'>, doneISO: string): string {
-  if (job.season_month) return nextMonthStartAfter(job.season_month, doneISO);
-  return addIntervalISO(doneISO, job.every_n, job.every_unit);
 }
 
 /**
@@ -191,13 +162,6 @@ export function wantsReminder(job: Pick<CareJob, 'state' | 'remind' | 'next_due'
 
 // ── Labels ──────────────────────────────────────────────────────────────────
 
-const UNIT_WORD: Record<CareUnit, [string, string]> = {
-  day: ['day', 'days'],
-  week: ['week', 'weeks'],
-  month: ['month', 'months'],
-  year: ['year', 'years'],
-};
-
 /** "every 3 months", "monthly", "before summer". */
 export function careEveryLabel(
   job: Pick<CareJob, 'every_n' | 'every_unit' | 'season_month'>,
@@ -207,62 +171,12 @@ export function careEveryLabel(
     const season = seasonBeforeMonth(job.season_month, southern);
     return season ? `before ${season}` : `every ${monthShort(job.season_month)}`;
   }
-  const n = Math.max(1, Math.round(job.every_n));
-  if (n === 1) return { day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly' }[job.every_unit];
-  return `every ${n} ${UNIT_WORD[job.every_unit][1]}`;
-}
-
-/** How far into another year a date still reads by its day: "11 Jan", seen in December, can only be the next one. */
-const CARE_DAY_LABEL_DAYS = 92;
-
-/** "12 Nov" this year or within three months, "Mar 2027" further off in another year. */
-export function careDateLabel(dateISO: string, todayISO: string): string {
-  const [y, m, d] = parts(dateISO);
-  const near = Math.abs(daysBetweenISO(todayISO, dateISO)) <= CARE_DAY_LABEL_DAYS;
-  return near || y === parts(todayISO)[0] ? `${d} ${monthShort(m)}` : `${monthShort(m)} ${y}`;
+  return repeatLabel(job);
 }
 
 /** The toast after Done, from the date that was saved. */
 export function careDoneMessage(nextDueISO: string | null, todayISO: string): string {
-  return nextDueISO ? `Done. Next: ${careDateLabel(nextDueISO, todayISO)}` : 'Done';
-}
-
-export type CareDueTone = 'overdue' | 'soon' | 'later';
-
-export interface CareDue {
-  tone: CareDueTone;
-  /** "1 week overdue", "Friday", "12 Nov", "Dec". */
-  text: string;
-}
-
-/** Days ahead that count as "due soon". */
-export const CARE_SOON_DAYS = 14;
-
-export function careDue(job: Pick<CareJob, 'next_due' | 'season_month'>, todayISO: string): CareDue | null {
-  if (!job.next_due) return null;
-  const diff = daysBetweenISO(todayISO, job.next_due);
-  if (diff < 0) {
-    const days = -diff;
-    if (days < 7) return { tone: 'overdue', text: `${days} ${days === 1 ? 'day' : 'days'} overdue` };
-    if (days < 60) {
-      const w = Math.floor(days / 7);
-      return { tone: 'overdue', text: `${w} ${w === 1 ? 'week' : 'weeks'} overdue` };
-    }
-    const mo = Math.floor(days / 30);
-    return { tone: 'overdue', text: `${mo} months overdue` };
-  }
-  const [y, m, d] = parts(job.next_due);
-  const date = new Date(y, m - 1, d);
-  const tone: CareDueTone = diff <= CARE_SOON_DAYS ? 'soon' : 'later';
-  if (diff === 0) return { tone, text: 'Today' };
-  if (diff === 1) return { tone, text: 'Tomorrow' };
-  if (diff < 7) return { tone, text: formatDate(date, { weekday: 'long' }) };
-  const [ty] = parts(todayISO);
-  // A season job is due across its month, so it reads as the month.
-  if (job.season_month && d === 1) {
-    return { tone, text: y === ty ? monthShort(m) : `${monthShort(m)} ${y}` };
-  }
-  return { tone, text: careDateLabel(job.next_due, todayISO) };
+  return nextDueISO ? `Done. Next: ${intervalDateLabel(nextDueISO, todayISO)}` : 'Done';
 }
 
 // ── Lists ───────────────────────────────────────────────────────────────────
@@ -337,7 +251,7 @@ export interface CareSeasonGroup {
 
 /** The next four seasons from today, each with the active jobs due in it. Overdue jobs join the current season. */
 export function careSeasonGroups(jobs: readonly CareJob[], todayISO: string, southern: boolean): CareSeasonGroup[] {
-  const [y, m] = parts(todayISO);
+  const [y, m] = isoDayParts(todayISO);
   const current = seasonOfMonth(m, southern);
   // Walk back to the first month of the current season.
   let startMonth = m;
@@ -348,12 +262,12 @@ export function careSeasonGroups(jobs: readonly CareJob[], todayISO: string, sou
       startYear--;
     } else startMonth--;
   }
-  let from = iso(startYear, startMonth, 1);
+  let from = isoDay(startYear, startMonth, 1);
   const active = sortByDue(jobs.filter((j) => !j.deleted && j.state === 'active'));
   const groups: CareSeasonGroup[] = [];
   for (let i = 0; i < 4; i++) {
     const to = addMonthsISO(from, 3);
-    const season = seasonOfMonth(parts(from)[1], southern);
+    const season = seasonOfMonth(isoDayParts(from)[1], southern);
     const first = i === 0;
     groups.push({
       season,
@@ -414,42 +328,13 @@ const COMMON_ROOMS = ['Whole house', 'Kitchen', 'Living', 'Bedrooms', 'Bathroom'
 
 // ── Doing a job ─────────────────────────────────────────────────────────────
 
-/** Keep the history short: it is for "last done" and an undo, not an audit trail. */
-export const CARE_LOG_MAX = 20;
-
 /**
- * Where the run-up to a due date starts: one interval before it. A season job
- * comes once a year, so for it that is the season before its month.
- */
-function careLeadUpStart(job: Pick<CareJob, 'every_n' | 'every_unit' | 'season_month'>, dueISO: string): string {
-  if (job.season_month) return addMonthsISO(dueISO, -3);
-  const n = Math.max(1, Math.round(job.every_n));
-  if (job.every_unit === 'day') return addDaysISO(dueISO, -n);
-  if (job.every_unit === 'week') return addDaysISO(dueISO, -n * 7);
-  return addMonthsISO(dueISO, job.every_unit === 'year' ? -n * 12 : -n);
-}
-
-/**
- * The patch for finishing a job on `doneISO`. Done early, the next date from
- * that day can be the one just finished: the first finish in its run-up moves
- * to the one after. A second finish, or one logged for an earlier day, leaves
- * the date alone, so a cycle is never skipped. The database does the same for
- * a ticked reminder (household_tasks_care_done); test/care-done-cases.ts
- * holds both to it.
+ * The patch for finishing a job on `doneISO` (core repeatDone). The database
+ * does the same for a ticked reminder (household_tasks_care_done).
  */
 export function careDonePatch(job: CareJob, doneISO: string, by: string | null): Pick<CareJob, 'last_done' | 'next_due' | 'done_log'> {
   const entry: CareLogEntry = { on: doneISO, by, prev_due: job.next_due };
-  const { last_done: last, next_due: due } = job;
-  let next = nextDueAfter(job, doneISO);
-  if (due && next <= due) {
-    const leadUp = careLeadUpStart(job, due);
-    next = doneISO >= leadUp && !(last && last >= leadUp) ? nextDueAfter(job, due) : due;
-  }
-  return {
-    last_done: last && last > doneISO ? last : doneISO,
-    next_due: next,
-    done_log: [...job.done_log, entry].slice(-CARE_LOG_MAX),
-  };
+  return { ...repeatDone(job, doneISO), done_log: [...job.done_log, entry].slice(-REPEAT_LOG_MAX) };
 }
 
 /** Skip this time: move to the following due date without logging it as done. */
@@ -485,7 +370,7 @@ export interface CareSuggestion {
   area: CareArea;
   room: string;
   every_n: number;
-  every_unit: CareUnit;
+  every_unit: IntervalUnit;
   /** A once-a-year job before this season (the month is worked out per hemisphere). */
   before?: Season;
   /** Ticked in the first-run picker. Kept to a few, so nothing nags on day one. */
@@ -578,7 +463,7 @@ export function newCareJobFields(
     room?: string | null;
     suggestion_id?: string | null;
     every_n: number;
-    every_unit: CareUnit;
+    every_unit: IntervalUnit;
     season_month?: number | null;
     state?: CareJobState;
   },

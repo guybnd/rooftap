@@ -13,9 +13,10 @@ const LINK_TARGETS = {
   policy: { entityType: "insurance_policy", table: "insurance_policies", feature: "insurance", word: "Policy" },
   place: { entityType: "place", table: "places", feature: "places", word: "Place" },
   car: { entityType: "car", table: "cars", feature: "cars", word: "Car" },
+  health_check: { entityType: "health_check", table: "health_checks", feature: "health", word: "Health check" },
 } as const;
 type LinkTarget = keyof typeof LINK_TARGETS;
-const TARGET_BY_TYPE = { household_task: "todo", insurance_policy: "policy", place: "place", car: "car" } as const;
+const TARGET_BY_TYPE = { household_task: "todo", insurance_policy: "policy", place: "place", car: "car", health_check: "health_check" } as const;
 /** A place or a car has a name where to-dos and policies have a title. */
 const titleOf = (r: { title?: string; name?: string }) => r.title ?? r.name ?? "";
 
@@ -41,7 +42,7 @@ export function contactsTools(ctx: HouseholdToolContext): HouseholdTool[] {
 
   /** The items a link can point at that this person sees, by type then id. */
   async function visibleItems(): Promise<Record<LinkTarget, Map<string, string>>> {
-    const out: Record<LinkTarget, Map<string, string>> = { todo: new Map(), policy: new Map(), place: new Map(), car: new Map() };
+    const out: Record<LinkTarget, Map<string, string>> = { todo: new Map(), policy: new Map(), place: new Map(), car: new Map(), health_check: new Map() };
     await Promise.all(
       (Object.keys(LINK_TARGETS) as LinkTarget[]).map(async (to) => {
         const target = LINK_TARGETS[to];
@@ -160,8 +161,8 @@ export function contactsTools(ctx: HouseholdToolContext): HouseholdTool[] {
 
   const linkInput = {
     contact_id: z.string().describe("The contact's id, from get_contacts or add_contact."),
-    to: z.enum(["todo", "policy", "place", "car"]).describe("What to link it to: a to-do, an insurance policy, a place (a tenant, agent or broker of a flat) or a car (its mechanic)."),
-    item_id: z.string().describe("The to-do's id (get_tasks), the policy's id (get_insurance_policies), the place's id (get_places) or the car's id (get_cars)."),
+    to: z.enum(["todo", "policy", "place", "car", "health_check"]).describe("What to link it to: a to-do, an insurance policy, a place (a tenant, agent or broker of a flat), a car (its mechanic) or a health check (its clinic)."),
+    item_id: z.string().describe("The to-do's id (get_tasks), the policy's id (get_insurance_policies), the place's id (get_places) the car's id (get_cars) or the check's id (get_health_checks)."),
   };
   /** The contact and the item, or why they can't be linked. */
   const linkParts = async (contact_id: string, to: LinkTarget, item_id: string) => {
@@ -182,7 +183,7 @@ export function contactsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "link_contact",
     {
-      description: "Contacts: link a contact to a to-do, an insurance policy, a place or a car, so it shows in that item's Contact row in the app. Linking twice does nothing.",
+      description: "Contacts: link a contact to a to-do, an insurance policy, a place, a car or a health check, so it shows in that item's Contact row in the app. Linking twice does nothing.",
       inputSchema: linkInput,
     },
     async ({ contact_id, to, item_id }) => {
@@ -207,7 +208,7 @@ export function contactsTools(ctx: HouseholdToolContext): HouseholdTool[] {
   tool(
     "unlink_contact",
     {
-      description: "Contacts: take a contact off a to-do, an insurance policy, a place or a car. The contact and the item stay.",
+      description: "Contacts: take a contact off a to-do, an insurance policy, a place, a car or a health check. The contact and the item stay.",
       inputSchema: linkInput,
     },
     async ({ contact_id, to, item_id }) => {

@@ -15,7 +15,7 @@ import {
   type CareUnit,
   type GroupMember,
   type MemberProfiles,
-  CARE_UNIT_OPTIONS,
+  INTERVAL_UNIT_OPTIONS,
   useCareJobForm,
   CARE_CADENCE_OPTIONS,
 } from '@homeup/core';
@@ -23,6 +23,7 @@ import { ItemFormSheet, FormSection, FieldRow, DetailsDisclosure } from '@/compo
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Switch } from '@/components/ui/switch';
+import { CountInput } from '@/components/ui/count-input';
 import { Input } from '@/components/ui/input';
 import { sectionIconFor } from '@/lib/section-icons';
 
@@ -107,15 +108,7 @@ export function CareJobSheet({
         {cadence === 'interval' ? (
           <div className="grid grid-cols-2 gap-3">
             <FieldRow label="Every" htmlFor="care-every">
-              <Input
-                id="care-every"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={999}
-                value={form.every_n}
-                onChange={(e) => setEvery(e.target.value)}
-              />
+              <CountInput id="care-every" value={form.every_n} onChangeText={setEvery} />
             </FieldRow>
             <FieldRow label="Unit" htmlFor="care-unit">
               <select
@@ -124,7 +117,7 @@ export function CareJobSheet({
                 value={form.every_unit}
                 onChange={(e) => set({ every_unit: e.target.value as CareUnit })}
               >
-                {CARE_UNIT_OPTIONS.map((u) => (
+                {INTERVAL_UNIT_OPTIONS.map((u) => (
                   <option key={u.value} value={u.value}>
                     {u.label}
                   </option>

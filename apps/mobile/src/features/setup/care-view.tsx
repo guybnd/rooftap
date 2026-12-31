@@ -9,6 +9,7 @@ import { Check, ChevronDown, LayoutDashboard, MoreHorizontal, Plus, Sparkles, Wr
 import {
   Text,
   ActionMenu,
+  WearBar,
   Button,
   FloatingBar,
   FLOATING_BAR_CLEARANCE,
@@ -48,7 +49,7 @@ import {
 import { PageScroll } from '@/components/page-scroll';
 import { sectionIconFor } from '@/lib/section-icons';
 import { CareJobSheet } from './care-job-sheet';
-import { CareKpiGrid, CareYearStrip, WearBar } from './care-desk';
+import { CareKpiGrid, CareYearStrip } from './care-desk';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
 import { FocusScroll, FocusTarget, useFocusId } from '@/components/focus-flash';

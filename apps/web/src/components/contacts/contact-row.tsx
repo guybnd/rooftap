@@ -9,7 +9,7 @@
 // Phone twin: apps/mobile/src/components/contacts/contact-row.tsx.
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Contact as ContactIcon, Phone, Plus, X } from "@/components/ui/icons";
+import { Contact as ContactIcon, MapPin, Phone, Plus, X } from "@/components/ui/icons";
 import {
   CONTACT_LINK_FEATURE,
   contactRowValue,
@@ -22,7 +22,7 @@ import {
 } from '@homeup/core';
 import { useDataCache } from '@/lib/data-cache';
 import { LeadingTile } from '@/components/ui/leading-tile';
-import { PropertyGroup, PropertyRow } from '@/components/ui/item-sheet';
+import { PropertyGroup, PropertyIcon, PropertyRow } from '@/components/ui/item-sheet';
 import { SearchablePicker } from '@/components/ui/searchable-picker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ export function ContactRow({
   value,
   privateItem,
   onNavigate,
+  summary,
 }: {
   groupId: string | null | undefined;
   entityType: ContactEntityType;
@@ -50,6 +51,8 @@ export function ContactRow({
   privateItem?: boolean;
   /** Closes the sheet this row sits in before a contact's page opens (a sheet stays on top of the next screen). */
   onNavigate?: () => void;
+  /** The row says the contact itself with a call button, on a sheet of 'lg' rows (a check's clinic). `summary` is what it says with none. */
+  summary?: string;
 }) {
   const router = useRouter();
   const { currentUserId } = useDataCache();
@@ -70,12 +73,25 @@ export function ContactRow({
     setPhone('');
   };
 
+  const first = c.linked[0];
+  const more = c.linked.length - 1;
+  const call = first?.phone ? (
+    <a href={telHref(first.phone)} className="grid size-9 place-items-center text-muted-foreground hover:text-primary" aria-label={`Call ${first.name}`} title={first.phone}>
+      <Phone className="size-[18px]" />
+    </a>
+  ) : undefined;
   const row = (
     <PropertyRow
       id="contact"
-      leading={<LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />}
-      label={label}
-      value={value ?? contactRowValue(c.linked)}
+      {...(summary
+        ? {
+            size: 'lg' as const,
+            leading: <PropertyIcon Icon={MapPin} bare />,
+            label: first ? `${first.name}${more > 0 ? ` and ${more} more` : ''}` : summary,
+            sub: 'From Contacts',
+            action: call,
+          }
+        : { leading: <LeadingTile sectionId="contacts" Icon={ContactIcon} size="sm" />, label, value: value ?? contactRowValue(c.linked) })}
       valueSet={c.linked.length > 0}
     >
       <div className="space-y-1.5">

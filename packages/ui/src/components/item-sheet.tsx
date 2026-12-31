@@ -45,6 +45,8 @@ import {
   weekStripMonth,
   weekStripOffsetFor,
   ITEM_SHEET_NOT_SET,
+  PROPERTY_ROW_SIZES,
+  SHEET_WELL_NIGHT,
   type ItemSheetQuickField,
   type ItemSheetTitleMark,
   type PropertyRowProps,
@@ -608,12 +610,16 @@ const NOT_SET_LABEL = { fontSize: 14, lineHeight: 19, opacity: 0.75 } as const;
  */
 export function PropertyGroup({
   label,
+  well = false,
   children,
 }: {
   /** Micro label above the group ("Contract"). */
   label?: string;
+  /** Sunk into its sheet at night: a shade darker than the panel. */
+  well?: boolean;
   children: React.ReactNode;
 }) {
+  const { pop, look } = useThemeMaterial();
   const shared = React.useContext(PropertyGroupContext);
   const setFirst = React.useContext(SetFirstContext);
   const [ownOpen, setOwnOpen] = React.useState<string | null>(null);
@@ -648,7 +654,7 @@ export function PropertyGroup({
       {!!label && <Text className="px-1 text-micro-label uppercase text-muted-foreground">{label}</Text>}
       <PropertyGroupContext.Provider value={value}>
         <SetFirstContext.Provider value={false}>
-          {setItems.length > 0 && <ListGroup plain>{setFirst ? setItems.map((el) => inSlot('set', el)) : children}</ListGroup>}
+          {setItems.length > 0 && <ListGroup plain style={well && pop && look.dark ? { backgroundColor: SHEET_WELL_NIGHT } : undefined}>{setFirst ? setItems.map((el) => inSlot('set', el)) : children}</ListGroup>}
           {unsetItems.length > 0 && <NotSetList>{unsetItems.map((el) => inSlot('unset', el))}</NotSetList>}
         </SetFirstContext.Provider>
       </PropertyGroupContext.Provider>
@@ -712,7 +718,7 @@ export function useClosePropertyRow(): () => void {
 }
 
 /** A line item that states one property and opens its editor in place (E2, E3). */
-export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending }: PropertyRowProps) {
+export function PropertyRow({ id, leading, label, value, valueSet = true, error, control, children, detail, pending, sub, action, size = 'md' }: PropertyRowProps) {
   const ctx = React.useContext(PropertyGroupContext);
   const isOpen = ctx?.openId === id;
   const opens = !control && children != null;
@@ -741,21 +747,22 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
         accessibilityRole={opens ? 'button' : undefined}
         accessibilityState={opens ? { expanded: isOpen } : undefined}
         accessibilityLabel={quiet ? `${label}: not set` : value ? `${label}: ${value}` : label}
-        className={cn(showDetail ? 'items-start' : 'items-center')}
+        className={cn(showDetail ? 'items-start' : 'items-center', PROPERTY_ROW_SIZES[size].box)}
         style={quiet ? NOT_SET_ROW : undefined}
       >
         <ListItemLeading className="mt-0">{leading}</ListItemLeading>
         <ListItemContent>
-          <Text className={quiet ? 'font-medium text-foreground' : 'text-body font-medium text-foreground'} style={quiet ? NOT_SET_LABEL : undefined}>
+          <Text className={quiet ? 'font-medium text-foreground' : cn('text-body text-foreground', PROPERTY_ROW_SIZES[size].label)} style={quiet ? NOT_SET_LABEL : undefined}>
             {label}
           </Text>
+          {!!sub && <Text className="text-[13px] text-muted-foreground">{sub}</Text>}
           {!!error && <Text className="text-caption text-destructive">{error}</Text>}
           {showDetail ? <View className="mt-1">{detail}</View> : null}
         </ListItemContent>
         <ListItemTrailing className="mt-0 max-w-[60%]">
           {quiet && !control ? (
             <Plus size={16} className="text-muted-foreground" />
-          ) : control ?? (
+          ) : control ?? action ?? (size === 'lg' ? null : (
             <>
               {value != null && !showDetail && (
                 <Text
@@ -773,7 +780,7 @@ export function PropertyRow({ id, leading, label, value, valueSet = true, error,
                 <FoldChevron open={isOpen} from="right" />
               )}
             </>
-          )}
+          ))}
         </ListItemTrailing>
       </ListItem>
       {opens && (
@@ -830,9 +837,10 @@ export function PropertyDetailChips({ items }: { items: { key: string; label: st
   );
 }
 
-export function PropertyIcon({ Icon }: { Icon: IconComponent }) {
+export function PropertyIcon({ Icon, bare }: { Icon: IconComponent; /** No tile: the icon alone, for an 'lg' row. */ bare?: boolean }) {
   // Under "Not set" the tile drops its fill (S3 mock: 26px, transparent).
   const quiet = React.useContext(RowSlotContext)?.place === 'unset';
+  if (bare) return <Icon size={18} className="text-muted-foreground" />;
   return (
     <View className={cn('items-center justify-center rounded-[9px]', quiet ? 'h-[26px] w-[26px]' : 'h-7 w-7 bg-muted')}>
       <Icon size={15} className="text-muted-foreground" strokeWidth={2.1} />

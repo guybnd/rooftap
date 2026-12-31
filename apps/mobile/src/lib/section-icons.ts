@@ -37,6 +37,7 @@ import {
   Contact,
   House,
   Car,
+  HeartPulse,
 } from '@homeup/ui/src/icons';
 import {
   PhBookOpen,
@@ -128,6 +129,7 @@ import { RooftapGlyph } from '@/components/brand/rooftap-mark';
 // 19-iconId set — this map previously only covered section-level icons, so
 // every NavItem row (never rendered until HOUP-142) had no icon to resolve.
 const LUCIDE: Record<string, IconComponent> = {
+  'heart-pulse': HeartPulse,
   car: Car,
   house: House,
   contact: Contact,

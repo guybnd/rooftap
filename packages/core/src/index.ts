@@ -18,6 +18,7 @@ export * from './native-client';
 export * from './server-origin';
 export * from './legal-links';
 export * from './date-utils';
+export * from './repeats';
 export * from './locale';
 export * from './time-zone';
 export * from './item-sheet';
@@ -75,6 +76,7 @@ export * from './modules/contacts/contacts';
 export * from './modules/places/places';
 export * from './asset-links/asset-links';
 export * from './modules/cars/cars';
+export * from './modules/health/health';
 // new-module:module-exports (scripts/new-module.mjs adds above this line)
 export * from './modules/shopper/shopper-sources';
 export * from './modules/shopper/shopper-relevance';
@@ -439,6 +441,9 @@ export * from './asset-links/asset-sheet-rows';
 export * from './modules/places/use-place-form';
 export * from './modules/cars/use-car-form';
 export * from './modules/cars/use-cars';
+export * from './modules/health/use-health';
+export * from './modules/health/use-health-form';
+export * from './modules/health/use-health-sheet';
 // new-module:module-hooks (scripts/new-module.mjs adds above this line)
 export * from './modules/recipes/use-recipe-match';
 export * from './modules/recipes/use-recipe-form';

@@ -646,7 +646,7 @@ export function createGroupStore<T extends SyncedRow>(config: {
 
 /** Every column of a synced table that holds a list: the array columns (list-columns.test.ts), then the lists kept as jsonb. */
 export const LIST_COLUMNS = [
-  'tags', 'hidden_from', 'assignees', 'reminder_days', 'covered_user_ids', 'cuisines', 'rotation',
+  'tags', 'hidden_from', 'shared_with', 'assignees', 'reminder_days', 'covered_user_ids', 'cuisines', 'rotation',
   'quotes', 'done_log', 'price_changes', 'steps', 'timers', 'sources',
 ];
 

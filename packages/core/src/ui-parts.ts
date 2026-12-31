@@ -4,6 +4,8 @@
 // (apps/web/src/lib/twin-code.test.ts keeps it so).
 import type * as React from 'react';
 import type { PopStatus } from './pop-theme';
+import type { Wear } from './repeats';
+import type { SectionHue } from './section-hues';
 import type { PickerOption } from './types';
 import { parseQuantity } from './modules/groceries/groceries';
 
@@ -103,6 +105,15 @@ export interface ItemSheetTitleMark {
   end: number;
 }
 
+export interface WearBarProps {
+  wear: Wear;
+  className?: string;
+  /** The item's own colour, in place of the tone's. */
+  hue?: SectionHue;
+  /** Pop: the bar's height. */
+  heightPx?: number;
+}
+
 export interface PropertyRowProps {
   id: string;
   /** A PropertyIcon or a face. */
@@ -118,6 +129,12 @@ export interface PropertyRowProps {
   control?: React.ReactNode;
   /** The editor that opens under the row. */
   children?: React.ReactNode;
+  /** A second line under the label. */
+  sub?: string;
+  /** A control beside a row that still opens (a call button). It takes the chevron's place. */
+  action?: React.ReactNode;
+  /** 'lg': a check's sheet, a taller row that reads like a list item, with no value or chevron. */
+  size?: 'md' | 'lg';
   /**
    * The value said in full under the label while the row is closed and set
    * (the whole note, the files, the latest comment), in place of the short value (S3).
@@ -219,6 +236,16 @@ export interface SegmentOption<T extends string> {
 
 /** Sparks around the landed thumb: angle (deg) and size (px), alternating so the burst doesn't read as a stamp. */
 export const SLIDE_SPARKS = [0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => ({ deg: deg + 22.5, size: i % 2 ? 5 : 7 }));
+
+/** A whole number that is typed: "Every 6 months" (`useCountText`). */
+export interface CountInputProps {
+  value: number;
+  /** Gets the digits as typed, "" when it is cleared. The form decides what they mean. */
+  onChangeText: (digits: string) => void;
+  /** For screen readers, where no label points at it. */
+  label?: string;
+  id?: string;
+}
 
 export interface SwitchProps {
   checked: boolean;

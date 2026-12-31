@@ -5,7 +5,7 @@
 // Documents" choices come from the synced documents store.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Document, DocumentEntityType } from '../../types';
+import type { DocType, Document, DocumentEntityType } from '../../types';
 import { documents$ } from '../../data/stores/documents-store';
 import { useReadAgain } from '../../data/use-reachable';
 import { useRows } from '../../data/use-rows';
@@ -39,7 +39,13 @@ export interface EntityFiles {
   /** Removes the link only: the file stays in Documents. Rejects when it could not. */
   unlink: (doc: Document) => Promise<void>;
   /** Files a new upload in Documents and links it. */
-  upload: (input: DocumentUploadInput) => Promise<Document>;
+  upload: (input: DocumentUploadInput, options?: EntityUploadOptions) => Promise<Document>;
+}
+
+/** How a file added on the item is kept: "Just me" for a private item, and its type when the item says it. */
+export interface EntityUploadOptions {
+  justMe?: boolean;
+  docType?: DocType;
 }
 
 /**
@@ -123,7 +129,7 @@ export function useEntityFiles(opts: {
   );
 
   const upload = useCallback(
-    async (input: DocumentUploadInput) => {
+    async (input: DocumentUploadInput, options: EntityUploadOptions = {}) => {
       if (!active) throw new Error('Save this first, then add files.');
       setBusy(true);
       try {
@@ -132,7 +138,8 @@ export function useEntityFiles(opts: {
           supabase,
           groupId: groupId!,
           input,
-          docType: 'other',
+          docType: options.docType ?? 'other',
+          justMe: options.justMe,
           source: 'capture',
           title: input.filename.replace(/\.[^.]+$/, ''),
         });

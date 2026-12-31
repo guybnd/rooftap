@@ -42,6 +42,7 @@ const PAGES = [
   "/shopper/scout/scout-mw",
   "/rewards",
   "/insurance",
+  "/health",
   "/setup",
   "/homesearch",
   "/assistant",

@@ -23,7 +23,7 @@ export const householdModule = defineModule({
   tables: {
     // Reminders are household tasks that belong to the module that wrote them
     // (`reminders` in its manifest), so the table syncs while any of them is on.
-    household_tasks: { reach: { tools: ['get_tasks', 'create_task', 'update_task', 'complete_task', 'delete_task', 'get_agenda'] }, sync: ['household', 'costs', 'documents', 'home-care', 'insurance'] },
+    household_tasks: { reach: { tools: ['get_tasks', 'create_task', 'update_task', 'complete_task', 'delete_task', 'get_agenda'] }, sync: ['household', 'costs', 'documents', 'health', 'home-care', 'insurance'] },
     household_task_comments: { reach: { tools: ['get_tasks', 'add_update'] } },
   },
   reminders: [

@@ -5,7 +5,7 @@
 // hold no data logic.
 
 import { useCallback, useMemo } from 'react';
-import { cars$, contactLinks$, contacts$, householdTasks$, insurancePolicies$, places$ } from '../../data/stores';
+import { cars$, contactLinks$, contacts$, healthChecks$, householdTasks$, insurancePolicies$, places$ } from '../../data/stores';
 import { useReconnectSync, useStoreHelpers } from '../../data/create-group-store';
 import { useStoreLoaded } from '../../data/use-store-loaded';
 import { useRows } from '../../data/use-rows';
@@ -31,6 +31,7 @@ export const CONTACT_LINK_FEATURE = {
   insurance_policy: 'contacts.insurance',
   place: 'contacts.places',
   car: 'contacts.cars',
+  health_check: 'contacts.health',
 } as const satisfies Record<ContactEntityType, string>;
 
 /** Writes on the contacts store, shared by the list and the item rows. */
@@ -137,6 +138,7 @@ export function useContacts(groupId: string | undefined, currentUserId: string |
   const policiesOn = modules.feature('contacts.insurance');
   const placesOn = modules.feature('contacts.places');
   const carsOn = modules.feature('contacts.cars');
+  const healthOn = modules.feature('contacts.health');
 
   const links$ = contactLinks$(groupId);
   useReconnectSync(links$);
@@ -145,11 +147,12 @@ export function useContacts(groupId: string | undefined, currentUserId: string |
   const policies = useRows(insurancePolicies$(policiesOn ? groupId : undefined));
   const places = useRows(places$(placesOn ? groupId : undefined));
   const cars = useRows(cars$(carsOn ? groupId : undefined));
+  const checks = useRows(healthChecks$(healthOn ? groupId : undefined), visibleTo('health_checks', currentUserId));
 
   /** A contact's "Linked" list (only the items this person can see). */
   const linkedItems = useCallback(
-    (contactId: string) => contactLinkedItems(links, contactId, { tasks, policies, places, cars }, daysUntilISO),
-    [links, tasks, policies, places, cars],
+    (contactId: string) => contactLinkedItems(links, contactId, { tasks, policies, places, cars, checks }, daysUntilISO),
+    [links, tasks, policies, places, cars, checks],
   );
 
   return { loaded, items: contacts, ...writes, linkedItems };

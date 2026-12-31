@@ -23,6 +23,7 @@ import { insuranceSearchHits } from '../modules/insurance/slots';
 import { contactsSearchHits } from '../modules/contacts/slots';
 import { placesSearchHits } from '../modules/places/slots';
 import { carsSearchHits } from '../modules/cars/slots';
+import { healthSearchHits } from '../modules/health/slots';
 // new-module:search-fixture-import (a new module's search builder is imported above this line)
 import type { ShopperWant } from '../modules/shopper/shopper';
 import type {
@@ -383,6 +384,7 @@ const HITS_BY_MODULE: Record<string, GlobalHit[]> = {
   'contacts': contactsSearchHits([{ id: 'contacts-1', name: 'Contacts', role: null, phone: null, email: null, office: null, notes: null, deleted: false } as never]),
   'places': placesSearchHits([{ id: 'places-1', name: 'Places', country: null, role: 'we_are_paid', deleted: false } as never]),
   'cars': carsSearchHits([{ id: 'cars-1', title: 'Cars', notes: null, deleted: false } as never]),
+  'health': healthSearchHits([{ id: 'health-1', title: 'Health', person_name: null, notes: null, deleted: false } as never]),
   // new-module:search-fixture (a new module's fixture row goes above this line)
 };
 

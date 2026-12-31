@@ -31,7 +31,8 @@ import { cn } from '@/lib/utils';
 import { PopMenu, MenuItem, MenuLabel } from '../pop-menu';
 import { CareJobSheet } from './care-job-sheet';
 import { CarePickerList, CarePickerSheet } from './care-picker';
-import { CareKpiStrip, CareYearStrip, WearBar } from './care-desk';
+import { CareKpiStrip, CareYearStrip } from './care-desk';
+import { WearBar } from '@/components/ui/wear-bar';
 import { PanelsSheet } from '@/components/panels-sheet';
 import { useDataCache } from '@/lib/data-cache';
 

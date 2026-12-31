@@ -102,6 +102,21 @@ export function arrangeRowActions(actions: readonly (RowAction | null | undefine
   return ROW_ACTION_GROUPS.map((g) => live.filter((a) => a.group === g)).filter((list) => list.length > 0);
 }
 
+/**
+ * The same actions as one plain list, for a small menu behind a sheet's dots
+ * that has no submenus: each choice of a submenu is a line of its own
+ * ("Share with Ava").
+ */
+export function flatRowActions(menu: RowMenu): { id: string; label: string; icon?: RowActionIcon; checked?: boolean; run: () => void }[] {
+  return arrangeRowActions(menu.actions)
+    .flat()
+    .flatMap((a) =>
+      a.options
+        ? a.options.map((o) => ({ id: `${a.id}:${o.id}`, label: `${a.label} ${o.label}`, icon: a.icon, checked: o.checked, run: o.run }))
+        : [{ id: a.id, label: a.label, icon: a.icon, run: a.run! }],
+    );
+}
+
 /** Whether a menu would show anything at all. */
 export function hasRowActions(actions: readonly (RowAction | null | undefined | false)[]): boolean {
   return arrangeRowActions(actions).length > 0;
