@@ -16,6 +16,7 @@
 import * as React from 'react';
 import { Pressable, Text, View, type PressableProps, type TextProps, type ViewProps } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { cva } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { cacheByLook } from '../lib/key-cache';
@@ -422,14 +423,14 @@ export interface ListItemBodyProps extends ViewProps {
 function ListItemBody({ expanded = false, className, children, ...props }: ListItemBodyProps) {
   if (!expanded) return null;
   return (
-    <Animated.View
+    <EnterView
       entering={FadeIn.duration(200)}
       exiting={FadeOut.duration(150)}
       className={cn('bg-muted/20 px-3 pb-3', className)}
       {...props}
     >
       {children}
-    </Animated.View>
+    </EnterView>
   );
 }
 

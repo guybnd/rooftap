@@ -15,9 +15,10 @@ import { BackHandler, Pressable, ScrollView, Share, StyleSheet, View } from 'rea
 import { WebBrowser } from '@/lib/platform/web-browser';
 import { router, type Href } from 'expo-router';
 import { Check, ChevronLeft, LocateFixed, Lock, Share2 } from '@homeup/ui/src/icons';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  EnterView,
   Button,
   CardCode,
   Input,
@@ -169,7 +170,7 @@ export function ModulePicker() {
   for (let i = 0; i < flow.offered.length; i += 2) rows.push(flow.offered.slice(i, i + 2));
 
   return (
-    <Animated.View
+    <EnterView
       // Above the tab bar (z-30) and banners, under the toasts (z-50) and the splash.
       style={[StyleSheet.absoluteFill, { zIndex: 40 }]}
       entering={FadeIn.duration(MOTION_DURATIONS_MS.slow)}
@@ -362,6 +363,6 @@ export function ModulePicker() {
           </View>
         </ScrollView>
       </ScreenBackground>
-    </Animated.View>
+    </EnterView>
   );
 }

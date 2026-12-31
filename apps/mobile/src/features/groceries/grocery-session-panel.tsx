@@ -10,9 +10,9 @@
 // "Track shop" in the header's More menu and the This trip summary.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { Camera, Check, Loader2, Receipt } from '@homeup/ui/src/icons';
-import { BottomSheet, Text, Button, Input, cn, haptics, withSheetPresence } from '@homeup/ui';
+import { EnterView, BottomSheet, Text, Button, Input, cn, haptics, withSheetPresence } from '@homeup/ui';
 import { effectiveSessionTotal, formatMoney, MOTION_DURATIONS_MS, useModules, sessionTotalSource, type GrocerySession } from '@homeup/core';
 
 /** The trip's total; tapping it swaps in an input to override it (empty clears
@@ -107,7 +107,7 @@ export function ShopTrackingPill({ session, boughtCount, bottom, onOverrideTotal
   const source = sessionTotalSource(session);
   const caption = `${source === 'estimated' ? 'in cart' : source} · ${boughtCount} got`;
   return (
-    <Animated.View
+    <EnterView
       entering={FadeInDown.duration(MOTION_DURATIONS_MS.base)}
       exiting={FadeOutDown.duration(MOTION_DURATIONS_MS.fast)}
       pointerEvents="box-none"
@@ -141,7 +141,7 @@ export function ShopTrackingPill({ session, boughtCount, bottom, onOverrideTotal
           </Pressable>
         ) : null}
       </View>
-    </Animated.View>
+    </EnterView>
   );
 }
 
@@ -245,7 +245,7 @@ export function TrackShopPrompt({ boughtCount, summedCents, bottom, onStartTrack
   const toCosts = modules.feature('costs.from-groceries');
 
   return (
-    <Animated.View
+    <EnterView
       entering={FadeInDown.duration(MOTION_DURATIONS_MS.base)}
       exiting={FadeOutDown.duration(MOTION_DURATIONS_MS.fast)}
       pointerEvents="box-none"
@@ -289,7 +289,7 @@ export function TrackShopPrompt({ boughtCount, summedCents, bottom, onStartTrack
           <Text className="text-sm font-semibold text-primary">Track</Text>
         </Pressable>
       </View>
-    </Animated.View>
+    </EnterView>
   );
 }
 

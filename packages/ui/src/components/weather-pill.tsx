@@ -4,7 +4,8 @@
 // every theme today: it opens the hourly ribbon.
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, withSpring, type EntryAnimationsValues, type LayoutAnimation } from 'react-native-reanimated';
+import { FadeIn, withSpring, type EntryAnimationsValues, type LayoutAnimation } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { Text } from './text';
 import { GRAPHITE_HEAD, GRAPHITE_WEATHER_FILL, springPhysics } from '@homeup/core';
 import { useStillMotion, useThemeMaterial } from '../theme/theme-provider';
@@ -111,14 +112,14 @@ export function WeatherPill({ Icon, temp, headline, label, onToggle, open, grow 
     </View>
   );
   return (
-    <Animated.View
+    <EnterView
       className="shrink flex-row overflow-hidden rounded-full bg-card"
       style={{ height: W.height, boxShadow: material.cardShadow }}
       entering={growing ? weatherPillGrow : undefined}
     >
-      <Animated.View className="min-w-0 shrink flex-row" entering={growing ? FORECAST_IN : undefined}>
+      <EnterView className="min-w-0 shrink flex-row" entering={growing ? FORECAST_IN : undefined}>
         {inner}
-      </Animated.View>
-    </Animated.View>
+      </EnterView>
+    </EnterView>
   );
 }

@@ -6,7 +6,8 @@
 // reuse it — mirrors ReorderableList's generic-primitive precedent.
 import * as React from 'react';
 import { Pressable, Text } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { FadeIn, FadeOut } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { cn } from '../lib/cn';
 
 export interface SnoozeOption<T extends string = string> {
@@ -23,7 +24,7 @@ export interface SnoozeUndercardProps<T extends string = string> {
 
 export function SnoozeUndercard<T extends string = string>({ options, onPick, onClose, className }: SnoozeUndercardProps<T>) {
   return (
-    <Animated.View
+    <EnterView
       entering={FadeIn.duration(200)}
       exiting={FadeOut.duration(150)}
       className={cn('mt-1 flex-row flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-popover px-3 py-2', className)}
@@ -37,6 +38,6 @@ export function SnoozeUndercard<T extends string = string>({ options, onPick, on
       <Pressable onPress={onClose} hitSlop={4} className="ml-auto">
         <Text className="text-caption text-muted-foreground">Cancel</Text>
       </Pressable>
-    </Animated.View>
+    </EnterView>
   );
 }

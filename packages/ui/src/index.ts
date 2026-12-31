@@ -158,6 +158,7 @@ export * from './components/folder-motion';
 export * from './components/opening-picture';
 export * from './components/carry';
 export { useRedrawOnScreen } from './lib/redraw-on-screen';
+export { EnterView } from './components/enter-view';
 export { layoutSlide } from './lib/layout-slide';
 export * from './components/folder-look-sheet';
 export * from './components/look-picker';

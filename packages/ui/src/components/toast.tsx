@@ -13,7 +13,8 @@
 // layered on the visible card, never the only signal.
 import * as React from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { FadeIn, FadeOut } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, XCircle } from '../icons';
 import { error as errorHaptic, success as successHaptic, tick as tickHaptic } from '../lib/haptics';
@@ -87,7 +88,7 @@ function ToastCard({ entry }: { entry: ToastEntry }) {
   }, []);
 
   return (
-    <Animated.View
+    <EnterView
       entering={FadeIn.duration(ENTER_MS)}
       exiting={FadeOut.duration(EXIT_MS)}
       accessibilityLiveRegion="polite"
@@ -119,6 +120,6 @@ function ToastCard({ entry }: { entry: ToastEntry }) {
           <Text className="text-sm font-semibold text-primary">{entry.action.label}</Text>
         </Pressable>
       )}
-    </Animated.View>
+    </EnterView>
   );
 }

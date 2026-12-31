@@ -41,7 +41,8 @@ import { ListGroup, ListItem, ListItemContent, ListItemLeading, ListItemMeta, Li
 import { SwipeActions, type SwipeConfig } from './swipe-actions';
 import { ScratchOff } from './scratch-off';
 import { DoneStamp } from './done-stamp';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { FadeIn } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { PopPressable } from '../primitives/pop-press';
 import { popSticker, usePopInk, usePopPage, useSearchPill } from '../theme/sketch';
 import { stickerStyle } from '../lib/sticker-style';
@@ -249,7 +250,7 @@ export function ChecklistItemList({
   const popBox = usePopCheckbox();
   const popInk = usePopInk();
   const renderItemRow = (item: ChecklistTaskItem) => (
-    <Animated.View key={item.id} layout={ITEM_SLIDE} entering={scratch.fresh.has(item.id) ? FadeIn.duration(220) : undefined}>
+    <EnterView key={item.id} layout={ITEM_SLIDE} entering={scratch.fresh.has(item.id) ? FadeIn.duration(220) : undefined}>
     <SwipeActions
       key={item.id}
       onSwipeRight={() => toggle(item)}
@@ -310,7 +311,7 @@ export function ChecklistItemList({
         {item.is_done && scratch.held.has(item.id) ? <DoneStamp /> : null}
       </ListItem>
     </SwipeActions>
-    </Animated.View>
+    </EnterView>
   );
 
   // The add well sits right after the open items, above the Completed band,

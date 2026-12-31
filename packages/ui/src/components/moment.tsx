@@ -7,7 +7,8 @@
 // for reduced motion.
 import * as React from 'react';
 import { AccessibilityInfo, Modal, Pressable, Text, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { EnterView } from './enter-view';
 import { Check } from '../icons';
 import { MOTION_DURATIONS_MS } from '@homeup/core';
 import { useThemeMaterial } from '../theme/theme-provider';
@@ -53,18 +54,18 @@ export function Moment({ open, onDismiss, title, caption, detail, actionLabel = 
         className="flex-1 justify-between bg-primary px-6 pb-14 pt-28"
       >
         <View className="gap-6">
-          <Animated.View
-            entering={reduceMotion ? undefined : ZoomIn.duration(MOTION_DURATIONS_MS.slow)}
+          <EnterView
+            entering={ZoomIn.duration(MOTION_DURATIONS_MS.slow)}
             className="h-20 w-20 items-center justify-center rounded-full bg-primary-foreground/15"
           >
             <Check size={40} strokeWidth={2.6} className="text-primary-foreground" />
             {!reduceMotion && <RoofDots width={80} height={80} delay={MOTION_DURATIONS_MS.fast} dotClassName="bg-primary-foreground" />}
-          </Animated.View>
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.delay(MOTION_DURATIONS_MS.fast)} className="gap-3">
+          </EnterView>
+          <EnterView entering={FadeIn.delay(MOTION_DURATIONS_MS.fast)} className="gap-3">
             <Text className="text-hero-section text-primary-foreground">{title}</Text>
             {caption && <Text className="text-title text-primary-foreground/85">{caption}</Text>}
             {detail && <Text className="text-body text-primary-foreground/75">{detail}</Text>}
-          </Animated.View>
+          </EnterView>
         </View>
         <View className="h-14 items-center justify-center rounded-full bg-primary-foreground">
           <Text className="text-title text-primary">{actionLabel}</Text>
