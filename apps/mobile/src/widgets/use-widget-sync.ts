@@ -101,7 +101,7 @@ export function useWidgetSync(): void {
   const apartmentsList = useRows(apts$);
   const appointmentsList = useViewings(useRows(appts$), apartmentsList);
   // Other modules' feed items (bin night), as Home's feed shows them (core slots/home.ts).
-  const moduleAgenda = useHomeAgenda(groupId, currentUserId, hidden);
+  const moduleAgenda = useHomeAgenda(groupId, currentUserId, hidden, userSettings);
 
   // The budget chip shows what Costs opens on (core costMonth, paid so far),
   // from the bank read Home or Costs made; null until there is one.

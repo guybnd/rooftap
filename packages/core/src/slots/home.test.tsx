@@ -68,7 +68,7 @@ describe('useHomeAgenda', () => {
     const binsComplete = vi.fn();
     const binsUndo = vi.fn();
     const sources = [fakeSource('bins', 'hub.bins', seen, binsComplete, binsUndo), fakeSource('setup', 'hub.setup-progress', seen)];
-    const { result } = renderHook(() => useHomeAgenda('g', 'me', [], sources));
+    const { result } = renderHook(() => useHomeAgenda('g', 'me', [], null, sources));
     expect(result.current.items.map((i) => i.id)).toEqual(['bins-1', 'setup-1']);
     expect(seen).toEqual(['g', 'g']);
     const bins = result.current.items[0];
@@ -87,7 +87,7 @@ describe('useHomeAgenda', () => {
     setModuleRows(rows(off));
     const seen: (string | undefined)[] = [];
     const sources = [fakeSource('bins', 'hub.bins', seen), fakeSource('setup', 'hub.setup-progress', seen)];
-    const { result } = renderHook(() => useHomeAgenda('g', 'me', hidden, sources));
+    const { result } = renderHook(() => useHomeAgenda('g', 'me', hidden, null, sources));
     expect(result.current.items.map((i) => i.id)).toEqual(['setup-1']);
     expect(seen).toEqual([undefined, 'g']);
     expect(result.current.canComplete(item('bins'))).toBe(false);
@@ -95,7 +95,7 @@ describe('useHomeAgenda', () => {
 
   it('does not finish an item its module marks not completable', () => {
     setModuleRows(rows([]));
-    const { result } = renderHook(() => useHomeAgenda('g', 'me', [], [fakeSource('bins', 'hub.bins', [])]));
+    const { result } = renderHook(() => useHomeAgenda('g', 'me', [], null, [fakeSource('bins', 'hub.bins', [])]));
     expect(result.current.canComplete(item('bins', false))).toBe(false);
   });
 });

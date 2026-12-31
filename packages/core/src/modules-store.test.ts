@@ -392,6 +392,7 @@ describe('server schema', () => {
       'leaving a home, and making someone else its owner',
       'a notification when a price you watch drops to your target',
       'keeping the time zone you pick',
+      'keeping your workouts in Health',
     ]);
 
     act(() => setServerSchema('20261020050000_mcp_oauth'));
@@ -465,6 +466,7 @@ describe('server schema', () => {
         'leaving a home, and making someone else its owner',
         'a notification when a price you watch drops to your target',
         'keeping the time zone you pick',
+        'keeping your workouts in Health',
       ]);
     } finally {
       delete mcp.minSchema;

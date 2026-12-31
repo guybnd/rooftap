@@ -6,6 +6,7 @@
 import type { HouseholdTask, Appointment, GoogleCalendarEventWithAttribution, GroupEvent } from './types';
 import type { ModuleFeatureId } from './module-features';
 import type { ModuleId } from './modules';
+import type { SectionHue } from './section-hues';
 import { taskOwnerModule, reminderHref, isMovingListTask, isReminderOwner, reminderOwnerSection, type ReminderOwner, type ReminderVisibility } from './task-modules';
 import { parseReminderKey, reminderAboutDay } from './reminders';
 import { reminderSourceOf, reminderVisibility } from './reminder-sources';
@@ -122,6 +123,8 @@ export interface ModuleHeroItem {
   completable: boolean;
   /** The undo toast's words after finishing it ("Bins out"); "Done" when unset. */
   doneLabel?: string;
+  /** How far along it is: a bar in the row, in the module's colour for it (the week's workouts). */
+  progress?: { done: number; total: number; hue: SectionHue };
   /** Data the module's own row part reads (bin lid colours). */
   detail?: Readonly<Record<string, unknown>>;
 }

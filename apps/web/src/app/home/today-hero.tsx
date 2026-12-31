@@ -58,12 +58,15 @@ import {
   ListItem,
   ListGroup,
   ListItemLeading,
+  ListItemTitleText,
   ListItemContent,
   ListItemTitle,
   ListItemMeta,
   ListItemTrailing,
 } from '@/components/ui/list-item';
 import { LeadingTile } from '@/components/ui/leading-tile';
+import { WearBar } from '@/components/ui/wear-bar';
+import { Button } from '@/components/ui/button';
 import { AvatarStack } from '../setup/assignee-picker';
 import { sectionIconFor } from '@/lib/section-icons';
 import { iconAndLabelForCode, type WeatherData } from './use-weather';
@@ -85,6 +88,7 @@ import {
   compareHeroItems,
   feedRowWhen,
   rowSourceLabel,
+  progressWear,
   filterHeroFeed,
   groupFeedItems,
   weekBoardColumns,
@@ -99,8 +103,7 @@ import {
   showMoreLabel,
   wasJustAdded,
   type HeroTypeFilter,
-  popDueFill,
-  feedRowTone,
+  feedRowFill,
   memberColors,
   blockBandCss,
   type MemberProfiles,
@@ -559,15 +562,15 @@ export function TodayHero({
                 {feedGroup.items.map((item) => {
                   // Pop (Guy's picks H and K, Dec 6): overdue and today fill the
                   // card; the person it is for wears a raised pill on the left.
-                  const tone = feedRowTone(item, feedGroup.key, today);
+                  const fill = feedRowFill(item, feedGroup.key, today, look);
                   // Several people: one block each, ink lines between (Guy's pick B, Dec 7).
                   const band = blockBandCss(memberColors(item, memberIds), look.ink);
                   const vars = {
-                    ...(tone ? { '--row-fill': popDueFill(tone, look) } : {}),
+                    ...(fill ? { '--row-fill': fill.fill } : {}),
                     ...(band ? { '--row-band': band } : {}),
                   } as CSSProperties;
                   return (
-                    <div key={item.id} ref={(el) => slapIn(el, item.task?.id)} className="pop-row" data-due={tone ?? undefined} data-band={band ? '' : undefined} style={vars}>
+                    <div key={item.id} ref={(el) => slapIn(el, item.task?.id)} className="pop-row" data-due={fill?.tone} data-band={band ? '' : undefined} style={vars}>
                       {band && <span aria-hidden className="pop-row-band" />}
                       <HeroRow item={item} {...rowProps} />
                     </div>
@@ -885,10 +888,14 @@ function HeroRow({
       }
     >
       <ListItemLeading>
-        <LeadingTile sectionId={tileSection} Icon={Icon} keyword={item.done ? null : item.title} />
+        <LeadingTile sectionId={tileSection} Icon={item.module && item.done ? Check : Icon} keyword={item.done ? null : item.title} />
       </ListItemLeading>
       <ListItemContent>
-        <ListItemTitle>{item.title}</ListItemTitle>
+        <ListItemTitle>
+          <span className={cn('scratch-off min-w-0', item.module && item.done && 'is-done')}>
+            <ListItemTitleText>{item.title}</ListItemTitleText>
+          </span>
+        </ListItemTitle>
         <ListItemMeta>
           {when && (
             <>
@@ -900,6 +907,7 @@ function HeroRow({
           )}
           {source && <span>{source}</span>}
         </ListItemMeta>
+        {item.module?.progress && !item.done && <WearBar wear={progressWear(item.module.progress)} hue={item.module.progress.hue} label="Done so far" className="mt-1.5" />}
       </ListItemContent>
       <ListItemTrailing>
         {item.googleEvent?.html_link && (
@@ -965,6 +973,14 @@ function HeroRow({
   return (
     <>
       {row()}
+      {/* Another module's item can finish by itself (the week's last workout), so its row offers the way back. */}
+      {item.module?.completable && item.done && (
+        <div className="flex justify-center py-1.5">
+          <Button variant="outline" size="sm" onClick={() => onToggle(item)}>
+            Undo
+          </Button>
+        </div>
+      )}
       {rowMenu.menu}
     </>
   );

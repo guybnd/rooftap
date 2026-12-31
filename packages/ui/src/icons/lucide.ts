@@ -26,6 +26,7 @@ import {
   Bell as BellGlyph,
   BellOff as BellOffGlyph,
   BellRing as BellRingGlyph,
+  Bike as BikeGlyph,
   Blocks as BlocksGlyph,
   BookOpen as BookOpenGlyph,
   Bookmark as BookmarkGlyph,
@@ -71,6 +72,7 @@ import {
   CornerUpRight as CornerUpRightGlyph,
   Cpu as CpuGlyph,
   Download as DownloadGlyph,
+  Dumbbell as DumbbellGlyph,
   Ellipsis as EllipsisGlyph,
   Equal as EqualGlyph,
   ExternalLink as ExternalLinkGlyph,
@@ -85,6 +87,7 @@ import {
   FolderInput as FolderInputGlyph,
   FolderOpen as FolderOpenGlyph,
   FolderPlus as FolderPlusGlyph,
+  Footprints as FootprintsGlyph,
   Gauge as GaugeGlyph,
   Gift as GiftGlyph,
   GripVertical as GripVerticalGlyph,
@@ -131,6 +134,7 @@ import {
   MessagesSquare as MessagesSquareGlyph,
   Mic as MicGlyph,
   Minus as MinusGlyph,
+  Moon as MoonGlyph,
   MoreHorizontal as MoreHorizontalGlyph,
   MoreVertical as MoreVerticalGlyph,
   MoveHorizontal as MoveHorizontalGlyph,
@@ -212,6 +216,7 @@ import {
   Volume2 as Volume2Glyph,
   Wallet as WalletGlyph,
   WalletCards as WalletCardsGlyph,
+  Waves as WavesGlyph,
   Wifi as WifiGlyph,
   WifiOff as WifiOffGlyph,
   Wind as WindGlyph,
@@ -243,6 +248,7 @@ export const Bed = defineIcon(BedGlyph);
 export const Bell = defineIcon(BellGlyph);
 export const BellOff = defineIcon(BellOffGlyph);
 export const BellRing = defineIcon(BellRingGlyph);
+export const Bike = defineIcon(BikeGlyph);
 export const Blocks = defineIcon(BlocksGlyph);
 export const BookOpen = defineIcon(BookOpenGlyph);
 export const Bookmark = defineIcon(BookmarkGlyph);
@@ -288,6 +294,7 @@ export const Copy = defineIcon(CopyGlyph);
 export const CornerUpRight = defineIcon(CornerUpRightGlyph);
 export const Cpu = defineIcon(CpuGlyph);
 export const Download = defineIcon(DownloadGlyph);
+export const Dumbbell = defineIcon(DumbbellGlyph);
 export const Ellipsis = defineIcon(EllipsisGlyph);
 export const Equal = defineIcon(EqualGlyph);
 export const ExternalLink = defineIcon(ExternalLinkGlyph);
@@ -302,6 +309,7 @@ export const Folder = defineIcon(FolderGlyph);
 export const FolderInput = defineIcon(FolderInputGlyph);
 export const FolderOpen = defineIcon(FolderOpenGlyph);
 export const FolderPlus = defineIcon(FolderPlusGlyph);
+export const Footprints = defineIcon(FootprintsGlyph);
 export const Gauge = defineIcon(GaugeGlyph);
 export const Gift = defineIcon(GiftGlyph);
 export const GripVertical = defineIcon(GripVerticalGlyph);
@@ -348,6 +356,7 @@ export const MessageSquareText = defineIcon(MessageSquareTextGlyph);
 export const MessagesSquare = defineIcon(MessagesSquareGlyph);
 export const Mic = defineIcon(MicGlyph);
 export const Minus = defineIcon(MinusGlyph);
+export const Moon = defineIcon(MoonGlyph);
 export const MoreHorizontal = defineIcon(MoreHorizontalGlyph);
 export const MoreVertical = defineIcon(MoreVerticalGlyph);
 export const MoveHorizontal = defineIcon(MoveHorizontalGlyph);
@@ -429,6 +438,7 @@ export const Vibrate = defineIcon(VibrateGlyph);
 export const Volume2 = defineIcon(Volume2Glyph);
 export const Wallet = defineIcon(WalletGlyph);
 export const WalletCards = defineIcon(WalletCardsGlyph);
+export const Waves = defineIcon(WavesGlyph);
 export const Wifi = defineIcon(WifiGlyph);
 export const WifiOff = defineIcon(WifiOffGlyph);
 export const Wind = defineIcon(WindGlyph);

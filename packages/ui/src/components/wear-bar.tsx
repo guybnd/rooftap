@@ -9,12 +9,12 @@ import { cn } from '../lib/cn';
 import { useThemeMaterial } from '../theme/theme-provider';
 import { MeterTrack } from './meter-track';
 
-export function WearBar({ wear, className, hue, heightPx }: WearBarProps) {
+export function WearBar({ wear, className, hue, heightPx, label = 'Wear' }: WearBarProps) {
   const { pop, look } = useThemeMaterial();
   return (
     <MeterTrack
       accessibilityRole="progressbar"
-      accessibilityLabel="Wear"
+      accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(wear.worn * 100) }}
       heightPx={heightPx}
       className={cn('h-[3px] w-full overflow-hidden rounded-full bg-foreground/10', !hue && 'max-w-40', className)}

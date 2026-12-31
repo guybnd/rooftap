@@ -124,7 +124,7 @@ vi.mock('@/lib/data-cache', async () => {
   const freshDataCache = () => ({
     group: { id: screenState.groupId, name: 'Test home', owner_id: ME, created_at: '2026-01-01T00:00:00Z' },
     currentUserId: ME,
-    userSettings: null,
+    userSettings: screenState.settings,
     preliminaryScores: [],
     memberProfiles,
     groupMembers: [

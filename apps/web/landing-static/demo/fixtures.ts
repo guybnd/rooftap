@@ -45,6 +45,8 @@ import type {
   Contact,
   ContactLink,
   HealthCheck,
+  HealthDay,
+  HealthWorkout,
   CookSession,
   InsurancePolicy,
 } from "@homeup/core";
@@ -125,6 +127,7 @@ export const userSettings: UserSettings = {
   home_hero_countdown: null,
   reminder_lead_days: 14,
   tasks_upcoming_days: 90,
+  health_weekly_goal: 4,
   calendar_todo_mode: "all_day",
   calendar_todo_default_time: "09:00",
   calendar_todo_default_duration_minutes: 30,
@@ -1475,6 +1478,18 @@ export const healthChecks: HealthCheck[] = [
   check("hc-leo-dentist", "Dentist", "dentist", 6, "month", day(102), day(-80), { person_name: "Leo", private: false }),
   check("hc-blood", "Blood work", "blood", 1, "year", day(165), day(-200)),
 ];
+const thisMonday = new Date(`${day(0)}T12:00`).getDay() === 0 ? -6 : 1 - new Date(`${day(0)}T12:00`).getDay();
+const workout = (id: string, kind: string, on: number, minutes: number, distance_m: number | null): HealthWorkout => ({ ...base, id, user_id: AVA, kind, day: day(on), started_at: null, minutes, distance_m, source: "hand" });
+/** Ava's own week so far and the one before, with a total a day for steps and sleep. */
+export const healthWorkouts: HealthWorkout[] = [
+  workout("hw-swim", "swim", thisMonday, 27, 1000),
+  workout("hw-gym", "gym", thisMonday + 1, 48, null),
+  workout("hw-run", "run", 0, 31, 5200),
+  workout("hw-run-before", "run", thisMonday - 2, 34, 5600),
+  workout("hw-gym-before", "gym", thisMonday - 5, 50, null),
+].filter((w) => w.day <= day(0));
+export const healthDays: HealthDay[] = [8120, 9040, 7300, 10480, 6240, 9900, 8800].map((steps, i) => ({ ...base, id: `hd-${i}`, user_id: AVA, day: day(-i), steps, sleep_minutes: 410 + ((i * 37) % 60) }));
+
 /** The blood work's referral and its clinic. */
 export const bloodReferral = doc("d-referral", "Referral, Dr Chen", "medical", { expiry_date: day(42), private: true, created_at: at(-20, "10:00"), updated_at: at(-20, "10:00") });
 export const bloodReferralLink: DocumentLink = { id: "dl-referral", document_id: "d-referral", group_id: GROUP, entity_type: "health_check", entity_id: "hc-blood", link_role: null, created_at: STAMP };

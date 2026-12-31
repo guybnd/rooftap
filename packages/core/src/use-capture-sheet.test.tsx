@@ -14,7 +14,7 @@ vi.mock('./data/stores', () => {
   return { householdTasks$: store('tasks'), groceryItems$: store('groceries'), costItems$: store('costs'), setupItems$: store('setup') };
 });
 vi.mock('./data/stores/grocery-items-store', () => ({ groceryItems$: vi.fn() }));
-vi.mock('./data/create-group-store', () => ({ useReconnectSync: () => {}, useStoreHelpers: () => ({ writeRow: vi.fn(), patchRow: vi.fn(), softDeleteRow: vi.fn() }) }));
+vi.mock('./data/create-group-store', () => ({ createGroupStore: () => ({}), useReconnectSync: () => {}, useStoreHelpers: () => ({ writeRow: vi.fn(), patchRow: vi.fn(), softDeleteRow: vi.fn() }) }));
 vi.mock('./modules-store', () => ({ useModules: () => ({ feature: () => state.ask, enabled: new Set(state.on) }) }));
 vi.mock('./store-modules', () => ({ syncedGroupId: () => 'g' }));
 vi.mock('./modules/setup/use-setup-list', () => ({ useSetupStores: (id: string | null) => (state.storesFor(id), { stores: [], addStore: vi.fn() }) }));

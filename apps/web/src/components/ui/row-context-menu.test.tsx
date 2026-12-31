@@ -13,11 +13,12 @@ describe("the row menu after a touch hold", () => {
   let container: HTMLDivElement;
   let root: Root;
   const run = vi.fn();
+  const press = vi.fn();
 
   function Row() {
     const { openAt, menu } = useRowContextMenu(() => ({ title: "Car", kind: "Folder", actions: [{ id: "open", label: "Open", group: "open", icon: "open", run }] }));
     return (
-      <div>
+      <div onClick={press}>
         <button onClick={() => openAt(20, 20)}>hold</button>
         {menu}
       </div>
@@ -53,6 +54,14 @@ describe("the row menu after a touch hold", () => {
     send(item(), "pointerdown");
     send(item(), "click");
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not press the row it was opened from", () => {
+    press.mockClear();
+    send(item(), "pointerdown");
+    send(item(), "click");
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(press).not.toHaveBeenCalled();
   });
 
   it("takes a pick from the keyboard, and closes on a new press outside", () => {

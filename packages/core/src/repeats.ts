@@ -228,5 +228,8 @@ function backOneInterval(dueISO: string, n: number, unit: IntervalUnit): string 
   return addDaysISO(dueISO, -daysBetweenISO(dueISO, ahead));
 }
 
+/** The same bar for a count on its way to a target (HeroItem's module.progress). */
+export const progressWear = ({ done, total }: { done: number; total: number }): Wear => ({ worn: total ? Math.min(1, done / total) : 0, tone: 'ok' });
+
 /** The bar's fill by tone: neutral ink, and a status hue only when it asks for something (Hearth H2). */
 export const WEAR_FILL_CLASS = { ok: 'bg-foreground/55', soon: 'bg-warning', overdue: 'bg-destructive' } as const;

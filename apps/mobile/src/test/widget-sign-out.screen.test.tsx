@@ -25,6 +25,7 @@ vi.mock('react-native-android-widget', () => ({
 
 import { useWidgetSync } from '@/widgets/use-widget-sync';
 import '@/lib/legend/environment';
+import '@/lib/use-save-settings';
 
 function WidgetSync() {
   useWidgetSync();

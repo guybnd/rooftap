@@ -89,4 +89,6 @@ export type AssetLinksMatches = Expect<Equal<Matches<App.AssetLink, 'asset_links
 export type PlaceRentMonthsMatches = Expect<Equal<Matches<App.PlaceRentMonth, 'place_rent_months'>, Ok>>;
 export type CarsMatches = Expect<Equal<Matches<App.Car, 'cars'>, Ok>>;
 export type HealthChecksMatches = Expect<Equal<Matches<App.HealthCheck, 'health_checks'>, Ok>>;
+export type HealthWorkoutsMatches = Expect<Equal<Matches<App.HealthWorkout, 'health_workouts'>, Ok>>;
+export type HealthDaysMatches = Expect<Equal<Matches<App.HealthDay, 'health_days'>, Ok>>;
 // new-module:schema-check (scripts/new-module.mjs adds above this line)

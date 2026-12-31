@@ -242,6 +242,10 @@ export const SERVER_FEATURES = {
     minSchema: '20261223150000_days_and_reminders',
     label: 'keeping the time zone you pick',
   },
+  'health.activity': {
+    minSchema: '20261231030000_health_activity',
+    label: 'keeping your workouts in Health',
+  },
 } as const satisfies Record<string, ServerFeatureDef>;
 
 export type ServerFeatureId = keyof typeof SERVER_FEATURES;

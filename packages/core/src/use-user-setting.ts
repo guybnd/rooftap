@@ -5,7 +5,7 @@
 // saves it behind it, so a save that failed must put the stored value back and
 // say so: it used to look saved until the next reload.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { saveUserSettings, type UserSettingsPatch } from './module-settings';
 import type { UserSettings } from './types';
@@ -148,6 +148,22 @@ export function useUserSetting<K extends keyof UserSettings>(
     [key, save, canSave],
   );
   return [value, set];
+}
+
+/** Several columns at once: the settings with this person's own change on top until the app's cache has it, and the save. */
+export function useSettingPatch(stored: UserSettings | null | undefined): [UserSettings | null | undefined, (patch: UserSettingsPatch) => void] {
+  const [mine, setMine] = useState<UserSettingsPatch | null>(null);
+  const { save, failed } = useSaveSettings();
+  useEffect(() => setMine(null), [stored, failed]);
+  const set = useCallback(
+    (patch: UserSettingsPatch) => {
+      setMine((before) => ({ ...before, ...patch }));
+      void save(patch);
+    },
+    [save],
+  );
+  const settings = useMemo(() => (stored && mine ? ({ ...stored, ...mine } as UserSettings) : stored), [stored, mine]);
+  return [settings, set];
 }
 
 let useApp = (): UserSettingSaver => {

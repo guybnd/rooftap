@@ -109,6 +109,10 @@ export const MODULE_FEATURES = {
     modules: ['occasions'],
     what: "Birthdays and other occasions in Home's feed and Now card.",
   },
+  'hub.health': {
+    modules: ['health'],
+    what: "The weekly workout goal in Home's feed and Now card.",
+  },
   'hub.bins': {
     modules: ['bins'],
     what: "The bin night card on Home's Now card and feed.",

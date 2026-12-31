@@ -22,11 +22,12 @@ export const healthModule = defineModule({
     navItems: [{ href: '/health', label: 'Health', iconId: 'heart-pulse', accent: true }],
     hue: '#FF7A9C',
   },
-  slots: ['calendar', 'search'],
+  slots: ['calendar', 'home-agenda', 'search'],
+  settings: ['health-activity'],
   tables: {
     // The person's own body data: the Assistant has no access.
-    health_workouts: { reach: { none: "The person's own body data, which only they see." } },
-    health_days: { reach: { none: "The person's own body data, which only they see." } },
+    health_workouts: { reach: { none: "The person's own body data, which only they see." }, sync: ['health'], minSchema: '20261231030000_health_activity' },
+    health_days: { reach: { none: "The person's own body data, which only they see." }, sync: ['health'], minSchema: '20261231030000_health_activity' },
     health_checks: { reach: { tools: ['get_health_checks', 'add_health_check', 'update_health_check'] }, sync: ['health'] },
   },
   reminders: [

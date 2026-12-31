@@ -112,6 +112,8 @@ export interface WearBarProps {
   hue?: SectionHue;
   /** Pop: the bar's height. */
   heightPx?: number;
+  /** What a screen reader calls it; "Wear" when left out. */
+  label?: string;
 }
 
 export interface PropertyRowProps {

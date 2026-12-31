@@ -10,6 +10,8 @@ export const screenState = {
   tables: {} as Tables,
   supabase: fakeSupabase({}),
   loading: false,
+  /** The person's settings row; null before it is read. */
+  settings: null as Record<string, unknown> | null,
   /** The route's own values, for a page about one record. */
   params: undefined as Record<string, string> | undefined,
 };

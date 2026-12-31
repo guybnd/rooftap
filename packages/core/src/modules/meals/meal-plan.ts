@@ -6,7 +6,7 @@
 // and the draft route all read a week the same way.
 
 import { envRandomUUID } from '../../data/store-environment';
-import { addDaysISO, daysBetweenISO, formatTime12h, toISODate } from '../../date-utils';
+import { addDaysISO, daysBetweenISO, formatTime12h, toISODate, weekStartISO } from '../../date-utils';
 import { eventDays, type EventSpan } from '../../event-days';
 import { freshnessWindow } from '../groceries/groceries';
 import { isInStock } from '../groceries/grocery-items';
@@ -57,12 +57,8 @@ export const MEAL_QUICK_LABELS = ['Leftovers', 'Out'] as const;
 
 export const WEEK_NIGHTS = 7;
 
-/** The Monday on or before `dateISO`: the first night of its week. */
-export function mealWeekStart(dateISO: string): string {
-  const [y, m, d] = dateISO.split('-').map(Number);
-  const weekday = new Date(y, m - 1, d).getDay(); // 0 = Sunday
-  return addDaysISO(dateISO, -((weekday + 6) % 7));
-}
+/** The first night of a day's week. */
+export const mealWeekStart = weekStartISO;
 
 /** The week's seven nights from its Monday, YYYY-MM-DD. */
 export function mealWeekDates(weekStart: string): string[] {

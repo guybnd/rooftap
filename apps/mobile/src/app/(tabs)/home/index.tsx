@@ -53,6 +53,7 @@ import {
   ListTodo,
   Wallet,
   type IconComponent,
+  Check,
 } from '@homeup/ui/src/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -110,6 +111,9 @@ import {
   Avatar as UiAvatar,
   usePopInk,
   StillWhile,
+  Button,
+  ScratchOff,
+  WearBar,
 } from '@homeup/ui';
 import {
   HOME_LENS_META,
@@ -173,6 +177,8 @@ import {
   type MemberProfiles,
   type HomeSpaceProps,
   useToday,
+  progressWear,
+  HEALTH_ROW,
 } from '@homeup/core';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
@@ -195,7 +201,7 @@ import { CachedImage, DrawInSteps, DrawLater, NewCommentsCard, ScrollWindowConte
 import { TonightMeal } from '@/features/home/tonight-meal';
 import { FirstWeek } from '@/features/home/first-week';
 import { HomeSpace } from '@/features/home/home-spaces';
-import { nextUpCard, nowCardWords, useHomeSky, useNowStack, addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowTone, formatTime12h, homeFeedGates, memberColors } from '@homeup/core';
+import { nextUpCard, nowCardWords, useHomeSky, useNowStack, addDaysISO, POP_SKY_BAND, POP_TODAY_BAR, nextUpAfter, POP_HOME_CHIP, homeChipBills, homeChipBudget, homeChipGroceries, feedDayLabel, feedLandingAfter, taskSnoozePatch, POP_DAY_LINE_IN, wasJustAdded, POP_CARD_LEAVE_MS, feedRowFill, formatTime12h, homeFeedGates, memberColors } from '@homeup/core';
 import { HeroTaskRow } from '@/features/tasks/task-row';
 import { HouseholdTaskModal } from '@/features/tasks/household-task-modal';
 import { TaskQuickAdd } from '@/features/tasks/task-quick-add';
@@ -511,7 +517,7 @@ function HomeSectionBody() {
   // Holding an event's row edits it here, Budget line and all (use-event-save.ts).
   const { linkedCostOf, saveEvent, deleteEvent } = useEventSave(eventsVisible ? group?.id : undefined, currentUserId, modules.feature('calendar.budget'));
   // Other modules' feed items (bin night): the Home agenda slot, each on its hub feature and section.
-  const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden);
+  const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden, userSettings);
   // The event sheet: one event, or a new one on a day.
   const eventSheet = useSheetValue<{ event?: GroupEvent; on?: string }>();
   const unhideEventRef = React.useRef(unhideEvent);
@@ -1127,10 +1133,16 @@ function HomeSectionBody() {
         onPress={heroItemOpenTarget(item) ? () => openHeroItem(item) : undefined}
       >
         <ListItemLeading className="mt-0">
-          <LeadingTile sectionId={tileSection} Icon={item.type === 'appointment' ? CalendarClock : sectionIconFor(tileSection)} keyword={item.done ? null : item.title} />
+          <LeadingTile sectionId={tileSection} Icon={item.module && item.done ? Check : item.type === 'appointment' ? CalendarClock : sectionIconFor(tileSection)} keyword={item.done ? null : item.title} />
         </ListItemLeading>
         <ListItemContent>
-          <ListItemTitle>{item.title}</ListItemTitle>
+          {item.module ? (
+            <ScratchOff done={item.done} animate={false}>
+              <ListItemTitle>{item.title}</ListItemTitle>
+            </ScratchOff>
+          ) : (
+            <ListItemTitle>{item.title}</ListItemTitle>
+          )}
           <ListItemMeta>
             {when && (
               <Text
@@ -1143,6 +1155,9 @@ function HomeSectionBody() {
             {rowSourceLabel(item) ? <Text className="text-caption text-muted-foreground">{rowSourceLabel(item)}</Text> : null}
             {item.module ? moduleRowTrailing(item.module.id, item.module.detail) : null}
           </ListItemMeta>
+          {item.module?.progress && !item.done ? (
+            <WearBar wear={progressWear(item.module.progress)} hue={item.module.progress.hue} heightPx={HEALTH_ROW.barPx} label="Done so far" className="mt-1.5" />
+          ) : null}
         </ListItemContent>
         <ListItemTrailing>
           {item.googleEvent?.html_link && (
@@ -1194,6 +1209,17 @@ function HomeSectionBody() {
       );
     }
     // A row that does not swipe draws its sticker in place (Pop).
+    // Another module's item can finish by itself (the week's last workout), so its row offers the way back.
+    if (item.module?.completable && item.done) {
+      return (
+        <React.Fragment key={item.id}>
+          <PopStickerRow>{row()}</PopStickerRow>
+          <Button variant="outline" size="sm" className="my-1.5 self-center" onPress={() => { clearPendingDone(item.id); moduleAgenda.undo(item); }}>
+            Undo
+          </Button>
+        </React.Fragment>
+      );
+    }
     return <PopStickerRow key={item.id}>{row()}</PopStickerRow>;
   };
 
@@ -1709,13 +1735,13 @@ function HomeSectionBody() {
                     // Pop: each row is its own sticker (Guy, Dec 5: "C only for home dashboard").
                     <View style={ROW_STICKER_GAP}>
                       {drawn.map((item) => {
-                        const tone = feedRowTone(item, feedGroup.key, todayISOStr);
+                        const fill = feedRowFill(item, feedGroup.key, todayISOStr, material.look);
                         return (
                           <PopRowLeave key={item.id} id={item.id} open={!item.done} gap={ROW_STICKER_GAP.gap}>
                             {/* Tomorrow's rows: a row carried there lands in its sorted place, under one of them. */}
                             <PopLiftSlot place={feedGroup.key === tomorrowISO ? 'tomorrow' : null} id={item.id} ids={feedGroup.key === tomorrowISO ? tomorrowIds : undefined}>
                               <RowSticker
-                                fill={tone ? material.look[tone] : null}
+                                fill={fill?.fill ?? null}
                                 bands={memberColors(item, memberIds)}
                                 ink={material.look.ink}
                               >

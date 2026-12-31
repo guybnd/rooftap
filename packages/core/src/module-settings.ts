@@ -27,6 +27,7 @@ export type SettingsPanelId =
   | 'groceries'
   | 'checklists'
   | 'google-calendar'
+  | 'health-activity'
   | 'assistant'
   | 'assistant-helpers'
   | 'assistant-memories'

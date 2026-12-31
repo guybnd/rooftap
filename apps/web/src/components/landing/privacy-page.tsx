@@ -17,6 +17,7 @@ const SECTIONS: LegalSections = [
     [
       "Your account: your name, your email address and how you sign in.",
       "Your household's data: the tasks, groceries, costs, events, recipes, documents and checklists that you enter, and the files you upload.",
+      "Health data, only when you use Health: checkups with their dates, notes and files, and the workouts that you add. A checkup is visible to the people you share it with. Your workouts are visible only to you, and the Assistant does not read them.",
       "Your Assistant chats, and the notes the Assistant keeps for your household.",
       "Bank data, only when you connect it: the transactions from a bank feed or from a bank statement that you import. We store the keys for a bank feed encrypted.",
       "On Android, a push token, so the app can send you notifications. In a browser or on an iPhone Home Screen, the browser's push address, when you turn notifications on.",
@@ -85,7 +86,7 @@ export function PrivacyPage({ homeHref = "/" }: { homeHref?: string }) {
   return (
     <LegalPage
       title="Privacy"
-      lede={`This page covers the Rooftap app by ${LEGAL_PUBLISHER}: the hosted service and the software that you run yourself. Questions: ${LEGAL_CONTACT_EMAIL}. Last updated 5 December 2026.`}
+      lede={`This page covers the Rooftap app by ${LEGAL_PUBLISHER}: the hosted service and the software that you run yourself. Questions: ${LEGAL_CONTACT_EMAIL}. Last updated 31 December 2026.`}
       sections={SECTIONS}
       homeHref={homeHref}
     />

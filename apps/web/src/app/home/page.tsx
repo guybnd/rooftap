@@ -110,7 +110,7 @@ function HomeHub() {
   // Each person picks which Spaces Home shows (Customize your summary > Spaces).
   const spaceOn = (key: string) => isModuleShown(key, userSettings?.home_hero_modules, modules.feature);
   // Other modules' feed items (bin night): the Home agenda slot, each on its hub feature and section.
-  const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden);
+  const moduleAgenda = useHomeAgenda(group?.id, currentUserId, hidden, userSettings);
 
   // ── FLUX-236: Today hero range picker (Today / This Week / This Month / Upcoming) ───────
   // Session-only, resets to Upcoming (the user's look-ahead window) on a fresh

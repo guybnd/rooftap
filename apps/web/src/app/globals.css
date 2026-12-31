@@ -1632,6 +1632,8 @@ html:not([data-look]) .rooftap-drop {
   color: var(--pop-ink) !important;
 }
 [data-look] .pop-row[data-band] > :not(.pop-row-band) { padding-left: 18px; }
+/* A row with no swipe is the direct child, so it keeps its own inset too (a viewing, the weekly goal). */
+[data-look] .pop-row[data-band] > [data-slot="list-item"] { padding-left: 30px; }
 /* Documents: an expiry band on the row itself (Guy's pick, Dec 7). */
 [data-look] [data-doc-band] { padding-left: 28px; }
 [data-look] .pop-row-band {

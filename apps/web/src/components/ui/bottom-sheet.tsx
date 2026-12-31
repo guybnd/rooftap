@@ -83,7 +83,7 @@ export function BottomSheet({
             // Hearth §8: slides up on entry at --motion-slow (swift-out); exits
             // faster + softer at --motion-exit ease-in (data-ending-style overrides
             // the base transition-duration/timing-function declared for entry).
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] translate-y-0 flex-col overscroll-none outline-none transition-[transform,opacity] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)] data-ending-style:translate-y-full data-ending-style:opacity-0 data-ending-style:duration-[var(--motion-exit)] data-ending-style:ease-[var(--motion-ease-in)] data-starting-style:translate-y-full data-starting-style:opacity-0",
+            "fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] rounded-t-2xl bg-popover text-popover-foreground translate-y-0 flex-col overscroll-none outline-none transition-[transform,opacity] duration-[var(--motion-slow)] ease-[var(--motion-ease-out)] data-ending-style:translate-y-full data-ending-style:opacity-0 data-ending-style:duration-[var(--motion-exit)] data-ending-style:ease-[var(--motion-ease-in)] data-starting-style:translate-y-full data-starting-style:opacity-0",
             !isRenderProp && "overflow-y-auto",
             className
           )}

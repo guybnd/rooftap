@@ -27,6 +27,13 @@ export function addDaysISO(dateISO: string, days: number): string {
   return toISODate(dt);
 }
 
+/** The Monday on or before `dateISO`: the first day of its week. */
+export function weekStartISO(dateISO: string): string {
+  const [y, m, d] = dateISO.split('-').map(Number);
+  const weekday = new Date(y, m - 1, d).getDay(); // 0 = Sunday
+  return addDaysISO(dateISO, -((weekday + 6) % 7));
+}
+
 /** Whole days from `fromISO` to `toISO` (positive = toISO is in the future). */
 export function daysBetweenISO(fromISO: string, toISO: string): number {
   const [fy, fm, fd] = fromISO.split('-').map(Number);

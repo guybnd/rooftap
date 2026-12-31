@@ -11,11 +11,12 @@ import '@/lib/use-save-settings';
 
 let groups = 0;
 
-export async function renderScreen(Screen: React.ComponentType, opts: { tables?: Tables; modules?: string[]; sameHousehold?: boolean } = {}) {
+export async function renderScreen(Screen: React.ComponentType, opts: { tables?: Tables; modules?: string[]; sameHousehold?: boolean; settings?: Record<string, unknown> } = {}) {
   // A new household per render: stores are cached per group, so no rows leak between tests.
   // `sameHousehold` opens the page again in the last one, as a second visit does.
   if (!opts.sameHousehold || groups === 0) screenState.groupId = `group-${++groups}`;
   const tables = withGroup(opts.tables ?? {}, screenState.groupId);
+  screenState.settings = opts.settings ?? null;
   screenState.tables = tables;
   screenState.supabase = fakeSupabase(tables);
   setModuleRows((opts.modules ?? []).map((module_id) => ({ group_id: screenState.groupId, module_id, enabled: true })) as never);

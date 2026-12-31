@@ -43,7 +43,7 @@ export const POP_KEYWORDS: readonly { icon: PopKeywordIcon; words: readonly stri
   { icon: 'Coffee', words: ['coffee'] },
   { icon: 'Cake', words: ['birthday', 'bday'] },
   { icon: 'Key', words: ['lease', 'rent'] },
-  { icon: 'Barbell', words: ['gym', 'workout'] },
+  { icon: 'Barbell', words: ['gym', 'workout', 'work out'] },
   { icon: 'Student', words: ['school', 'homework'] },
   { icon: 'ShieldCheck', words: ['insurance'] },
   { icon: 'Confetti', words: ['party', 'hosting'] },

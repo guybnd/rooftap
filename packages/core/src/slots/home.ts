@@ -12,13 +12,15 @@
 import { useCallback, useMemo } from 'react';
 import { useModules } from '../modules-store';
 import type { HeroItem } from '../hero';
+import type { UserSettings } from '../types';
 import { binsHomeAgendaSource } from '../modules/bins/slots';
+import { healthHomeAgendaSource } from '../modules/health/slots';
 import { occasionsHomeAgendaSource } from '../modules/occasions/slots';
 // A module's Home agenda source is imported above this line and listed below.
 import type { HomeAgendaPart, HomeAgendaSource } from './types';
 
 /** In the order their items join the feed. Each module listing 'home-agenda' in its manifest's slots has one. */
-export const HOME_AGENDA_SOURCES: readonly HomeAgendaSource[] = [binsHomeAgendaSource, occasionsHomeAgendaSource];
+export const HOME_AGENDA_SOURCES: readonly HomeAgendaSource[] = [binsHomeAgendaSource, healthHomeAgendaSource, occasionsHomeAgendaSource];
 
 export interface HomeAgenda {
   /** Every shown source's items, for buildHeroItems' extraItems. */
@@ -40,13 +42,14 @@ export function useHomeAgenda(
   groupId: string | undefined,
   currentUserId: string | null | undefined,
   hidden: readonly string[],
+  userSettings: UserSettings | null | undefined,
   sources: readonly HomeAgendaSource[] = HOME_AGENDA_SOURCES,
 ): HomeAgenda {
   const modules = useModules();
   // The list never changes at run time, so every source's hook runs on every render in the same order.
   const parts = sources.map((source): [string, HomeAgendaPart | null] => {
     const on = modules.feature(source.feature) && !hidden.includes(source.moduleId);
-    const part = source.useAgenda({ groupId: on ? groupId : undefined, currentUserId });
+    const part = source.useAgenda({ groupId: on ? groupId : undefined, currentUserId, userSettings });
     return [source.moduleId, on ? part : null];
   });
   // Each source memoises its own part, so the merged agenda changes only when one of them does.

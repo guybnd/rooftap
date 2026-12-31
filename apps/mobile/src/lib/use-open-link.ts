@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 export function useOpenLink(
-  param: 'open' | 'policy' | 'focus' | 'comment' | 'compose',
+  param: 'open' | 'tab' | 'policy' | 'focus' | 'comment' | 'compose',
   open: (id: string) => void,
   /** `ready`: the item has loaded. `delayMs`: open this much later, once the page has laid out. */
   { ready, delayMs = 0 }: { ready?: (id: string) => boolean; delayMs?: number } = {},

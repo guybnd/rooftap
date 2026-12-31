@@ -119,7 +119,9 @@ export function linksPromptText(): string {
   return (
     '## Links\n' +
     'When a tool result has a `link`, give it as a Markdown link in your reply so the person can open the item ' +
-    'straight away, for example "Saved [Cabbage salad](/recipes/<id>) to your recipes." For something with no ' +
+    'straight away, for example "Saved [Cabbage salad](/recipes/<id>) to your recipes." ' +
+    'That holds for the files on an item too, also when you call one by other words: "The [referral from Dr Chen](<its link>) ' +
+    'is good until May." For something with no ' +
     `link of its own, you may link its section: ${SECTION_LINKS.map((s) => `[${s.label}](${s.href})`).join(', ')}. ` +
     'Never make up any other link into the app.'
   );

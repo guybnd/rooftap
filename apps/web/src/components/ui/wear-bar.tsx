@@ -6,11 +6,11 @@ import type { CSSProperties } from 'react';
 import { WEAR_FILL_CLASS, type WearBarProps } from '@homeup/core';
 import { cn } from '@/lib/utils';
 
-export function WearBar({ wear, className, hue, heightPx = 10 }: WearBarProps) {
+export function WearBar({ wear, className, hue, heightPx = 10, label = 'Wear' }: WearBarProps) {
   return (
     <span
       role="meter"
-      aria-label="Wear"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(wear.worn * 100)}

@@ -248,6 +248,13 @@ export interface UserSettings {
   price_alerts?: boolean;
   /** The morning summary push is on (default). Absent on servers older than 'notify.morning-summary'. */
   morning_summary?: boolean;
+  /** Health shows this person's workouts (default). Absent on servers older than 'health.activity'. */
+  health_activity?: boolean;
+  /** How many workouts a week this person aims for; null or absent: no goal. */
+  health_weekly_goal?: number | null;
+  /** The day this person last ticked the week's goal or put it back by hand, and which of the two. */
+  health_goal_day?: string | null;
+  health_goal_done?: boolean;
   /** Its time, "HH:MM" in the person's time zone; 07:30 by default. */
   morning_summary_at?: string;
   /** Quiet days (nothing due) still get a short push. */

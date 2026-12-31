@@ -7,6 +7,7 @@
 // security), hence privateRows.
 
 import { createGroupStore } from '../create-group-store';
+import type { HealthDay, HealthWorkout } from '../../modules/health/activity';
 import type { HealthCheck } from '../../modules/health/health';
 
 export const healthChecks$ = createGroupStore<HealthCheck>({
@@ -14,4 +15,17 @@ export const healthChecks$ = createGroupStore<HealthCheck>({
   storageName: 'health_checks',
   requiredFields: ['title'],
   privateRows: true,
+});
+
+/** This person's own workouts and daily totals: nobody else's rows ever arrive. */
+export const healthWorkouts$ = createGroupStore<HealthWorkout>({
+  collection: 'health_workouts',
+  storageName: 'health_workouts',
+  requiredFields: ['day'],
+});
+
+export const healthDays$ = createGroupStore<HealthDay>({
+  collection: 'health_days',
+  storageName: 'health_days',
+  requiredFields: ['day'],
 });

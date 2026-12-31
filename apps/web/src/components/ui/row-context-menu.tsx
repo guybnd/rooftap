@@ -242,7 +242,8 @@ function RowContextMenu({ at, onClose }: { at: OpenState; onClose: () => void })
   };
 
   return createPortal(
-    <div data-row-menu className="fixed inset-0 z-[70]" style={{ pointerEvents: "none" }}>
+    // A portal still bubbles through React to the row it was opened from, so a pick would also press the row.
+    <div data-row-menu className="fixed inset-0 z-[70]" style={{ pointerEvents: "none" }} onClick={(e) => e.stopPropagation()}>
       <div
         ref={panelRef}
         role="menu"

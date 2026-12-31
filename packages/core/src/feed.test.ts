@@ -6,6 +6,7 @@ import {
   earnedAllClear,
   feedDayLabel,
   feedLandingAfter,
+  feedRowFill,
   feedRowTone,
   feedRowWhen,
   groupFeedItems,
@@ -22,6 +23,8 @@ import {
   todayProgress,
   weekBoardColumns,
 } from "./feed";
+import { POP_LOOKS } from "./pop-look";
+import { popTile } from "./pop-theme";
 import type { HeroItem } from "./hero";
 import type { Appointment, GoogleCalendarEventWithAttribution, GroupEvent, HouseholdTask } from "./types";
 import { setAppLocaleRegion } from "./locale";
@@ -442,6 +445,18 @@ describe("feedLandingAfter", () => {
     const done = item({ id: "d", title: "Water plants", dueDate: TOMORROW, done: true });
     const late = item({ id: "late", title: "Lock up", dueDate: TOMORROW, dueTime: "22:00" });
     expect(feedLandingAfter([car, bins, done], late, false)).toBe("bins");
+  });
+});
+
+describe("feedRowFill", () => {
+  it("fills by the day, and a goal in its own colour, also when it is done", () => {
+    const look = POP_LOOKS.night;
+    expect(feedRowFill(item({}), TODAY, TODAY, look)).toEqual({ tone: "today", fill: look.today });
+    expect(feedRowFill(item({ done: true }), TODAY, TODAY, look)).toBeNull();
+    const goal = { module: { id: "health" as const, href: "/health", completable: true, progress: { done: 2, total: 3, hue: "mint" as const } } };
+    const fill = popTile("mint", look).cardFill;
+    expect(feedRowFill(item(goal), TODAY, TODAY, look)?.fill).toBe(fill);
+    expect(feedRowFill(item({ ...goal, done: true }), TODAY, TODAY, look)?.fill).toBe(fill);
   });
 });
 

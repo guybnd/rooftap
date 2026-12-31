@@ -9,7 +9,8 @@ import { taskOwnerModule, isReminderOwner, reminderOwnerSection } from './task-m
 import { dueInWords } from './due-in-words';
 import { compareIso, compareStrings } from './sort';
 import { wasDueLabel } from './waiting-on';
-import { feedGroupTone, type FeedRowTone } from './pop-theme';
+import { feedGroupTone, popDueFill, popTile, type FeedRowTone } from './pop-theme';
+import type { PopLook } from './pop-look';
 import { formatDate } from './locale';
 
 /** Everyone a feed item is for. */
@@ -530,4 +531,12 @@ export function feedRowTone(item: Pick<HeroItem, 'done' | 'overdue' | 'task'>, g
   const tone = feedGroupTone(groupKey, todayISO);
   if (tone === 'late' && item.task && !item.overdue) return null;
   return tone;
+}
+
+/** What fills a feed row under Pop: its tone, and for a goal its own colour, also when it is done (Guy's pick "a weekly goal that ticks itself"). */
+export function feedRowFill(item: Pick<HeroItem, 'done' | 'overdue' | 'task' | 'module'>, groupKey: string, todayISO: string, look: PopLook): { tone: FeedRowTone; fill: string } | null {
+  const goal = item.module?.progress;
+  if (goal) return { tone: 'today', fill: popTile(goal.hue, look).cardFill };
+  const tone = feedRowTone(item, groupKey, todayISO);
+  return tone && { tone, fill: popDueFill(tone, look) };
 }

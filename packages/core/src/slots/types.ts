@@ -11,7 +11,7 @@ import type { ModuleFeatureId } from '../module-features';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HeroItem } from '../hero';
 import type { GlobalHit } from '../hooks/use-global-search-index';
-import type { Document, EventCategory } from '../types';
+import type { Document, EventCategory, UserSettings } from '../types';
 
 /** The days a calendar screen has on view, as YYYY-MM-DD, both ends included. */
 export interface CalendarRange {
@@ -77,6 +77,8 @@ export interface HomeAgendaContext {
   /** undefined while the source's feature is off or its section is hidden: open the inert stores. */
   groupId: string | undefined;
   currentUserId: string | null | undefined;
+  /** The person's settings as the app holds them. */
+  userSettings: UserSettings | null | undefined;
 }
 
 /** What a module adds to Home's feed and Now card, and how its items finish. */

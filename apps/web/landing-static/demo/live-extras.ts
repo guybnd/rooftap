@@ -1,7 +1,7 @@
 // Rows only the live demo gets: a full today, so each main tab opens on
 // something. The screenshot scenes keep the plainer household their stories
 // were written against.
-import { AVA, MIA, NOA, HOUSEHOLD, appointment, at, bloodReferral, bloodReferralLink, clinic, clinicLink, documentLinks, event, healthChecks, seedTable } from "./fixtures";
+import { AVA, MIA, NOA, HOUSEHOLD, appointment, at, bloodReferral, bloodReferralLink, clinic, clinicLink, documentLinks, event, healthChecks, healthDays, healthWorkouts, seedTable } from "./fixtures";
 
 export function seedLiveExtras() {
   const add = (collection: string, rows: { id: string }[]) => {
@@ -24,6 +24,8 @@ export function seedLiveExtras() {
   ]);
   // Health: the checks, with the blood work's referral and clinic.
   add("health_checks", healthChecks);
+  add("health_workouts", healthWorkouts);
+  add("health_days", healthDays);
   add("documents", [bloodReferral]);
   add("contacts", [clinic]);
   add("contact_links", [clinicLink]);

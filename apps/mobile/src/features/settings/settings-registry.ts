@@ -36,6 +36,7 @@ import { CostsSettings, CostsRecentSettings, CostsSubscriptionsSettings, CostsSu
 import { UpBankSettings } from './panels/up-bank-settings';
 import { BankImportSettings } from './panels/bank-import-settings';
 import { GroceriesSettings } from './panels/groceries-settings';
+import { HealthActivitySettings } from './panels/health-activity-settings';
 import { ChecklistsSettings } from './panels/checklists-settings';
 import { CalendarSetup } from './panels/calendar-setup';
 import { AppUpdates, WhatsNewHistory } from './panels/app-updates';
@@ -99,6 +100,7 @@ export const SETTINGS_PANELS: Record<SettingsPanelId, ComponentType> = {
   'costs-subscriptions': CostsSubscriptionsSettings,
   'costs-summaries': CostsSummariesSettings,
   groceries: GroceriesSettings,
+  'health-activity': HealthActivitySettings,
   checklists: ChecklistsSettings,
   'google-calendar': CalendarSetup,
   assistant: AssistantSettings,

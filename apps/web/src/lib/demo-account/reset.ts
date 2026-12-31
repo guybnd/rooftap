@@ -176,6 +176,8 @@ export function seedTables(F: Fixtures): [table: string, rows: Row[]][] {
     ["bin_plans", F.binPlans as unknown as Row[]],
     ["care_jobs", F.careJobs as unknown as Row[]],
     ["health_checks", F.healthChecks as unknown as Row[]],
+    ["health_workouts", F.healthWorkouts as unknown as Row[]],
+    ["health_days", F.healthDays as unknown as Row[]],
     ["contacts", [F.clinic] as unknown as Row[]],
     ["contact_links", [F.clinicLink] as unknown as Row[]],
     ["insurance_policies", F.insurancePolicies as unknown as Row[]],
